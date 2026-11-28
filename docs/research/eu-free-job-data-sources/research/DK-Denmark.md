@@ -208,8 +208,8 @@ read in Danish; Jobindex's archive page and the reseller's price page in their E
 
 ### Business register
 - Publisher: Erhvervsstyrelsen (Danish Business Authority), owner of Det Centrale Virksomhedsregister, CVR
-  (Central Business Register). A second channel is Datafordeleren, the state's data distributor, run by
-  Klimadatastyrelsen.
+  (Central Business Register). A second channel is Datafordeleren, the state's data distributor, whose
+  documentation is on Klimadatastyrelsen's site.
 - Documentation: https://erhvervsstyrelsen.dk/det-centrale-virksomhedsregister-cvr ; the guide to the
   system-to-system service https://erhvervsstyrelsen.dk/kom-godt-igang-med-elasticSearch ("Seneste opdatering
   3. november 2025", contact cvrselvbetjening@erst.dk); the order on the register, BEK nr. 2086 of 10 December
