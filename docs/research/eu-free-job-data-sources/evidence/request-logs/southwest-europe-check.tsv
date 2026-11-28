@@ -113,3 +113,18 @@
 2026-11-28T19:45:00Z	GET	www.lavoro.gov.it	https://www.lavoro.gov.it/notizie/pagine/piattaforma-siisl-aperta-cittadini-e-imprese	it-lavoro-siisl	200	text/html; charset=UTF-8	74836		rc=0		 [document cap 20 MB]
 2026-11-28T19:45:08Z	GET	www.cliclavoro.gov.it	https://www.cliclavoro.gov.it/robots.txt	it-cliclavoro-robots	200	text/plain; charset=utf-8	4703		rc=0		 
 2026-11-28T19:45:08Z	GET	www.cliclavoro.gov.it	https://www.cliclavoro.gov.it/	it-cliclavoro-home	200	text/html; charset=UTF-8	55942		rc=0		 
+2026-11-28T19:45:21Z	GET	www.inpa.gov.it	https://www.inpa.gov.it/robots.txt	it-inpa-robots	200	text/plain; charset=UTF-8	202		rc=0		 
+2026-11-28T19:45:21Z	GET	www.inpa.gov.it	https://www.inpa.gov.it/bandi-e-avvisi/?text=&categoriaId=&regioneId=&status=&settoreId=&periodo=&ral=&ente=&page_num=0	it-inpa-bandi	200	text/html; charset=UTF-8	98490		rc=0		 
+2026-11-28T19:45:28Z	GET	www.funzionepubblica.gov.it	https://www.funzionepubblica.gov.it/it/note-legali/	it-funzionepubblica-note	200	text/html; charset=utf-8	85886		rc=0		 [document cap 20 MB]
+2026-11-28T19:45:43Z	GET	regione.lazio.it	https://regione.lazio.it/cittadini/lavoro/offerte-lavoro	it-lazio-offerte	200	text/html; charset=utf-8	353122		rc=0		 
+2026-11-28T19:45:52Z	GET	regione.lazio.it	https://regione.lazio.it/note-legali	it-lazio-note	200	text/html; charset=utf-8	121894		rc=0		 [document cap 20 MB]
+2026-11-28T19:46:33Z	GET	regione.lazio.it	https://regione.lazio.it/rss	it-lazio-rss	200	text/html; charset=utf-8	102896		rc=0		 
+2026-11-28T19:46:49Z	GET	www.subito.it	https://www.subito.it/robots.txt	it-subito-robots	200	text/plain	590		rc=0		 
+2026-11-28T19:47:03Z	GET	www.subito.it	https://www.subito.it/	it-subito-home	200	text/html; charset=utf-8	163270		rc=0		 
+2026-11-28T19:47:09Z	GET	info.subito.it	https://info.subito.it/policies/condizioni-generali.htm	it-subito-condizioni	200	text/html; charset=UTF-8	77269		rc=0		 [document cap 20 MB]
+2026-11-28T19:47:30Z	GET	www.bakeca.it	https://www.bakeca.it/robots.txt	it-bakeca-robots	200	text/plain; charset=utf-8	1089		rc=0		 
+2026-11-28T19:47:30Z	GET	www.bakeca.it	https://www.bakeca.it/info/regole	it-bakeca-regole	403	text/html; charset=UTF-8	14453		rc=0		 [document cap 20 MB]
+2026-11-28T19:47:48Z	GET	www.cliclavoroveneto.it	https://www.cliclavoroveneto.it/robots.txt	it-clicveneto-robots	200	text/plain;charset=utf-8	89		rc=0		 
+2026-11-28T19:47:49Z	GET	www.infojobs.it	https://www.infojobs.it/	it-infojobs-home	200	text/html	3948		rc=0		 
+2026-11-28T19:47:59Z	GET	www.registroimprese.it	https://www.registroimprese.it/elenchi-di-imprese	it-ri-elenchi	200	text/html;charset=UTF-8	153864		rc=0		 [document cap 20 MB]
+2026-11-28T19:48:13Z	GET	www.registroimprese.it	https://www.registroimprese.it/telemaco	it-ri-telemaco	200	text/html;charset=UTF-8	164271		rc=0		 [document cap 20 MB]
