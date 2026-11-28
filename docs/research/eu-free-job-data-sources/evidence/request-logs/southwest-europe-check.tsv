@@ -53,3 +53,19 @@
 2026-11-28T19:26:44Z	GET	www.tecnoempleo.com	https://www.tecnoempleo.com/robots.txt	es-tecnoempleo-robots	200	text/plain	953		rc=0		
 2026-11-28T19:26:55Z	GET	www.tecnoempleo.com	https://www.tecnoempleo.com/politicaymarco.php	es-tecnoempleo-legal	200	text/html; charset=UTF-8	59707		rc=0		
 2026-11-28T19:27:02Z	GET	www.tecnoempleo.com	https://www.tecnoempleo.com/	es-tecnoempleo-home	200	text/html; charset=UTF-8	72872		rc=0		
+2026-11-28T19:27:09Z	GET	www.infoempleo.com	https://www.infoempleo.com/robots.txt	es-infoempleo-robots	200	text/plain	2861		rc=0		
+2026-11-28T19:27:22Z	GET	es.indeed.com	https://es.indeed.com/legal	es-indeed-legal	200	text/html;charset=utf-8	635498		rc=0		
+2026-11-28T19:27:30Z	GET	www.einforma.com	https://www.einforma.com/tarifas	es-einforma-tarifas	200	text/html; charset=utf-8	256179		rc=0		
+2026-11-28T19:27:44Z	GET	www.einforma.com	https://www.einforma.com/tarifas	es-einforma-tarifas2	200	text/html; charset=utf-8	256179		rc=0		
+2026-11-28T19:27:59Z	GET	www.bizneo.com	https://www.bizneo.com/en/recruiting-software-applicant-tracking-system/	es-bizneo-ats	200	text/html	434833		rc=0		
+2026-11-28T19:28:07Z	GET	help.factorialhr.com	https://help.factorialhr.com/en_US/multiportal-integration	es-factorial-multiportal	200	text/html; charset=utf-8	324420		rc=0		
+2026-11-28T19:28:16Z	GET	help.factorialhr.com	https://help.factorialhr.com/en_US/multiportal-integration	es-factorial-multiportal2	200	text/html; charset=utf-8	324420		rc=0		
+2026-11-28T19:28:29Z	GET	datos.gob.es	https://datos.gob.es/es/solicitud-de-datos/datos-mercantiles-informacion-basica-de-empresas	es-datos-req-mercantil	200	text/html; charset=UTF-8	94752		rc=0		
+2026-11-28T19:28:40Z	GET	data.europa.eu	https://data.europa.eu/api/hub/search/search?q=&filter=dataset&limit=1&facets=%7B%22country%22%3A%5B%22es%22%2C%22pt%22%2C%22it%22%2C%22mt%22%5D%2C%22is_hvd%22%3A%5B%22true%22%5D%7D	deu-hvd-facets	200	application/json	108350		rc=0		
+2026-11-28T19:28:49Z	GET	data.europa.eu	https://data.europa.eu/api/hub/search/search?q=&filter=dataset&limit=30&facets=%7B%22country%22%3A%5B%22es%22%2C%22pt%22%2C%22it%22%2C%22mt%22%5D%2C%22hvdCategory%22%3A%5B%22c_a9135398%22%5D%7D	deu-hvd-companies	200	application/json	1317359		rc=0		
+2026-11-28T19:28:58Z	GET	datosabiertos.navarra.es	https://datosabiertos.navarra.es/api/3/action/package_show?id=directorio-de-empresas-con-actividad-economica-en-navarra-dena	es-navarra-dena	000		0		rc=28	curl: (28) Connection timed out after 30001 milliseconds 	
+2026-11-28T19:29:37Z	GET	ametic.es	https://ametic.es/asociados/	es-ametic-asociados	301	text/html; charset=UTF-8	0	https://ametic.es/	rc=0		
+2026-11-28T19:29:38Z	GET	sede.registradores.org	https://sede.registradores.org/site/mercantil	es-registradores-sede	302		0	https://sede.registradores.org/	rc=0		
+2026-11-28T19:29:38Z	GET	datos.gob.es	https://datos.gob.es/es/aplicaciones/openmercantil	es-datos-openmercantil	200	text/html; charset=UTF-8	97298		rc=0		
+2026-11-28T19:29:46Z	GET	openmercantil.es	https://openmercantil.es/	es-openmercantil-home	200	text/html; charset=UTF-8	232886		rc=0		
+2026-11-28T19:30:00Z	GET	data.europa.eu	https://data.europa.eu/api/hub/search/search?q=ofertas%20de%20empleo&filter=dataset&limit=40&facets=%7B%22country%22%3A%5B%22es%22%5D%7D	deu-es-vacancies	200	application/json	807303		rc=0		
