@@ -59,7 +59,6 @@ check("the rule: a pipe into grep -q (-qE, -Eq, a continued line) under pipefail
 # pi-restore-check.sh runs on the Pis (restore logic): its readers are fixed in a pull request of their own, behind a
 # copy run - listed here until then, each one still needed
 PENDING = {
-    "deploy/ansible/playbooks/files/pi-restore-check.sh": 3,
 }
 files = sorted(glob.glob("scripts/*.sh") + glob.glob("deploy/ansible/playbooks/files/*.sh")
                + glob.glob("deploy/ansible/playbooks/scripts/*"))
