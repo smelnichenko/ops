@@ -94,6 +94,12 @@ its URL; volume; update cycle; language; caveats and recent or announced changes
   most three requests to any one job-board or vendor host in total, never two at the same time, no
   paging through results, no loops. An answer of 429, 403, a CAPTCHA or "error 1015" means stop
   using that host at once and record it.
+- **robots.txt first.** Before any other request to a job-board, vendor or employment-service
+  host, read its `/robots.txt` (this one request does not count towards the host's limit). Do not
+  request an address that it closes to every agent (`User-agent: *`); record the rule and mark
+  what depended on that address UNVERIFIED. A `Crawl-delay` is kept. If the file cannot be read,
+  say so and go on carefully. Documented public APIs and open-data portals are read as their
+  documentation says.
 - Do not create accounts, request API keys, accept terms on anyone's behalf, or log in anywhere.
   If a key is needed, describe how one is obtained from the publisher's page and stop there.
 - Do not disguise the client: no browser-like User-Agent or other spoofed headers, no bypassing of

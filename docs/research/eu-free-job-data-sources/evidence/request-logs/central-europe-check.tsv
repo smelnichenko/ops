@@ -12,3 +12,11 @@
 2026-11-28T18:44:09Z	GET	api.dane.gov.pl	https://api.dane.gov.pl/1.4/datasets/3288/resources?per_page=50	pl-dane-3288res	200	application/vnd.api+json	2428		rc=0		
 2026-11-28T18:44:18Z	GET	api.dane.gov.pl	https://api.dane.gov.pl/media/resources/20230808/2021-01.csv	pl-dane-3288csv	206	application/octet-stream	1500		rc=0		-r 0-1499
 2026-11-28T18:44:29Z	GET	oferty.praca.gov.pl	https://oferty.praca.gov.pl/integration/services/oferta?wsdl	pl-epraca-wsdl	200	text/xml;charset=UTF-8	4781		rc=0		
+2026-11-28T18:44:32Z	GET	oferty.praca.gov.pl	https://oferty.praca.gov.pl/robots.txt	pl-epraca-robots	404	text/html; charset=iso-8859-1	196		rc=0		
+2026-11-28T18:44:34Z	GET	oferty.praca.gov.pl	https://oferty.praca.gov.pl/portal/	pl-epraca-portal	200	text/html; charset=UTF-8	85523		rc=0		
+2026-11-28T18:44:51Z	GET	nabory.kprm.gov.pl	https://nabory.kprm.gov.pl/robots.txt	pl-nabory-robots	200	text/plain	23		rc=0		
+2026-11-28T18:44:53Z	GET	nabory.kprm.gov.pl	https://nabory.kprm.gov.pl/	pl-nabory-home	200	text/html; charset=UTF-8	51123		rc=0		
+2026-11-28T18:44:56Z	GET	rekrutacje.gov.pl	https://rekrutacje.gov.pl/	pl-rekrutacje-home	000		0		rc=60	* Host rekrutacje.gov.pl:443 was resolved. * IPv6: (none) * IPv4: 46.174.178.38 *   Trying 46.174.178.38:443... * ALPN: curl offers h2,http/1.1 } [5 bytes data] * TLSv1.3 (OUT), TLS handshake, Client hello (1): } [1572 bytes data] *  CAfile: /etc/ssl/certs/ca-certificates.crt *  CApath: /etc/ssl/certs { [5 bytes data] * TLSv1.3 (IN), TLS handshake, Server hello (2): { [1210 bytes data] * TLSv1.3 (	-v
+2026-11-28T18:45:12Z	GET	nabory.kprm.gov.pl	https://nabory.kprm.gov.pl/pls/serwis/app.xml	pl-nabory-xml	200	text/html; charset=UTF-8	366578		rc=0		
+2026-11-28T18:45:23Z	GET	grupapracuj.pl	https://grupapracuj.pl/prywatnosc/regulamin	pl-gp-terms	200	text/html; charset=UTF-8	26499		rc=0		
+2026-11-28T18:45:44Z	GET	grupapracuj.pl	https://grupapracuj.pl/file/fc438d2b-fd43-4a47-abb1-0fc5039532b3	pl-gp-terms.pdf	206	application/pdf	1999999		rc=0		-r 0-1999998, transfer cut at 2,000,000 bytes by head -c (no --max-filesize: the file is known to be over the cap)
