@@ -34,3 +34,7 @@
 2026-11-28T18:50:13Z	GET	public.justjoin.com	https://public.justjoin.com/justjoinit/sitemaps/active-jobs/part0.xml	pl-jjit-part0b	206	text/xml	20000		rc=0		-r 0-19999
 2026-11-28T18:50:21Z	GET	www.praca.pl	https://www.praca.pl/robots.txt	pl-pracapl-robots	200	text/plain; charset=utf-8	1221		rc=0		
 2026-11-28T18:50:23Z	GET	www.praca.pl	https://www.praca.pl/regulamin.html	pl-pracapl-terms	200	text/html; charset=UTF-8	159201		rc=0		
+2026-11-28T18:50:44Z	GET	www.praca.pl	https://www.praca.pl/files/regulation/Regulamin_Serwisu_Praca_06_11_2026.pdf	pl-pracapl-terms.pdf	206	application/pdf	1999999		rc=0		-r 0-1999998, transfer cut at 2,000,000 bytes by head -c (no --max-filesize: the file is known to be over the cap)
+2026-11-28T18:53:15Z	GET	www.aplikuj.pl	https://www.aplikuj.pl/regulamin	pl-aplikuj-terms	200	text/html; charset=UTF-8	75851		rc=0		
+2026-11-28T18:53:18Z	GET	www.aplikuj.pl	https://www.aplikuj.pl/robots.txt	pl-aplikuj-robots	200	text/plain	1509		rc=0		
+2026-11-28T18:53:33Z	GET	api-krs.ms.gov.pl	https://api-krs.ms.gov.pl/api/krs/OdpisAktualny/0000006865?rejestr=P&format=json	pl-krs-odpis	200	application/json	50510		rc=0		

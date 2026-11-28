@@ -26,7 +26,7 @@ topic 5 (applicant-tracking vendors) and topic 12 (paid company data), both chec
 verdict lines; the table "For a personal job search and applications" gives the verdict for every source.
 Claim numbers are `<topic>.<n>`.
 
-Topics checked so far: Topic 1 - EURES; Topic 2 - EU legal framework; Topic 3 - Official statistics.
+Topics checked so far: Topic 1 - EURES; Topic 2 - EU legal framework; Topic 3 - Official statistics; Topic 4 - Job aggregators with an API or feed.
 
 ## Corrections and unverified claims (apply these first)
 
@@ -64,6 +64,30 @@ Topics checked so far: Topic 1 - EURES; Topic 2 - EU legal framework; Topic 3 - 
   - `www.cedefop.europa.eu` refused the research today (403) and was not requested.
 - UNVERIFIED (3.12): ESCO's concept counts (about 3,000 occupations, 13,900 skills) and the release dates of v1.1
   and v1.2.0 - not on the pages read (the research gives them from memory).
+
+**Topic 4 - Job aggregators with an API or feed**
+
+- CORRECTED (4.11): Careerjet's paid product is called "Job Data API" and its page DOES publish a price, as
+  packages: "100000 API calls - $2.00 per 1000 calls - $200.00", "500000 API calls - $1.00 per 1000 calls -
+  $500.00", "1000000 API calls - $0.75 per 1000 calls - $750.00", each with "Buy now"
+  (https://www.careerjet.com/recruiter/jobs-data-api, read 2026-11-28). The research recorded no price and left
+  the product out of its "Paid products" table; it belongs there. A job's full text comes from a second call
+  per job ("Job ID ... Retrieve full details for a specific job, including description, requirements, and
+  application links").
+- Note on 4.4 (no correction, but it decides the verdict): Adzuna's terms name "Personal job search" first among
+  the permitted uses. They also say: "An API user agrees to direct all queries via Adzuna. Any attempt to contact
+  a third party, even where they provide listings content, will be considered a breach of these terms and
+  conditions." - not quoted by the research.
+- UNVERIFIED (4.3): Adzuna's country list (19 codes, eight EU) - not on the three pages read (their examples use
+  `gb` only); the interactive documentation was not opened (the host's three requests were used). The "Adzuna
+  API" column of the coverage table rests on third parties.
+- UNVERIFIED (4.7), blocked: Jooble's API terms and its list of country domains (`jooble.org` refused the
+  research today; not requested). Its help article names `uk.jooble.org` and `de.jooble.org` as examples.
+- UNVERIFIED (4.12): Careerjet's supported locales - the documentation refers to "the list of supported locale
+  codes" without printing it.
+- UNVERIFIED (4.15), blocked: The Muse - `www.themuse.com` refused the research today; not requested. Nothing
+  about it is from the publisher: not sourced.
+- UNVERIFIED (4.9, part): Careerjet's "120 characters by default" for the excerpt was not looked for.
 
 ## Claims
 
@@ -125,6 +149,30 @@ Topics checked so far: Topic 1 - EURES; Topic 2 - EU legal framework; Topic 3 - 
 | 3.11 | ESCO web-service API needs no key; `GET https://ec.europa.eu/esco/api/search?text=software%20developer&type=occupation&language=en&limit=1` returns `total` 490; "The ESCO API is licensed under the EUPL 1.2" | CONFIRMED | The same request -> 200, application/json, 2,471 bytes, `total` 490, one occupation ("software developer", `http://data.europa.eu/esco/occupation/f2b15a0e-...`), header `X-Owner-Dg: EMPL`; no key sent. https://esco.ec.europa.eu/en/use-esco/use-esco-services-api -> 200, 55 kB: "The ESCO API is licensed under the EUPL 1.2"; no word of a key or registration on that page | |
 | 3.12 | ESCO holds about 3,000 occupations and 13,900 skills; v1.1 January 2022, v1.2.0 May 2024 | UNVERIFIED | Not on the two pages read | |
 
+### Topic 4 - Job aggregators with an API or feed
+
+| # | Claim | Verdict | Evidence (URL, status, what was seen) | Corrected statement |
+|---|---|---|---|---|
+| 4.1 | Adzuna API: `https://api.adzuna.com/v1/api/jobs/{country}/search/{page}?app_id=...&app_key=...`; key needed; "Every registered API user receives a free API key immediately, with no payment details required. The free tier is intended for evaluating the API." | CONFIRMED | https://developer.adzuna.com/overview -> 200, 8.9 kB: "you will always need to pass two obligatory parameters. The app_id and app_key"; root URL and the `/jobs/gb/search/1` example. https://developer.adzuna.com/docs/terms_of_service -> 200, 9.6 kB: the two sentences under "Access and limits". No key was requested, no API call made | |
+| 4.2 | Adzuna returns title, company, location with area hierarchy, category, `salary_min`/`salary_max`, `salary_is_predicted`, contract type/time, `created`, `redirect_url`, and only a snippet: "Please note we currently only provide a snipped of the job description in the response." | CONFIRMED | https://developer.adzuna.com/docs/search -> 200, 9.1 kB: the example answer has those fields (`redirect_url` on adzuna.co.uk) and the sentence stands twice | |
+| 4.3 | Adzuna covers 19 country codes, eight of them EU: AT, BE, DE, ES, FR, IT, NL, PL (third-party lists) | UNVERIFIED | Not on the overview, search or terms page; Adzuna's "Interactive Endpoint Documentation" (`/activedocs`) was not opened | |
+| 4.4 | Adzuna terms: permitted use "Personal job search; Publishing Adzuna ad listings; Publishing Jobsworth salary estimates; Personal and academic research. Any other use, including commercial analysis, resale of data, and sales prospecting or lead generation, requires our written agreement."; organisations get "a 14 day trial period"; attribution "at least 116 X 23 pixels"; on termination "shall immediately remove all insertion codes and data acquired from Adzuna from all pages of its web sites" | CONFIRMED | Terms page, sections "Permitted Use", "Commercial use", "API user Obligations", "Termination": all as quoted (the research shortened the last one). Also there: "An API user agrees to direct all queries via Adzuna. Any attempt to contact a third party, even where they provide listings content, will be considered a breach of these terms and conditions." and "Creation of multiple accounts for a single entity or individual will immediately be considered misuse" | |
+| 4.5 | Adzuna cost: free tier for evaluation; "Paid plans are available for personal and academic use at higher volumes"; limits shown only inside an account; no public price | CONFIRMED | Terms page: "Paid plans are available for personal and academic use at higher volumes. The plans available to you, and their limits, are shown in your account. We may vary limits from time to time." No figure on any of the three pages | |
+| 4.6 | Jooble REST API: `POST https://jooble.org/api/{api_Key}`; fields `id`, `title`, `location`, `snippet`, `salary`, `source`, `type`, `link`, `company`, `updated`, `totalCount`; "a key generated on jooble.org provides access exclusively to US job listings"; key by registration, sent by e-mail; "The free REST API plan includes a limit of 100 requests per day per key for a specific country" | CONFIRMED | https://jooblehelpcenter.freshdesk.com/en/support/solutions/articles/60001448238-rest-api-documentation -> 200, 41 kB: "Each Jooble domain (country) requires its own unique REST API key."; the US sentence; "register and obtain an API key on the corresponding regional domain (e.g., uk.jooble.org/api/about for the UK or de.jooble.org/api/about for Germany)"; the 100-requests sentence, "This limit resets at midnight UTC"; "snippet(string): Brief description snippet displayed in search results" | |
+| 4.7 | Jooble: the terms are on `jooble.org/api/about`; which EU countries have an API domain is not confirmed | UNVERIFIED | Blocked: `jooble.org` answered 403 to the research today and was not requested. The help article states no terms | |
+| 4.8 | Careerjet Job Search API: `https://search.api.careerjet.net/v4/query`, HTTP Basic auth with the key; `locale_code` (default `en_GB`), `page_size` up to 100; `user_ip` and `user_agent` required; "Each publisher website requires a unique API key, which you can obtain from your Publisher account"; declared fixed IP addresses | CONFIRMED | https://www.careerjet.com/partners/api/ -> 200, 29 kB: all of it; "user_ip string required: the IP address of the user whose action(s) triggered the API call"; error "403 Missing param user_ip or user_agent". Terms page: "you will need to declare your IP address(es) / range ... Dynamic IP addresses or serverless environments without fixed outbound IP addresses are not supported." | |
+| 4.9 | Careerjet returns title, company, locations, date, salary with currency, min/max and type, an excerpt of the description (120 characters by default) and a tracking `url` on `jobviewtrack.com`; no full text | CONFIRMED | Same page, example answer: "'description': 'Job description excerpt' ... 'salary_currency_code': 'USD', 'salary_max': xx.yy, 'salary_min': xx.yy, 'salary_type': 'Y', 'url': 'https://jobviewtrack.com/v2/unique link'". The 120-character default was not looked for | |
+| 4.10 | Careerjet terms: "Careerjet's free Job Search API is intended for partners who integrate Careerjet job search into their websites ..."; "The API must not be used to: Extract or collect job listings in bulk for purposes unrelated to displaying them to jobseekers and referring traffic to Careerjet. Build or maintain an independent job database, search index, or competing job search service using Careerjet data. ..." | CONFIRMED | https://www.careerjet.com/partners/api/terms-and-conditions -> 200, 24 kB: word for word, six bullet points (the sixth: "Circumvent API access controls, usage limits, or other technical restrictions."), then "please contact us or consider our paid Job Data API" | |
+| 4.11 | Careerjet sells a paid "Jobs Data API" ("Commercial, high-volume access to our jobs database for data-driven applications", with full descriptions); no price recorded | CORRECTED | https://www.careerjet.com/recruiter/jobs-data-api -> 200, 56 kB: heading "Job Data API", the quoted sentence, "Pricing aligned with API usage volume", and "Select your package": three priced packages with "Buy now"; the list call returns an excerpt, the "Job ID" call "'description': \"Job description, including HTML markup\"" | "100000 API calls - $2.00 per 1000 calls - $200.00"; "500000 API calls - $1.00 per 1000 calls - $500.00"; "1000000 API calls - $0.75 per 1000 calls - $750.00" (2026-11-28); who can buy: not stated ("Buy now", "Have a question? Contact us") |
+| 4.12 | Careerjet: countries by locale; the list of supported locales not read (some 90 countries advertised) | UNVERIFIED | The documentation says only "The value must match the list of supported locale codes"; the list is not on the page | |
+| 4.13 | Talent.com publisher programme: XML feeds, a "self-serve job API", affiliate URLs; "30M+ jobs in 79 countries"; partnership needed ("Get in touch with our team of experts to learn more"); no technical documentation or terms on the page | CONFIRMED | https://employers.talent.com/publishers -> 200, 31 kB (last modified 30 September 2026): "With a database of 30M+ jobs in 79 countries, Talent.com helps over 1,000 job search websites generate revenues. Get in touch with our team of experts"; "Our self-serve job API allows all sizes of job boards to backfill their search". The footer links "Terms of Service" (not opened) | |
+| 4.14 | Arbeitnow: `https://www.arbeitnow.com/api/job-board-api`, "requires no API key"; jobs "mostly from Applicant Tracking Systems (ATS)"; UK API since 2026; "For commercial use of the API, please get in touch and propose a monthly fee"; a "custom, private, tailored API endpoint ... for a monthly fee"; no formal terms on the page | CONFIRMED | https://www.arbeitnow.com/blog/job-board-api -> 200, 60 kB (the one request to this host): all quoted sentences; the ATS named are "Greenhouse SmartRecruiters Join.com Team Tailor Recruitee Comeet"; "a free Job Board API that contains some of the latest jobs in Europe"; the page text has no word of terms, licence, attribution or rate limit. No API request. "In practice Germany" is the production system's measurement of 2026-11-10, not re-measured | |
+| 4.15 | The Muse API: key optional per third parties; one third party says the public API has been replaced; not confirmed | UNVERIFIED | Blocked: `www.themuse.com` answered 403 to the research today; not requested. Not sourced from the publisher | |
+| 4.16 | JobData API: "All API endpoints are publicly accessible, except for parameters and queries that require a certain subscription"; "Without a valid API key there is a maximum of ~10 requests per hour"; anonymous lists return at most 20 items | CONFIRMED | https://jobdataapi.com/docs/ -> 200, 49 kB: both sentences; "Anonymous paginated list requests return a maximum of 20 items and cannot request additional pages. Requests with a valid API key return 200 items per page by default." No API request | |
+| 4.17 | Findwork.dev: the developers page is a sign-in form; an account and token are needed | CONFIRMED | https://findwork.dev/developers/ -> 302 to `/accounts/login/?next=/developers/`; not followed (a login) | |
+| 4.18 | Indeed has no reading API: "the Indeed API is no longer maintained and it requires a published account which we cannot obtain anymore" (third party: Arbeitnow's blog) | CONFIRMED | The sentence stands on Arbeitnow's page read today. Indeed itself was not requested; its terms forbid automated reading (see `prohibited/00-EU-wide.md`) | |
+| 4.19 | Summary: every general aggregator needs a key except Arbeitnow and Jobicy (and Himalayas); the keyed ones permit no standing copy of the listings and return no full text | NOT DISPROVED | Keys: Adzuna, Jooble, Careerjet (seen); Talent.com by partnership; JobData API answers without a key in a small way (4.16), which the research itself lists. Snippet only: Adzuna, Jooble, Careerjet's free API (seen). Standing copy: Careerjet forbids it in words; Adzuna's terms neither forbid nor grant storage and name "Personal job search" as permitted; Jooble's terms unread | |
+
 ## For a personal job search and applications
 
 | Source | Usable for own job search | Why (the deciding clause if "no") |
@@ -137,6 +185,15 @@ Topics checked so far: Topic 1 - EURES; Topic 2 - EU legal framework; Topic 3 - 
 | Web Intelligence Hub OJA data (adverts collected from job portals across the EU; an archive) | no | Closed to private persons: "available to the European Statistical System (ESS) members, National Statistical Institutes and other national statistical authorities"; scientific use datasets only "for scientific research purposes via the Datalab"; "WIH OJA microdata cannot be downloaded." |
 | Cedefop Skills-OVATE | unclear | Not read (the host refused the research; not requested); by Eurostat's page it shows what "employers demand", not adverts |
 | ESCO classification (download and API) | yes | No adverts - the occupation and skills vocabulary EURES records use. Keyless API, "free of charge", CC BY 4.0 under the Commission's notice |
+| Adzuna API | yes | With a free key by self-registration (not requested, not tested): the terms list "Personal job search" among the permitted uses. Snippet only, each advert reached through Adzuna's `redirect_url`; "The free tier is intended for evaluating the API"; "Any attempt to contact a third party, even where they provide listings content, will be considered a breach". Country list not confirmed |
+| Jooble REST API | unclear | Key per country by registration; its terms could not be read (host refused the research). 100 requests a day, snippets only |
+| Careerjet Job Search API (free) | no | Partners only: "intended for partners who integrate Careerjet job search into their websites"; "Each publisher website requires a unique API key"; and "The API must not be used to: Extract or collect job listings in bulk for purposes unrelated to displaying them to jobseekers and referring traffic to Careerjet" |
+| Careerjet Job Data API | no | Paid: "100000 API calls - $2.00 per 1000 calls - $200.00" (see the paid table) |
+| Talent.com publisher programme | no | Partners only, for job boards: "Get in touch with our team of experts to learn more about our programs" |
+| Arbeitnow job board API | yes | "requires no API key"; the page sets one condition, on commercial use ("please get in touch and propose a monthly fee in €"). Re-lists employers' ATS boards; Germany-centred |
+| The Muse API | unclear | Not read (host refused the research) |
+| JobData API - keyless access | yes | "All API endpoints are publicly accessible"; "Without a valid API key there is a maximum of ~10 requests per hour", 20 items a list - enough for a look, not for a search. Its one ban: "You agree not to use the data to create or operate a competing API service" |
+| Findwork.dev API | unclear | Account and token needed; the developers page redirects to a login; terms not read |
 
 ## Found beyond the research
 
@@ -148,3 +205,7 @@ Topics checked so far: Topic 1 - EURES; Topic 2 - EU legal framework; Topic 3 - 
   mandate of 21 October 2026; no agreement between Parliament and Council reported), so the Open Data Directive
   and Regulation (EU) 2023/138 apply unchanged today.
 - ESCO: the site's footer gives "Current version: ESCO v1.2.1 (Last update 10/12/2025)".
+- Careerjet Job Data API: priced packages are published (see 4.11) - a paid product with a public price that the
+  research's paid table lacks. Per call, not per advert; whether a private person may buy is not stated.
+- Jooble: its help article names `de.jooble.org/api/about` (Germany) and `uk.jooble.org/api/about` as places to
+  register for a country's key, so at least Germany has an API domain.

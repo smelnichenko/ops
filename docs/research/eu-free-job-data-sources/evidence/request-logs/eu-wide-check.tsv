@@ -23,3 +23,19 @@ time_utc	host	url	id	status	content_type	bytes	redirect_to	curl	note
 2026-11-28T18:49:35Z	ec.europa.eu	https://ec.europa.eu/esco/api/search?text=software%20developer&type=occupation&language=en&limit=1	esco_search	200	application/json;charset=UTF-8	2471		curl_rc=0	
 2026-11-28T18:49:35Z	commission.europa.eu	https://commission.europa.eu/legal-notice_en	ec_legal	200	text/html; charset=utf-8	153972		curl_rc=0	
 2026-11-28T18:50:28Z	developer.adzuna.com	https://developer.adzuna.com/docs/terms_of_service	adz_terms	200	text/html; charset=utf-8	9552		curl_rc=0	
+2026-11-28T18:50:38Z	developer.adzuna.com	https://developer.adzuna.com/overview	adz_over	200	text/html; charset=utf-8	8934		curl_rc=0	
+2026-11-28T18:50:51Z	developer.adzuna.com	https://developer.adzuna.com/docs/search	adz_search	200	text/html; charset=utf-8	9121		curl_rc=0	
+2026-11-28T18:50:56Z	www.careerjet.com	https://www.careerjet.com/partners/api/terms-and-conditions	cj_terms	200	text/html;charset=UTF-8	23756		curl_rc=0	
+2026-11-28T18:51:03Z	www.careerjet.com	https://www.careerjet.com/partners/api/	cj_api	200	text/html;charset=UTF-8	29323		curl_rc=0	
+2026-11-28T18:51:04Z	www.careerjet.com	https://www.careerjet.com/recruiter/jobs-data-api	cj_data	200	text/html;charset=UTF-8	56223		curl_rc=0	
+2026-11-28T18:51:18Z	jooblehelpcenter.freshdesk.com	https://jooblehelpcenter.freshdesk.com/en/support/solutions/articles/60001448238-rest-api-documentation	jooble_help	200	text/html; charset=utf-8	41341		curl_rc=0	
+2026-11-28T18:51:26Z	employers.talent.com	https://employers.talent.com/publishers	talent_pub	200	text/html; charset=UTF-8	30821		curl_rc=0	
+2026-11-28T18:51:27Z	www.arbeitnow.com	https://www.arbeitnow.com/blog/job-board-api	arbeitnow_doc	200	text/html; charset=UTF-8	60479		curl_rc=0	
+2026-11-28T18:51:34Z	jobdataapi.com	https://jobdataapi.com/accounts/pricing/	jda_price	200	text/html; charset=utf-8	79937		curl_rc=0	
+2026-11-28T18:51:44Z	jobdataapi.com	https://jobdataapi.com/docs/	jda_docs	200	text/html; charset=utf-8	48891		curl_rc=0	
+2026-11-28T18:51:44Z	jobdataapi.com	https://jobdataapi.com/	jda_home	200	text/html; charset=utf-8	92380		curl_rc=0	
+2026-11-28T18:51:52Z	findwork.dev	https://findwork.dev/developers/	findwork	302	text/html; charset=utf-8	0	https://findwork.dev/accounts/login/?next=/developers/	curl_rc=0	
+2026-11-28T18:53:24Z	developers.greenhouse.io	https://developers.greenhouse.io/job-board.html	gh_doc	301	text/html; charset=utf-8	0	https://docs.greenhouse.io/job-board.html	curl_rc=0	
+2026-11-28T18:53:24Z	docs.greenhouse.io	https://docs.greenhouse.io/job-board.html	gh_doc2	200	text/html; charset=utf-8	142149		curl_rc=0	
+2026-11-28T18:53:33Z	raw.githubusercontent.com	https://raw.githubusercontent.com/lever/postings-api/master/README.md	lever_readme	200	text/plain; charset=utf-8	25813		curl_rc=0	
+2026-11-28T18:53:34Z	developers.ashbyhq.com	https://developers.ashbyhq.com/docs/public-job-posting-api	ashby_doc	200	text/html; charset=utf-8	151841		curl_rc=0	
