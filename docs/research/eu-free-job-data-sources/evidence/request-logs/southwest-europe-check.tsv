@@ -1,0 +1,15 @@
+2026-11-28T19:18:03Z	GET	datos.gob.es	https://datos.gob.es/apidata/catalog/dataset/title/ofertas%20de%20empleo?_format=json&_pageSize=50	es-datos-api-ofertas	200	application/json	120299		rc=0		
+2026-11-28T19:18:13Z	GET	datos.gob.es	https://datos.gob.es/es/solicitud-de-datos/ofertas-de-empleo-del-portal-unico-de-empleo-empleate-sepe-en-formato-reutilizable	es-datos-req-empleate	200	text/html; charset=UTF-8	95775		rc=0		
+2026-11-28T19:18:20Z	GET	www.empleate.gob.es	https://www.empleate.gob.es/robots.txt	es-empleate-robots	000		0		rc=60	curl: (60) SSL certificate problem: unable to get local issuer certificate More details here: https://curl.se/docs/sslcerts.html  curl failed to verify the legitimacy of the server and therefore could not establish a secure connection to it. To learn more about this situation and how to fix it, please visit the webpage mentioned above. 	
+2026-11-28T19:18:26Z	GET	www.sepe.es	https://www.sepe.es/HomeSepe/encontrar-trabajo/ofertas-empleo.html	es-sepe-ofertas	200	text/html;charset=UTF-8	263715		rc=0		
+2026-11-28T19:18:35Z	GET	www.sepe.es	https://www.sepe.es/HomeSepe/encontrar-trabajo/ofertas-empleo.html	es-sepe-ofertas2	200	text/html;charset=UTF-8	263715		rc=0		
+2026-11-28T19:18:45Z	GET	www.sepe.es	https://www.sepe.es/robots.txt	es-sepe-robots	200	text/plain	2944		rc=0		
+2026-11-28T19:18:52Z	GET	sede.sepe.gob.es	https://sede.sepe.gob.es/portalSede/datos-abiertos/catalogo-informacion-publica.html	es-sepe-sede-catalogo	200	text/html;charset=UTF-8	53990		rc=0		
+2026-11-28T19:19:01Z	GET	sede.sepe.gob.es	https://sede.sepe.gob.es/portalSede/datos-abiertos/catalogo-de-datos-del-SEPE.html	es-sepe-sede-datos	200	text/html;charset=UTF-8	56238		rc=0		
+2026-11-28T19:19:09Z	GET	analisi.transparenciacatalunya.cat	https://analisi.transparenciacatalunya.cat/api/views/32kr-h32h.json	es-socrata-feina-meta	200	application/json; charset=utf-8	4082		rc=0		
+2026-11-28T19:19:17Z	GET	web.gencat.cat	https://web.gencat.cat/ca/generalitat/dades-indicadors/dades-obertes/llicencies	es-gencat-llicencies	200	text/html;charset=utf-8	155312		rc=0		
+2026-11-28T19:19:24Z	GET	feinaactiva.gencat.cat	https://feinaactiva.gencat.cat/api/offers/offers-xml	es-feina-xml-gz	200	application/xml;charset=UTF-8	0		rc=63	curl: (63) Maximum file size exceeded 	-H Accept-Encoding: gzip
+2026-11-28T19:19:48Z	GET	feinaactiva.gencat.cat	https://feinaactiva.gencat.cat/api/offers/offers-xml	es-feina-xml-cut	200	application/xml;charset=UTF-8	409306		rc=23	curl: (23) Failure writing output to destination, passed 8192 returned 294 	[client cut after 400000 bytes]
+2026-11-28T19:20:11Z	GET	feinaactiva.gencat.cat	https://feinaactiva.gencat.cat/robots.txt	es-feina-robots	200	text/plain; charset=utf-8	83		rc=0		
+2026-11-28T19:20:19Z	GET	opendata.euskadi.eus	https://opendata.euskadi.eus/catalogo/-/ofertas-de-empleo-de-lanbide/	es-euskadi-lanbide-record	200	text/html; charset=ISO-8859-1	155777		rc=0		
+2026-11-28T19:20:26Z	GET	apps.lanbide.euskadi.net	https://apps.lanbide.euskadi.net/apps/OF_OFERTAS_ODE_JSON	es-lanbide-json	000		0		rc=28	curl: (28) Connection timed out after 30001 milliseconds 	

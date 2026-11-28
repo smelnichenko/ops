@@ -143,3 +143,12 @@
 2026-11-28T19:17:21Z	GET	www.opten.hu	https://www.opten.hu/ceginformacios-szolgaltatasok?lang=en	hu-opten	200	text/html; charset=UTF-8	396012		rc=0		
 2026-11-28T19:17:24Z	GET	data.europa.eu	https://data.europa.eu/api/hub/search/search?q=%C3%A1ll%C3%A1saj%C3%A1nlat%20%C3%A1ll%C3%A1s%20c%C3%A9gjegyz%C3%A9k&filter=dataset&limit=15&facets=%7B%22country%22%3A%5B%22hu%22%5D%7D	deu-hu	200	application/json	349868		rc=0		
 2026-11-28T19:17:44Z	GET	blog.cvonline.hu	https://blog.cvonline.hu/wp-content/uploads/2024/06/ALTALANOS-SZERZODESI-FELTETELEK-CVonline.pdf	hu-cvonline-aszf.pdf	200	application/pdf	473558		rc=0		
+2026-11-28T19:19:19Z	GET	www.ess.gov.si	https://www.ess.gov.si/robots.txt	si-ess-robots	200	text/plain; charset=utf-8	340		rc=0		
+2026-11-28T19:19:21Z	GET	www.ess.gov.si	https://www.ess.gov.si/en/general-terms-and-conditions	si-ess-terms	200	text/html; charset=utf-8	152137		rc=0		
+2026-11-28T19:19:52Z	GET	www.ess.gov.si	https://www.ess.gov.si/splosni-pogoji/	si-ess-terms-sl	200	text/html; charset=utf-8	212705		rc=0		
+2026-11-28T19:20:08Z	GET	www.gov.si	https://www.gov.si/robots.txt	si-gov-robots	200	text/plain; charset=UTF-8	112		rc=0		
+2026-11-28T19:20:10Z	GET	www.gov.si	https://www.gov.si/zbirke/delovna-mesta/	si-gov-jobs	200	text/html; charset=utf-8	70792		rc=0		
+2026-11-28T19:20:27Z	GET	www.gov.si	https://www.gov.si/o-spletiscu/	si-gov-about	301	text/html; charset=utf-8	0	https://www.gov.si/o-spletnem-mestu/	rc=0		
+2026-11-28T19:20:37Z	GET	podatki.gov.si	https://podatki.gov.si/dataset/9ee1a9aa-c224-4995-b2ad-3760d7af0748	si-opsi-prs	407	text/html; charset=iso-8859-1	415		rc=0		
+2026-11-28T19:20:47Z	GET	data.europa.eu	https://data.europa.eu/api/hub/search/search?q=poslovni%20register%20Slovenije&filter=dataset&limit=6&facets=%7B%22country%22%3A%5B%22si%22%5D%7D	deu-si-prs	200	application/json	378616		rc=0		
+2026-11-28T19:20:57Z	GET	data.europa.eu	https://data.europa.eu/api/hub/search/search?q=prosta%20delovna%20mesta&filter=dataset&limit=15&facets=%7B%22country%22%3A%5B%22si%22%5D%7D	deu-si-pdm	200	application/json	382981		rc=0		
