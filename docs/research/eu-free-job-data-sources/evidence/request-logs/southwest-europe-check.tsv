@@ -132,3 +132,6 @@
 2026-11-28T19:48:32Z	GET	atoka.io	https://atoka.io/pages/it/atoka-api/	it-atoka-api	200	text/html	62698		rc=0		 [document cap 20 MB]
 2026-11-28T19:48:40Z	GET	atoka.io	https://atoka.io/pages/it/atoka-api/	it-atoka-api2	200	text/html	62698		rc=0		 [document cap 20 MB]
 2026-11-28T19:48:47Z	GET	inrecruiting.freshdesk.com	https://inrecruiting.freshdesk.com/support/solutions/articles/14000159312--2025-07-release-note	it-inrecruiting-release	200	text/html; charset=utf-8	172956		rc=0		 [document cap 20 MB]
+2026-11-28T19:48:58Z	GET	inrecruiting.freshdesk.com	https://inrecruiting.freshdesk.com/support/solutions/articles/14000140221-linkedin-job-wrapping	it-inrecruiting-jobwrapping	200	text/html; charset=utf-8	195789		rc=0		 [document cap 20 MB]
+2026-11-28T19:49:06Z	GET	data.europa.eu	https://data.europa.eu/api/hub/search/search?q=offerte%20di%20lavoro%20annunci&filter=dataset&limit=30&facets=%7B%22country%22%3A%5B%22it%22%5D%7D	deu-it-vacancies	200	application/json	1517719		rc=0		 
+2026-11-28T19:49:16Z	GET	siisl.lavoro.gov.it	https://siisl.lavoro.gov.it/robots.txt	it-siisl-robots	404		0		rc=0		 
