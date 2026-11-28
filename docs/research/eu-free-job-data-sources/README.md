@@ -26,6 +26,40 @@ written before 18:43 get this in an add-on pass.
 **State: see [STATUS.md](STATUS.md)** - per country, whether its research, its independent check
 and its report section exist, with the check's verdict counts.
 
+## Where the work stands and how to resume (written 2026-11-28 21:57)
+
+Saved in full at 21:57 because a usage limit may stop the session. Everything on disk is committed
+and pushed on this branch; [STATUS.md](STATUS.md) says which country has which layer.
+
+Done:
+- Research (first layer): all 28 units.
+- Independent check: EU-wide, the six Nordic and Baltic countries, Western Europe (5), Germany and
+  Austria, Central Europe (5).
+- The exclude list (`EXCLUDE-LIST.md`, `exclude-list.tsv`) for every unit; rows of unchecked
+  countries are marked "first pass".
+
+Running when this was written (each writes one file per country as it goes):
+1. The check of Southwest Europe (ES, PT, IT, MT).
+2. The check of Southeast Europe (GR, CY, HR, RO, BG).
+3. The add-on research for the six Nordic and Baltic countries: it appends "## Through the
+   employers" and "## Paid products" to their research files.
+
+Still to do, in order:
+1. Finish the three passes above (a country without a `check/` file is not checked).
+2. Check the sections the Nordic and Baltic add-on appended (claims table appended to each
+   country's `check/` file).
+3. The same add-on for France, Belgium, Netherlands, Luxembourg, Ireland (archives of past
+   adverts, paid products) and for Germany and Austria (paid products are already checked), then
+   its check.
+4. Report sections and the five lists per unit, EU-wide first: one writer per zone, by
+   `briefs/WRITER-BRIEF.md`. Each writer produces `report/`, `included/`, `pending/`, `paid/` and
+   `archives/` files for its countries (`prohibited/` exists).
+5. `python3 -I build_report.py` writes `docs/eu-free-job-data-sources.md`; copy it to
+   `/home/sm/src/monitor/reports/EU free job data sources.md`; open the pull request with
+   [CI SKIP] in its title; merge only when no upgrade run is freezing ops main.
+
+A pass that was cut off is resumed, not restarted: its files say how far it got.
+
 ## Layout
 
 | Path | What | Written by |
