@@ -7,7 +7,8 @@ host: data.mpsv.cz 10 (two HEAD, one 6 kB range; the limit for an open-data host
 shared with the Poland file), mf.gov.cz 2, dataor.justice.cz 3, docs.recruitis.io 3, www.jobs.cz 2, www.lmc.eu 2
 (both redirects), and 1 each to ares.gov.cz, www.almacareer.com (redirect), www.almacareer.legal, www.prace.cz,
 www.startupjobs.cz, feedback.startupjobs.cz, portal.isoss.cz (name does not resolve), portal.isoss.gov.cz (403),
-www.ictu.cz and ictu.cz (404).
+www.ictu.cz and ictu.cz (404); for the paid products and the statistical register, csu.gov.cz 3 (one a
+redirect) and www.merk.cz 2 (one 404).
 
 ## Takeaway
 
@@ -17,8 +18,9 @@ of database rights. Each record names the employer with its company number (IČO
 pay, place, dates and - where the employer gave one - the URL of the employer's own page for the vacancy. Beside
 it stands a file of each day's changes, kept since 31 October 2024: a two-year archive of adverts with the same
 fields. The business register is as open: ARES answers per company and by search (name, activity code, legal
-form) without a key, and the justice ministry publishes the public register in bulk; neither carries a website
-or e-mail address for ordinary companies. The commercial boards (Jobs.cz and Prace.cz of Alma Career,
+form) without a key, the statistical office publishes its whole register of economic subjects as one CSV with
+activity and size class, and the justice ministry publishes the public register in bulk; none carries a website
+or e-mail address for ordinary companies - those are sold by a commercial database (Merk). The commercial boards (Jobs.cz and Prace.cz of Alma Career,
 StartupJobs) offer no feed for reading; their product terms are silent on robots and Alma Career's general terms
 could not be read by a plain client.
 
@@ -184,8 +186,18 @@ could not be read by a plain client.
     liquidation, insolvency. No contact fields named.
   - Against the eight minimum attributes: ARES carries all eight (status per source register; the Member State
     as `kodStatu`). Beyond them: the size class; no website or e-mail.
-- Access: ARES - **API, one subject per request, and search with filters**; no bulk file of ARES itself was
-  found. Public register - **bulk files** by legal form, court and year.
+  - Statistical register (RES) of the Czech Statistical Office, as open data
+    (https://csu.gov.cz/registr-ekonomickych-subjektu-otevrena-data-dokumentace): two CSV files,
+    `https://opendata.csu.gov.cz/soubory/od/od_org03/res_data.csv` (every economic subject: `ICO`, `FIRMA`
+    (name), `FORMA` and `ROSFORMA` (legal form), `DDATVZN` and `DDATZAN` (dates of creation and of
+    dissolution), `NACE` and `NACE2025` (main activity), **`KATPO`** (size class by number of workers), seat
+    address in parts, `DATPLAT`, and a flag for changes since the last snapshot) and `res_pf_nace.csv` (all
+    legal forms and activities per subject). "RES se aktualizuje 2x za měsíc a jeho kompletní časový snímek
+    (stav k 15. dni a ke konci měsíce) je následně zveřejňován jako otevřená data". Dissolved legal persons
+    stay in for four years. No website or e-mail. The office's price list says: "Databáze RES je zdarma ke
+    stažení". Its terms of use page was not read; the files were not requested.
+- Access: ARES - **API, one subject per request, and search with filters**. Public register - **bulk files**
+  by legal form, court and year. Statistical register - **one bulk CSV of every subject**, twice a month.
 - Registration or key: none for either.
 - Cost: free.
 - Licence or terms (exact wording, with URL): ARES - "Služby může využívat každý, pokud bude respektovat podmínky
@@ -196,7 +208,8 @@ could not be read by a plain client.
   mají pouze informativní charakter". No licence is named on the page. Public register - no licence field in the
   dataset record; terms not read.
 - Usable for own job search: yes for ARES (open to everyone within the stated limits, no key); yes for the
-  public-register files (official open data without a key; licence wording not read).
+  public-register files and for the statistical register's CSV (official open data without a key; licence
+  wording not read).
 - High-value dataset: not established as one. On data.europa.eu Czechia has 284 datasets flagged high-value,
   none of them under "Basic company information: key attributes" (the two records there are Slovak); whether
   the Czech national catalogue flags ARES or the public register was not checked.
@@ -210,8 +223,11 @@ could not be read by a plain client.
   `.../api/3/action/package_list` -> 200, application/json, 276,667 bytes, 9,496 names; GET
   `.../package_show?id=as-actual-praha-2026` -> 200, 3,713 bytes (four files, frequency "DAILY", publisher
   "MSP").
+  GET https://csu.gov.cz/csu/czso/registr-ekonomickych-subjektu-otevrena-data-dokumentace -> 301 -> 200,
+  text/html, 74,534 bytes; GET of the office's price list -> 200, 79,353 bytes.
 - Caveats: the ARES search was not called (a POST with a filter); its result limit was not read. No file of the
-  public register was opened, so its columns are known from the record's description only.
+  public register or of the statistical register was opened, so their columns are known from the
+  documentation only.
 
 ### Applicant-tracking vendors seen in the country
 
@@ -251,6 +267,20 @@ examined.
   is marked is not confirmed.
 - The main file itself reaches back: live vacancies carry their insertion date, "nyní 12/2014 - do současnosti".
 - Nothing else was found (no search of Kaggle, Zenodo or the Czech research repositories was made).
+
+## Paid products
+
+| Product and seller | What it gives | Price as published (with date) | Who can buy | Price or product page |
+|---|---|---|---|---|
+| Register of Economic Subjects (RES) - prepared databases and selections (Czech Statistical Office, ČSÚ) | The statistical register prepared by the office: complete database, change database, updates, selections by a criterion. The same register is free as open data (see the register block) | "140072-26 RES - ČR Kompletní databáze Cena: 3 000 CZK"; "140073-26 RES - ČR Změnová databáze Cena: 100 CZK"; "140079-26 RES - ČR Kompletní databáze - aktualizace Cena: 250 CZK"; "140082-26 RES - výběry podle jednoho odborného kriteria z kompletního RES - ČR Cena: 200 CZK"; "Ke všem výběrům je ještě účtována cena práce odborného pracovníka v rozsahu minimálně 1/4 hodiny, tj. 100 Kč." As on the page on 2026-11-28 | Anyone, by order from the office's information services | https://csu.gov.cz/cenik-informacnich-sluzeb-a-produktu-bwut?skupina=34 |
+| Merk API (Imper CZ s.r.o., merk.cz) | An API over "všechny ekonomické subjekty v ČR a SR"; the vendor's list of what it returns for each subject includes, beside register data, "webovou stránku", "ověřené telefonní číslo", "e-mailovou adresu", "kontaktní osoby", turnover and number of employees; look-up by IČO (up to 500 per query), by name or by e-mail address; a change API | Not published on the product page (2026-11-28); an API key for trying is offered free ("získat jej lze zdarma") | Not stated on the page; terms not read | https://www.merk.cz/api-strojovy-pristup/ |
+
+Checked and nothing sold: (1) ARES and the justice ministry's public-register files are free, with no paid tier
+found; (2) the Labour Office sells no feed - its vacancy data is open; (3) Jobs.cz and Prace.cz (Alma Career) -
+no official data, feed or API product for reading adverts was found by search. Third-party scrapers of Jobs.cz
+and Prace.cz are sold on apify.com (search results; not offers of the source, not opened). GET
+https://www.merk.cz/cenik -> 404; the product page was read instead. Cross-border data vendors are left to this
+study's EU-wide file.
 
 ## Not free or not allowed
 

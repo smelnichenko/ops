@@ -8,7 +8,8 @@ www.praca.pl 3 (one refused by the cap), dane.biznes.gov.pl 3 (two redirects), a
 api-krs.ms.gov.pl 2, api.stat.gov.pl 2 (one HEAD), data.europa.eu 2, zenodo.org 2, nabory.kprm.gov.pl 2,
 rekrutacje.gov.pl 2 (both failed on the certificate), www.olx.pl 2, erecruiter.pl 2, sodapl.com 2, aplikuj.pl 2
 (apex and www), piit.org.pl 2 (www and apex), and 1 each to pomoc.olx.pl, prs.ms.gov.pl, traffit.com,
-api.traffit.com, www.pracuj.pl (403), nofluffjobs.com and justjoin.it. The last two are read by the production
+api.traffit.com, www.pracuj.pl (403), nofluffjobs.com, justjoin.it and, for the paid products, stat.gov.pl,
+www.gov.pl and rejestr.io (403). The last two are read by the production
 system on this address: one request each, to robots.txt, none to their data paths.
 
 ## Takeaway
@@ -314,8 +315,12 @@ that needs no key. No free archive of past adverts with employer identifiers was
     `kodPodklasa`, `opis`), bodies and their members, filed accounts (mentions), mergers. Against the eight
     minimum attributes: all eight (the Member State trivially). Beyond them: website and e-mail; no telephone,
     no number of employees.
-  - REGON (from its page only): search by REGON, NIP or KRS number; fields not confirmed (the technical
-    instruction is a 4,150,160-byte zip, over the cap).
+  - REGON: the API searches by REGON, NIP or KRS number; its own field list was not confirmed (the technical
+    instruction is a 4,150,160-byte zip, over the cap). What the register may give out about an entity, per
+    Statistics Poland's FAQ (https://stat.gov.pl/pytania-i-zamowienia/faq): number, name, location code,
+    registered address, "numer telefonu i faksu siedziby, adres poczty elektronicznej oraz strony
+    internetowej, o ile podmiot poda te dane do rejestru" (not for sole traders entered in CEIDG), legal form,
+    form of ownership, activity with the main activity, and dates of creation, start, suspension and end.
   - CEIDG: sole traders; fields not confirmed (documentation is a .7z archive, not opened).
 - Access: **KRS - API, one company per request by its number; no search by name or activity and no bulk file;
   the daily bulletin lists the numbers that changed.** REGON - API, one entity per request by identifier. CEIDG -
@@ -402,6 +407,21 @@ None found with employer identifiers and a free licence. What exists:
   location, salary); job-offer data of the Human Capital Balance study (BKL, PARP) for 2010-2015, drawn from
   labour offices and Careerjet; quarterly "Badanie internetowych ofert pracy" reports of the Rzeszów voivodeship
   labour office (statistics).
+
+## Paid products
+
+| Product and seller | What it gives | Price as published (with date) | Who can buy | Price or product page |
+|---|---|---|---|---|
+| Extracts from the REGON register on individual order (Statistics Poland, GUS, and the regional statistical offices) | Selections of entities of the national economy with the data listed in the register block: number, name, address, legal form, activity and - "o ile podmiot poda te dane do rejestru" - telephone, e-mail and website | Not published on the page read (2026-11-28): "Dane na indywidualne zamówienia [...] są udostępniane odpłatnie (art. 45 ust. 3 ustawy o statystyce publicznej)"; a search summary of the office's ordering page says the charge depends on the scope and complexity of the order | Anyone, by written order | https://stat.gov.pl/pytania-i-zamowienia/faq |
+| Certified copies, extracts and certificates from the court register (Centralna Informacja KRS, Ministry of Justice) | Official documents on one company (full or current copy, extract, certificate); the same data are free through the open API | Not on the page read (2026-11-28): "Za udzielanie informacji przez Centralna Informację Krajowego Rejestru sądowego pobierane są opłaty." (spelling as on the page; page version of 18.01.2023) (a third-party guide gave 60 zł for a full copy in 2024 - not checked) | Anyone, on application | https://www.gov.pl/web/sprawiedliwosc/uzyskiwanie-informacji-z-krs |
+| rejestr.io API and subscription plans (rejestr.io) | A commercial copy of the public registers with an API paid from prepaid credit and plans called Premium and Biznes (search summary of its terms of 3 November 2026); whether it adds websites or contacts was not read | Not read: GET https://rejestr.io/cennik -> HTTP 403 (Cloudflare challenge) on 2026-11-28 | Not read | https://rejestr.io/cennik |
+
+Checked and nothing sold: (2) the labour offices' web service for ePraca is free and has no paid tier - access
+is by approval, not by payment; (3) Pracuj.pl - no official data, feed or API product for reading adverts was
+found by search (the site itself answers a plain client with 403). Third-party scrapers of Pracuj.pl, ePraca,
+Just Join IT, No Fluff Jobs and OLX are sold on apify.com (search results; one Pracuj.pl listing is titled "$0.50
+per 1,000"): they are not offers of the sources and were not opened. Cross-border data vendors are left to
+this study's EU-wide file.
 
 ## Not free or not allowed
 
