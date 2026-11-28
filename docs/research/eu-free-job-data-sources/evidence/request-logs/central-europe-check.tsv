@@ -152,3 +152,12 @@
 2026-11-28T19:20:37Z	GET	podatki.gov.si	https://podatki.gov.si/dataset/9ee1a9aa-c224-4995-b2ad-3760d7af0748	si-opsi-prs	407	text/html; charset=iso-8859-1	415		rc=0		
 2026-11-28T19:20:47Z	GET	data.europa.eu	https://data.europa.eu/api/hub/search/search?q=poslovni%20register%20Slovenije&filter=dataset&limit=6&facets=%7B%22country%22%3A%5B%22si%22%5D%7D	deu-si-prs	200	application/json	378616		rc=0		
 2026-11-28T19:20:57Z	GET	data.europa.eu	https://data.europa.eu/api/hub/search/search?q=prosta%20delovna%20mesta&filter=dataset&limit=15&facets=%7B%22country%22%3A%5B%22si%22%5D%7D	deu-si-pdm	200	application/json	382981		rc=0		
+2026-11-28T19:21:07Z	GET	www.ajpes.si	https://www.ajpes.si/Doc/AJPES/UpravniPostopki_ZDSMA/Uporaba_podatkov_Poslovnega_registra_Slovenije.pdf	si-ajpes-prs.pdf	200	application/pdf	267625		rc=0		
+2026-11-28T19:21:18Z	GET	www.ajpes.si	https://www.ajpes.si/Registri/Poslovni_register/Nadomestila	si-ajpes-fees	200	text/html	61860		rc=0		
+2026-11-28T19:21:39Z	GET	www.ajpes.si	https://www.ajpes.si/Registri/Poslovni_register/Ponovna_uporaba	si-ajpes-reuse	200	text/html	62107		rc=0		
+2026-11-28T19:21:51Z	GET	www.mojedelo.com	https://www.mojedelo.com/robots.txt	si-mojedelo-robots	200	text/html; charset=utf-8	126		rc=0		
+2026-11-28T19:21:54Z	GET	www.mojedelo.com	https://www.mojedelo.com/splosni-pogoji	si-mojedelo-terms	200	text/html	5323		rc=0		
+2026-11-28T19:21:56Z	GET	www.optius.com	https://www.optius.com/robots.txt	si-optius-robots	200	text/plain	85		rc=0		
+2026-11-28T19:22:05Z	GET	www.optius.com	https://www.optius.com/	si-optius-home	200	text/html; charset=utf-8	125416		rc=0		
+2026-11-28T19:22:17Z	GET	www.optius.com	https://www.optius.com/splosni-pogoji-uporabe/	si-optius-terms	200	text/html; charset=utf-8	109586		rc=0		
+2026-11-28T19:22:34Z	GET	www.bizi.si	https://www.bizi.si/storitve/api-dostop/	si-bizi-api	200	text/html; charset=utf-8	89070		rc=0		
