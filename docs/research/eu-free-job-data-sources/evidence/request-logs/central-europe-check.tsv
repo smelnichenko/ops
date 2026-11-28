@@ -115,3 +115,15 @@
 2026-11-28T19:11:40Z	GET	kariera.zoznam.sk	https://kariera.zoznam.sk/obchodne-podmienky	sk-kariera-terms	200	text/html; charset=UTF-8	49635		rc=0		
 2026-11-28T19:11:50Z	GET	www.profesia.sk	https://www.profesia.sk/vseobecne-obchodne-podmienky	sk-profesia-terms	301	text/html; charset=utf-8	386	https://www.almacareer.com/legal/sk	rc=0		
 2026-11-28T19:11:53Z	GET	www.almacareer.com	https://www.almacareer.com/legal/sk	sk-alma-sk	200	text/html; charset=utf-8	196011		rc=0		
+2026-11-28T19:12:09Z	GET	www.almacareer.legal	https://www.almacareer.legal/user/slovakia/documents	sk-almalegal	200	text/html; charset=utf-8	5029		rc=0		
+2026-11-28T19:12:17Z	GET	www.registeruz.sk	https://www.registeruz.sk/cruz-public/home/api	sk-ruz-doc	200	text/html;charset=UTF-8	86344		rc=0		
+2026-11-28T19:12:30Z	GET	www.registeruz.sk	https://www.registeruz.sk/cruz-public/api/uctovne-jednotky?zmenene-od=2026-11-27&max-zaznamov=5	sk-ruz-list	200	application/json;charset=UTF-8	72		rc=0		
+2026-11-28T19:12:32Z	GET	www.registeruz.sk	https://www.registeruz.sk/cruz-public/api/uctovna-jednotka?id=336953	sk-ruz-detail	200	application/json;charset=UTF-8	385		rc=0		
+2026-11-28T19:12:44Z	GET	api.statistics.sk	https://api.statistics.sk/rpo/v1/search?identifier=00166197	sk-rpo-search	200	application/json	2973		rc=0		
+2026-11-28T19:12:56Z	GET	susrrpo.docs.apiary.io	https://susrrpo.docs.apiary.io/	sk-rpo-apiary	404	text/html; charset=utf-8	5393		rc=0		
+2026-11-28T19:13:19Z	GET	www.orsr.sk	https://www.orsr.sk/robots.txt	sk-orsr-robots	200	text/plain	414		rc=0		
+2026-11-28T19:13:21Z	GET	itas.sk	https://itas.sk/clenovia/	sk-itas	200	text/html; charset=UTF-8	156501		rc=0		
+2026-11-28T19:13:24Z	GET	finstat.sk	https://finstat.sk/Sluzby	sk-finstat	200	text/html; charset=utf-8	82030		rc=0		
+2026-11-28T19:13:40Z	GET	data.mpsvr.gov.sk	https://data.mpsvr.gov.sk/catalog.ttl	sk-mpsvr-catalog2	200	text/turtle; charset=utf-8	12495		rc=0		
+2026-11-28T19:13:43Z	GET	public.profesia.sk	https://public.profesia.sk/documents/product-sheets/job-posting/Import-ponuk-Profesia_2023.pdf	sk-profesia-import	404	text/html	146		rc=0		
+2026-11-28T19:13:45Z	GET	intercom.help	https://intercom.help/profesia-1e3213bf0a3a/sk/articles/8976085-export-pracovnych-ponuk	sk-profesia-export	404	text/plain; charset=utf-8	9		rc=0		

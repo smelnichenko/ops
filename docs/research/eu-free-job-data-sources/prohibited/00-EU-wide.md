@@ -1,6 +1,6 @@
 # EU-wide (00) - explicitly prohibited sources
 
-Status: checked - both rows confirmed by the France check (check/FR-France.md, claims 27 and 28); the German wording of the Indeed clause comes from the first pass
+Status: checked - both rows confirmed by the France check (check/FR-France.md, claims 27 and 28); the German wording of the Indeed clause comes from the first pass; the five rows after them were read by the EU-wide check on 2026-11-28 (check/00-EU-wide.md, claims 6.10, 7.8 and 4.20)
 Date: 2026-11-28
 
 | Hosts | Source | What is forbidden | Clause (quoted) | Clause read at | Kind |
@@ -10,26 +10,45 @@ Date: 2026-11-28
 | landing.jobs | Landing.jobs | software, devices, scripts, robots or any other means or processes to access, monitor, scrape or copy the platform | "(vii) Use, support or develop software, devices, scripts, robots or any other means or processes to access, monitor, scrape or copy the Platform, including profiles, contacts or other data, or create or otherwise drive inauthentic engagement" (item (vii) of the list of forbidden uses, clause 8.2 by the terms' own cross-reference; terms "last updated on 13 November 2026") | https://landing.jobs/tos | terms |
 | wellfound.com | Wellfound | copying, disclosing or distributing content, including by automated or non-automated harvesting, collection or scraping; automated access (spider, robot, offline reader) heavier than a human's | "copy, disclose or distribute Content except as expressly permitted by the Terms (including through the use of automated or non-automated harvesting, collection or “scraping”) or otherwise use the Site or Services for competitive purposes" and "use any automated system (including a spider, robot, or offline reader) to access the Site or Services in a manner that takes more bandwidth or produces greater load on Wellfound's network or servers than a human can reasonably produce in the same period of time" | https://wellfound.com/terms | terms |
 | arc.dev | Arc.dev | software, devices, scripts, robots or other means to access, scrape, crawl or spider the platform; repeated access for monitoring | "(k) deep-link, use software, devices, scripts, robots, or other means to access, scrape, crawl, or spider the Platform, or repeatedly access it for monitoring purposes" (terms "last modified on August 31, 2026") | https://arc.dev/terms | terms |
+| euraxess.ec.europa.eu | EURAXESS (research jobs) | for every agent: crawling `/jobs/*` (the job search `/jobs/search` and every offer's page), any address with a query string (`/*?`), and `*/api/*`, `*/rest/*`; the landing page `/jobs` and the information pages stay open | robots.txt, one group "User-agent: *": "Disallow: /jobs/*", "Disallow: /*?", "Disallow: */api/*", "Disallow: */rest/*", "Disallow: /*?_format=json"; and "Allow: /jobs" (shorter than "/jobs/*", so it opens the landing page only); file last modified 27 November 2026 | https://euraxess.ec.europa.eu/robots.txt | robots.txt-partial |
+| www.talent.com | Talent.com (formerly Neuvoo) | for every agent: crawling the site's own interfaces (`/api/`, `/services/api-new/search`, `/ajax/*`), `/search-jobs/*` and the apply redirects (`/redirect*`, also under each language prefix); the result and advert pages named in its sitemaps (`serp-en`, `view-en`) stay open | robots.txt, one group "User-Agent: *": "Disallow: /services/api-new/search", "Disallow: /search-jobs/*", "Disallow: /api/", "Disallow: /redirect*" (with the comment "# Block redirect this is the apply form"), "Disallow: /ajax/*" | https://www.talent.com/robots.txt | robots.txt-partial |
 
 Notes for the reader of this file (not rows):
-- Neither row comes from the EU-wide research file, which quotes no terms of Indeed or LinkedIn; both come from
-  the country files, as boards that are the same everywhere. Indeed: quoted from the Germany research file,
-  which read the German terms ("Letzte Aktualisierung: 29. Juni 2026") on de.indeed.com. LinkedIn: quoted from
-  the Germany research file, which points to the France file; the address is the one the France file gives
-  (User Agreement "Effective on November 3, 2025").
-- The France check confirmed both: Indeed's French terms on https://fr.indeed.com/legal ("Dernière mise à jour :
-  1er avril 2026") and LinkedIn's agreement, each read once. This file still says "first pass" because the
-  EU-wide layer has no check of its own. The two Indeed pages carry different dates; not resolved.
+- The first two rows come from the country files, as boards that are the same everywhere, and stand exactly as
+  the France check confirmed them. Indeed: quoted from the Germany research file, which read the German terms
+  ("Letzte Aktualisierung: 29. Juni 2026") on de.indeed.com; the French terms on https://fr.indeed.com/legal
+  ("Dernière mise à jour : 1er avril 2026") and LinkedIn's agreement (User Agreement "Effective on November 3,
+  2025") were each read once by the France check. The two Indeed pages carry different dates; not resolved.
+  Neither host was requested by the EU-wide check.
 - Indeed hosts: de.indeed.com and fr.indeed.com were read; at.indeed.com, be.indeed.com, nl.indeed.com and
   ie.indeed.com are named in the country files as under the same terms and were not requested; indeed.com is
   their common parent. Other country sites are not named in any file.
-- Left out on purpose: the EURES portal (no clause on automated reading; its privacy statement says crawlers are
-  logged and misuse may be investigated; robots.txt asks a crawl delay only); Careerjet's partner API (a
-  publisher key is needed; its terms forbid collecting listings in bulk for other ends than showing them to
-  jobseekers, and building an independent job database - a limit on purpose, on a partner service); Adzuna's,
-  Himalayas' and Remotive's API terms (conditions on display, credit and passing on, not a ban on reading);
-  Jooble, The Muse, We Work Remotely and Cedefop (403: technical refusals, no clause read);
-  Landing.jobs, Welcome to the Jungle / Otta, Wellfound, Arc.dev, Glassdoor and Facebook ("terms forbid" is
-  known from the production system's notes only, no clause quoted - Welcome to the Jungle has a row in the
-  France file); No Fluff Jobs, JustJoin.it and Remotive (robots.txt closes `/api/` only); Web Data Commons
-  ("for research purposes only": a limit on purpose).
+- Landing.jobs, Wellfound, Arc.dev: each terms page was read once by the EU-wide check on 2026-11-28; until then
+  the clauses were known only from the production system's notes. Wellfound's second clause forbids automated
+  access only where it loads the site more than a person would; the first forbids copying its content by
+  scraping outright.
+- EURAXESS and Talent.com are narrow rows resting on robots.txt alone (their terms were not read). EURAXESS
+  closes every page that holds an offer; Talent.com closes its interfaces, one search path and the apply
+  redirects, not its advert pages. Only `www.talent.com` was read, not Talent.com's country hosts.
+- Rules naming only particular crawlers, not rows: https://europa.eu/robots.txt (the EURES portal's host) has a
+  group for bingbot closing one customs path; nothing else of the kind was seen in the files read.
+- Left out on purpose, with what the EU-wide check saw:
+  - the EURES portal: no clause on automated reading. Its legal notice allows re-use of ELA's content with
+    acknowledgement; its privacy statement says use is logged "to detect web crawlers" and that "misuse/abuse"
+    may be investigated; https://europa.eu/robots.txt names no `/eures/` path and asks "Crawl-delay: 10";
+  - Careerjet's partner API: a publisher key is needed and its terms forbid collecting listings in bulk "for
+    purposes unrelated to displaying them to jobseekers" and building "an independent job database" - a
+    partner-only service with a limit on purpose, not a source closed to programs; its site's robots.txt was
+    not read;
+  - Adzuna's, Himalayas', Jobicy's and Remotive's API terms: conditions on display, credit, apply links and
+    passing on, not a ban on reading (Adzuna names "Personal job search" as a permitted use);
+  - Himalayas' and Jobicy's site terms (said by the production system's notes to forbid scraping outside their
+    APIs), Remotive's robots.txt (`Disallow: /api/*` in the same notes) and Remote OK: not read on 2026-11-28 -
+    the one request allowed to each of these hosts went to its API documentation, and none to Remote OK;
+  - technical refusals, no clause read: Jooble, The Muse, We Work Remotely, Cedefop, LinkUp, Kompass (refused
+    the research and were not requested again), Glassdoor's terms page and Adzuna's German site's robots.txt
+    (403 to the check); Facebook: not requested;
+  - Welcome to the Jungle / Otta: its row is in the France file; No Fluff Jobs and JustJoin.it: their rows
+    (robots.txt, `/api/` and some list or advert addresses) are in the Poland file;
+  - Web Data Commons ("We publish the corpora for research purposes only."): a limit on purpose; paid data
+    sellers: unavailable without payment, not prohibited.

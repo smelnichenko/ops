@@ -24,9 +24,29 @@ marked UNVERIFIED (not requested) without that being a finding against the resea
 The research file has no section "Through the employers" as such; what that route needs at EU level is in its
 topic 5 (applicant-tracking vendors) and topic 12 (paid company data), both checked below. Topics 1-10 carry no
 verdict lines; the table "For a personal job search and applications" gives the verdict for every source.
-Claim numbers are `<topic>.<n>`.
+Claim numbers are `<topic>.<n>`. Two rows are findings of this check, not claims of the research: 4.20
+(robots.txt of Talent.com's site) and 7.8 (robots.txt of EURAXESS).
 
-Topics checked so far: Topic 1 - EURES; Topic 2 - EU legal framework; Topic 3 - Official statistics; Topic 4 - Job aggregators with an API or feed; Topic 5 - Applicant-tracking vendors with publicly readable job boards; Topic 6 - Remote-job feeds and APIs; Topic 7 - Sector portals with EU-wide reach; Topic 8 - Open datasets of job postings; Topic 9 - The schema.org JobPosting route; Topic 10 - Maintained public comparisons; Topic 11 - Paid job-posting data; Topic 12 - Paid company data that helps find employers; Topic 13 - Paid tiers of sources already in the file; Coverage by country; the "Paid products" table.
+Requests made: 118 to 72 hosts, none above its limit. Per host: publications.europa.eu 9 (four legal texts, each
+a 303 and the text, one read twice); raw.githubusercontent.com 5; 3 each to apify.com, cros.ec.europa.eu,
+data.dws.informatik.uni-mannheim.de, developer.adzuna.com, developers.pinpointhq.com (one a 404),
+eures.europa.eu, jobdataapi.com, mantiks.io, www.careerjet.com, www.jobspikr.com; 2 each to coresignal.com,
+data.europa.eu, dealroom.co, esco.ec.europa.eu, eu-careers.europa.eu, euraxess.ec.europa.eu, europa.eu,
+lightcast.io, theirstack.com, webdatacommons.org, www.jobs.ac.uk (both 404), www.northdata.com, www.talent.com,
+zenodo.org; 1 each to the other 46. Hosts named in the production system's files or belonging to its vendors got
+one request each, to a documentation, pricing or terms page: himalayas.app, jobicy.com, remotive.com,
+www.arbeitnow.com, www.workingnomads.com, hn.algolia.com, landing.jobs, wellfound.com, arc.dev,
+www.glassdoor.com (403), and the vendors' documentation hosts (Greenhouse through a redirect from
+developers.greenhouse.io to docs.greenhouse.io, one request each). Refused during this check, each dropped at
+once: www.adzuna.de (403 for robots.txt), www.glassdoor.com (403 for its terms page). Not requested at all:
+remoteok.com (its only documentation is the data endpoint).
+
+One request of this check went to an address that the site's robots.txt closes to every agent:
+https://euraxess.ec.europa.eu/jobs/search, requested once for claims 7.1 and 7.2 before that robots.txt was read
+(7.8). The EURES back end was requested once, after https://europa.eu/robots.txt had been read; that file closes
+nothing under `/eures/`.
+
+Topics checked (all of the research file): Topic 1 - EURES; Topic 2 - EU legal framework; Topic 3 - Official statistics; Topic 4 - Job aggregators with an API or feed; Topic 5 - Applicant-tracking vendors with publicly readable job boards; Topic 6 - Remote-job feeds and APIs; Topic 7 - Sector portals with EU-wide reach; Topic 8 - Open datasets of job postings; Topic 9 - The schema.org JobPosting route; Topic 10 - Maintained public comparisons; Topic 11 - Paid job-posting data; Topic 12 - Paid company data that helps find employers; Topic 13 - Paid tiers of sources already in the file; Coverage by country; the "Paid products" table.
 
 ## Corrections and unverified claims (apply these first)
 
@@ -487,6 +507,7 @@ Topics checked so far: Topic 1 - EURES; Topic 2 - EU legal framework; Topic 3 - 
 | Arbeitnow job board API | yes | "requires no API key"; the page sets one condition, on commercial use ("please get in touch and propose a monthly fee in €"). Re-lists employers' ATS boards; Germany-centred |
 | The Muse API | unclear | Not read (host refused the research) |
 | JobData API - keyless access | yes | "All API endpoints are publicly accessible"; "Without a valid API key there is a maximum of ~10 requests per hour", 20 items a list - enough for a look, not for a search. Its one ban: "You agree not to use the data to create or operate a competing API service" |
+| Indeed (no reading API) | no | "Utiliser un système automatisé (bots, agrégateurs (« scrapers »), « spiders », IA ou IA agentique) pour accéder, extraire des données" is forbidden without Indeed's written permission - read by the France check, not requested here (`prohibited/00-EU-wide.md`) |
 | Findwork.dev API | unclear | Account and token needed; the developers page redirects to a login; terms not read |
 | Greenhouse - an employer's board (Job Board API) | yes | Vendor documents keyless reading: "Only the application submission endpoint ... requires Basic Auth." Per employer, by board name; the postings are the employer's, no licence stated |
 | Lever - an employer's postings | yes | "all job postings in the `published` state are publicly viewable. These jobs may be scraped by third parties." |
