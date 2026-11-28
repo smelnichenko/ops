@@ -918,7 +918,8 @@ if grep -qE '^(ghcr\.io/cloudnative-pg/postgresql|cloudnative-pg) ' "$ops/.copy/
 fi
 
 # 6. the apply - CI idle first when the merge restarts it (an hour at most: the gates and the kill switch read after
-# it, never before), the gates again (hours since the start), the backups a one-way change needs, still free, a journal
+# it, never before), the gates again (hours since the start), the backups a one-way change needs, CI idle again, still
+# free, a journal
 ci_restart=""
 rc=0
 restarts_ci || rc=$?
@@ -935,6 +936,12 @@ for c in "${pre[@]}"; do
   read -ra words <<< "$c"
   run task --yes "${words[@]}" || { stopped "its step before the change failed (task $c) - nothing merged" "$log"; exit 1; }
 done
+# CI idle again when the merge restarts it: the steps before the change take minutes (a store's backups, the restore
+# check's age), and a pipeline started in them would be cut by the restart
+if [ -n "$ci_restart" ]; then
+  ci_seen=""
+  ci_idle "$ci_wait" || { stopped "Woodpecker not idle in ${ci_wait} minutes after the steps before the change (${ci_seen:-not read}) - the merge restarts CI: nothing merged" "$log"; exit 1; }
+fi
 held_now
 start_journal
 apply_from=$(date -u +%Y-%m-%dT%H:%M:%SZ)  # the verify judges the Jobs made since (the hooks the syncs below run)
