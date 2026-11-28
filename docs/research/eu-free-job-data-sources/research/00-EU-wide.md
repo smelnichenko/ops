@@ -928,7 +928,10 @@ headers; each page requested once; at most three requests to a host, redirect ho
 address redirected twice, which used that host's three). No account, key, trial, quote request or accepted terms; no
 data endpoint, sample file or demo API was requested. Hosts that topics 1-10 had already asked three times today
 (`developer.adzuna.com`, `www.careerjet.com`) or that had refused a plain client (`jooble.org`, `themuse.com`,
-`weworkremotely.com`) were not requested again. Prices are copied from the page as a plain client received it;
+`weworkremotely.com`) were not requested again. Hosts named in masi's two files got at most one request in this
+pass, to a documentation page: `jobicy.com`, `remotive.com` and `www.arbeitnow.com` (topic 13) - for the first and
+the last that is a second request on this day, after the one made for topics 4 and 6; no other masi host was
+asked. Prices are copied from the page as a plain client received it;
 a figure a page draws by script was not seen. WebSearch was used only to find page addresses; nothing below rests
 on a search result unless it says "third party".
 
@@ -1300,6 +1303,191 @@ boards only, so every advert is the employer's own.
   by use case, scope, client, and contract length".
 - **Adzuna's paid tiers**, **Careerjet Jobs Data API**, **Jooble**, **Talent.com**: see topic 13.
 
+## 12. Paid company data that helps find employers
+
+Same pass, same method as topic 11. Nine products, those with a published price first. What official registers
+usually lack (website, e-mail, number of employees, industry, hiring signals) is carried, as far as the pages read
+say, by Coresignal, TheirStack, People Data Labs, The Companies API and Dealroom; OpenCorporates and North Data are
+register data made uniform across countries. Three job-data products of topic 11 also return the employer's website
+or domain with every advert (TheirStack `company.domain`, Techmap `company.url`, Fantastic.jobs `domain_derived`),
+and PredictLeads sells job openings per company - for finding employers those may serve better than a company list.
+
+### OpenCorporates - API and bulk data of company registers
+- Seller: OpenCorporates.
+- Official or third party: third party's collection of official registers ("the world's largest open legal-entity
+  database"); not a register's own product.
+- What it gives: "structured data on the OpenCorporates dataset", "results as JSON or XML"; bulk data by
+  jurisdiction over SFTP. The pricing page names no website, e-mail or employee fields. Which EU registers are
+  held was not read.
+- Price as published (2026-11-28), "Commercial pricing", "API only": Essentials "£2,250/year - £225 per month - Up
+  to 500 API calls/mth - Up to 200 API calls/day"; Starter "£6,600/year - £660 per month - Up to 2,500 API
+  calls/mth"; Basic "£12,000/year - £1,200 per month - Up to 5,000 API calls/mth"; Enterprise ("Bulk delivery,
+  bespoke API"): "Contact us". Each plan: "Internal & external use".
+- What stays free: "We support investigative journalists, NGOs, universities and anti-crime-and-corruption research
+  groups around the world by providing free at-scale access to our data" (on application). Whether a keyless or
+  free API tier and the free website search remain for everyone else was not read.
+- Who can buy: anyone ("Buy now" on the three priced plans).
+- Pricing page: https://opencorporates.com/pricing/
+- Seen on 2026-11-28: the page -> 200, 149 kB.
+
+### North Data - Premium Services, Data API, quarterly exports
+- Seller: North Data GmbH (Hamburg) - seller name from a search-result title, the rest from its pages.
+- Official or third party: third party's collection: "Company information from national registers is enhanced and
+  extended with additional data from official national and international sources".
+- What it gives: company base data, history, "Segment codes" (industry), insolvencies, legal representatives,
+  financial indicators, publications; a CSV export "includes company and register details, addresses, contact
+  information, industry data, up to five legal representatives with their roles, and financial and other
+  performance indicators". Whether "contact information" means a website or e-mail address was not read.
+- EU countries, in the seller's words: "more than 100 million companies across 27 countries in and around Europe:
+  United Kingdom, Austria, Belgium, Croatia, Cyprus, Czech Republic, Denmark, Estonia, Finland, France, Germany,
+  Greece, Ireland, Israel, Lithuania, Luxembourg, Malta, Netherlands, Norway, Poland, Portugal, Romania, Slovakia,
+  Spain, Sweden, Switzerland, Ukraine" - 22 EU states; Bulgaria, Hungary, Italy, Latvia and Slovenia are not listed.
+- Price as published (2026-11-28, "All prices excl. VAT"):
+  - Premium Services (web search, watch lists, CSV export): Basic "€49 per month excluding VAT" or "€490 per year"
+    (1 user, 100 watchlist entries, 10 CSV exports per day, 500 results per export); Plus "€1,250" a year; Pro
+    "€2,250"; Max "€3,950"; Enterprise "Custom".
+  - Data API: monthly fee "€500.00" (M: company base), "€750.00" (L: + persons), "€1,000.00" (XL: + financials),
+    "€1,500.00" (XXL: + ownership); "The monthly basic fee covers the first 5,000 requests", then "€0.10", "€0.07",
+    "€0.05" a request by volume; "Minimum contract duration of 12 months". "Start-Up Package: Data + Widget API
+    complete €500 per month (excl. VAT), limited to 1,000 requests per month ... only available to start-ups."
+  - Quarterly Export Subscription: M "€2,250.00 per quarter and country", L "€3,750.00", XL "€4,950.00".
+- Free tier or trial: the site's company pages are public (they appear in search-result listings; none was
+  opened); what they withhold from non-subscribers was not established ("Enjoy Ad-Free Research" is listed as a
+  Premium feature).
+  "Free of charge Investigative Accounts for journalists"; test data "one selected city per country".
+- Who can buy: Premium by self-service ("Select plan"); invoice or more users "please contact us"; Data API by
+  12-month contract.
+- Pricing pages: https://www.northdata.com/_premium ; https://www.northdata.com/_data
+- Seen on 2026-11-28: both pages -> 200 (29 kB, 22 kB).
+
+### Coresignal - Company API and companies dataset
+- Seller, method, free trial and terms: as in topic 11.
+- What it gives: "Companies dataset - 70M+ records from all over the world"; firmographic, technographic and
+  funding data are named in the site menu. Fields were not read.
+- Price as published (2026-11-28): the credit plans of topic 11 ("Mini $49/month" for 2,500 credits ...); "Company
+  record: Full data record 20 credits; Core 10 credits; First bundle +4 credits". Dataset "Starting from $1,000".
+- Who can buy: self-service (API); datasets by yearly contract.
+- Pricing page: https://coresignal.com/pricing/
+
+### TheirStack - company search by hiring and technology
+- Seller, method, free plan and terms: as in topic 11.
+- What it gives: companies found by what they advertise ("Search, reveal and export companies and jobs"), with
+  `company.domain`, `company.linkedin_url`, `company.employee_count`, `company.industry_id`, `company.iso2`,
+  number of jobs in the last 30 days.
+- Price as published (2026-11-28): the credit plans of topic 11 ("1,500 credits - $19 per month" ...); "Finding a
+  company in a search costs 3"; "A job costs 1, and the company behind it comes free with the job".
+- Pricing page: https://theirstack.com/en/pricing
+
+### People Data Labs - company data API
+- Seller: People Data Labs.
+- Official or third party: third party's collection. Fields and EU coverage were not read (pricing pages only);
+  its menu also lists "Job Posting Data" (not opened).
+- Price as published (2026-11-28), Company Data: Free "$0/mo - Always free - Up to 100 monthly records"; Pro
+  "$100/mo - Starts at 1,000 monthly records - Access to premium fields"; Enterprise "Custom pricing" ("API or Data
+  License feeds"). The comparison table lower on the same page reads "Starting at 350 records / mo" and "Starting
+  at $98 / mo" - the page contradicts itself. "Save 20% ... with annual commitments."
+- Free tier: as above; "Free plan: emails, phone, & address data is obfuscated."
+- Who can buy: self-service ("Get API credits").
+- Pricing page: https://www.peopledatalabs.com/pricing/company
+- Seen on 2026-11-28: `/pricing` -> 308 -> `/pricing/person` 200; `/pricing/company` -> 200, 14 kB (three requests).
+
+### The Companies API - company enrichment by domain
+- Seller: The Companies API.
+- Official or third party: third party's collection from the open web ("all data on The Companies API is public
+  ... and visible on the Internet by anyone"). Fields and EU coverage were not read.
+- Price as published (2026-11-28), "Billed every month": Startup "$95 / month - 50000 credits per month - 2.5$ for
+  1,000 additional credits"; Scaleup "$295 / month - 250000 credits per month"; Enterprise "$595 / month - 500000
+  credits per month"; "Access all 50M companies"; paying annually "Two months free".
+- Terms on use (the page's own answer): "You can utilize our data for any purpose you choose."
+- Who can buy: self-service ("Choose Startup").
+- Pricing page: https://www.thecompaniesapi.com/pricing
+- Seen on 2026-11-28: the page -> 200, 77 kB.
+
+### Dealroom - startup and investor database
+- Seller: Dealroom.co.
+- Official or third party: third party's database of companies, investors and funding rounds. Fields and EU
+  coverage were not read.
+- Price as published (2026-11-28, "Prices in EUR", shown for 10 seats): Premium "€250 per seat / month - 10 seats ·
+  €30,000 / year, billed annually" (10,000 export credits per seat); Premium Plus "€325 per seat / month - 10
+  seats · €39,000 / year" (adds "3,000 business email credits"); Enterprise "Custom". "Minimum 3 seats. The
+  per-seat rate drops as your team grows" (the 3-seat rate was not shown to a plain client). API: "an add-on to
+  any plan, priced on the volume of calls" - on request.
+- Free tier or trial: "A 3-day free trial with full Premium access, 50 export credits ... No credit card required."
+- Who can buy: teams of three seats or more, billed annually "by card, bank transfer or invoice".
+- Pricing page: https://dealroom.co/pricing/
+- Seen on 2026-11-28: the page -> 308 then 200, 13 kB.
+
+### Creditsafe Connect API - price on request
+- Seller: Creditsafe.
+- Official or third party: third party's collection - "company information and financial data collected from
+  official registries globally then enhanced with a trusted company credit score"; "Over 430 million global
+  company records". A credit-risk product; no website, e-mail or hiring fields are named on the page.
+- Price as published (2026-11-28): none ("Contact Us"). **On request.** "Get completely free access to the
+  Creditsafe API for testing and development" (a free key; limits not stated).
+- Who can buy: companies, by contract.
+- Product page: https://www.creditsafe.com/gb/en/enterprise/integrations/company-data-api.html
+- Seen on 2026-11-28: the page -> 200, 13 kB.
+
+### Dun & Bradstreet - D&B Hoovers - price on request
+- Seller: Dun & Bradstreet.
+- Official or third party: third party's database - "company intelligence, contact data, news, trigger events, and
+  buying signals" for sales teams. Coverage was not read.
+- Price as published (2026-11-28): none ("Request a Free Trial", "Contact Us"). **On request.**
+- Who can buy: companies, by contract.
+- Product page: https://www.dnb.com/en-us/products/dnb-hoovers.html
+- Seen on 2026-11-28: `.../products/marketing-sales/dnb-hoovers.html` -> 301 -> 200, 27 kB.
+
+### Leads that could not be opened or priced
+- **Crunchbase**: `about.crunchbase.com/buy/select-product/` -> 301 -> 301 -> `www.crunchbase.com/buy/select-product`
+  200, 16 kB: a page titled "Product Pricing" whose prices are drawn by script (a plain client gets only "Start
+  Free Trial", "Talk With Sales"). Its support article -> **HTTP 403**, `cf-mitigated: challenge`. Third party
+  (search-result text of Crunchbase's own page): Pro "$49 per month billed annually or $99 per month billed
+  monthly"; the API under "customized plans". Not confirmed.
+- **Kompass**: `gb.kompass.com/contactus/b2bprospectingsolutions/` -> **HTTP 403**, `x-datadome: protected`; host
+  dropped.
+- **Apollo.io** (not a lead; tried as a tenth): pricing page -> 200, 82 kB, plan prices drawn by script; not listed.
+
+## 13. Paid tiers of sources already in this file
+
+One line per source of topics 1-10 that sells something. "Opened in this pass" means the page was requested again
+on 28 November 2026 for this topic; "first pass" means the statement is the one topics 1-10 recorded today and the
+host was not asked again (its three requests were used, or it had refused).
+
+- **Jobicy** (topic 6) - "Optional Commercial Jobs API: direct application links": with a key, `url` carries "the
+  original ATS application URL when one is available"; "A wallet is required: each job with an available direct
+  application URL costs $0.01 once per API key. Repeated requests for the same job and key are free." The public
+  API stays free. Opened in this pass: https://jobicy.com/jobs-rss-feed -> 200, 88 kB (the one request to this host).
+- **Remotive** (topic 6) - "We offer a private, paid-for API, please email us at hello(at)remotive(dot)com for more
+  information": price on request (masi's note of 2026-11-10 says "from $5k/month"; that figure is not on the page
+  today). The free API is "delayed by 24 hours". Opened in this pass: https://remotive.com/remote-jobs/api -> 200,
+  8 kB (the one request to this host).
+- **Arbeitnow** (topic 4) - commercial use and a private endpoint, price by proposal: "For commercial use of the
+  API, please get in touch and propose a monthly fee in €"; "I offer a custom, private, tailored API endpoint for
+  you for a monthly fee." No figure published. Opened in this pass:
+  https://www.arbeitnow.com/blog/job-board-api -> 200, 10 kB (the one request to this host).
+- **JobData API** (topic 4) - everything beyond about 10 keyless requests an hour is paid: "$345/mo" to "$1750/mo"
+  (topic 11). Opened in this pass.
+- **Adzuna API** (topic 4) - first pass: "Paid plans are available for personal and academic use at higher
+  volumes"; "The plans available to you, and their limits, are shown in your account"; any other use "requires our
+  written agreement". **Price not published** on the pages the first pass read; no pricing page was opened in this
+  pass. Third party (a competitor's comparison page, from a search result): higher volumes "sales-led and not
+  publicly priced".
+- **Careerjet** (topic 4) - first pass: a paid "Jobs Data API" ("Commercial, high-volume access to our jobs database
+  for data-driven applications", with full descriptions), https://www.careerjet.com/recruiter/jobs-data-api. The
+  first pass did not record a price and the page was not opened again. Third party (an API directory, from a
+  search result, dated 2026-05-28): tiered prices by query volume - not confirmed, not repeated here.
+- **Jooble** (topic 4) - first pass: free plan "100 requests per day per key for a specific country", more on
+  request; `jooble.org` had answered 403. No published fee found.
+- **Talent.com** (topic 4) - first pass: the publisher programme costs the publisher nothing (it is paid per
+  click); no data product for sale was found on the page read. Not opened again.
+- **Himalayas, Remote OK, Working Nomads, Hacker News** (topic 6) - no paid data tier is stated on the pages the
+  first pass read. **We Work Remotely**, **The Muse**: not known (403 to the first pass).
+- **Applicant-tracking vendors** (topic 5) - what they sell is recruiting software to employers, which is not job
+  data; reading an employer's board is free. No paid reading tier was looked for.
+- **EURES, Eurostat, ESCO, EURAXESS, EU Careers, Web Data Commons, Indeed Hiring Lab** (topics 1, 3, 7, 8) - free;
+  nothing sold. Third parties sell collectors over EURES (Apify, topic 11) and over Google's job search (JSearch,
+  SerpApi, topic 11).
+
 ## Coverage by country
 
 Columns are the cross-border sources that do not cover every state alike. "yes / no" as the source itself lists
@@ -1346,6 +1534,49 @@ countries; "n.s." = not stated by the source or not confirmed today.
 | SK | 11,797 | no | no | no | 4 | 23 + 1 |
 
 A "0" under data.europa.eu means no dataset under that English phrase, not that the country publishes none.
+
+## Paid products
+
+One row per product of topics 11-13 whose own page was opened in the paid pass of 28 November 2026. Prices are the
+page's own words and units; nothing is converted or rounded. Products whose page could not be opened or whose price
+could not be read have no row: they are under "Gaps".
+
+| Product and seller | What it gives | Price as published (with date) | Who can buy | Price or product page |
+|---|---|---|---|---|
+| TheirStack job postings API, app, webhooks - THEIRSTACK SL | third party's collection of adverts from career sites, ATSs and job boards, "195 countries"; title, employer, employer domain, full text, original URL, dates; company search | "1,500 credits - $19 per month", "5,000 credits - $45 per month", "10,000 credits - $69 per month" ... "5,000,000 credits - $5,500 per month"; 1 credit a job, 3 a company; "The Free plan includes 350 credits per month" (2026-11-28) | self-service; terms define the user as "the legal entity that subscribes" | https://theirstack.com/en/pricing |
+| TheirStack datasets - THEIRSTACK SL | whole jobs archive ("278M records + 472k new per day") as files, history or updates | on request ("Talk to sales") (2026-11-28) | by contract | https://theirstack.com/en/pricing |
+| Techmap Jobs API and RSS API - Techmap GmbH (via RapidAPI, AWS Data Exchange) | third party's collection from "270+ sources", all 27 EU states, last 3 months; title, employer, employer website, full text, source URL, skills, dates | "$1 per 1000 job postings"; "The Pro plan costs $29/month for 3,000 requests (30,000 job postings)"; on AWS "$0.010 per successful request (10 job postings per search request ...)"; free: "100 requests = 1,000 job postings per month" (2026-11-28) | anyone with a RapidAPI or AWS account | https://jobdatafeeds.com/pricing |
+| Techmap data feeds - Techmap GmbH (via AWS Data Exchange) | the same adverts as daily files per country, last 3 months | "$9 - $699* per country & month"; "EU: $2,499/mo"; "DACH (DE, AT, CH): $799/mo"; "Global (all countries): $4,999/mo"; "3mo: -8% · 12mo: -17%"; free feed for Luxembourg (2026-11-28) | anyone with an AWS account | https://jobdatafeeds.com/pricing |
+| Techmap historic datasets - Techmap GmbH (via AWS Data Exchange) | past adverts per country "from January 2020 onwards" | "$49 - $5,999* per country, one-time" ("e.g. Germany ... $4,999 ... France ... $1,999"); free dataset for Luxembourg (2026-11-28) | anyone with an AWS account | https://jobdatafeeds.com/pricing |
+| Fantastic.jobs job posting API - Fantastic.jobs | third party's collection of employers' own boards ("275k+ career sites across 60 ATS platforms") plus LinkedIn, Wellfound, Y Combinator; title, employer, employer domain, full text, job URL, skills; 6-month backfill | "Free for 14 days" (500 jobs); "$45 /month" (5,000 jobs a month); "$95 /month" (20,000); "$175 /month" (50,000); "$250 /month" (100,000) ... "$2,800 /month" (2,000,000); "Prices exclude tax" (2026-11-28) | self-service | https://fantastic.jobs/api |
+| Career Site Job Listing API (Apify actor) - Fantastic.jobs on Apify | the same ATS adverts, run on Apify, up to 5,000 jobs a run | "from $4.00 / 1,000 jobs"; companion actor for expired jobs "$20 per month" (2026-11-28) | anyone with an Apify account | https://apify.com/fantastic-jobs/career-site-job-listing-api |
+| Coresignal Jobs API and Company API - Coresignal | third party's collection ("company websites, professional networks, ATS platforms, and major jobs data aggregators"), "195+ countries"; jobs since August 2020; company records | "Mini $49/month" (2,500 credits), "Starter $199/month" (12,000), "Pro $499/month" (35,000), "Growth $1,000/month" (150,000) ... "Elite $5,000/month"; a job posting 1 credit, a full company record 20; "7-day free trial that includes 2,000 credits" (2026-11-28) | self-service | https://coresignal.com/pricing/ |
+| Coresignal datasets - Coresignal | job postings, companies, employees as bulk files | "Starting from $1,000", "Monthly payments with a yearly contract" (2026-11-28) | by contract | https://coresignal.com/pricing/ |
+| JobsPikr job data feeds and Job Search API - JobsPikr | third party's collection ("70K+ Global Data Sources"); title, employer, text, job URL, dates; skills and apply URL as enriched fields; history from 2019 | Kick-off Plan (1000 credits): "$79 /pm billed monthly"; Starter Plan (5000 credits): "$240 /pm billed monthly"; Growth Plan (25000 credits): not read; Enterprise: on request; "7 Days Free Trial" (2026-11-28) | self-service trial; forms ask for a company | https://www.jobspikr.com/jobspikr-data-pricing/ |
+| Jobdata API - foorilla LLC | third party's collection of "100+ ATS platforms and over 84,000 companies"; title, employer, employer website, full text, direct apply link, dates; jobs since January 2023 | "access lite $345/mo" (€295), "access $495/mo" (€425), "access pro $765/mo" (€660), "access pro+ $985/mo" (€850), "access ultra $1750/mo" (€1510); unlimited usage; no trial keys (2026-11-28) | anyone with a card (Stripe) | https://jobdataapi.com/accounts/pricing/ |
+| Mantiks platform - LinkLight SASU | third party's collection from job boards (Indeed, LinkedIn, Glassdoor, Welcome To The Jungle); hiring companies with contacts, for sales prospecting | Starter "99 € excl. tax / month" (500 credits a month), Growth "190 € excl. tax / month" (API and webhooks), Ultimate "350 € excl. tax / month"; "Annual commitment · 3-month Discovery available" (2026-11-28) | professionals only, by contract | https://mantiks.io/pricing |
+| Mantiks Job & Contact Dataset - LinkLight SASU | job dataset "across all countries, refreshed daily", with contacts | "Starting at $500 / month" (2026-11-28) | professionals only, by contract | https://mantiks.io/job-postings-dataset |
+| JSearch - OpenWeb Ninja | third party reading Google's job search; employer website, apply links, full text | "Free $0/mo" (200 requests a month); "Pro $25/mo" (10,000 requests, "+ $0.003 per additional"); "Ultra $75/mo" (50,000); "Mega $150/mo" (200,000); "Pay As You Go ... $0.005 / use" (2026-11-28) | self-service | https://www.openwebninja.com/api/jsearch |
+| SerpApi (Google Jobs API) - SerpApi | third party reading Google's job search result pages | "Free $0 / month" (250 searches); "Starter $25 / month" (1,000 searches); "Developer $75 / month" (5,000); "Production $150 / month" (15,000); "Big Data $275 / month" (30,000) (2026-11-28) | self-service | https://serpapi.com/pricing |
+| PredictLeads - PredictLeads | job openings and other signals per company ("Up to 1,000 latest job openings per company" a credit) | prepaid credits: "Top up any amount from $10. A credit starts at $0.04 and gets cheaper with every tier, down to $0.0025"; "$20 in free credits" (2026-11-28) | self-service | https://predictleads.com/pricing |
+| Bright Data jobs datasets - Bright Data | third party's collection from LinkedIn, Indeed and Glassdoor as files | "Up to $0.0025 per record", "Min Order $250" (2026-11-28) | not stated | https://brightdata.com/products/datasets/jobs |
+| Apify platform - Apify | marketplace where third parties' collectors run on the buyer's account | "Free $0" with "$5 to spend"; "Starter $19 / month + pay as you go"; "Scale $199 / month + pay as you go"; "Business $999 / month + pay as you go"; plus each actor's price (2026-11-28) | anyone | https://apify.com/pricing |
+| EURES Jobs Scraper (Apify actor) - Bence Kadi on Apify | third party's collector over the EURES portal's search back end, 27 EU states + 4 | "$0.60 per 1,000 jobs on the base Apify plan (down to $0.48 on higher plans)" (2026-11-28) | anyone with an Apify account | https://apify.com/kadi_bence/eures-jobs-scraper |
+| Textkernel Market IQ (formerly Jobfeed) - Textkernel | third party's collection, "15 countries", "all major European countries"; portal, data feed, API; 3+ years of history | on request ("Contact us") (2026-11-28) | by contract | https://www.textkernel.com/products-solutions/labour-market-insights/market-iq/ |
+| Lightcast Global Job Postings API and data shares - Lightcast | third party's collection of job postings "from around the world", classified by occupation and skills | on request (2026-11-28) | by contract | https://lightcast.io/our-data/api/menu |
+| index Salesdriver (formerly index Advertsdata) - index Internet und Mediaforschung GmbH | third party's collection from job portals, company websites, newspapers; DE, AT, CH, DK, SE, NO, FR, BE, NL, LU | on request ("an individual quotation") (2026-11-28) | companies, by contract | https://www.advertsdata.com/faq/ |
+| OpenCorporates API - OpenCorporates | third party's collection of company registers; legal-entity records | Essentials "£2,250/year" ("£225 per month", "Up to 500 API calls/mth"); Starter "£6,600/year"; Basic "£12,000/year"; Enterprise and bulk: on request; free "at-scale access" for journalists, NGOs, universities on application (2026-11-28) | anyone | https://opencorporates.com/pricing/ |
+| North Data Premium Services - North Data | register-based company data for 22 EU states; search, watch lists, CSV export | Basic "€49 per month excluding VAT" or "€490" a year; Plus "€1,250"; Pro "€2,250"; Max "€3,950" a year; Enterprise "Custom" (2026-11-28) | self-service | https://www.northdata.com/_premium |
+| North Data Data API - North Data | the same data by API (JSON, XML) | "€500.00" to "€1,500.00" a month by level, 5,000 requests included, then "€0.10" to "€0.05" a request; "Minimum contract duration of 12 months"; start-ups: "€500 per month (excl. VAT), limited to 1,000 requests per month" (2026-11-28) | by 12-month contract | https://www.northdata.com/_data |
+| North Data Quarterly Export Subscription - North Data | the whole database of a country every three months | "€2,250.00 per quarter and country" (M); "€3,750.00" (L); "€4,950.00" (XL) (2026-11-28) | by contract | https://www.northdata.com/_data |
+| People Data Labs company data - People Data Labs | third party's company records by API | Free "$0/mo - Up to 100 monthly records"; Pro "$100/mo - Starts at 1,000 monthly records" (the same page also says "Starting at $98 / mo"); Enterprise "Custom pricing" (2026-11-28) | self-service | https://www.peopledatalabs.com/pricing/company |
+| The Companies API - The Companies API | third party's company enrichment, "50M companies" | Startup "$95 / month" (50000 credits); Scaleup "$295 / month" (250000); Enterprise "$595 / month" (500000) (2026-11-28) | self-service | https://www.thecompaniesapi.com/pricing |
+| Dealroom - Dealroom.co | third party's database of startups, investors, funding rounds | Premium "€250 per seat / month" and Premium Plus "€325 per seat / month" at 10 seats, "billed annually"; "Minimum 3 seats"; API add-on: on request (2026-11-28) | teams of 3 seats or more | https://dealroom.co/pricing/ |
+| Creditsafe Connect API - Creditsafe | third party's register-based company and credit data, "Over 430 million global company records" | on request; free API key "for testing and development" (2026-11-28) | companies, by contract | https://www.creditsafe.com/gb/en/enterprise/integrations/company-data-api.html |
+| D&B Hoovers - Dun & Bradstreet | third party's company and contact database for sales teams | on request ("Request a Free Trial") (2026-11-28) | companies, by contract | https://www.dnb.com/en-us/products/dnb-hoovers.html |
+| Jobicy Commercial Jobs API - Jobicy | the free remote-jobs API plus the original ATS application link | "each job with an available direct application URL costs $0.01 once per API key" (2026-11-28) | self-service (wallet) | https://jobicy.com/jobs-rss-feed |
+| Remotive private API - Remotive | remote jobs without the free API's 24-hour delay and limits (its scope is not described on the page) | on request ("please email us") (2026-11-28) | not stated | https://remotive.com/remote-jobs/api |
+| Arbeitnow commercial use and private endpoint - Arbeitnow | commercial use of the free job board API (Germany-centred); a "custom, private, tailored API endpoint" | on request ("propose a monthly fee in €") (2026-11-28) | not stated | https://www.arbeitnow.com/blog/job-board-api |
 
 ## Gaps
 
