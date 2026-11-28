@@ -88,10 +88,10 @@ Write `report/<CC>-<Name>.md` (same `<CC>-<Name>` as the input files) with exact
   - **No** = web pages for manual use only: nothing a program may read was found, or the terms
     forbid automated reading.
 - **The line `[[LISTS]]` stays exactly as it is, once.** The report builder replaces it with the
-  country's four lists, taken from the files you write as second, third and fourth output (and
-  from `prohibited/`): "Included", "For future investigation", "Explicitly prohibited", "Paid
-  products". So do not retype source tables in the section: every source belongs in one of
-  those files.
+  country's five lists, taken from the files you write as second to fifth output (and from
+  `prohibited/`): "Included", "For future investigation", "Explicitly prohibited", "Paid
+  products", "Archives of past adverts". So do not retype source tables in the section: every
+  source belongs in those files.
 - "Caveats and recent changes": bullets on what a developer must know that is not a source row -
   services that moved or closed, figures that were not recounted, paid products, anything a
   source row would not carry. "None." if there is nothing.
@@ -139,10 +139,19 @@ it): one row per product that would serve the purpose and is sold, with its pric
 published ("on request" or "not published" where that is the case) and `confirmed` only where the
 check saw the price or product page. Then run `python3 -I paid_list.py`; it must exit 0.
 
+## Fifth output: the country's archives of past adverts
+
+For each country also write `archives/<CC>-<Name>.md` in the format of `briefs/ARCHIVES-BRIEF.md`
+(read it): one row per archive of past adverts, with its years and size and above all whether it
+names the employer and carries an occupation or skills field. An archive is ALSO a row in the one
+of the four other files that matches its access (in `included/` with Kind `archive`, or in
+`pending/`, `prohibited/` or `paid/`), and its Access cell names that list. Then run
+`python3 -I archive_list.py`; it must exit 0.
+
 Every source in the country's research and check files must end up in one of the four
 (`included/`, `pending/`, `prohibited/`, `paid/`) or be dropped as closed or statistics; say in
 your final message which were dropped. A site may be in `prohibited/` for free reading and in
-`paid/` for a product it sells.
+`paid/` for a product it sells; an archive is in `archives/` as well as in one of the four.
 
 Final message: one line per country - the file written, the "Readable by a program for own job
 search" value, and anything in the inputs that was contradictory or that you could not place.

@@ -24,8 +24,8 @@ the price is published ("on request" is a price statement too).
 
 Date: <date the prices were read>
 
-| Hosts | Product | What it gives | Price as published | Who can buy | Where the price is stated | Check |
-|---|---|---|---|---|---|---|
+| Hosts | Product | What it gives | Price as published | Who can buy | Where the price is stated | Sold by | Check |
+|---|---|---|---|---|---|---|---|
 ```
 
 - **Hosts**: the seller's host names, lower case, no scheme, no path, comma-separated.
@@ -37,6 +37,11 @@ Date: <date the prices were read>
   Never estimate, convert or round.
 - **Who can buy**: "anyone", "companies only", "by contract", "not stated".
 - **Where the price is stated**: the exact URL; for "on request" the product page.
+- **Sold by**: `owner` when the seller is the publisher of the data itself (a register selling
+  its own records, a board selling its own adverts), `third party` when the seller collects
+  adverts or records from other parties' sites. For a third party, say in "What it gives" which
+  sites it names as its origin: buying such a product does not change what those sites' own
+  terms say.
 - **Check**: `confirmed` when the independent check saw the price or product page itself,
   `first pass` otherwise.
 - One row per product. If the country has none, write the header lines and the single line

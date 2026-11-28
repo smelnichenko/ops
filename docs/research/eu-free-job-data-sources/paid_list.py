@@ -11,7 +11,9 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 SRC = HERE / "paid"
-COLUMNS = ["Hosts", "Product", "What it gives", "Price as published", "Who can buy", "Where the price is stated", "Check"]
+COLUMNS = ["Hosts", "Product", "What it gives", "Price as published", "Who can buy", "Where the price is stated",
+           "Sold by", "Check"]
+SELLERS = ("owner", "third party")
 CHECKS = ("confirmed", "first pass")
 HOST = re.compile(r"^(\*\.)?[a-z\d]([a-z\d-]*[a-z\d])?(\.[a-z\d]([a-z\d-]*[a-z\d])?)+$")
 
@@ -38,8 +40,10 @@ def read(path):
         bad = [h for h in hosts if not HOST.match(h)]
         if bad or not hosts:
             problems.append(f"{path.name}: not host names: {bad or cells[0]}")
-        elif cells[6] not in CHECKS:
-            problems.append(f"{path.name}: Check is '{cells[6]}', wanted one of {CHECKS}")
+        elif cells[6] not in SELLERS:
+            problems.append(f"{path.name}: Sold by is '{cells[6]}', wanted one of {SELLERS}")
+        elif cells[7] not in CHECKS:
+            problems.append(f"{path.name}: Check is '{cells[7]}', wanted one of {CHECKS}")
         else:
             rows.append((hosts, cells))
     return title, date, rows, problems
@@ -60,9 +64,9 @@ def main():
         for hosts, cells in rows:
             md.append("| " + " | ".join([", ".join(hosts)] + cells[1:]) + " |")
             total += 1
-            confirmed += cells[6] == "confirmed"
+            confirmed += cells[7] == "confirmed"
             for host in hosts:
-                tsv.append("\t".join([host, path.stem, cells[6], cells[1], cells[2], cells[3], cells[4], cells[5]]))
+                tsv.append("\t".join([host, path.stem, cells[7], cells[6], cells[1], cells[2], cells[3], cells[4], cells[5]]))
         md.append("")
     if problems:
         print("NOT WRITTEN:")
@@ -75,10 +79,10 @@ def main():
             "seller publishes them, never estimated. Rules: `briefs/PAID-BRIEF.md`.", "",
             f"{total} products from {len(files)} country files ({confirmed} with the price or product page seen by the "
             f"independent check, {total - confirmed} first pass). Machine-readable: `paid-list.tsv` "
-            "(host, unit, check, product, what it gives, price, who can buy, price URL).", ""]
+            "(host, unit, check, sold by, product, what it gives, price, who can buy, price URL).", ""]
     (HERE / "PAID-LIST.md").write_text("\n".join(head + md).rstrip("\n") + "\n", encoding="utf-8")
     (HERE / "paid-list.tsv").write_text(
-        "host\tunit\tcheck\tproduct\twhat_it_gives\tprice\twho_can_buy\tprice_url\n" + "\n".join(sorted(tsv)) + ("\n" if tsv else ""),
+        "host\tunit\tcheck\tsold_by\tproduct\twhat_it_gives\tprice\twho_can_buy\tprice_url\n" + "\n".join(sorted(tsv)) + ("\n" if tsv else ""),
         encoding="utf-8")
     print(f"paid list: {total} products, {len({l.split(chr(9))[0] for l in tsv})} hosts, {len(files)} files")
     return 0

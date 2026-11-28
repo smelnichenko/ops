@@ -925,7 +925,8 @@ board: a remote job is open to an EU country when its restriction field says so.
 
 Paid pass, made on 28 November 2026 after topics 1-10. Client: curl 8.14.1 with its default User-Agent, no other
 headers; each page requested once; at most three requests to a host, redirect hops counted (Textkernel's price
-address redirected twice, which used that host's three). No account, key, trial, quote request or accepted terms; no
+address redirected twice, which used that host's three) - with one breach: `www.jobspikr.com` got four (a redirect
+hop, the page, two price pictures). No account, key, trial, quote request or accepted terms; no
 data endpoint, sample file or demo API was requested. Hosts that topics 1-10 had already asked three times today
 (`developer.adzuna.com`, `www.careerjet.com`) or that had refused a plain client (`jooble.org`, `themuse.com`,
 `weworkremotely.com`) were not requested again. Hosts named in masi's two files got at most one request in this
@@ -943,8 +944,8 @@ product sold by the owners of the adverts was found. Three groups:
 - **for professionals, by subscription contract** - Mantiks;
 - **price on request** - Textkernel Market IQ, Lightcast, index Salesdriver.
 For reaching employers directly, the fields that matter (employer website or domain, the advert's own URL, full
-text) are documented for TheirStack, Techmap, Fantastic.jobs and Jobdata API; the last two read applicant-tracking
-boards only, so every advert is the employer's own.
+text) are documented for TheirStack, Techmap, Fantastic.jobs and Jobdata API. Jobdata API reads applicant-tracking
+boards only, as does the ATS part of Fantastic.jobs, so those adverts are the employers' own.
 
 ### TheirStack - job postings API, datasets, "hiring signals"
 - Seller: THEIRSTACK SL (Spain; "tax identification number ESB56963697").
@@ -1096,7 +1097,8 @@ boards only, so every advert is the employer's own.
 - Terms on use: not read.
 - Pricing page: https://www.jobspikr.com/jobspikr-data-pricing/ (`/pricing/` redirects to it)
 - Seen on 2026-11-28: the page -> 301 then 200, 148 kB; two price images (`.../2023/07/1.png`,
-  `.../JP-Data-Starter-Plan-Monthly.png`) -> 200 each. Three requests used.
+  `.../JP-Data-Starter-Plan-Monthly.png`) -> 200 each. **Four requests to this host** - the redirect hop was not
+  counted when the second image was fetched; one over the limit of three, all answered 200.
 
 ### Jobdata API (jobdataapi.com) - flat-rate API over applicant-tracking boards
 - Seller: foorilla LLC (Zurich, Switzerland).
@@ -1134,9 +1136,9 @@ boards only, so every advert is the employer's own.
 - Official or third party: third party's collection from job boards - "Indeed job dataset", "LinkedIn job dataset",
   "Glassdoor job dataset", "Welcome To The Jungle job dataset".
 - What it gives: "Data points: Job title, Job description, Company name, Location, Publication date, Salary,
-  Seniority"; "20+ Data points on Jobs"; company information ("industry of number of employees", as printed) and contacts
-  ("Emails, phones, and LinkedIn profiles" of decision-makers). Built for sales prospecting ("Turn hiring signals
-  into sales opportunities"). No employer website or identifier is named on the pages read.
+  Seniority"; "20+ Data points on Jobs"; company information ("industry of number of employees", as printed) and
+  contacts ("Emails, phones, and LinkedIn profiles" of decision-makers). Built for sales prospecting ("Turn hiring
+  signals into sales opportunities"). No employer website or identifier is named on the pages read.
 - EU countries, in the seller's words: "Get jobs dataset across all countries, refreshed daily"; "Worldwide".
 - Delivery: web platform, exports, "API and webhooks" (Growth plan and above), dataset as "JSON Lines, CSV, Webhook
   or API".
@@ -1575,7 +1577,7 @@ could not be read have no row: they are under "Gaps".
 | Creditsafe Connect API - Creditsafe | third party's register-based company and credit data, "Over 430 million global company records" | on request; free API key "for testing and development" (2026-11-28) | companies, by contract | https://www.creditsafe.com/gb/en/enterprise/integrations/company-data-api.html |
 | D&B Hoovers - Dun & Bradstreet | third party's company and contact database for sales teams | on request ("Request a Free Trial") (2026-11-28) | companies, by contract | https://www.dnb.com/en-us/products/dnb-hoovers.html |
 | Jobicy Commercial Jobs API - Jobicy | the free remote-jobs API plus the original ATS application link | "each job with an available direct application URL costs $0.01 once per API key" (2026-11-28) | self-service (wallet) | https://jobicy.com/jobs-rss-feed |
-| Remotive private API - Remotive | remote jobs without the free API's 24-hour delay and limits (its scope is not described on the page) | on request ("please email us") (2026-11-28) | not stated | https://remotive.com/remote-jobs/api |
+| Remotive private API - Remotive | a "private, paid-for API" for its remote jobs; what it adds to the free API is not described on the page | on request ("please email us") (2026-11-28) | not stated | https://remotive.com/remote-jobs/api |
 | Arbeitnow commercial use and private endpoint - Arbeitnow | commercial use of the free job board API (Germany-centred); a "custom, private, tailored API endpoint" | on request ("propose a monthly fee in €") (2026-11-28) | not stated | https://www.arbeitnow.com/blog/job-board-api |
 
 ## Gaps
@@ -1623,3 +1625,44 @@ could not be read have no row: they are under "Gaps".
   advertise free tiers.
 - Statements marked "from memory" (Eurostat JVS release delays, ESCO concept counts, Common Crawl, public-apis'
   licence, SmartRecruiters' owner) were not re-checked today.
+
+Added by the paid pass (topics 11-13, 28 November 2026). The "Paid data vendors" item above is superseded for
+TheirStack, Coresignal, Techmap, Lightcast, Fantastic.jobs and JSearch, which were opened; what remains open:
+
+- **LinkUp**: `www.linkup.com/products/raw` answered **403** with a Cloudflare challenge to curl; host dropped.
+  Nothing about it is from the seller. No row in "Paid products".
+- **Adzuna's paid plans**: no pricing page opened (`developer.adzuna.com` had its three requests for the day in
+  topic 4). The first pass's reading - plans and limits "are shown in your account" - means no public price was
+  seen; whether a public price list exists elsewhere is not known. No row.
+- **Careerjet Jobs Data API**: the product page was opened by the first pass, which recorded no price; it was not
+  opened again (`www.careerjet.com` had its three requests). Price not established. A third-party directory quotes
+  figures; they were not taken over. No row.
+- **Jooble**: `jooble.org` refused the first pass (403); nothing sold was found on the help-centre article it read.
+  **The Muse**, **We Work Remotely**: refused the first pass; any paid tier is unknown.
+- **Crunchbase**: its "Product Pricing" page is drawn by script (a plain client gets no figures) and its support
+  site answered **403** (Cloudflare challenge). The Pro and API prices are unconfirmed; the figures in topic 12 are
+  search-result text. No row. **Kompass**: **403** (`x-datadome: protected`); nothing read. No row.
+  **Apollo.io**: plan prices drawn by script; not listed.
+- **Prices seen only in part**: JobsPikr's figures are pictures - the Growth plan's and all yearly figures were not
+  fetched (the host had already had four requests, one more than the limit). Bright Data's price table by volume and Dealroom's 3-seat and 5-seat rates are
+  drawn by script. Techmap's per-country prices sit on its country pages (none opened; the range "$9 - $699" and
+  three examples are from the pricing page). Mantiks' prices were read on a day with a "Black Friday · 40% off
+  annual plans" banner; whether the listed figures already include it is not stated. People Data Labs' company
+  page gives two different Pro entry prices ("$100/mo", "Starting at $98 / mo").
+- **EU country coverage in the seller's words** was found only for Techmap (all 27, with monthly volumes), North
+  Data (22 states), index Salesdriver (8 states) and Textkernel ("15 countries", not listed). TheirStack,
+  Coresignal, Fantastic.jobs, Jobdata API, JobsPikr, Mantiks and Lightcast say "global" or give a country count;
+  their per-country pages were not opened. Bright Data, SerpApi, JSearch, PredictLeads, People Data Labs, The
+  Companies API, Dealroom and D&B Hoovers: not read.
+- **Terms of use** were read for TheirStack, Mantiks and Jobdata API only, and for Techmap from its pricing FAQ.
+  Coresignal's terms page covers its website, not the data. For the others nothing is known about what a buyer -
+  in particular a private person rather than a company - may do with the data, or whether a private person may
+  subscribe at all (TheirStack's terms define the user as a legal entity; Mantiks is for professionals only).
+- **Field lists** were read for TheirStack, Techmap, Fantastic.jobs (its Apify actor) and Jobdata API (one example
+  answer). For the rest the fields are the seller's marketing wording. No product was found that returns an
+  employer's register number.
+- **Not examined**: AWS Data Exchange and RapidAPI listings (Techmap's actual points of sale), Datarade, Oxylabs,
+  Revelio Labs, Techsalerator, People Data Labs' job-posting data, Coresignal's data dictionary, other Apify actors
+  (138,584 listed; only two opened), and the sellers' free samples (none downloaded).
+- **Owner-sold data**: no EU-wide product sold by the owners of the adverts (a job board's or an employment
+  service's own paid feed) was found or searched for country by country; that belongs to the country files.

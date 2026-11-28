@@ -49,7 +49,8 @@ def register_row(text):
 LISTS = [("included", "Included: a program may read these", "None."),
          ("pending", "For future investigation: excluded until settled", "None."),
          ("prohibited", "Explicitly prohibited", "None found."),
-         ("paid", "Paid products", "None found.")]
+         ("paid", "Paid products", "None found."),
+         ("archives", "Archives of past adverts", "None found.")]
 PLACEHOLDER = "[[LISTS]]"
 
 
