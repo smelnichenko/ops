@@ -26,7 +26,7 @@ topic 5 (applicant-tracking vendors) and topic 12 (paid company data), both chec
 verdict lines; the table "For a personal job search and applications" gives the verdict for every source.
 Claim numbers are `<topic>.<n>`.
 
-Topics checked so far: Topic 1 - EURES; Topic 2 - EU legal framework; Topic 3 - Official statistics; Topic 4 - Job aggregators with an API or feed; Topic 5 - Applicant-tracking vendors with publicly readable job boards.
+Topics checked so far: Topic 1 - EURES; Topic 2 - EU legal framework; Topic 3 - Official statistics; Topic 4 - Job aggregators with an API or feed; Topic 5 - Applicant-tracking vendors with publicly readable job boards; Topic 6 - Remote-job feeds and APIs.
 
 ## Corrections and unverified claims (apply these first)
 
@@ -106,6 +106,21 @@ Topics checked so far: Topic 1 - EURES; Topic 2 - EU legal framework; Topic 3 - 
   TeamDash** - no vendor page was read; what is known is the production system's description of each careers
   page's own back end.
 - Note (5.2): Lever's README is 25.8 kB, not 7.9 kB; its content is as quoted.
+
+**Topic 6 - Remote-job feeds and APIs**
+
+- UNVERIFIED (6.5), blocked: We Work Remotely - `weworkremotely.com` answered the research with a Cloudflare
+  challenge (403) today and was not requested: its RSS page, feeds and terms are unread.
+- UNVERIFIED (6.7): Remote OK - no request: its only documentation is the data endpoint itself, which this check
+  may not request. Its "legal" notice and robots.txt stand as the production system recorded them on 2026-11-10.
+- UNVERIFIED (6.2, 6.6, 6.9, 6.11): every volume and place-field figure of this topic is the production
+  system's measurement of 2026-11-10 and was not measured again (no data request allowed). Likewise Remotive's
+  robots.txt (`Disallow: /api/*`), EU Remote Jobs (401), 4dayweek.io, Remote.co and europeremotely.com: not
+  requested.
+- Three "terms forbid" statements the research took from the production system's notes were read today and hold
+  (6.10): Landing.jobs, Wellfound, Arc.dev - clauses quoted in the table and in `prohibited/00-EU-wide.md`.
+- Note (6.6): Remotive's two rate sentences ("max. 4 times a day", "more than 2x per minute") are in the GitHub
+  README only, not on remotive.com's API page.
 
 ## Claims
 
@@ -212,6 +227,22 @@ Topics checked so far: Topic 1 - EURES; Topic 2 - EU legal framework; Topic 3 - 
 | 5.15 | Manatal: `https://api.careers-page.com/open/v1/career-pages/{client_slug}/job-posts` (third party) | CONFIRMED | https://developers.manatal.com/reference/get_career_page_job_posts_open_v1_career_pages__client_slug__job_posts_get -> 200, 403 kB: that address (server `https://api.careers-page.com`), "Get paginated list of published job posts for a career page by client slug." Whether a key is needed is not stated on the page; the site has an "Authorization" page (not opened) | |
 | 5.16 | No vendor publishes a reuse licence for the postings; there is no directory of boards | NOT DISPROVED | None of the eleven vendor pages read states a licence or lists customers' boards. Nearest to a statement: Lever ("may be scraped by third parties"), Teamtailor ("all of the data is publicly available") | |
 
+### Topic 6 - Remote-job feeds and APIs
+
+| # | Claim | Verdict | Evidence (URL, status, what was seen) | Corrected statement |
+|---|---|---|---|---|
+| 6.1 | Himalayas: `GET /jobs/api` (whole feed), `/jobs/api/search` (`country`, `exclude_worldwide`, ...); "No API key is required. Every endpoint works without one"; a free key gives "60 requests per minute and 10,000 per day"; API terms: "You can show Himalayas jobs on your own job board, website or app without asking us first. ... Use the applicationLink for every Apply button, unchanged. Show a visible link ... Show the jobs only on sites and apps you operate. Do not pass them on to other job boards, aggregators, Google Jobs or LinkedIn Jobs, including through feeds or JobPosting structured data. Remove jobs once they expire."; "Responses are cached for an hour or more"; `totalCount` "is an estimate that can be up to a day old" | CONFIRMED | https://himalayas.app/api -> 200, 256 kB (the one request to this host), "Current as of November 28, 2026": every quoted sentence; also "Our public JSON APIs can be used to backfill your own remote job board, power job search experiences, populate internal dashboards, or feed AI agents and automation workflows."; "A job is open to a country when locationRestrictions is empty or includes that country, and timezoneRestrictions includes one of the country's standard ... UTC offsets"; a closed job answers 410. "Use of the API is covered by our API terms" (the terms page was not opened) | |
+| 6.2 | Himalayas: 119,569 jobs in the feed, 3,904 open to Estonia (production system, 2026-11-10) | UNVERIFIED | Not measured again: no data request | |
+| 6.3 | Jobicy: documented endpoint `GET https://jobicy.com/api/jobs?count=100&geo=...` with `nextCursor`, `/api/jobs/status?ids=...`; "No API key"; the path differs from the `/api/v2/remote-jobs` of the production system's note; optional paid key: "each job with an available direct application URL costs $0.01" | CONFIRMED | https://jobicy.com/jobs-rss-feed -> 200, 361 kB (the one request to this host), "Updated November 26, 2026": "ACCESS No API key Start with a simple GET request. No account or authentication header is required; url returns the Jobicy listing."; examples `https://jobicy.com/api/jobs?count=100&geo=usa&industry=engineering`; `/api/jobs/status?ids=123456,123457`; the string `api/v2/remote-jobs` is not on the page; "A wallet is required: each job with an available direct application URL costs $0.01 once per API key. Repeated requests for the same job and key are free." Which path answers was not tested. `jobi.cy/apidocs` was not requested | |
+| 6.4 | Jobicy terms: "You may use Jobicy listings in your own products and user experiences without requesting individual permission. Clearly credit Jobicy as the original source when displaying listings."; "You may store, cache, process, and retain Jobicy API data without a fixed retention period."; "You may use AI models to analyze job data"; FAQ "You can store, cache, process, and redistribute job data as needed, keeping Jobicy credited as the source"; "Start a new automated pass no more than once per hour"; "30 requests per second per IP address"; last 7 days only, three-hour delay | CONFIRMED | Same page, section "11 · Fair use" and the FAQ: all as quoted; also "Saved jobs and application histories may be kept indefinitely, provided closed or expired positions are clearly marked as unavailable"; "Do not present Jobicy listings as your own original job postings or remove source attribution."; "Do not use the API to create spam networks, misleading job databases, or services that negatively affect employers or candidates."; "keep apply links from the free API pointing to the original job pages on Jobicy"; "The feed uses a seven-day publication window and a three-hour publication delay." | |
+| 6.5 | We Work Remotely: RSS `https://weworkremotely.com/remote-jobs.rss` and per-category feeds, no key; "Anyone can use the feed, all we ask is that you attribute the links back to We Work Remotely"; its terms hold no scraping clause | UNVERIFIED | Blocked: the host refused the research today (403, `cf-mitigated: challenge`); not requested | |
+| 6.6 | Remotive: `https://remotive.com/api/remote-jobs`, no key; README: "Please do not submit Remotive jobs to third Party websites, including but not limited to: Jooble, Neuvoo, Google Jobs, LinkedIn Jobs. Please link back to the URL found on Remotive AND mention Remotive as a source ... If you don't do that, we'll terminate your API access"; "Jobs displayed are delayed by 24 hours"; "we advise max. 4 times a day ... excessive requests (more than 2x per minute) will be blocked"; "We offer a private, paid-for API" | CONFIRMED | https://raw.githubusercontent.com/remotive-com/remote-jobs-api/main/README.md -> 200, 4,904 bytes: all of it, under "Terms of Services" and "Request Rate Limiting"; also "API documentation and access is granted so that developers can share our jobs further" and "Displaying our jobs in order to collect signups/email addresses to show a listing constitutes a breach of our terms of services". https://remotive.com/remote-jobs/api -> 200, 36 kB (the one request to this host): the same "Terms of Services" text without the two rate sentences. The 13-job volume and robots.txt `Disallow: /api/*` are the production system's of 2026-11-10, not re-read | |
+| 6.7 | Remote OK: `https://remoteok.com/api`, no key; "Please link back ... and mention Remote OK as a source ... If you do not we'll have to suspend API access."; robots `Content-Signal: search=yes,ai-train=no`; 99 jobs | UNVERIFIED | No request (its only documentation is the data endpoint) | |
+| 6.8 | Working Nomads: an "API" link in the footer; the terms contain no clause on scraping, automated access, feeds or reuse of listings | CONFIRMED | https://www.workingnomads.com/terms-and-conditions -> 200, 56 kB (the one request to this host), 28 kB of text searched for scrap, robot, automat, crawl, harvest, republish, spider, data mining, copy, reproduc: only "automated decision-making" (moderation) and automatic renewals; the footer lists "API" beside "Sponsorship". The terms describe a paid "Premium Subscription" with "access to exclusive job listings". The JSON was not requested | |
+| 6.9 | Hacker News: official API `https://hacker-news.firebaseio.com/v0/item/<id>.json`, "There is currently no rate limit."; no reuse licence stated; `https://hn.algolia.com/api` is a script-only page | CONFIRMED | https://raw.githubusercontent.com/HackerNews/API/master/README.md -> 200, 12,878 bytes: "This first iteration will have URIs prefixed with `https://hacker-news.firebaseio.com/v0/` ... There is currently no rate limit."; no licence or terms line found. https://hn.algolia.com/api -> 200, 2,383 bytes: visible text "Hacker News Search powered by Algolia" only. The 220 postings and 136 ATS links are the production system's of 2026-11-10 | |
+| 6.10 | Landing.jobs, Welcome to the Jungle / Otta, Wellfound, Arc.dev: terms forbid automated reading (production system's notes) | CONFIRMED | Read today, one request each. https://landing.jobs/tos (200, 118 kB, "last updated on 13 November 2026"): "(vii) Use, support or develop software, devices, scripts, robots or any other means or processes to access, monitor, scrape or copy the Platform, including profiles, contacts or other data". https://wellfound.com/terms (200, 226 kB): "copy, disclose or distribute Content except as expressly permitted by the Terms (including through the use of automated or non-automated harvesting, collection or “scraping”)" and "use any automated system (including a spider, robot, or offline reader) to access the Site or Services in a manner that takes more bandwidth or produces greater load ... than a human can reasonably produce". https://arc.dev/terms (200, 168 kB, "last modified on August 31, 2026"): "(k) deep-link, use software, devices, scripts, robots, or other means to access, scrape, crawl, or spider the Platform, or repeatedly access it for monitoring purposes". Welcome to the Jungle: not requested here - confirmed by the France check (row in `prohibited/FR-France.md`) | |
+| 6.11 | EU Remote Jobs: feed and WordPress REST answer 401; No Fluff Jobs and JustJoin.it: robots.txt disallows `/api/`; 4dayweek.io: RSS of 50 jobs without a place field; Remote.co: no connection; europeremotely.com: parked | UNVERIFIED | Not requested. No Fluff Jobs and JustJoin.it have rows in `prohibited/PL-Poland.md` | As the production system recorded on 2026-11-10 |
+
 ## For a personal job search and applications
 
 | Source | Usable for own job search | Why (the deciding clause if "no") |
@@ -246,6 +277,19 @@ Topics checked so far: Topic 1 - EURES; Topic 2 - EU legal framework; Topic 3 - 
 | Manatal - an employer's career page | unclear | Endpoint documented by the vendor; key requirement not stated on the page read |
 | Breezy HR | unclear | Not sourced from the vendor's page - drop |
 | BambooHR, Workday, Phenom, Eightfold, iCIMS, TeamDash - the careers page's own back end | unclear | No vendor documentation of a public feed was read; undocumented, per employer, can change without notice - drop as documented feeds |
+| Himalayas API | yes | "No API key is required. Every endpoint works without one"; the API may "feed AI agents and automation workflows". Conditions: apply through the supplied `applicationLink`, name Himalayas as the source, do not pass the jobs on, drop expired ones |
+| Jobicy API | yes | "No account or authentication header is required"; "You may store, cache, process, and retain Jobicy API data without a fixed retention period"; one automated pass an hour; last seven days only; the apply link is Jobicy's page unless a paid key is used |
+| We Work Remotely RSS | unclear | Not read (host refused the research today) |
+| Remotive API | unclear | Its documentation grants access with conditions (no passing on, link back, "max. 4 times a day", 24 hours delayed); the production system's note records robots.txt `Disallow: /api/*`, not re-read today. Very small |
+| Remote OK API | unclear | Not read (its only documentation is the data endpoint) |
+| Working Nomads API | yes | The site's footer offers the "API"; its terms hold no clause on automated reading or reuse. Small (36 jobs on 2026-11-10 by the production system's note) |
+| Hacker News "Who is hiring?" (official API) | yes | The publisher's own API: "There is currently no rate limit."; free text, one comment per employer, monthly |
+| Landing.jobs | no | "Use, support or develop software, devices, scripts, robots or any other means or processes to access, monitor, scrape or copy the Platform" |
+| Wellfound | no | "copy, disclose or distribute Content ... (including through the use of automated or non-automated harvesting, collection or “scraping”)" |
+| Arc.dev | no | "use software, devices, scripts, robots, or other means to access, scrape, crawl, or spider the Platform" |
+| Welcome to the Jungle / Otta | no | "use any software, device, script, robot [...] to web "scrape" or otherwise copy or download our Website, Content or Services" (read by the France check) |
+| EU Remote Jobs, 4dayweek.io, Remote.co, europeremotely.com | unclear | Not requested; by the production system's notes closed (401), without a place field, unreachable, parked |
+| No Fluff Jobs, JustJoin.it | unclear | Not requested here; robots.txt closes `/api/` (and No Fluff Jobs' advert pages) to every agent - rows in the Poland file |
 
 ## Found beyond the research
 
@@ -265,3 +309,9 @@ Topics checked so far: Topic 1 - EURES; Topic 2 - EU legal framework; Topic 3 - 
   research had it from third parties only.
 - SmartRecruiters: the overview now carries a note that the "Public Posting API supports both API Key and OAuth
   2.0 Client Credentials authentication" and that with credentials "all internal postings" are readable.
+- Jobicy's documentation page links a "dataset on Hugging Face" of its listings ("Explore dataset on Hugging
+  Face"); not opened - a possible small open archive of remote adverts.
+- Himalayas' page is dated "Current as of November 28, 2026" and names "AI agents and automation workflows" among
+  the intended uses of its public API.
+- Working Nomads' terms describe a paid "Premium Subscription" giving "access to exclusive job listings" - the
+  free JSON may not hold every listing.
