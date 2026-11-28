@@ -3,7 +3,7 @@
 Checked on 2026-11-28. Client: curl 8.14.1 with its default User-Agent (`curl/8.14.1`, no added headers, one
 capped GET per URL, redirects not followed automatically; followed by hand where they stayed on the same site)
 and web search for finding pages. No account, key or login was used. Requests made, per host: www.mojedelo.com 3
-(one a redirect), data.europa.eu 3 (plus those shared with the other files of this pass; ten in all for the
+(one a redirect), data.europa.eu 3 (plus those shared with the other files of this pass; nine in all for the
 pass), www.ajpes.si 2, www.ess.gov.si 2, www.gov.si 2, www.bizi.si 2 (one a redirect), and 1 each to
 podatki.gov.si (407), www.optius.com and www.deloglasnik.si (403).
 
@@ -35,17 +35,17 @@ fields.
 - Access: web only, for people.
 - Registration or key: none to search (not tested). Cost: free.
 - Licence or terms (exact wording, with URL): the terms, section 3: "It is prohibited to use automated browsing,
-  searching or other robots that automatically obtain data from the ESS's website, from web applications,
+  searching or other robots that automatically obtain data from the ESS’s website, from web applications,
   portals or programmes of the ESS or in some other way automatically browse the website, applications, portals
   or programmes or communicate with them. Meta searching on the website, applications, portals and programmes of
   the ESS is prohibited, except for searching through the use of general web browsers." Also: "Information and
-  documents published on the ESS's website may not be copied, reproduced, altered, sent by ordinary or
+  documents published on the ESS’s website may not be copied, reproduced, altered, sent by ordinary or
   electronic mail or distributed in some other way without the express written permission of the owner of the
-  website." and "the use of any element from the ESS's website in any way other than exclusively for personal,
+  website." and "the use of any element from the ESS’s website in any way other than exclusively for personal,
   non-commercial purposes is strictly prohibited." robots.txt (https://www.ess.gov.si/robots.txt): "User-agent: *
   Allow: /" with technical paths and parameter addresses (`/*?id=*`, `/*cHash`) closed.
 - Usable for own job search: no - "It is prohibited to use automated browsing, searching or other robots that
-  automatically obtain data from the ESS's website, from web applications, portals or programmes of the ESS".
+  automatically obtain data from the ESS’s website, from web applications, portals or programmes of the ESS".
 - Volume: not read. On EURES 3,085 vacancies had a workplace in Slovenia on 2026-11-28 (EU-wide file).
 - Update cycle: continuous.
 - Seen on 2026-11-28: GET /robots.txt -> 200, text/plain, 340 bytes; GET of the terms -> 200, text/html, 152,137
@@ -190,8 +190,9 @@ repositories was made.
 | Bizi API "Clean Basic" / "Clean Premium" (TSmedia, bizi.si) | Company attributes by registration number, synchronised daily; the page's attribute list includes telephone, e-mail, website ("WWW naslov"), activity, number of employees, key persons; Premium adds account blocks and financial figures | "Že od 69 EUR +DDV/mesec" (Basic) and "Že od 138 EUR +DDV/mesec" (Premium); "Zaračunava se letno. Cena osnovnega paketa vključuje 4.000 matičnih številk." As on the page on 2026-11-28 | By enquiry ("Pošlji informativno povpraševanje") | https://www.bizi.si/storitve/api-dostop/ |
 | Bizi search API (TSmedia, bizi.si) | Search of all legal subjects by name, address, registration or tax number | "2.299 EUR +DDV/leto". As on the page on 2026-11-28 | By enquiry | https://www.bizi.si/storitve/api-dostop/ |
 
-Checked and nothing sold: the employment service offers no paid or partner feed that was found (its terms
-forbid robots and meta-search outright); MojeDelo - no data or API product found (site unreadable for a plain
+Amounts are written here with a decimal point; the pages write them in Slovenian notation (for example
+"16.335,00"). Checked and nothing sold: the employment service offers no paid or partner feed that was found
+(its terms forbid robots and meta-search outright); MojeDelo - no data or API product found (site unreadable for a plain
 client, nothing in search). Which attributes belong to Bizi's Basic and which to Premium is shown by marks in the
 page's table that the text rendering did not keep. The content of AJPES's "narrower" and "wider" sets was not
 read.

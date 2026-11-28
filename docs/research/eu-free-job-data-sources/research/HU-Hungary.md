@@ -5,7 +5,8 @@ capped GET per URL, redirects not followed automatically) and web search for fin
 login was used. Requests made, per host: www.profession.hu 2, ivsz.hu 2 (one 404), data.europa.eu 1 (plus those
 shared with the other files of this pass), and 1 each to vmp.munka.hu, nfsz.munka.hu and
 kozszolgallas.ksz.gov.hu (all three failed on the certificate), kozigallas.gov.hu (redirect), www.cvonline.hu,
-jobline.hu, www.e-cegjegyzek.hu and e-justice.europa.eu.
+jobline.hu, www.e-cegjegyzek.hu and e-justice.europa.eu; for the paid products, 1 each to njt.jog.gov.hu and
+www.opten.hu.
 
 ## Takeaway
 
@@ -165,6 +166,20 @@ Hungary. Of the five countries of this pass Hungary offers the least.
 ### Archives of past adverts
 None found: no dataset on data.europa.eu, and neither state portal could be read. No search of Kaggle, Zenodo
 or Hungarian research repositories was made.
+
+## Paid products
+
+| Product and seller | What it gives | Price as published (with date) | Who can buy | Price or product page |
+|---|---|---|---|---|
+| Company information from the register (Céginformációs Szolgálat, Ministry of Justice) | Official documents on one company from the national company register system: certificate of single data ("cégbizonyítvány"), a card with name, seat, statistical and tax numbers ("névjegy"), extract of all current data ("cégkivonat"), copy with current and deleted data ("cégmásolat"), filed documents and accounts; notices of changes; and data grouped by chosen criteria ("csoportosított céginformáció") | Decree 1/2006. (VI. 26.) IRM, § 9(1), as in the national law database on 2026-11-28: "a) [...] 2300 Ft-ot, illetve névjegyenként 1700 Ft-ot"; "b) [...] cégenként 3400 Ft-ot" (extract); "c) [...] cégenként 5700 Ft-ot" (copy); "d) a 2. § (2) bekezdésében megjelölt esetben cégbizonyítványonként 700 Ft-ot, névjegyenként 350 Ft-ot, cégkivonatonként 1000 Ft-ot, valamint cégmásolatonként 1700 Ft-ot"; "f) [...] cégiratonként 1700 Ft-ot"; accounts "beszámolónként 4600 Ft-ot"; change notices free for up to ten companies, otherwise "cégenként havi 35 Ft-ot". The fee for grouped information was not found in the passages read | Anyone, on a form to the service; issued after the fee is paid | https://njt.jog.gov.hu/jogszabaly/2006-1-20-1U |
+| Company Database, contact data, marketing lists, API (OPTEN Informatikai Kft., opten.hu) | A commercial company-information database: "Company Database" services, a "Contact data form" ("you can easily view the contact data information of your potential customers and suppliers"), "Marketing list", "Market Map – self-service marketing database", and "Database consolidation (API, SOAP), data cleaning" | Not published on the page read (2026-11-28) | Not stated on the page | https://www.opten.hu/ceginformacios-szolgaltatasok?lang=en |
+
+Checked and nothing sold: (2) the employment service - nothing could be read (its sites do not pass
+certificate verification) and no paid or partner feed turned up in search; (3) Profession.hu - no official
+data, feed or API product for reading adverts was found by search; its "Profession Connect" takes adverts in
+from employers' systems as XML (search summary of dev-connect.profession.hu). Which case § 2(2) of the decree
+describes (the cheaper set of fees) was not read. Cross-border data vendors are left to this study's EU-wide
+file.
 
 ## Not free or not allowed
 

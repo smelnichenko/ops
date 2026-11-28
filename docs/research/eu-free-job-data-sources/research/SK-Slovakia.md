@@ -6,7 +6,8 @@ publisher) and web search for finding pages. No account, key or login was used. 
 data.mpsvr.gov.sk 6 (one answered 400, one a redirect, one HEAD, one 7 kB range), www.sluzbyzamestnanosti.gov.sk
 3, www.profesia.sk 3 (two redirects), data.europa.eu 1 (plus those shared with the Poland and Czechia files),
 and 1 each to public.profesia.sk (404), kariera.zoznam.sk, www.registeruz.sk, api.statistics.sk (429),
-open.slovensko.sk (timed out), itas.sk and www.orsr.sk.
+open.slovensko.sk (timed out), itas.sk and www.orsr.sk; for the paid products, 1 each to finstat.sk,
+slovak.statistics.sk (403) and intercom.help (404).
 
 ## Takeaway
 
@@ -235,6 +236,21 @@ Czechia file; its use in Slovakia was not established.
 None found. The ministry's dataset is a daily snapshot of live vacancies, first published four days ago, with no
 history files on its portal. The selection-procedures register is said to keep an "Archív" of results (search
 summary; not reached). No search of Kaggle, Zenodo or Slovak research repositories was made.
+
+## Paid products
+
+| Product and seller | What it gives | Price as published (with date) | Who can buy | Price or product page |
+|---|---|---|---|---|
+| FinStat PREMIUM / ELITE / ULTIMATE (FinStat, finstat.sk) | A commercial database of Slovak companies with an API per tier ("PREMIUM API", "ELITE API", "ULTIMATE API"), exports and, in the higher tiers, CSV datasets: "Dataset firiem a organizácií (SK)", "Dataset živnostníkov (SK)", "Datasety kontaktov", "Datasety českých firiem a organizácií" (a search summary of the site describes the contact dataset as e-mail, telephone and website, refreshed every three months) | "FinStat PREMIUM 350 € / rok (350 € bez DPH, 430,5 € s DPH)"; "FinStat ELITE 1 200 € / rok (1 200 € bez DPH, 1 476 € s DPH)"; "FinStat ULTIMATE 2 750 € / rok (2 750 € bez DPH, 3 382,5 € s DPH)". Separate products "FinStat DATASETY" and "FinStat API": "Kontaktujte nás" (on request). As on the page on 2026-11-28 | Not stated on the page (an order through the site; contact by telephone or e-mail) | https://finstat.sk/Sluzby |
+| Extracts from the Register of Organisations (Statistical Office of the SR; a search summary says extracts for the whole country "are provided by Infostat") | Selections of organisations from the statistical register | Not read: the office's services and price-list page answered HTTP 403 (a challenge page) on 2026-11-28 | Not read | `https://slovak.statistics.sk/wps/portal/ext/services/!ut/p/z0/lY7BDsFAEIafxaHHzUxJOPeiIUhKlO5FtmsxWrN0tw2eXuvkQuI2k-__5xuQsAXJqqGj8mRZle2eyeEuSpJkNUtTjNP-GCeDMMbFeo3xfAArwzAF-T2Ey1F3hc63m4xAasve3D1sbe7USRgO0PnWpsWbsA_wWtl9XfhHO9V5SYXSZH47ukf-c7iyfuatAUNBfLDVRWl-CGeqhlyA2jBT8UH0SXQNMjlci3gjZNZ7AcHs5n0!/` (the address a search gave for the page titled "Price List of Services of the Statistical Office of the Slovak Republic") |
+
+Checked and nothing sold: (2) the employment service sells no feed - its vacancies are open data; (3)
+Profesia.sk - no official data, feed or API product for reading adverts was found by search; what it documents
+is an import of adverts into the board by API or XML for employers, and a help article titled "Export
+pracovných ponúk" turned up in search but answered 404. Which CSV datasets belong to FinStat's ELITE and which
+to ULTIMATE is shown by columns the text rendering did not keep. Third-party scrapers of Profesia.sk are sold on
+apify.com (search results; not offers of the source, not opened). Cross-border data vendors are left to this
+study's EU-wide file.
 
 ## Not free or not allowed
 
