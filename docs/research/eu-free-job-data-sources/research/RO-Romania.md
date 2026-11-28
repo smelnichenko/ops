@@ -37,7 +37,7 @@ newest edition seen is dated October 2025.
   party reading of the agency's PDF). On EURES 4,524 vacancies had a workplace in Romania on 2026-11-28.
 - Update cycle: not established.
 - Seen on 2026-11-28: GET https://www.anofm.ro/robots.txt -> no answer, "Connection timed out after 30000
-  milliseconds" (twice, some 25 minutes apart); GET https://mediere.anofm.ro/robots.txt -> the same. No further
+  milliseconds" (twice, some three minutes apart); GET https://mediere.anofm.ro/robots.txt -> the same. No further
   request.
 - Caveats: a timeout is not a refusal in words; the hosts may be closed to addresses abroad or simply down. A
   scraper of the agency's vacancies is sold on apify.com (search result; not an offer of the agency).
@@ -162,7 +162,8 @@ newest edition seen is dated October 2025.
   `FORMA_JURIDICA`, `ADR_TARA`, `ADR_JUDET`, `ADR_LOCALITATE`, `ADR_DEN_STRADA`, `ADR_NR_STRADA`, `ADR_BLOC`,
   `ADR_SCARA`, `ADR_ETAJ`, `ADR_APARTAMENT`, `ADR_COD_POSTAL`, `ADR_SECTOR`, `ADR_COMPLETARE`. A row: "AGRO
   COMPANY 5 SRL^1568158^J40/3606/1991^30/05/1991^ROONRC.J40/3606/1991^SRL^România^Bucureşti^Bucureşti Sectorul
-  1^Str. FORTUNEI^8^...". Sole traders and family businesses are included (legal form "AF" in the first rows).
+  1^Str. FORTUNEI^8^...". Family associations are included (legal form "AF" in the first rows), so the file is
+  not limited to companies.
   Against the eight minimum attributes: name, registration date, registered office address, legal form and
   registration number (with the tax number and the EUID) are in the main file; status and activity codes are in
   the two companion files (not sampled); the country of the address is a column. Beyond them: nothing - no
