@@ -197,3 +197,138 @@ robots.txt forbids all automated reading.
 - StepStone.dk, Jobfinder, Indeed and LinkedIn in Denmark: not checked.
 - Jobindex's business terms (handelsbetingelser) and its advert archive page: not read (three-request limit).
 - Whether every Jobnet advert goes to EURES: not established.
+
+## Through the employers
+
+Added 2026-11-28 in a later pass; not covered by the first check of this file.
+
+Client for this pass: curl 8.14.1 with its default User-Agent, one capped GET per URL, one at a time, and web
+search for leads. No account, key or login.
+
+### Business register
+- Publisher: Erhvervsstyrelsen (Danish Business Authority), owner of Det Centrale Virksomhedsregister, CVR
+  (Central Business Register). A second channel is Datafordeleren, the state's data distributor, run by
+  Klimadatastyrelsen.
+- Documentation: https://erhvervsstyrelsen.dk/det-centrale-virksomhedsregister-cvr ; the guide to the
+  system-to-system service https://erhvervsstyrelsen.dk/kom-godt-igang-med-elasticSearch ("Seneste opdatering
+  3. november 2025", contact cvrselvbetjening@erst.dk); the order on the register, BEK nr. 2086 of 10 December
+  2020, https://www.retsinformation.dk/eli/lta/2020/2086/pdf ; Datafordeleren's page for CVR
+  https://confluence.kds.dk/spaces/DML/pages/17139087/REST+CVR+udfases+15.+januar+2027 (changed 18 June 2026).
+- Data or endpoint: (1) "System-til-system adgang": an Elasticsearch index (v.6.8.23) read over REST,
+  `http://distribution.virk.dk/cvr-permanent/virksomhed/_search`, with a user id and password. (2)
+  Datafordeleren: REST services per company (`.../CVR/HentCVRData/1/rest/hentVirksomhedMedCVRNummer` and others,
+  XML or JSON) and file extracts ("filudtræk"). (3) Single look-ups on cvr.dk (`datacvr.virk.dk`). None was
+  called.
+- Holds: the order, § 12: "Enhver kan få adgang til følgende oplysninger om juridiske enheder": CVR number,
+  legal form (Virksomhedsform), start date, end date if any, name, address, participants and managers, "Branche
+  og eventuelle bibrancher", "Telefonnummer", "Telefaxnummer", "E-mailadresse", "Antal ansatte, hvis enheden har
+  ansatte", P-numbers of production units, bankruptcy, and the mark of advertising protection; the same contact
+  fields for each production unit. Against the eight minimum attributes: name, registration number, legal form,
+  registered address, registration (start) date, activity code and status (end date, bankruptcy; the index has
+  a `sammensatStatus` field) are there; a Member State field was not looked for. Beyond them: **telephone and
+  e-mail where registered, number of employees** (monthly, § 13). **No website** is in the order's lists or on
+  the pages read. Active and closed companies, with history.
+- Access: API; a full local copy is foreseen ("Lokal kopi af virksomhedsdata (Scroll søgning)" in the guide);
+  one company per request on Datafordeleren's REST services; one company at a time on cvr.dk.
+- Registration or key: yes, for both machine channels. System-to-system: the guide starts "Når du har fået
+  adgang til CVR data (dvs. du har fået udleveret dit brugerId og password)" - credentials are handed out by the
+  authority; the order, § 15(3): "tildeles den enkelte bruger en personlig, fortrolig adgangskode". How to ask
+  could not be read today (see Seen). Datafordeleren: a user of its self-service; "Accept af §19 erklæring om
+  respektering af reklamebeskyttede enheder er påkrævet". Not applied for.
+- Cost: free. Order § 17: "I Det Centrale Virksomhedsregister er der adgang til gratis at foretage
+  enkeltopslag"; no fee for the two machine channels is stated on the pages read (the EU e-Justice page, in a
+  search summary, lists "System-til-system adgang" among the free services).
+- Licence or terms (exact wording, with URL): the record on data.europa.eu (catalogue "datavejviser") gives
+  both distributions CC BY 4.0. Order § 16: "Enhver, der har fået adgang til oplysninger i Det Centrale
+  Virksomhedsregister, kan anvende og videregive oplysningerne", except that data of units with advertising
+  protection "ikke må benyttes af private juridiske enheder med henblik på direkte markedsføring", and their
+  contact data may be passed on only with the protection marked. Order § 17, on the website: "Opslag kan alene
+  ske for én enhed ad gangen. Det er ikke tilladt at crawle digitale offentliggørelser i Det Centrale
+  Virksomhedsregister eller anvende andre metoder til automatisk indeksering og opslag."
+- Usable for own job search: yes for the two machine channels once credentials are issued (free; anyone may use
+  the data); no for reading cvr.dk by program - "Det er ikke tilladt at crawle digitale offentliggørelser".
+- High-value dataset: yes. data.europa.eu lists "Det Centrale Virksomhedsregister (CVR)" (publisher
+  Erhvervsstyrelsen, modified 2026-11-26) in the category "Companies and company ownership", with Regulation
+  (EU) 2023/138 as applicable legislation and two distributions: "CVR på Datafordeleren, REST" and "CVR på ERST
+  Distribution". No bulk file is among them. A second record, "Regnskabsdata" (annual accounts, XBRL and PDF),
+  is CC0.
+- Volume: not stated on the pages read (a reseller's page counts "874,000+ active companies").
+- Update cycle: "continuous" per the catalogue record.
+- Seen on 2026-11-28: GET https://erhvervsstyrelsen.dk/hent-oplysninger-fra-cvr -> 301 to the CVR page; the CVR
+  page -> 200, text/html, 41 199 bytes; the guide -> 200, 81 294 bytes; the order -> 200, application/pdf,
+  179 789 bytes, 5 pages; Datafordeleren's page (after two redirects from `confluence.sdfi.dk`) -> 200,
+  190 884 bytes. **Refused:** GET https://datacvr.virk.dk/artikel/indgange-til-cvr ("Læs mere om adgang til
+  data fra CVR") -> 403, a "Just a moment..." challenge page; GET
+  https://data.virk.dk/datakatalog/erhvervsstyrelsen/system-til-system-adgang-til-cvr-data -> no connection,
+  "SSL certificate problem: certificate has expired". Both hosts were dropped.
+- Caveats: **Datafordeleren's REST services for CVR end on 15 January 2027** ("Vær opmærksom på at REST bliver
+  udfaset på Datafordeleren 15. januar 2027. Gå i stedet til GraphQL."). The order was read as published in
+  2020; later amendments were not looked for. Beneficial-owner data left public access on 1 September 2025
+  (search summary of the authority's notice). The guide warns that a badly made query can get a user blocked:
+  "kan du komme ud for, at vi midlertidigt bliver nødt til at spærre for din adgang".
+
+### Applicant-tracking vendors seen in the country
+
+| Vendor | Local or international | Public feed for an employer's board (format, key?) | Documentation URL | Basis for "used here" |
+|---|---|---|---|---|
+| HR-ON Recruit | Local | JSON, but not without a key: "To access the feed, you need to have a key created in our system"; `https://recruit.hr-on.com/api/jobs/KEY` (list) and `.../KEY/JOBID`; fields locale, locationwork, applybefore, title, shortdescription, description, contacts (name, e-mail, phone), applyform. The standard set-up is a script on the employer's page; a separate API needs a client id and secret. Terms not read | https://help.hr-on.com/en/articles/15170-hron-recruit-technical-implementation-guide | The vendor's own guide: its examples are Danish ("Odense C", `da_DK`, a script path "virksomhedsnavn"). No customer list was opened |
+
+Names seen in search results only, not examined: Emply (no documentation of a public feed was found by one
+search). Teamtailor's RSS feed and Visma Recruit's XML feed are in this study's Sweden file; their use in
+Denmark was not established.
+
+### Links to employers' own pages
+- Jobnet: this file's check found that "Jobnet høster job fra virksomheders hjemmesider"; whether such an advert
+  carries the address of the employer's page was not examined (no data endpoint was requested), and the
+  JobannonceService is closed to new users.
+- Jobindex's RSS feed: each item links to the advert; whether the link leads on to the employer's own page was
+  not examined.
+- CVR: no website field; the registered e-mail address, where present, gives a domain.
+- IT-Branchen's member page (below) links straight to members' websites.
+
+### Employer directories
+- IT-Branchen (the IT industry association), https://itb.dk/medlemmer/ : one page with an A-Ø index and links
+  to members' own websites - 669 distinct outside hosts in the HTML received (GET -> 200, text/html,
+  958 832 bytes). The association's "about" page speaks of about 800 member companies (search summary). No terms
+  for the list on the page; robots.txt not requested.
+- The Hub (thehub.io), a startup job board for the Nordic countries: a search result shows a directory
+  `https://thehub.io/startups?countrycodes=dk` with about 11 273 Danish startups (search summary; the directory
+  was not requested). https://thehub.io/robots.txt -> 200, 89 bytes: "User-agent: * Disallow:
+  /startups/joblistwidget/ Sitemap: https://thehub.io/sitemap.xml". Terms not read.
+
+### Archives of past adverts
+- Jobindex's "Job ad archive" (https://www.jobindex.dk/cms/annoncearkiv?lang=en, GET -> 200, 75 736 bytes):
+  "we gather together all job ads in Denmark and run the country's largest job ad archive"; "The job ad archive
+  is available to anyone and it currently contains three million job ads"; one named use is "Research - what
+  type of employees has the company searched for before?"; "We therefore generally do not remove job ads from
+  our job ad list or archive." It holds adverts placed with Jobindex and those "retrieved from other external
+  sites by our robot scanner", so the employer is named as in the advert; no registration number, occupation or
+  skills field is described on the page. Years covered: not stated. Access: the site's own search only; this
+  file's Sources record that robots.txt disallows `/jobsoegning*archive=`. No licence, file or API. Jobindex
+  gives "a copy of our job ad data" to four named partners (see Paid products).
+- Jobnet keeps no archive: "Annoncer slettes automatisk fra Jobnet 12 måneder efter annoncens udløb" (this
+  file's check).
+- No open dataset of past Danish adverts was found by one web search.
+
+## Paid products
+
+Added 2026-11-28 in a later pass; not covered by the first check of this file.
+
+| Product and seller | What it gives | Price as published (with date) | Who can buy | Price or product page |
+|---|---|---|---|---|
+| DanskCVR API (danskcvrapi.dk; the company behind it was not read) | CVR data resold by API: look-up by CVR number, search with "40+ filters: city, industry, status, founding date", batch look-up; "Core data & contact: Name, address, status, industry, phone, email, website"; "874,000+ active companies"; lead lists with export | "Hobby 0 kr /mo" (1,000 calls a month), "Basis 99 kr /mo excl. VAT" (50,000), "Pro 299 kr /mo excl. VAT" (300,000), "Enterprise From 599 kr /mo excl. VAT" (2M+); beyond the quota "1 kr" per extra 1,000 calls. Page read 2026-11-28 | Anyone, by sign-up: "No card required to get started, no binding period" | https://danskcvrapi.dk/en/pricing |
+| Copy of Jobindex's job ad data (Jobindex A/S) | "Jobindex cooperates with Damvad Analytics, HBS Economics, the Ministry of Employment, and the daily newspaper Børsen, who we provide with a copy of our job ad data" | Not published | By agreement with Jobindex; not offered as a product on the page read | https://www.jobindex.dk/cms/annoncearkiv?lang=en |
+| Fee-bearing services of Erhvervsstyrelsen | Documents and registrations (order § 17(2): the list of fees "fremgår af www.erhvervsstyrelsen.dk") | Not read: the fee page was not opened (three requests to the host were spent). A search summary says it was updated 26 February 2026 and that copies of company documents cost 150 kr. | Anyone | https://erhvervsstyrelsen.dk/gebyrer-og-takster (not opened) |
+
+Checked and nothing sold: (2) STAR sells no feed - its JobannonceService is free of charge and closed to new
+agreements (this file's check). (3) Jobindex publishes no data, feed or API product for reading adverts; its
+price list is for employers' products. Contradiction to note: the order lists telephone, fax and e-mail but no
+website, while the reseller advertises "phone, email, website"; where its website field comes from was not
+established. Third-party scrapers of jobnet.dk and jobindex.dk are sold on apify.com (this file's Sources).
+Cross-border data vendors are in the EU-wide file.
+
+Gaps of this pass: how credentials for the system-to-system service are requested, and its terms (both pages
+unreadable today); whether Datafordeleren offers CVR as a bulk file to any user and what replaces REST there
+(GraphQL pages not opened); the authority's fee list; the field list of the CVR index (website, e-mail field
+names); Emply and other Danish recruitment systems; The Hub's terms; a lead not opened - a price list
+"Firmapakken" on dst.dk (search result).

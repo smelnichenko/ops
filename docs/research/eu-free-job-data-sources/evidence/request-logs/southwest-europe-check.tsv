@@ -94,3 +94,8 @@
 2026-11-28T19:38:14Z	GET	www.einforma.pt	https://www.einforma.pt/ficheiros-dados-publicos	pt-einforma-ficheiros	200	text/html;charset=ISO-8859-1	64034		rc=0		
 2026-11-28T19:38:22Z	GET	data.europa.eu	https://data.europa.eu/api/hub/search/search?q=ofertas%20de%20emprego%20an%C3%BAncios%20vagas&filter=dataset&limit=30&facets=%7B%22country%22%3A%5B%22pt%22%5D%7D	deu-pt-vacancies	200	application/json	825915		rc=0		
 2026-11-28T19:38:33Z	GET	dados.gov.pt	https://dados.gov.pt/api/1/datasets/?q=an%C3%BAncios%20de%20emprego&page_size=30	pt-dados-anuncios	200	application/json	94		rc=0		
+2026-11-28T19:40:05Z	GET	ajuda.sapo.pt	https://ajuda.sapo.pt/condicoes-de-utilizacao-emprego-53404/	pt-sapo-conditions-whole	200	text/html; charset=UTF-8	166401		rc=0		 [document cap 20 MB]
+2026-11-28T19:40:20Z	GET	ajuda.sapo.pt	https://ajuda.sapo.pt/condicoes-de-utilizacao/	pt-sapo-general	200	text/html; charset=UTF-8	136552		rc=0		 [document cap 20 MB]
+2026-11-28T19:40:35Z	GET	www.juntadeandalucia.es	https://www.juntadeandalucia.es/informacion/legal.html	es-andalucia-legal3	200	text/html; charset=UTF-8	140769		rc=0		 [document cap 20 MB]
+2026-11-28T19:40:42Z	GET	www.boe.es	https://www.boe.es/informacion/aviso_legal/index.php	es-boe-aviso-whole	200	text/html; charset=UTF-8	36293		rc=0		 [document cap 20 MB]
+2026-11-28T19:40:49Z	GET	datosabiertos.regiondemurcia.es	https://datosabiertos.regiondemurcia.es/avisolegal	es-murcia-aviso-whole	200	text/html;charset=ISO-8859-1	20843		rc=0		 [document cap 20 MB]
