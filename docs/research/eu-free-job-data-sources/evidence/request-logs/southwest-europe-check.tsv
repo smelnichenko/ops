@@ -128,3 +128,7 @@
 2026-11-28T19:47:49Z	GET	www.infojobs.it	https://www.infojobs.it/	it-infojobs-home	200	text/html	3948		rc=0		 
 2026-11-28T19:47:59Z	GET	www.registroimprese.it	https://www.registroimprese.it/elenchi-di-imprese	it-ri-elenchi	200	text/html;charset=UTF-8	153864		rc=0		 [document cap 20 MB]
 2026-11-28T19:48:13Z	GET	www.registroimprese.it	https://www.registroimprese.it/telemaco	it-ri-telemaco	200	text/html;charset=UTF-8	164271		rc=0		 [document cap 20 MB]
+2026-11-28T19:48:25Z	GET	www.registroimprese.it	https://www.registroimprese.it/	it-ri-home	200	text/html;charset=UTF-8	256354		rc=0		 
+2026-11-28T19:48:32Z	GET	atoka.io	https://atoka.io/pages/it/atoka-api/	it-atoka-api	200	text/html	62698		rc=0		 [document cap 20 MB]
+2026-11-28T19:48:40Z	GET	atoka.io	https://atoka.io/pages/it/atoka-api/	it-atoka-api2	200	text/html	62698		rc=0		 [document cap 20 MB]
+2026-11-28T19:48:47Z	GET	inrecruiting.freshdesk.com	https://inrecruiting.freshdesk.com/support/solutions/articles/14000159312--2025-07-release-note	it-inrecruiting-release	200	text/html; charset=utf-8	172956		rc=0		 [document cap 20 MB]
