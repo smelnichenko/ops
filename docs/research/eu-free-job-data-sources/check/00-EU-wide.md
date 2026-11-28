@@ -26,7 +26,7 @@ topic 5 (applicant-tracking vendors) and topic 12 (paid company data), both chec
 verdict lines; the table "For a personal job search and applications" gives the verdict for every source.
 Claim numbers are `<topic>.<n>`.
 
-Topics checked so far: Topic 1 - EURES; Topic 2 - EU legal framework.
+Topics checked so far: Topic 1 - EURES; Topic 2 - EU legal framework; Topic 3 - Official statistics.
 
 ## Corrections and unverified claims (apply these first)
 
@@ -49,6 +49,21 @@ Topics checked so far: Topic 1 - EURES; Topic 2 - EU legal framework.
 - Gap of the research closed (2.15, no correction): the Digital Omnibus is NOT adopted. The European Parliament's
   legislative-train page, "Information updated as of 25/10/2026": draft report of the co-rapporteurs 22 June 2026,
   over 1,750 amendments, Council negotiating mandate adopted 21 October 2026. Directive (EU) 2019/1024 is in force.
+
+**Topic 3 - Official statistics**
+
+- CORRECTED (3.4): the access sentence on Eurostat's page reads "OJA data in the WIH is available to the European
+  Statistical System (ESS) members, National Statistical Institutes and other national statistical authorities of
+  the EU and EFTA Member-States." The research's "Access to OJA data in the WIH is open to ESS members ..." is the
+  fetch tool's paraphrase, not the page's words. "research entities only" is not on the page.
+- CORRECTED (3.5): the Web Intelligence Hub was "set up in 2020" (the page's words); 2021 is the year of the Web
+  Intelligence Network and of the second landscaping, not "since 2021".
+- UNVERIFIED (3.1, 3.2): Eurostat's job vacancy statistics and its online-job-advertisement tables - not
+  requested (statistics, of no use for the purpose).
+- UNVERIFIED (3.8), blocked: Cedefop's Skills-OVATE (32 countries, last four quarters, exports, copyright notice)
+  - `www.cedefop.europa.eu` refused the research today (403) and was not requested.
+- UNVERIFIED (3.12): ESCO's concept counts (about 3,000 occupations, 13,900 skills) and the release dates of v1.1
+  and v1.2.0 - not on the pages read (the research gives them from memory).
 
 ## Claims
 
@@ -93,6 +108,23 @@ Topics checked so far: Topic 1 - EURES; Topic 2 - EU legal framework.
 | 2.15 | Digital Omnibus proposal COM(2025) 837 of 19 November 2025, 2025/0360(COD), would repeal the Open Data Directive and move its rules into the Data Act; a Council compromise text dated June 2026 (third party); adoption not confirmed | CONFIRMED | https://www.europarl.europa.eu/legislative-train/theme-a-new-plan-for-europe-s-sustainable-prosperity-and-competitiveness/file-digital-package -> 200, 105 kB, "Information updated as of 25/10/2026": procedure 2025/0360(COD); "Merges the provisions of the Data Governance Act, the Open Data Directive and the Free Flow of Non-Personal Data Regulation, into a single, restructured, Data Act"; "European commission, Digital Omnibus Regulation Proposal, COM(2025) 837 final, 19 November 2025". A Council text of June 2026 is not named there (the page dates the Parliament's draft report 22 June 2026 and a Council presidency compromise text 19 October 2026) | Not adopted: "On 21 October 2026, the Council adopted its negotiating mandate"; the Parliament's committees had "over 1750 amendments" to their draft report. Nothing on the page adds vacancy data to the high-value list |
 | 2.16 | Admission to the EURES network is not self-service: an organisation is admitted under national rules (Art. 11) | CONFIRMED | Art. 11(1): "Each Member State shall ... have in place a system to admit organisations to become EURES Members and Partners, to monitor their activities"; Art. 11(2): "Member States shall establish the requirements and criteria for admitting EURES Members and Partners" | |
 
+### Topic 3 - Official statistics
+
+| # | Claim | Verdict | Evidence (URL, status, what was seen) | Corrected statement |
+|---|---|---|---|---|
+| 3.1 | Eurostat job vacancy statistics: API address, tables `jvs_q_r21`, `jvs_q_isco_r21`, `jvs_a_r21` and the NACE Rev. 2 tables now "historical", no key, reuse notice, observation counts, quarterly cycle | UNVERIFIED | Not requested: statistics, of no use for the purpose | |
+| 3.2 | Eurostat OJA statistics "under development" (`jvs_a_isco3_r1`, `isoc_sk_oja1-3`): aggregates only | UNVERIFIED | Not requested: statistics. Seen in passing on the WIH page: "Eurostat is using WIH OJA data to produce experimental statistics on on Demand on ICT specialists in OJA and Online Job Advertisement Rate (OJAR)" | |
+| 3.3 | Web Intelligence Hub: no public endpoint for the adverts; the microdata is not public and not downloadable | CONFIRMED | https://cros.ec.europa.eu/wih/oja -> 200, text/html, 74 kB: "WIH OJA microdata cannot be downloaded." The page links no file, feed or API of adverts | |
+| 3.4 | "Access to OJA data in the WIH is open to ESS members, National Statistical Institutes, and other national statistical authorities"; scientific use datasets "are accessible for scientific research purposes via the Datalab"; researchers apply through the microdata access portal (research entities only) | CORRECTED | Same page, section "Use of OJA data": the first sentence is worded differently; the second and "The Datalab includes R and Python environments where researchers can query the data via SQL queries." are as quoted; "Researchers can request access to WIH OJA scientific use datasets for scientific research purposes via the microdata access portal." The words "research entities" are not on the page | "OJA data in the WIH is available to the European Statistical System (ESS) members, National Statistical Institutes and other national statistical authorities of the EU and EFTA Member-States." |
+| 3.5 | WIH collects the adverts since 2021 (Cedefop built the system from 2017): "millions of OJAs collected from diverse sources" - private job portals, public employment service portals, recruitment agencies; landscaping 2017 by Cedefop (EU 27 and the UK), 2021 by Eurostat, extended to EFTA | CORRECTED | Same page: "Eurostat, in close collaboration with ... (Cedefop), set up in 2020 the Web Intelligence Hub (WIH) and launched a dedicated ESSnet for the setting up of the Web Intelligence Network (WIN) in 2021."; "data from millions of OJAs collected from diverse sources, including private job portals, public employment service portals, and recruitment agencies"; "The first landscaping was conducted in 2017 by Cedefop, covering 27 EU Members-States plus the UK ... In 2021, a second landscaping was conducted by Eurostat ... expanded coverage to include also the EFTA Member-States." | The hub was set up in 2020; the rest stands |
+| 3.6 | Quarterly: "released to statisticians on the WIH's DataLab, on a quarterly basis"; reading portals through their APIs "requires formal agreements with website operators" | CONFIRMED | Both sentences on the page; the second describes one of three collection methods (scraping, crawling, "Direct API Access") | |
+| 3.7 | The WIH page states no licence | NOT DISPROVED | The page text was searched for licence, copyright, re-use: no statement about the data | |
+| 3.8 | Cedefop Skills-OVATE: "covers online job advertisements in 32 European countries", last 4 quarters, updated four times a year, per-chart export; Cedefop's copyright notice | UNVERIFIED | Blocked: the host refused the research (403); not requested. Seen on Eurostat's page only: "Cedefop's uses WIH OJA data to source Skills-OVATE that offers detailed information on the jobs and skills employers demand" | |
+| 3.9 | Commission legal notice: "Unless otherwise indicated (e.g. in individual copyright notices), content owned by the EU on this website is licensed under the Creative Commons Attribution 4.0 International (CC BY 4.0) licence"; "To use or reproduce content that is not owned by the EU, you may need to seek permission directly from the rightholders" | CONFIRMED | https://commission.europa.eu/legal-notice_en -> 200, 154 kB: both sentences; before them "The Commission's reuse policy is implemented by the Commission Decision of 12 December 2011 on the reuse of Commission documents." | |
+| 3.10 | ESCO download page: versions v1.0.3 to v1.2.1; formats "RDF, TTL, ODS, CSV, XML, JSON-LD"; "all 28 ESCO languages"; the download link is sent to an e-mail address; "free of charge"; a direct link to the v1.2.0 RDF file; the local API "is provided for reference only and will be replaced shortly" | CONFIRMED | https://esco.ec.europa.eu/en/use-esco/download -> 200, 76 kB: all of it as quoted; version list v1.2.1, v1.2.0, v1.1.2, v1.1.1, v1.1.0, v1.0.9 ... v1.0.3; footer "Current version: ESCO v1.2.1 (Last update 10/12/2025)". No download was started | |
+| 3.11 | ESCO web-service API needs no key; `GET https://ec.europa.eu/esco/api/search?text=software%20developer&type=occupation&language=en&limit=1` returns `total` 490; "The ESCO API is licensed under the EUPL 1.2" | CONFIRMED | The same request -> 200, application/json, 2,471 bytes, `total` 490, one occupation ("software developer", `http://data.europa.eu/esco/occupation/f2b15a0e-...`), header `X-Owner-Dg: EMPL`; no key sent. https://esco.ec.europa.eu/en/use-esco/use-esco-services-api -> 200, 55 kB: "The ESCO API is licensed under the EUPL 1.2"; no word of a key or registration on that page | |
+| 3.12 | ESCO holds about 3,000 occupations and 13,900 skills; v1.1 January 2022, v1.2.0 May 2024 | UNVERIFIED | Not on the two pages read | |
+
 ## For a personal job search and applications
 
 | Source | Usable for own job search | Why (the deciding clause if "no") |
@@ -101,6 +133,10 @@ Topics checked so far: Topic 1 - EURES; Topic 2 - EU legal framework.
 | EURES Member/Partner interfaces (the lawful machine route) | no | Members and partners only: "through application interfaces allowing the EURES Members and, where relevant, EURES Partners" (Decision 2017/1257 Art. 2(4)) |
 | EURES portal statistics; Single Market Scoreboard | no | Counts only, no adverts |
 | EU law: Open Data Directive (EU) 2019/1024, Regulation (EU) 2023/138, Regulation (EU) 2016/589, Decision (EU) 2017/1257 | no | Not a source: no act gives the public vacancy data. 2016/589 obliges states to hand vacancies "to the EURES portal"; the machine interfaces are for "the EURES Members and, where relevant, EURES Partners". Company registers are covered by 2023/138 (name, number, address, activity code - no website) |
+| Eurostat job vacancy statistics; Eurostat OJA statistics "under development" | no | Counts only, no adverts (not requested) |
+| Web Intelligence Hub OJA data (adverts collected from job portals across the EU; an archive) | no | Closed to private persons: "available to the European Statistical System (ESS) members, National Statistical Institutes and other national statistical authorities"; scientific use datasets only "for scientific research purposes via the Datalab"; "WIH OJA microdata cannot be downloaded." |
+| Cedefop Skills-OVATE | unclear | Not read (the host refused the research; not requested); by Eurostat's page it shows what "employers demand", not adverts |
+| ESCO classification (download and API) | yes | No adverts - the occupation and skills vocabulary EURES records use. Keyless API, "free of charge", CC BY 4.0 under the Commission's notice |
 
 ## Found beyond the research
 
@@ -111,3 +147,4 @@ Topics checked so far: Topic 1 - EURES; Topic 2 - EU legal framework.
 - Legal framework: the Digital Omnibus (2025/0360(COD)) was still in negotiation on 25 October 2026 (Council
   mandate of 21 October 2026; no agreement between Parliament and Council reported), so the Open Data Directive
   and Regulation (EU) 2023/138 apply unchanged today.
+- ESCO: the site's footer gives "Current version: ESCO v1.2.1 (Last update 10/12/2025)".

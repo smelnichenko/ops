@@ -25,3 +25,12 @@
 2026-11-28T18:47:45Z	GET	grupapracuj.pl	https://grupapracuj.pl/robots.txt	robots-grupapracuj	200	text/plain	115		rc=0		
 2026-11-28T18:47:47Z	GET	pomoc.olx.pl	https://pomoc.olx.pl/robots.txt	robots-pomoc-olx	301		0	https://pomoc.olx.pl/olxplhelp/robots.txt	rc=0		
 2026-11-28T18:47:57Z	GET	pomoc.olx.pl	https://pomoc.olx.pl/olxplhelp/robots.txt	robots-pomoc-olx2	200	text/plain	243		rc=0		
+2026-11-28T18:48:50Z	GET	nofluffjobs.com	https://nofluffjobs.com/robots.txt	robots-nofluffjobs	200	text/plain	300		rc=0		
+2026-11-28T18:48:53Z	GET	justjoin.it	https://justjoin.it/robots.txt	robots-justjoin	200	text/plain;charset=UTF-8	715		rc=0		
+2026-11-28T18:49:36Z	GET	nofluffjobs.com	https://nofluffjobs.com/pl	pl-nfj-home	200	text/html; charset=utf-8	762787		rc=0		
+2026-11-28T18:49:38Z	GET	justjoin.it	https://justjoin.it/sitemaps/active-jobs.xml	pl-jjit-sitemap	307		63	https://public.justjoin.com/justjoinit/sitemaps/active-jobs.xml	rc=0		-r 0-29999
+2026-11-28T18:49:59Z	GET	public.justjoin.com	https://public.justjoin.com/justjoinit/sitemaps/active-jobs.xml	pl-jjit-sitemap2	206	text/xml	215		rc=0		-r 0-29999
+2026-11-28T18:50:11Z	GET	justjoin.it	https://justjoin.it/sitemaps/active-jobs/part0.xml	pl-jjit-part0	307		69	https://public.justjoin.com/justjoinit/sitemaps/active-jobs/part0.xml	rc=0		-r 0-19999
+2026-11-28T18:50:13Z	GET	public.justjoin.com	https://public.justjoin.com/justjoinit/sitemaps/active-jobs/part0.xml	pl-jjit-part0b	206	text/xml	20000		rc=0		-r 0-19999
+2026-11-28T18:50:21Z	GET	www.praca.pl	https://www.praca.pl/robots.txt	pl-pracapl-robots	200	text/plain; charset=utf-8	1221		rc=0		
+2026-11-28T18:50:23Z	GET	www.praca.pl	https://www.praca.pl/regulamin.html	pl-pracapl-terms	200	text/html; charset=UTF-8	159201		rc=0		

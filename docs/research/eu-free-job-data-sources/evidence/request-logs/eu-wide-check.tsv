@@ -17,3 +17,9 @@ time_utc	host	url	id	status	content_type	bytes	redirect_to	curl	note
 2026-11-28T18:46:21Z	publications.europa.eu	https://publications.europa.eu/resource/cellar/5d223c26-66c3-11e7-b2f2-01aa75ed71a1.0006.03/DOC_1	dec_b	200	application/xhtml+xml;charset=UTF-8	59043		curl_rc=0	
 2026-11-28T18:46:35Z	publications.europa.eu	https://publications.europa.eu/resource/cellar/5d223c26-66c3-11e7-b2f2-01aa75ed71a1.0006.03/DOC_1	dec_c	200	application/xhtml+xml;charset=UTF-8	59043		curl_rc=0	
 2026-11-28T18:46:53Z	www.europarl.europa.eu	https://www.europarl.europa.eu/legislative-train/theme-a-new-plan-for-europe-s-sustainable-prosperity-and-competitiveness/file-digital-package	ep_train	200	text/html;charset=UTF-8	105088		curl_rc=0	
+2026-11-28T18:49:17Z	cros.ec.europa.eu	https://cros.ec.europa.eu/wih/oja	wih_oja	200	text/html; charset=UTF-8	74120		curl_rc=0	
+2026-11-28T18:49:26Z	esco.ec.europa.eu	https://esco.ec.europa.eu/en/use-esco/download	esco_dl	200	text/html; charset=utf-8	75798		curl_rc=0	
+2026-11-28T18:49:35Z	esco.ec.europa.eu	https://esco.ec.europa.eu/en/use-esco/use-esco-services-api	esco_api	200	text/html; charset=utf-8	54730		curl_rc=0	
+2026-11-28T18:49:35Z	ec.europa.eu	https://ec.europa.eu/esco/api/search?text=software%20developer&type=occupation&language=en&limit=1	esco_search	200	application/json;charset=UTF-8	2471		curl_rc=0	
+2026-11-28T18:49:35Z	commission.europa.eu	https://commission.europa.eu/legal-notice_en	ec_legal	200	text/html; charset=utf-8	153972		curl_rc=0	
+2026-11-28T18:50:28Z	developer.adzuna.com	https://developer.adzuna.com/docs/terms_of_service	adz_terms	200	text/html; charset=utf-8	9552		curl_rc=0	

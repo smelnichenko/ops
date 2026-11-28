@@ -4,19 +4,26 @@ Checked on 2026-11-28. Client: curl 8.14.1 with its default User-Agent (`curl/8.
 `Accept: application/json` on the BOE API, as its documentation describes), one capped GET or HEAD per URL (2 MB,
 30 s), redirects not followed automatically and followed by hand only where they stayed with the same publisher;
 web search for finding pages. No account, key or login was used. Requests made, per host: datos.gob.es 6,
-opendata.aragon.es 4 (one a redirect, one HEAD), data.europa.eu 3 (shared with the Portugal, Italy and Malta
-files), developer.infojobs.net 3, www.tecnoempleo.com 3, www.boe.es 3, feinaactiva.gencat.cat 2 (one HEAD; both
-cut by the size cap), analisis.datosabiertos.jcyl.es 2, abertos.xunta.gal 2 (one a redirect),
-datos.comunidad.madrid 2 (one a redirect), www.bizneo.com 2 (one a redirect), www.infoempleo.com 2 (one 404),
-www.infojobs.net 2 (the second answered 405 with a robot check: host dropped), and 1 each to www.sepe.es,
-sede.sepe.gob.es, www.empleate.gob.es (certificate failed verification: host dropped), euskadi.eus (redirect),
-www.euskadi.eus, apps.lanbide.euskadi.net (timed out), analisi.transparenciacatalunya.cat,
-administraciodigital.gencat.cat (redirect), web.gencat.cat, datosabiertos.jcyl.es (redirect), emprego.xunta.gal
-(404), sefapps.carm.es, datosabiertos.regiondemurcia.es, datos.juntadeandalucia.es,
-oficinavirtualempleo.comunidad.madrid, administracion.gob.es, opendata.registradores.org ("Request Rejected":
-host dropped), sede.registradores.org (redirect to its home page), datosabiertos.navarra.es (timed out),
-es.indeed.com (its terms page; a host the production system names), www.einforma.com, help.factorialhr.com and
-ametic.es (redirect to its home page).
+opendata.aragon.es 4 (one a redirect, one HEAD), developer.infojobs.net 4 (see the note below), data.europa.eu 3
+(shared with the Portugal, Italy and Malta files), www.tecnoempleo.com 3, www.boe.es 3, feinaactiva.gencat.cat 3
+(one HEAD; two cut by the size cap), www.bizneo.com 3 (one a redirect), analisis.datosabiertos.jcyl.es 2,
+abertos.xunta.gal 2 (one a redirect), datos.comunidad.madrid 2 (one a redirect), www.infoempleo.com 2 (one 404),
+www.infojobs.net 2 (the second answered 405 with a robot check: host dropped), www.sepe.es 2, sede.sepe.gob.es 2,
+administracion.gob.es 2, oficinavirtualempleo.comunidad.madrid 2, emprego.xunta.gal 2 (one 404), sefapps.carm.es
+2, www.einforma.com 2, help.factorialhr.com 2, and 1 each to www.empleate.gob.es (certificate failed
+verification: host dropped), euskadi.eus (redirect), www.euskadi.eus, apps.lanbide.euskadi.net (timed out),
+analisi.transparenciacatalunya.cat, administraciodigital.gencat.cat (redirect), web.gencat.cat,
+datosabiertos.jcyl.es (redirect), datosabiertos.regiondemurcia.es, datos.juntadeandalucia.es,
+opendata.registradores.org ("Request Rejected": host dropped), sede.registradores.org (redirect to its home
+page), datosabiertos.navarra.es (timed out), es.indeed.com (its terms page; a host the production system names)
+and ametic.es (redirect to its home page).
+
+Note on the counts: eleven of these requests were for `/robots.txt` (www.sepe.es, sede.sepe.gob.es,
+oficinavirtualempleo.comunidad.madrid, administracion.gob.es, developer.infojobs.net, www.bizneo.com,
+help.factorialhr.com, www.einforma.com, feinaactiva.gencat.cat, sefapps.carm.es, emprego.xunta.gal), made between
+20:48 and 20:49 while the brief carried a "robots.txt first" rule that said such a request does not count towards
+a host's limit. The rule was withdrawn minutes later. With it gone, developer.infojobs.net stands at four
+requests, one over the three allowed for a job-board host; no other host is over its limit.
 
 ## Takeaway
 
@@ -62,7 +69,10 @@ not a list of companies.
   community (the list used below). GET https://sede.sepe.gob.es/portalSede/datos-abiertos.html -> 200, 1,883
   bytes, a script redirect to `/portalSede/datos-abiertos/catalogo-informacion-publica.html` (not followed; a
   search summary describes SEPE's open-data catalogue as statistics on registered unemployment, contracts and
-  benefits).
+  benefits). GET https://www.sepe.es/robots.txt -> 200, text/plain, 2,944 bytes: for every agent "Crawl-delay:
+  10", "Disallow: /HomeSepe/rssgen/", "Disallow: /*?", "Disallow: /*.pdf$" and others; the whole site is closed
+  to named AI crawlers (GPTBot, ClaudeBot, Claude-User, PerplexityBot, CCBot and others). That file governs
+  www.sepe.es, not the Empléate host.
 - Caveats: the request "Ofertas de empleo del Portal Único de Empleo Empléate (SEPE) en formato reutilizable"
   (https://datos.gob.es/es/solicitud-de-datos/ofertas-de-empleo-del-portal-unico-de-empleo-empleate-sepe-en-formato-reutilizable ,
   filed 09/11/2026, updated 23/11/2026, 3 requesters, status "Asignado", body responsible: SEPE) asks for the live
@@ -94,7 +104,9 @@ not a list of companies.
 - Seen on 2026-11-28: HEAD of the file -> 200, application/xml;charset=UTF-8, Content-Length 7,578,638 (curl
   stopped it at the cap); GET with `Range: bytes=0-11999` -> 200 with the full length again, so cut by the cap
   with nothing saved. GET `https://analisi.transparenciacatalunya.cat/api/views/32kr-h32h.json` -> 200, 4,082
-  bytes (assetType "href", category "Treball", language Catalan, access point = the XML address).
+  bytes (assetType "href", category "Treball", language Catalan, access point = the XML address). GET
+  https://feinaactiva.gencat.cat/robots.txt -> 200, 83 bytes: a `User-agent: *` group with no Disallow line and
+  a sitemap.
 - Caveats: language Catalan. Whether records name the employer, carry an occupation code or a link to the
   employer was not established. A second Generalitat dataset, "Ofertas de trabajo temporales" (RSS, hourly), is
   the department's own temporary posts, not the SOC portal (search summary of datos.gob.es).
@@ -305,8 +317,12 @@ not a list of companies.
 - Licence or terms (exact wording, with URL): not read.
 - Usable for own job search: unclear - terms not read; the feed addresses were not obtained.
 - Volume: not read. Update cycle: continuous; bulletin weekly.
-- Seen on 2026-11-28: GET of the RSS page -> 200, text/html, 92,267 bytes.
-- Caveats: Aragón's BOE dataset above is a machine-readable route to the same kind of notice.
+- Seen on 2026-11-28: GET of the RSS page -> 200, text/html, 92,267 bytes; GET /robots.txt -> 200, text/plain,
+  1,001 bytes.
+- Caveats: robots.txt ("robots.txt del PAG v1.3 (18/01/2021)") sets for every agent "Disallow: /buscador",
+  "Disallow: /content/pag-home/", "Disallow: *.pdf$", "Crawl-delay: 60", "Visit-time: 0100-0645" ("Acceso de 1
+  am a 6:45 am (hora GMT)") and "Request-rate: 1/1m"; the employment search and RSS pages are not closed.
+  Aragón's BOE dataset above is a machine-readable route to the same kind of notice.
 
 ### Vacancy datasets on the national open data portal (datos.gob.es)
 - Publisher: the portal is run by Red.es; each dataset belongs to its body.
@@ -357,7 +373,7 @@ not a list of companies.
 - Volume: not read.
 - Update cycle: continuous.
 - Seen on 2026-11-28: GET of the developer home -> 200, 13,914 bytes; of the operation list -> 200, 39,675
-  bytes; of the API terms -> 200, 24,032 bytes. GET https://www.infojobs.net/robots.txt -> 200, text/plain,
+  bytes; of the API terms -> 200, 24,032 bytes; GET https://developer.infojobs.net/robots.txt -> 404. GET https://www.infojobs.net/robots.txt -> 200, text/plain,
   3,893 bytes. GET https://www.infojobs.net/ -> **405**, text/html, 31,801 bytes: "¿Eres humano o un robot?
   Hemos detectado una actividad poco habitual y necesitamos comprobar que no eres una máquina." The host was
   dropped.
