@@ -122,7 +122,6 @@ yaml.safe_dump({"keepalived_vip": VIP, "forgejo_admin_user": "forgejo_admin", "f
                 "forgejo_api": f"http://127.0.0.1:{FP}/api/v1", "vault_addr": f"http://127.0.0.1:{VP}",
                 "vault_ca_cert": os.path.join(W, "no-ca.pem"), "vault_root_token_file": os.path.join(W, "root-token")},
                open(VARS, "w"))
-procs.append(watch)
 COLL = ":".join([os.path.join(ROOT, "deploy/ansible/collections"), os.path.expanduser("~/.ansible/collections"),
                  "/usr/share/ansible/collections"])
 ENV = {k: v for k, v in os.environ.items() if not k.startswith(("ANSIBLE_", "WOODPECKER_", "FORGEJO_"))}

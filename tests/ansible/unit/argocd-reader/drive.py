@@ -178,7 +178,6 @@ def write_vars(infra=INFRA, root_token=os.path.join(W, "root-token")):
 
 
 write_vars()
-procs.append(watch)
 COLL = ":".join([os.path.join(ROOT, "deploy/ansible/collections"), os.path.expanduser("~/.ansible/collections"),
                  "/usr/share/ansible/collections"])
 ENV = {k: v for k, v in os.environ.items() if not k.startswith(("ANSIBLE_", "WOODPECKER_", "FORGEJO_"))}
