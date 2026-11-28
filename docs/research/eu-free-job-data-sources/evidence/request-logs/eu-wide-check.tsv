@@ -39,3 +39,15 @@ time_utc	host	url	id	status	content_type	bytes	redirect_to	curl	note
 2026-11-28T18:53:24Z	docs.greenhouse.io	https://docs.greenhouse.io/job-board.html	gh_doc2	200	text/html; charset=utf-8	142149		curl_rc=0	
 2026-11-28T18:53:33Z	raw.githubusercontent.com	https://raw.githubusercontent.com/lever/postings-api/master/README.md	lever_readme	200	text/plain; charset=utf-8	25813		curl_rc=0	
 2026-11-28T18:53:34Z	developers.ashbyhq.com	https://developers.ashbyhq.com/docs/public-job-posting-api	ashby_doc	200	text/html; charset=utf-8	151841		curl_rc=0	
+2026-11-28T18:53:42Z	workable.readme.io	https://workable.readme.io/reference/jobs-1	workable_doc	200	text/html; charset=utf-8	287991		curl_rc=0	
+2026-11-28T18:53:43Z	developers.smartrecruiters.com	https://developers.smartrecruiters.com/docs/posting-api	sr_doc	200	text/html; charset=utf-8	234241		curl_rc=0	
+2026-11-28T18:54:00Z	support.teamtailor.com	https://support.teamtailor.com/en/articles/11171756-rss-feed-how-to-guide	tt_doc	200	text/html; charset=utf-8	101810		curl_rc=0	
+2026-11-28T18:54:01Z	docs.recruitee.com	https://docs.recruitee.com/reference/offers	rec_doc	200	text/html; charset=utf-8	197897		curl_rc=0	
+2026-11-28T18:54:02Z	developer.personio.de	https://developer.personio.de/docs/retrieving-open-job-positions	pers_doc	200	text/html; charset=utf-8	175942		curl_rc=0	
+2026-11-28T18:54:41Z	developers.pinpointhq.com	https://developers.pinpointhq.com/docs/jobs-widget-overview	pin_doc	200	text/html; charset=utf-8	145609		curl_rc=0	
+2026-11-28T18:54:42Z	developer.breezy.hr	https://developer.breezy.hr/llms.txt	breezy_doc	200	text/plain; charset=utf-8	22668		curl_rc=0	
+2026-11-28T18:54:51Z	developers.pinpointhq.com	https://developers.pinpointhq.com/docs/job-postings-json-endpoint	pin_json	404	text/html; charset=utf-8	72343		curl_rc=0	
+2026-11-28T18:55:13Z	developers.pinpointhq.com	https://developers.pinpointhq.com/docs/jobs-json-endpoint	pin_json2	200	text/html; charset=utf-8	215303		curl_rc=0	
+2026-11-28T18:55:14Z	developers.manatal.com	https://developers.manatal.com/reference/get_career_page_job_posts_open_v1_career_pages__client_slug__job_posts_get	manatal_doc	200	text/html; charset=utf-8	403338		curl_rc=0	
+2026-11-28T18:55:25Z	docs.hirehive.com	https://docs.hirehive.com/website-integration/jobs-api/list	hirehive_doc	200	text/html; charset=utf-8	246437		curl_rc=0	
+2026-11-28T18:56:36Z	himalayas.app	https://himalayas.app/api	him_api	200	text/html; charset=utf-8	256047		curl_rc=0	

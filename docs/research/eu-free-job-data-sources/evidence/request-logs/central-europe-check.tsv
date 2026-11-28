@@ -38,3 +38,22 @@
 2026-11-28T18:53:15Z	GET	www.aplikuj.pl	https://www.aplikuj.pl/regulamin	pl-aplikuj-terms	200	text/html; charset=UTF-8	75851		rc=0		
 2026-11-28T18:53:18Z	GET	www.aplikuj.pl	https://www.aplikuj.pl/robots.txt	pl-aplikuj-robots	200	text/plain	1509		rc=0		
 2026-11-28T18:53:33Z	GET	api-krs.ms.gov.pl	https://api-krs.ms.gov.pl/api/krs/OdpisAktualny/0000006865?rejestr=P&format=json	pl-krs-odpis	200	application/json	50510		rc=0		
+2026-11-28T18:53:44Z	GET	api-krs.ms.gov.pl	https://api-krs.ms.gov.pl/api/Krs/Biuletyn/2026-11-27	pl-krs-biuletyn	200	application/json; charset=utf-8	36067		rc=0		
+2026-11-28T18:53:46Z	GET	prs.ms.gov.pl	https://prs.ms.gov.pl/krs/openApi	pl-krs-openapi	200	text/html; charset=UTF-8	24152		rc=0		
+2026-11-28T18:53:48Z	GET	api.stat.gov.pl	https://api.stat.gov.pl/Home/RegonApi	pl-regon-api	200	text/html; charset=utf-8	23075		rc=0		
+2026-11-28T18:53:58Z	GET	dane.biznes.gov.pl	https://dane.biznes.gov.pl/	pl-ceidg-home	302	text/html; charset=iso-8859-1	221	https://dane.biznes.gov.pl/pl/portal/	rc=0		
+2026-11-28T18:54:00Z	GET	akademia.biznes.gov.pl	https://akademia.biznes.gov.pl/portal/004856	pl-ceidg-docs	200	text/html; charset=UTF-8	38474		rc=0		
+2026-11-28T18:54:10Z	GET	dane.biznes.gov.pl	https://dane.biznes.gov.pl/pl/portal/034872	pl-ceidg-portal	200	text/html; charset=UTF-8	39769		rc=0		
+2026-11-28T18:54:20Z	GET	zenodo.org	https://zenodo.org/api/records/11636825	pl-zenodo-rec	200	application/json	6039		rc=0		
+2026-11-28T18:54:23Z	GET	zenodo.org	https://zenodo.org/api/records/11636825/files/pracujpl.csv/content	pl-zenodo-csv	206	text/plain; charset=utf-8	3000		rc=0		-r 0-2999
+2026-11-28T18:54:30Z	GET	api.traffit.com	https://api.traffit.com/	pl-traffit-api	200	text/html; charset=utf-8	880756		rc=0		
+2026-11-28T18:54:41Z	GET	erecruiter.pl	https://erecruiter.pl/en/polish-market-leader/	pl-erecruiter	200	text/html; charset=UTF-8	100612		rc=0		
+2026-11-28T18:54:44Z	GET	sodapl.com	https://sodapl.com/czlonkowie/	pl-soda	200	text/html; charset=UTF-8	220335		rc=0		
+2026-11-28T18:54:58Z	GET	piit.org.pl	https://piit.org.pl/o-izbie/lista-czlonkow	pl-piit	404	text/html; charset=UTF-8	66148		rc=0		
+2026-11-28T18:55:00Z	GET	stat.gov.pl	https://stat.gov.pl/pytania-i-zamowienia/faq	pl-gus-faq	200	text/html; charset=utf-8	65222		rc=0		
+2026-11-28T18:55:03Z	GET	www.gov.pl	https://www.gov.pl/web/sprawiedliwosc/uzyskiwanie-informacji-z-krs	pl-govpl-krs	200	text/html;charset=UTF-8	30665		rc=0		
+2026-11-28T18:55:14Z	GET	piit.org.pl	https://piit.org.pl/czlonkowie	pl-piit-members	200	text/html; charset=UTF-8	80658		rc=0		
+2026-11-28T18:55:34Z	GET	www.gov.pl	https://www.gov.pl/web/sluzbacywilna/nabor-w-sluzbie-cywilnej	pl-govpl-nabor	200	text/html;charset=UTF-8	34560		rc=0		
+2026-11-28T18:55:59Z	GET	traffit.com	https://traffit.com/	pl-traffit-home	200	text/html; charset=utf-8	214404		rc=0		
+2026-11-28T18:56:01Z	GET	www.olx.pl	https://www.olx.pl/regulamin/	pl-olx-regulamin	404	text/html; charset=utf-8	162358		rc=0		
+2026-11-28T18:56:03Z	HEAD	api.stat.gov.pl	https://api.stat.gov.pl/Content/files/regon/GUS-Regon-UslugaBIRver1.2-dokumentacjaVer1.4.zip	pl-regon-zip-head	200	application/x-zip-compressed	0		rc=63	curl: (63) Maximum file size exceeded 	-I

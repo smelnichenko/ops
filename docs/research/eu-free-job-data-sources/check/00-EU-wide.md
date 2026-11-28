@@ -26,7 +26,7 @@ topic 5 (applicant-tracking vendors) and topic 12 (paid company data), both chec
 verdict lines; the table "For a personal job search and applications" gives the verdict for every source.
 Claim numbers are `<topic>.<n>`.
 
-Topics checked so far: Topic 1 - EURES; Topic 2 - EU legal framework; Topic 3 - Official statistics; Topic 4 - Job aggregators with an API or feed.
+Topics checked so far: Topic 1 - EURES; Topic 2 - EU legal framework; Topic 3 - Official statistics; Topic 4 - Job aggregators with an API or feed; Topic 5 - Applicant-tracking vendors with publicly readable job boards.
 
 ## Corrections and unverified claims (apply these first)
 
@@ -88,6 +88,24 @@ Topics checked so far: Topic 1 - EURES; Topic 2 - EU legal framework; Topic 3 - 
 - UNVERIFIED (4.15), blocked: The Muse - `www.themuse.com` refused the research today; not requested. Nothing
   about it is from the publisher: not sourced.
 - UNVERIFIED (4.9, part): Careerjet's "120 characters by default" for the excerpt was not looked for.
+
+**Topic 5 - Applicant-tracking vendors with publicly readable job boards**
+
+- CORRECTED (5.13): HireHive's own documentation describes a "Public Jobs API" at
+  `https://<account>.hirehive.com/api/v2/jobs` ("Get a paginated list of published jobs"), not `/api/v1/jobs`.
+- UNVERIFIED (5.6): SmartRecruiters - that public postings are readable WITHOUT a key is not said on the vendor's
+  page read. It says the Posting API "allows for access to a job posting that was previously made public" and
+  "supports both API Key and OAuth 2.0 Client Credentials authentication". Keyless reading rests on the
+  production system's practice, not on a sentence of the vendor's.
+- UNVERIFIED (5.9): Recruitee - the endpoint page states no key requirement either way; the "Authentication" page
+  of the same "Careers Site API" section was not opened (one request to the vendor).
+- UNVERIFIED (5.15): Manatal - the endpoint is on the vendor's page, the key requirement is not stated there.
+- UNVERIFIED, not sourced - drop (5.12): **Breezy HR** `https://{company}.breezy.hr/json` - the vendor's
+  documentation index lists an API behind sign-in only and no public feed of a careers site.
+- UNVERIFIED, not sourced - drop as documented feeds (5.11): **BambooHR, Workday, Phenom, Eightfold, iCIMS,
+  TeamDash** - no vendor page was read; what is known is the production system's description of each careers
+  page's own back end.
+- Note (5.2): Lever's README is 25.8 kB, not 7.9 kB; its content is as quoted.
 
 ## Claims
 
@@ -173,6 +191,27 @@ Topics checked so far: Topic 1 - EURES; Topic 2 - EU legal framework; Topic 3 - 
 | 4.18 | Indeed has no reading API: "the Indeed API is no longer maintained and it requires a published account which we cannot obtain anymore" (third party: Arbeitnow's blog) | CONFIRMED | The sentence stands on Arbeitnow's page read today. Indeed itself was not requested; its terms forbid automated reading (see `prohibited/00-EU-wide.md`) | |
 | 4.19 | Summary: every general aggregator needs a key except Arbeitnow and Jobicy (and Himalayas); the keyed ones permit no standing copy of the listings and return no full text | NOT DISPROVED | Keys: Adzuna, Jooble, Careerjet (seen); Talent.com by partnership; JobData API answers without a key in a small way (4.16), which the research itself lists. Snippet only: Adzuna, Jooble, Careerjet's free API (seen). Standing copy: Careerjet forbids it in words; Adzuna's terms neither forbid nor grant storage and name "Personal job search" as permitted; Jooble's terms unread | |
 
+### Topic 5 - Applicant-tracking vendors with publicly readable job boards
+
+| # | Claim | Verdict | Evidence (URL, status, what was seen) | Corrected statement |
+|---|---|---|---|---|
+| 5.1 | Greenhouse Job Board API: `GET https://boards-api.greenhouse.io/v1/boards/{board_token}/jobs` (`?content=true`, `?pay_transparency=true`); no key for reading - "Only the application submission endpoint (POST ...) requires Basic Auth."; "Requests may be rate limited for security and traffic reasons." | CONFIRMED | https://developers.greenhouse.io/job-board.html -> 301 -> https://docs.greenhouse.io/job-board.html 200, 142 kB (last modified 25 November 2026), section "Authentication": "Requests may be rate limited for security and traffic reasons. Only the application submission endpoint (POST https://boards-api.greenhouse.io/v1/boards/{board_token}/jobs/{id}) requires Basic Auth."; `?content=true` and `pay_transparency` ... `pay_input_ranges` as described. No board requested | |
+| 5.2 | Lever Postings API: `GET https://api.lever.co/v0/postings/{site}?mode=json`, EU instance `https://api.eu.lever.co/v0/postings/{site}`; no key for reading; "Note that all job postings in the `published` state are publicly viewable. These jobs may be scraped by third parties. All other jobs are completely hidden from the jobs API."; fields `workplaceType`, `salaryRange`; no date field in the table | CONFIRMED | https://raw.githubusercontent.com/lever/postings-api/master/README.md -> 200, text/plain, 25,813 bytes: the note word for word; global and EU base URLs; "To use the POST API, you need an API key"; `workplaceType` "`unspecified`, `on-site`, `remote`, or `hybrid`", `salaryRange` "Object with `currency`, `interval`, `min`, and `max`"; no `createdAt`. No board requested | |
+| 5.3 | Ashby: `GET https://api.ashbyhq.com/posting-api/job-board/{JOB_BOARD_NAME}?includeCompensation=true`; no key; "This API allows you to get data for all currently published Job Postings for your organization. If you host your own careers page, you can use this data to populate it." | CONFIRMED | https://developers.ashbyhq.com/docs/public-job-posting-api -> 200, 152 kB: both sentences; the example request is a bare `curl https://api.ashbyhq.com/posting-api/job-board/{JOB_BOARD_NAME}?includeCompensation=true` with no credentials; the example answer has `isListed`, `isRemote`, `workplaceType`, `descriptionHtml`, `descriptionPlain`, `publishedAt`, `employmentType` "FullTime", `address.postalAddress`. The page has no sentence on keys | |
+| 5.4 | Workable public account endpoints: `GET https://www.workable.com/api/accounts/{subdomain}?details=true` - "Returns a collection of the public jobs for an account"; `/locations`, `/departments`; fields `telecommuting`, `workplace_type`, `published_on`, `created_at`; page "Updated over 1 year ago" | CONFIRMED | https://workable.readme.io/reference/jobs-1 -> 200, 288 kB: listed under the heading "Public Endpoints" ("api/accounts/:subdomain", "/locations", "/departments"); the sentence; "details boolean Defaults to false Includes description field for jobs"; "workplace_type ... Possible values are on_site,hybrid,remote"; "Updated over 1 year ago". No account requested | |
+| 5.5 | SmartRecruiters overview: "Posting API allows for access to a job posting that was previously made public using SmartRecruiters application"; an API key or OAuth is spoken of for internal postings; "Updated 3 months ago" | CONFIRMED | https://developers.smartrecruiters.com/docs/posting-api -> 200, 234 kB: the sentence, then "Whenever a smartrecruiters.com user posts a job, a posting would become accessible via the Posting API. Note: The Public Posting API supports both API Key and OAuth 2.0 Client Credentials authentication. OAuth tokens must include the internal_postings_read access scope. ... anyone with a valid API key or OAuth token can access all internal postings."; "Updated 3 months ago" | |
+| 5.6 | SmartRecruiters: no key for public postings; `GET https://api.smartrecruiters.com/v1/companies/{companyIdentifier}/postings` | UNVERIFIED | The page read has neither the endpoint address nor a sentence that a key is unnecessary (it links "Endpoints", not opened: one request to this vendor). The production system reads it without a key (its `docs/sources.md`) | Keyless reading is not stated in the vendor's words |
+| 5.7 | Teamtailor RSS: "Go to the main jobs page of your careers site and add \".rss\""; "the RSS feed will show the first 100 jobs" (`offset`, `per_page`); "all of the data is publicly available"; `jobs.json` is not in the article | CONFIRMED | https://support.teamtailor.com/en/articles/11171756-rss-feed-how-to-guide -> 200, 102 kB ("Updated over 3 weeks ago"): "Note that all of the data is publicly available: Job title Job description Publication date URL to the jobs page or advert Remote status A global ID number Job location(s) Job department Job role Job division"; "By default, the RSS feed will show the first 100 jobs."; no mention of `jobs.json`. No board requested | |
+| 5.8 | Recruitee Careers Site API: `GET https://{yourcompany}.recruitee.com/api/offers/` - "Returns a collection of published company jobs. Offers can be filtered by department or tag." | CONFIRMED | https://docs.recruitee.com/reference/offers -> 200, 198 kB: the address and both sentences, under "CAREERS SITE API"; the example answer has `locations` with `country_code`, `city`, and flags `remote`, `on_site`, `hybrid` | |
+| 5.9 | Recruitee: no key for the Careers Site API | UNVERIFIED | The page text names no credentials (no "Authorization", "Bearer", "token" or "public"), but the section has its own "Authentication" page, not opened | Not stated on the page read |
+| 5.10 | Personio: "Current open job postings can be retrieved in XML format under `myaccount.jobs.personio.de/xml`"; elements `id`, `subcompany`, `office`, `department`, `recruitingCategory`, `name`, `jobDescriptions`, `employmentType`, `seniority`, `schedule`, `yearsOfExperience`; no key | CONFIRMED | https://developer.personio.de/docs/retrieving-open-job-positions -> 200, 176 kB: the sentence; the element table as listed (`employmentType` "'permanent', 'intern', 'trainee' or 'freelance'"); no word of a key, token or credentials on the page. `?language=en`, `keywords`, `occupation`, `createdAt` were not looked for. No account requested | |
+| 5.11 | BambooHR, Workday, Phenom, Eightfold, iCIMS, TeamDash: readable as the careers page's own back end, not documented by the vendor as a public API | UNVERIFIED | No vendor page read. The production system's `docs/sources.md` describes each as stated (BambooHR list + detail, Workday's site search, Phenom's widget, Eightfold `/api/pcsx` answering 429 without the page's session, Nortal's iCIMS listing, TeamDash HTML pages) | Not sourced from a vendor's page - drop as documented feeds |
+| 5.12 | Breezy HR: `https://{company}.breezy.hr/json` (third party) | UNVERIFIED | https://developer.breezy.hr/llms.txt -> 200, text/plain, 22.7 kB, the vendor's documentation index: "Breezy HR Public API" with "/signin ... Authenticate with an email and password and receive an `access_token`"; no entry for a public feed of a careers site | Not sourced - drop |
+| 5.13 | HireHive: `https://{company}.hirehive.com/api/v1/jobs` (third party) | CORRECTED | https://docs.hirehive.com/website-integration/jobs-api/list -> 200, 246 kB: "Public Jobs API", "Get a paginated list of published jobs", examples `--url https://hirehive-testing-account.hirehive.com/api/v2/jobs` with no credentials; the example record has `published_date` | `https://<account>.hirehive.com/api/v2/jobs`, documented by the vendor as public |
+| 5.14 | Pinpoint: `https://{company}.pinpointhq.com/postings.json` (third party; no posted date) | CONFIRMED | https://developers.pinpointhq.com/docs/jobs-json-endpoint -> 200, 215 kB ("Updated 7 months ago"): "You can access the JSON endpoint at https://{company-subdomain].pinpointhq.com/postings.json."; "This resource can be fetched client side with no CORS issues."; "This replaces the jobs.json feed"; fields "Matches the text on the Pinpoint public facing job listing"; a closing date ("when the job will automatically close") and no posting date among the lines found. (Two other requests to this host: the widget page, 200, and a wrong address, 404) | |
+| 5.15 | Manatal: `https://api.careers-page.com/open/v1/career-pages/{client_slug}/job-posts` (third party) | CONFIRMED | https://developers.manatal.com/reference/get_career_page_job_posts_open_v1_career_pages__client_slug__job_posts_get -> 200, 403 kB: that address (server `https://api.careers-page.com`), "Get paginated list of published job posts for a career page by client slug." Whether a key is needed is not stated on the page; the site has an "Authorization" page (not opened) | |
+| 5.16 | No vendor publishes a reuse licence for the postings; there is no directory of boards | NOT DISPROVED | None of the eleven vendor pages read states a licence or lists customers' boards. Nearest to a statement: Lever ("may be scraped by third parties"), Teamtailor ("all of the data is publicly available") | |
+
 ## For a personal job search and applications
 
 | Source | Usable for own job search | Why (the deciding clause if "no") |
@@ -194,6 +233,19 @@ Topics checked so far: Topic 1 - EURES; Topic 2 - EU legal framework; Topic 3 - 
 | The Muse API | unclear | Not read (host refused the research) |
 | JobData API - keyless access | yes | "All API endpoints are publicly accessible"; "Without a valid API key there is a maximum of ~10 requests per hour", 20 items a list - enough for a look, not for a search. Its one ban: "You agree not to use the data to create or operate a competing API service" |
 | Findwork.dev API | unclear | Account and token needed; the developers page redirects to a login; terms not read |
+| Greenhouse - an employer's board (Job Board API) | yes | Vendor documents keyless reading: "Only the application submission endpoint ... requires Basic Auth." Per employer, by board name; the postings are the employer's, no licence stated |
+| Lever - an employer's postings | yes | "all job postings in the `published` state are publicly viewable. These jobs may be scraped by third parties." |
+| Ashby - an employer's job board | yes | Documented without credentials: "This API allows you to get data for all currently published Job Postings for your organization" |
+| Workable - an employer's account | yes | Documented under "Public Endpoints": "Returns a collection of the public jobs for an account" |
+| SmartRecruiters - an employer's postings | unclear | The vendor's page does not say a key is unnecessary: the Posting API "supports both API Key and OAuth 2.0 Client Credentials authentication" |
+| Teamtailor - an employer's RSS feed | yes | "Note that all of the data is publicly available"; 100 jobs a page |
+| Recruitee - an employer's offers | unclear | "Returns a collection of published company jobs"; whether a key is needed is not on the page read |
+| Personio - an employer's XML feed | yes | "Current open job postings can be retrieved in XML format under myaccount.jobs.personio.de/xml"; no key named |
+| Pinpoint - an employer's `postings.json` | yes | "You can access the JSON endpoint at https://{company-subdomain].pinpointhq.com/postings.json"; "can be fetched client side" |
+| HireHive - an employer's Public Jobs API | yes | Vendor's "Public Jobs API": "Get a paginated list of published jobs", no credentials in the examples |
+| Manatal - an employer's career page | unclear | Endpoint documented by the vendor; key requirement not stated on the page read |
+| Breezy HR | unclear | Not sourced from the vendor's page - drop |
+| BambooHR, Workday, Phenom, Eightfold, iCIMS, TeamDash - the careers page's own back end | unclear | No vendor documentation of a public feed was read; undocumented, per employer, can change without notice - drop as documented feeds |
 
 ## Found beyond the research
 
@@ -209,3 +261,7 @@ Topics checked so far: Topic 1 - EURES; Topic 2 - EU legal framework; Topic 3 - 
   research's paid table lacks. Per call, not per advert; whether a private person may buy is not stated.
 - Jooble: its help article names `de.jooble.org/api/about` (Germany) and `uk.jooble.org/api/about` as places to
   register for a country's key, so at least Germany has an API domain.
+- Pinpoint: the vendor's own page documents `postings.json` (and says it replaces an older `jobs.json`); the
+  research had it from third parties only.
+- SmartRecruiters: the overview now carries a note that the "Public Posting API supports both API Key and OAuth
+  2.0 Client Credentials authentication" and that with credentials "all internal postings" are readable.
