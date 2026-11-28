@@ -112,3 +112,8 @@ time_utc	host	url	id	status	content_type	bytes	redirect_to	curl	note
 2026-11-28T19:06:37Z	www.creditsafe.com	https://www.creditsafe.com/gb/en/enterprise/integrations/company-data-api.html	creditsafe	200	text/html;charset=utf-8	114763		curl_rc=0	
 2026-11-28T19:06:37Z	www.dnb.com	https://www.dnb.com/en-us/products/dnb-hoovers.html	dnb	200	text/html; charset=UTF-8	122746		curl_rc=0	
 2026-11-28T19:06:44Z	dealroom.co	https://dealroom.co/pricing/	dealroom2	200	text/html; charset=utf-8	63923		curl_rc=0	
+2026-11-28T19:10:22Z	www.talent.com	https://www.talent.com/robots.txt	rb_talent	200	text/plain	2039		curl_rc=0	
+2026-11-28T19:10:22Z	euraxess.ec.europa.eu	https://euraxess.ec.europa.eu/robots.txt	rb_eurax	200	text/plain; charset=UTF-8	2560		curl_rc=0	
+2026-11-28T19:10:22Z	www.adzuna.de	https://www.adzuna.de/robots.txt	rb_adzuna	403	text/html	919		curl_rc=0	
+2026-11-28T19:10:47Z	www.talent.com	https://www.talent.com/robots.txt	rb_talent2	200	text/plain	2039		curl_rc=0	
+2026-11-28T19:10:59Z	www.glassdoor.com	https://www.glassdoor.com/about/terms/	glassdoor_terms	403	text/plain	9		curl_rc=0	

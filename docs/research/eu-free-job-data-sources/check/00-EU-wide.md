@@ -26,7 +26,7 @@ topic 5 (applicant-tracking vendors) and topic 12 (paid company data), both chec
 verdict lines; the table "For a personal job search and applications" gives the verdict for every source.
 Claim numbers are `<topic>.<n>`.
 
-Topics checked so far: Topic 1 - EURES; Topic 2 - EU legal framework; Topic 3 - Official statistics; Topic 4 - Job aggregators with an API or feed; Topic 5 - Applicant-tracking vendors with publicly readable job boards; Topic 6 - Remote-job feeds and APIs; Topic 7 - Sector portals with EU-wide reach; Topic 8 - Open datasets of job postings; Topic 9 - The schema.org JobPosting route; Topic 10 - Maintained public comparisons; Topic 11 - Paid job-posting data.
+Topics checked so far: Topic 1 - EURES; Topic 2 - EU legal framework; Topic 3 - Official statistics; Topic 4 - Job aggregators with an API or feed; Topic 5 - Applicant-tracking vendors with publicly readable job boards; Topic 6 - Remote-job feeds and APIs; Topic 7 - Sector portals with EU-wide reach; Topic 8 - Open datasets of job postings; Topic 9 - The schema.org JobPosting route; Topic 10 - Maintained public comparisons; Topic 11 - Paid job-posting data; Topic 12 - Paid company data that helps find employers; Topic 13 - Paid tiers of sources already in the file; Coverage by country; the "Paid products" table.
 
 ## Corrections and unverified claims (apply these first)
 
@@ -88,6 +88,9 @@ Topics checked so far: Topic 1 - EURES; Topic 2 - EU legal framework; Topic 3 - 
 - UNVERIFIED (4.15), blocked: The Muse - `www.themuse.com` refused the research today; not requested. Nothing
   about it is from the publisher: not sourced.
 - UNVERIFIED (4.9, part): Careerjet's "120 characters by default" for the excerpt was not looked for.
+- Beyond the research (4.20): Talent.com's robots.txt closes its interfaces, `/search-jobs/*` and the apply
+  redirects to every agent; its advert and result pages stay open. Adzuna's German site answered 403 to a request
+  for its robots.txt (a technical refusal; nothing read, host dropped).
 
 **Topic 5 - Applicant-tracking vendors with publicly readable job boards**
 
@@ -130,8 +133,14 @@ Topics checked so far: Topic 1 - EURES; Topic 2 - EU legal framework; Topic 3 - 
   unless a feed address is found.
 - UNVERIFIED (7.4, part): the sentence that vacancies on EU Careers "are the sole responsibility of the EU
   institutions, bodies and agencies concerned" is not on the jobs page (the research has it from a search result).
-- UNVERIFIED (7.3, part): EURAXESS's own terms page and robots.txt were not read; only the footer's link to the
-  Commission's legal notice was seen.
+- CORRECTED (7.8, beyond the research): EURAXESS's robots.txt (last modified 27 November 2026) closes its job
+  pages to every agent: under "User-agent: *" it has "Disallow: /jobs/*" and "Disallow: /*?", with "Allow: /jobs"
+  for the landing page only. The search (`/jobs/search`) and every offer's page are therefore closed to robots,
+  as is any address with a query string. The research did not read this file and calls the site "web pages
+  only"; a program must not crawl them. This check itself requested `/jobs/search` once (7.1, 7.2) before it read
+  the robots.txt, as the research had done.
+- UNVERIFIED (7.3, part): EURAXESS's own terms page was not read; only the footer's link to the Commission's
+  legal notice was seen.
 
 **Topic 8 - Open datasets of job postings**
 
@@ -172,6 +181,37 @@ Topics checked so far: Topic 1 - EURES; Topic 2 - EU legal framework; Topic 3 - 
 - UNVERIFIED (11.25), blocked: LinkUp - `www.linkup.com` refused the research today; not requested.
 - Apify (11.8): the actor page says "58 ATS platforms" where Fantastic.jobs' own page says "60".
 
+**Topic 12 - Paid company data that helps find employers**
+
+- No price in topic 12 had to be corrected.
+- UNVERIFIED (12.4): North Data's country list in the seller's words ("more than 100 million companies across 27
+  countries ..." - 22 EU states) is not on the two pricing pages in that wording; the list was not re-read.
+  Likewise what its "contact information" holds.
+- UNVERIFIED (12.5, part): Coresignal's "Company record: Full data record 20 credits; Core 10 credits" was not
+  looked for on the pricing page (the plan prices are confirmed in 11.9).
+- UNVERIFIED (12.12): Crunchbase (prices drawn by script; its support site refused the research), Kompass
+  (refused the research) and Apollo.io (prices drawn by script) - not requested; nothing confirmed.
+- Dealroom's pricing page was fetched twice (the first copy was deleted unread by this check's own mistake); both
+  answered 200 with the same 63,923 bytes.
+
+**Topic 13 - Paid tiers of sources already in the file**
+
+- CORRECTED (13.6): Careerjet's paid Job Data API has a published price (see 4.11) - "100000 API calls - $2.00
+  per 1000 calls - $200.00" and two larger packages; the research says the price is "not established".
+- Note (13.9): Working Nomads does sell something - a "Premium Subscription" for job seekers with "access to
+  exclusive job listings" (its terms); not a data tier.
+- UNVERIFIED (13.10), blocked: any paid tier of We Work Remotely, The Muse and Jooble's own site.
+
+**Coverage by country; the "Paid products" table**
+
+- Coverage table: four of its six columns were checked against the source's own list and hold in every one of
+  the 27 rows (Google jobs, Indeed index, data.europa.eu, WIH 2021 portals). UNVERIFIED: the "EURES vacancies"
+  column (as the first pass counted them; not counted again by the limit set on this check) and the "Adzuna API"
+  column (third-party lists; Adzuna's own country list was not read).
+- "Paid products" table: all 34 rows were opened today, one page each, and no price in it is wrong. Missing from
+  it: Careerjet's Job Data API, which has a published price (4.11). Seen only in part: JobsPikr's Growth plan
+  (a picture, not fetched).
+
 ## Claims
 
 ### Topic 1 - EURES
@@ -190,7 +230,7 @@ Topics checked so far: Topic 1 - EURES; Topic 2 - EU legal framework; Topic 3 - 
 | 1.10 | 1,914,393 vacancies on 28 November 2026 (`numberRecords`) | CONFIRMED | `numberRecords` 1,914,380 at 18:42 UTC (13 fewer than the first pass's reading earlier in the day) | |
 | 1.11 | 77,527 with the EURES flag; the per-country table (AT 57,261 ... SK 11,797); the facet sums to 1,914,727; DE, FR, NL, BE hold 84 %; a `CONNECTION_POINT_ID` facet with 34 values | UNVERIFIED | Not counted again, by the limit set on this check. Seen: the answer has ten facets, among them `POSITION_LOCATION`, `EURES_FLAG` and `CONNECTION_POINT_ID`; their values were not read. The first pass's cells add up to 1,914,727 and the four countries to 84.2 % | As the first pass counted them |
 | 1.12 | Update cycle: continuous | CONFIRMED | Sorted newest first, the record's `creationDate` was 1795886478817 = 2026-11-28 17:21:18 UTC, 81 minutes before the request; header `X-Generated-At: 2026-11-28T18:32:14.718Z` | |
-| 1.13 | Third parties sell scrapers built on the back end (Apify); one claims "Open data under CC BY 4.0", another "personal / link-back use"; nothing ELA publishes backs either | CONFIRMED | See 11.31 for the actor page read today. ELA's legal notice licenses "the entire content of this website" with acknowledgement and names no CC licence; the web search listed eight EURES actors on apify.com | |
+| 1.13 | Third parties sell scrapers built on the back end (Apify); one claims "Open data under CC BY 4.0", another "personal / link-back use"; nothing ELA publishes backs either | CONFIRMED | See 11.21 for the actor page read today. ELA's legal notice licenses "the entire content of this website" with acknowledgement and names no CC licence; the web search listed eight EURES actors on apify.com | |
 | 1.14 | EURES portal statistics: eight embedded dashboards, table download by button, no file URL or API | UNVERIFIED | Not requested: statistics, of no use for the purpose | |
 | 1.15 | Single Market Scoreboard: labour market share = "job vacancies on the EURES portal as a proportion of all job vacancies in the participating countries"; indicator 4c "the number of job vacancies made available through the single coordinated channel to the EURES portal"; Eurostat `jvs_q_nace2` as denominator; data year 2024; figures only in charts | CONFIRMED | https://single-market-scoreboard.ec.europa.eu/node/270_en -> 200, 47.5 kB: all three wordings; "Sources: PMS data collection (2024) and Eurostat jvs_q_nace2"; no per-country figure in the text. The page itself states no licence (the Commission's notice: 3.9) | |
 
@@ -254,6 +294,7 @@ Topics checked so far: Topic 1 - EURES; Topic 2 - EU legal framework; Topic 3 - 
 | 4.16 | JobData API: "All API endpoints are publicly accessible, except for parameters and queries that require a certain subscription"; "Without a valid API key there is a maximum of ~10 requests per hour"; anonymous lists return at most 20 items | CONFIRMED | https://jobdataapi.com/docs/ -> 200, 49 kB: both sentences; "Anonymous paginated list requests return a maximum of 20 items and cannot request additional pages. Requests with a valid API key return 200 items per page by default." No API request | |
 | 4.17 | Findwork.dev: the developers page is a sign-in form; an account and token are needed | CONFIRMED | https://findwork.dev/developers/ -> 302 to `/accounts/login/?next=/developers/`; not followed (a login) | |
 | 4.18 | Indeed has no reading API: "the Indeed API is no longer maintained and it requires a published account which we cannot obtain anymore" (third party: Arbeitnow's blog) | CONFIRMED | The sentence stands on Arbeitnow's page read today. Indeed itself was not requested; its terms forbid automated reading (see `prohibited/00-EU-wide.md`) | |
+| 4.20 | (not in the research) Talent.com's and Adzuna's own sites: robots.txt | CONFIRMED | https://www.talent.com/robots.txt -> 200, text/plain, 2,039 bytes (read twice): one group "User-Agent: *" with "Disallow: /services/api-new/search", "Disallow: /search-jobs/*", "Disallow: /api/", "Disallow: /redirect*" (comment: "# Block redirect this is the apply form"; also 28 lines "/<language>/redirect*"), "Disallow: /ajax/*", "Disallow: /convert*" and per language ("# Block convert due to excesive crawl volume"), "Disallow: /*.shtml"; four sitemaps, among them `serp-en` and `view-en` (result and advert pages, not closed). https://www.adzuna.de/robots.txt -> 403 (CloudFront, 919 bytes): not read, host dropped | |
 | 4.19 | Summary: every general aggregator needs a key except Arbeitnow and Jobicy (and Himalayas); the keyed ones permit no standing copy of the listings and return no full text | NOT DISPROVED | Keys: Adzuna, Jooble, Careerjet (seen); Talent.com by partnership; JobData API answers without a key in a small way (4.16), which the research itself lists. Snippet only: Adzuna, Jooble, Careerjet's free API (seen). Standing copy: Careerjet forbids it in words; Adzuna's terms neither forbid nor grant storage and name "Personal job search" as permitted; Jooble's terms unread | |
 
 ### Topic 5 - Applicant-tracking vendors with publicly readable job boards
@@ -300,6 +341,7 @@ Topics checked so far: Topic 1 - EURES; Topic 2 - EU legal framework; Topic 3 - 
 | 7.1 | EURAXESS: web search at https://euraxess.ec.europa.eu/jobs/search; no RSS, API or export link on the search page | NOT DISPROVED | 200, text/html, 178 kB (last modified 28 November 2026 15:02): the HTML holds no "rss", "feed", "export", ".json", ".xml" or "/api/"; the only `rel="alternate"` link is the language variant | |
 | 7.2 | EURAXESS: 6,947 offers on 28 November 2026; offers "Posted on: 28 November 2026" on the first page; sources such as "Talentech", "myScience", "Delft University of Technology via AcademicTransfer"; two `application/ld+json` blocks | CONFIRMED | Same page: "Search results (6947) Showing results 1 to 10"; the three sources and the date as quoted; two `application/ld+json` blocks (not examined) | |
 | 7.3 | EURAXESS: the footer links the Commission's legal notice (CC BY 4.0 for content owned by the EU; the offers are the institutions' own) | CONFIRMED | The page links `https://commission.europa.eu/legal-notice_en`; that notice's wording: 3.9 | |
+| 7.8 | (not in the research) EURAXESS robots.txt | CORRECTED | https://euraxess.ec.europa.eu/robots.txt -> 200, text/plain, 2,560 bytes, last modified 27 November 2026; one group, "User-agent: *", 38 Disallow and 30 Allow lines, no named agents: "Disallow: /jobs/*", "Disallow: /*?", "Disallow: */api/*", "Disallow: */rest/*", "Disallow: /*?_format=json", "Disallow: /index.php/search/"; "Allow: /jobs" (the longer rule "/jobs/*" wins for `/jobs/search` and for each offer's address) | The job search and the offers' pages are closed to every agent by robots.txt; only the landing page `/jobs` and the information pages are open |
 | 7.4 | EU Careers: RSS feed `https://eu-careers.europa.eu/node/244/rss_en`, 30 items; per item reference as title, link, short description, `pubDate`, categories (institution with the corporate-body authority as domain, job field, city, contract type); "(c) European Union, 1995-2026"; 132 open vacancies; newest item 27 November 2026 19:00 | CONFIRMED | https://eu-careers.europa.eu/jobs_en -> 200, 112 kB: "Jobs (132) RSS Showing results 1 to 20". The feed -> 200, application/rss+xml, 40 kB: 30 items; "<copyright>© European Union, 1995-2026"; first item "TRADE/COM/2026/2405", `pubDate` "Fri, 27 Nov 2026 19:00:28 +0100", categories with domains `http://publications.europa.eu/resource/authority/corporate-body`, "Job field", "City", "Contract type" and also "Grade" | |
 | 7.5 | Europass "Find jobs": "Search results are provided by EURES - the European Job Mobility Portal"; no API, feed or download of jobs; its developer pages concern CVs and credentials | CONFIRMED | https://europass.europa.eu/en/find-jobs -> 200, 315 kB: the sentence; the menu's "Information for Developers" lists "Employment and recruitment", "Qualification Dataset Register (QDR)", "Interoperability with Europass" (not opened); nothing on the page offers vacancy data | |
 | 7.6 | jobs.ac.uk: RSS feeds per subject area and per location, listed at https://www.jobs.ac.uk/feeds (search-result text; the page answered 404 to the fetch tool) | CORRECTED | https://www.jobs.ac.uk/feeds -> 404 (37.8 kB page, server Vercel, last modified 28 November 2026); https://www.jobs.ac.uk/feeds/subject-areas/computer-sciences -> 404, the same page. No third request | The feeds pages no longer exist at those addresses; no feed seen today |
@@ -376,6 +418,53 @@ Topics checked so far: Topic 1 - EURES; Topic 2 - EU legal framework; Topic 3 - 
 | 11.24 | index Salesdriver (index Internet und Mediaforschung GmbH): no price - "give you an individual quotation"; "we collect job postings from job portals, company websites, newspapers and magazines. With around 38 million job advertisements a year, we are the market leader in Europe."; free trial; ten job markets, eight of them EU | CONFIRMED | https://www.advertsdata.com/faq/ -> 200, 292 kB: the quotation sentence, the origin sentence, "you can get a non-binding and free trial", "index Salesdriver (formerly index Advertsdata) is a service from the index Internet und Mediaforschung GmbH". The sentence listing the ten job markets was not found in that wording and was not looked for further. On request | |
 | 11.25 | LinkUp: could not be opened (403, Cloudflare challenge); third party says pricing "varies by use case" | UNVERIFIED | Blocked: not requested | |
 
+### Topic 12 - Paid company data that helps find employers
+
+| # | Claim | Verdict | Evidence (URL, status, what was seen) | Corrected statement |
+|---|---|---|---|---|
+| 12.1 | OpenCorporates, "Commercial pricing", "API only": Essentials "£2,250/year - £225 per month - Up to 500 API calls/mth - Up to 200 API calls/day"; Starter "£6,600/year - £660 per month"; Basic "£12,000/year - £1,200 per month"; Enterprise "Contact us"; "Internal & external use"; free "at-scale access" for journalists, NGOs, universities | CONFIRMED | https://opencorporates.com/pricing/ -> 200, 149 kB (last modified 3 November 2026): "Essentials API only £ 2,250/year £225 per month ... Up to 500 API calls/mth Up to 200 API calls/day Buy now"; "Starter API only £ 6,600/year £660 per month"; "Basic API only £ 12,000/year £1,200 per month"; "We support investigative journalists, NGOs, universities and anti-crime-and-corruption research groups". Third party over official registers | |
+| 12.2 | North Data Premium Services: Basic "€49 per month excluding VAT" or "€490 per year" (1 user, 100 watchlist entries, 10 CSV exports per day, 500 results per export); Plus "€1,250"; Pro "€2,250"; Max "€3,950" a year; Enterprise "Custom"; free accounts for journalists | CONFIRMED | https://www.northdata.com/_premium -> 200, 214 kB: "€49 per month excluding VAT €490 per year excluding VAT €1,250 per year excluding VAT €2,250 per year excluding VAT €3,950 per year excluding VAT"; "100 watchlist entries 10 CSV exports per day 500 results per export"; "Select plan" / "Order now"; add-on "Ownership & Flags +€290" (Basic, yearly); "We offer free of charge Investigative Accounts for journalists." | |
+| 12.3 | North Data Data API: monthly fee "€500.00" (M), "€750.00" (L), "€1,000.00" (XL), "€1,500.00" (XXL); "The monthly basic fee covers the first 5,000 requests", then "€0.10", "€0.07", "€0.05" a request; "Minimum contract duration of 12 months"; "Start-Up Package: Data + Widget API complete €500 per month (excl. VAT), limited to 1,000 requests per month ... only available to start-ups"; Quarterly Export Subscription M "€2,250.00 per quarter and country", L "€3,750.00", XL "€4,950.00"; test data "one selected city per country" | CONFIRMED | https://www.northdata.com/_data -> 200, 151 kB: every figure and sentence; "All prices excl. VAT."; a "Tax Havens" bundle "€2,250.00 per quarter all-in-one" | |
+| 12.4 | North Data: "more than 100 million companies across 27 countries in and around Europe" - 22 EU states; Bulgaria, Hungary, Italy, Latvia and Slovenia not listed | UNVERIFIED | The sentence is not on the two pages read in that wording; the export table's country list was not printed before the page was deleted | |
+| 12.5 | Coresignal Company API: the credit plans of topic 11; a full company record 20 credits, "Core" 10; companies dataset "70M+ records" | CONFIRMED | Plan prices: 11.9. The per-record credit lines for companies and the "70M+" figure were not looked for | |
+| 12.6 | TheirStack company search: "Finding a company in a search costs 3"; "A job costs 1, and the company behind it comes free with the job" | CONFIRMED | Pricing page (11.2): "... technographics costs 3. Unlocking a company's buying intents costs 3. A job costs 1, and the company behind it comes free with the job." | |
+| 12.7 | People Data Labs, company data: Free "$0/mo - Always free - Up to 100 monthly records"; Pro "$100/mo - Starts at 1,000 monthly records"; Enterprise "Custom pricing"; the same page also says "Starting at 350 records / mo" and "Starting at $98 / mo"; "Save 20%" with annual commitments; free plan contact data "obfuscated" | CONFIRMED | https://www.peopledatalabs.com/pricing/company -> 200, 127 kB: all as quoted, the contradiction included; its menu lists "Job Posting Data Beta - Hiring intent across industries. Updated daily." | |
+| 12.8 | The Companies API: Startup "$95 / month - 50000 credits per month - 2.5$ for 1,000 additional credits"; Scaleup "$295 / month - 250000 credits"; Enterprise "$595 / month - 500000 credits"; "Access all 50M companies"; "You can utilize our data for any purpose you choose."; "Two months free" when paying annually | CONFIRMED | https://www.thecompaniesapi.com/pricing -> 200, 411 kB: all as quoted | |
+| 12.9 | Dealroom: Premium "€250 per seat / month - 10 seats · €30,000 / year, billed annually"; Premium Plus "€325 per seat / month - 10 seats · €39,000 / year"; Enterprise "Custom"; "Minimum 3 seats"; API "an add-on to any plan, priced on the volume of calls"; "3-day free trial"; payment "by card, bank transfer or invoice" | CONFIRMED | https://dealroom.co/pricing/ -> 200, 64 kB: all as quoted; "Prices in EUR · See USD pricing"; Enterprise is "For 20+ seats" | |
+| 12.10 | Creditsafe Connect API: no price ("Contact Us"); "Over 430 million global company records"; "Get completely free access to the Creditsafe API for testing and development" | CONFIRMED | https://www.creditsafe.com/gb/en/enterprise/integrations/company-data-api.html -> 200, 115 kB: the two sentences, "Contact us", no figure. On request | |
+| 12.11 | D&B Hoovers: no price ("Request a Free Trial", "Contact Us") | CONFIRMED | https://www.dnb.com/en-us/products/dnb-hoovers.html -> 200, 123 kB: "Request a Free Trial", "Contact Us", no figure. On request | |
+| 12.12 | Crunchbase, Kompass, Apollo.io: prices could not be read | UNVERIFIED | Not requested (blocked or drawn by script, as the research found) | |
+
+### Topic 13 - Paid tiers of sources already in the file
+
+| # | Claim | Verdict | Evidence (URL, status, what was seen) | Corrected statement |
+|---|---|---|---|---|
+| 13.1 | Jobicy Commercial Jobs API: with a key `url` carries the original ATS application URL; "A wallet is required: each job with an available direct application URL costs $0.01 once per API key. Repeated requests for the same job and key are free."; the public API stays free | CONFIRMED | 6.3 (https://jobicy.com/jobs-rss-feed read today): the sentence word for word; "the public API remains free" | |
+| 13.2 | Remotive: "We offer a private, paid-for API, please email us at hello(at)remotive(dot)com for more information" - price on request; the production system's "from $5k/month" is not on the page | CONFIRMED | https://remotive.com/remote-jobs/api (6.6): the sentence; no figure and no "5k" on the page | |
+| 13.3 | Arbeitnow: "For commercial use of the API, please get in touch and propose a monthly fee in €"; "I offer a custom, private, tailored API endpoint for you for a monthly fee." No figure published | CONFIRMED | 4.14: both sentences, no figure | |
+| 13.4 | JobData API: everything beyond about 10 keyless requests an hour is paid, "$345/mo" to "$1750/mo" | CONFIRMED | 4.16 and 11.12 | |
+| 13.5 | Adzuna: "Paid plans are available for personal and academic use at higher volumes"; plans and limits "are shown in your account"; price not published | CONFIRMED | 4.5: the sentences; no figure on the three pages read. Whether a public price list exists elsewhere on Adzuna's sites was not searched | |
+| 13.6 | Careerjet Jobs Data API: no price recorded; price not established | CORRECTED | 4.11: the product page read today publishes three priced packages | "$2.00 per 1000 calls" (100000 calls, $200.00), "$1.00 per 1000 calls" (500000, $500.00), "$0.75 per 1000 calls" (1000000, $750.00) |
+| 13.7 | Jooble: free plan "100 requests per day per key for a specific country", more on request; no published fee | CONFIRMED | 4.6: "If you require a higher daily limit, you can contact us to request a custom limit increase for your key."; no fee named in the help article. `jooble.org` itself: blocked, not requested | |
+| 13.8 | Talent.com: the publisher programme costs the publisher nothing; no data product for sale on the page | CONFIRMED | 4.13: the page offers XML feeds, a job API and affiliate URLs to publishers and names no price | |
+| 13.9 | Himalayas, Remote OK, Working Nomads, Hacker News: no paid data tier stated | NOT DISPROVED | Himalayas' API page and the HN README name none; Working Nomads' terms name a paid "Premium Subscription" for job seekers; Remote OK was not read | |
+| 13.10 | We Work Remotely, The Muse: not known | UNVERIFIED | Blocked: not requested | |
+| 13.11 | EURES, Eurostat, ESCO, EURAXESS, EU Careers, Web Data Commons, Indeed Hiring Lab: free; nothing sold | CONFIRMED | No payment was asked by any of them today (Eurostat was not requested) | |
+
+### Coverage by country; the "Paid products" table
+
+| # | Claim | Verdict | Evidence (URL, status, what was seen) | Corrected statement |
+|---|---|---|---|---|
+| 14.1 | Coverage table, "EURES vacancies": AT 57,261 ... SK 11,797 | UNVERIFIED | Not counted again (see 1.11). Today's total was 1,914,380 | As the first pass counted them |
+| 14.2 | Coverage table, "Adzuna API": yes for AT, BE, DE, ES, FR, IT, NL, PL | UNVERIFIED | Adzuna's own list not read (4.3) | |
+| 14.3 | Coverage table, "Google jobs": yes for AT, BE, DE, DK, ES, FR, GR, IT, NL, PT; no for the other 17 | CONFIRMED | Google's page (9.2) lists exactly those ten EU states under Europe | |
+| 14.4 | Coverage table, "Indeed index": yes for DE, ES, FR, IE, IT, NL | CONFIRMED | The repository's folders (8.11): AU, CA, DE, EA, ES, FR, GB, IE, IT, NL, US | |
+| 14.5 | Coverage table, "data.europa.eu": AT 0, BE 2, BG 1, CY 0, CZ 2, DE 0, DK 6, EE 1, ES 5, FI 1, FR 13, GR 0, HR 2, HU 0, IE 2, IT 1, LT 0, LU 3, LV 0, MT 0, NL 4, PL 0, PT 4, RO 0, SE 1, SI 3, SK 4 | CONFIRMED | The search's country facet today (8.9): fr 13, dk 6, es 5, nl 4, pt 4, sk 4, lu 3, si 3, be 2, cz 2, hr 2, ie 2, bg 1, ee 1, fi 1, it 1, se 1; no entry for the other ten states | |
+| 14.6 | Coverage table, "WIH 2021 portals" (private + public) | CONFIRMED | Table 8 of the report (10.3): all 27 rows equal | |
+| 14.7 | Notes under the table: Jooble and Careerjet per-country availability not confirmed; Arbeitnow Germany (and the UK) in practice | NOT DISPROVED | Jooble's help article names Germany and the UK as examples of country domains (4.6); Careerjet's locale list is not on its page (4.12); Arbeitnow's reach is the production system's measurement | |
+| 14.8 | "Paid products" table, 34 rows: prices in the pages' own words, dated 2026-11-28 | CONFIRMED | Each row's page was opened once today and the quoted figures found (11.2-11.24, 12.1-12.11, 13.1-13.3); the eight "on request" rows state no figure today (TheirStack datasets, Textkernel, Lightcast, index Salesdriver, Creditsafe, D&B Hoovers, Remotive, Arbeitnow). JobsPikr's Growth plan: not read | |
+| 14.9 | "Paid products" table lists every product with a readable price | CORRECTED | Careerjet's Job Data API has a published price and no row (4.11) | Add: Careerjet Job Data API - Careerjet - aggregator's database by API (list call with excerpts, a call per job for the full text) - "100000 API calls - $2.00 per 1000 calls - $200.00"; "500000 API calls - $1.00 per 1000 calls - $500.00"; "1000000 API calls - $0.75 per 1000 calls - $750.00" (2026-11-28) - who can buy: not stated ("Buy now") - https://www.careerjet.com/recruiter/jobs-data-api |
+
 ## For a personal job search and applications
 
 | Source | Usable for own job search | Why (the deciding clause if "no") |
@@ -393,6 +482,8 @@ Topics checked so far: Topic 1 - EURES; Topic 2 - EU legal framework; Topic 3 - 
 | Careerjet Job Search API (free) | no | Partners only: "intended for partners who integrate Careerjet job search into their websites"; "Each publisher website requires a unique API key"; and "The API must not be used to: Extract or collect job listings in bulk for purposes unrelated to displaying them to jobseekers and referring traffic to Careerjet" |
 | Careerjet Job Data API | no | Paid: "100000 API calls - $2.00 per 1000 calls - $200.00" (see the paid table) |
 | Talent.com publisher programme | no | Partners only, for job boards: "Get in touch with our team of experts to learn more about our programs" |
+| Talent.com - the site's own pages | unclear | Terms not read; robots.txt closes `/api/`, `/services/api-new/search`, `/search-jobs/*`, `/ajax/*` and the apply redirects (`/redirect*`) to every agent, and leaves the result and advert pages of its sitemaps open (listed in `prohibited/`) |
+| Adzuna - the country sites' own pages | unclear | Not read: `www.adzuna.de` answered 403 to this check; the API (above) is the documented route |
 | Arbeitnow job board API | yes | "requires no API key"; the page sets one condition, on commercial use ("please get in touch and propose a monthly fee in €"). Re-lists employers' ATS boards; Germany-centred |
 | The Muse API | unclear | Not read (host refused the research) |
 | JobData API - keyless access | yes | "All API endpoints are publicly accessible"; "Without a valid API key there is a maximum of ~10 requests per hour", 20 items a list - enough for a look, not for a search. Its one ban: "You agree not to use the data to create or operate a competing API service" |
@@ -423,7 +514,7 @@ Topics checked so far: Topic 1 - EURES; Topic 2 - EU legal framework; Topic 3 - 
 | Welcome to the Jungle / Otta | no | "use any software, device, script, robot [...] to web "scrape" or otherwise copy or download our Website, Content or Services" (read by the France check) |
 | EU Remote Jobs, 4dayweek.io, Remote.co, europeremotely.com | unclear | Not requested; by the production system's notes closed (401), without a place field, unreachable, parked |
 | No Fluff Jobs, JustJoin.it | unclear | Not requested here; robots.txt closes `/api/` (and No Fluff Jobs' advert pages) to every agent - rows in the Poland file |
-| EURAXESS | unclear | Web pages only; no clause on automated reading was read (its own terms and robots.txt unread); the offers belong to the institutions ("you may need to seek permission directly from the rightholders") |
+| EURAXESS | no | robots.txt, "User-agent: *": "Disallow: /jobs/*" and "Disallow: /*?" - the search and every offer's page are closed to robots; no feed or API is offered |
 | EU Careers (EPSO) - RSS feed | yes | The publisher's own feed, no key, "© European Union", reuse with credit under the Commission's notice; the newest 30 of 132 vacancies |
 | Europass "Find jobs" | unclear | Shows EURES results only ("Search results are provided by EURES"); same open question as EURES, nothing of its own |
 | jobs.ac.uk | unclear | Its feeds pages answer 404 today; terms not read |
@@ -447,10 +538,19 @@ Topics checked so far: Topic 1 - EURES; Topic 2 - EU legal framework; Topic 3 - 
 | JSearch (OpenWeb Ninja) | no | Paid: "Pro $25/mo"; a free plan of "200 Requests / Month" exists (terms not read) |
 | SerpApi (Google Jobs API) | no | Paid: "Starter $25 / month"; a free plan of "250 searches per month" exists (terms not read) |
 | PredictLeads | no | Paid: credits from "$0.04", "Top up any amount from $10"; "$20 in free credits" |
-| Bright Data jobs datasets | no | Paid: "Up to $0.0025 per record", "Min Order $250"; collected from LinkedIn, Indeed and Glassdoor, whose own terms forbid it |
+| Bright Data jobs datasets | no | Paid: "Up to $0.0025 per record", "Min Order $250"; collected from LinkedIn, Indeed and Glassdoor - the first two forbid automated collection in their own terms (`prohibited/00-EU-wide.md`) |
 | Apify platform and its EURES actor | no | Paid beyond "$5 to spend": "$0.60 per 1,000 jobs"; a third party's collector over the EURES portal, which can be read free |
 | Textkernel Market IQ; Lightcast; index Salesdriver | no | Paid, price on request, by contract |
 | LinkUp | unclear | Not read (host refused the research) |
+| OpenCorporates API (company registers made uniform) | no | Paid: "£ 2,250/year" upward; free only for journalists, NGOs and universities on application |
+| North Data (Premium Services; Data API; quarterly exports) | no | Paid: "€49 per month excluding VAT" for the web service; API "€500.00" a month with "Minimum contract duration of 12 months" |
+| People Data Labs company data | no | Paid: "$100/mo"; a free plan of "Up to 100 monthly records" exists (terms not read) |
+| The Companies API | no | Paid: "$95 / month" upward |
+| Dealroom | no | Paid, teams only: "€250 per seat / month", "Minimum 3 seats", billed annually |
+| Creditsafe Connect API; D&B Hoovers | no | Paid, price on request, for companies by contract |
+| Crunchbase, Kompass, Apollo.io | unclear | Not read |
+| Jobicy Commercial Jobs API (direct application links) | no | Paid add-on: "each job with an available direct application URL costs $0.01 once per API key"; the free API (topic 6) stays usable |
+| Remotive private API; Arbeitnow private endpoint | no | Paid, price on request ("please email us"; "propose a monthly fee in €") |
 
 ## Found beyond the research
 
@@ -491,6 +591,23 @@ Topics checked so far: Topic 1 - EURES; Topic 2 - EU legal framework; Topic 3 - 
 - **Size and years of Eurostat's own archive** (not open, see 3.3): "around 200 million online job
   advertisements have been collected and classified since July 2018" (Eurostat's challenge page).
 - Leads not opened: a Kaggle dataset "Job Postings in Europe" (search result; licence unknown); the Hugging Face
-  dataset Jobicy links from its API page (6.x); an Italian test file "Job offers Eures" on data.europa.eu (1.2).
+  dataset Jobicy links from its API page (6.3); an Italian test file "Job offers Eures" on data.europa.eu (1.2).
 - Web Data Commons: the release table gives the whole 2024-12 release as 12,272,796 pay-level domains and
   1,703 GB; `http://schema.org/Organization` entities in the JobPosting subset number 4,451,973.
+- Seller is owner or third party (asked of every paid row): every one of the 34 is a third party to the adverts
+  or to the registers it sells. Origins named on the pages read today: TheirStack "career sites, ATSs and job
+  boards"; Techmap "crawlers, ATS pages, employment offices, LinkedIn & more"; Fantastic.jobs "275k+ career sites
+  across 60 ATS platforms, plus 9M+ LinkedIn, Wellfound, and Y Combinator jobs"; Coresignal "company websites,
+  professional networks, ATS platforms, and major jobs data aggregators"; JobsPikr "multiple job boards and
+  company websites" (its form names Indeed, Glassdoor, Monster, Reed, Eurojobs, Careerjet); Jobdata API "100+
+  different ATS and HR software providers", "No sourcing of 3rd party job sites"; Mantiks Indeed, LinkedIn,
+  Glassdoor, Welcome To The Jungle; JSearch "LinkedIn, Indeed, Glassdoor, ZipRecruiter, and All Public Job Sites
+  via Google for Jobs"; SerpApi Google's result pages; Bright Data LinkedIn, Indeed, Glassdoor; the Apify EURES
+  actor the EURES portal; Textkernel "more than 33 million websites"; index Salesdriver "job portals, company
+  websites, newspapers and magazines"; OpenCorporates, North Data and Creditsafe official registers; Jobicy,
+  Remotive and Arbeitnow their own boards' listings, which are themselves collected from employers' ATS boards
+  (Arbeitnow) or posted by employers. Not named on the page read: Lightcast, PredictLeads, People Data Labs, The
+  Companies API ("public ... visible on the Internet" per the research), Dealroom, D&B.
+- Five of the sellers collect from boards whose own terms forbid automated collection and are on the exclude
+  list (Indeed, LinkedIn; Welcome to the Jungle in the France file; Wellfound added today): Mantiks, Bright Data,
+  JSearch (through Google), Fantastic.jobs (its LinkedIn and Wellfound part), Techmap ("LinkedIn & more").

@@ -99,3 +99,19 @@
 2026-11-28T19:06:11Z	GET	www.merk.cz	https://www.merk.cz/api-strojovy-pristup/	cz-merk-api	200	text/html	97146		rc=0		
 2026-11-28T19:06:21Z	GET	ictu.cz	https://ictu.cz/clenove-ictu	cz-ictu-members	200	text/html;charset=utf-8	209109		rc=0		
 2026-11-28T19:06:23Z	GET	data.europa.eu	https://data.europa.eu/api/hub/search/search?q=voln%C3%A1%20pracovn%C3%AD%20m%C3%ADsta&filter=dataset&limit=14&facets=%7B%22country%22%3A%5B%22cz%22%5D%7D	deu-cz-vm	200	application/json	598395		rc=0		
+2026-11-28T19:09:20Z	GET	data.mpsvr.gov.sk	https://data.mpsvr.gov.sk/dataset/volne-pracovne-miesta	sk-mpsvr-ds	200	text/html; charset=utf-8	24245		rc=0		
+2026-11-28T19:09:30Z	GET	data.mpsvr.gov.sk	https://data.mpsvr.gov.sk/dataset/volne-pracovne-miesta.ttl	sk-mpsvr-ttl	404	text/html; charset=utf-8	14859		rc=0		
+2026-11-28T19:09:39Z	GET	data.mpsvr.gov.sk	https://data.mpsvr.gov.sk/catalog.ttl	sk-mpsvr-catalog	200	text/turtle; charset=utf-8	12495		rc=0		
+2026-11-28T19:09:52Z	GET	data.mpsvr.gov.sk	https://data.mpsvr.gov.sk/dcat/dataset/volne-pracovne-miesta.ttl	sk-mpsvr-dcat	200	text/turtle; charset=utf-8	3328		rc=0		
+2026-11-28T19:10:07Z	GET	data.mpsvr.gov.sk	https://data.mpsvr.gov.sk/dataset/98180e54-c3eb-4002-91c7-4508df264f85/resource/cc3374c8-3a73-49c9-bd16-284f83bc9b29/download/volne-pracovne-miesta.json	sk-mpsvr-json	206	application/json	15000		rc=0		-r 0-14999
+2026-11-28T19:10:10Z	GET	data.mpsvr.gov.sk	https://data.mpsvr.gov.sk/dataset/98180e54-c3eb-4002-91c7-4508df264f85/resource/cc3374c8-3a73-49c9-bd16-284f83bc9b29/download/volne-pracovne-miesta.json	sk-mpsvr-json-mid	206	application/json	60000		rc=0		-r 12000000-12059999
+2026-11-28T19:10:21Z	GET	data.europa.eu	https://data.europa.eu/api/hub/search/search?q=vo%C4%BEn%C3%A9%20pracovn%C3%A9%20miesta&filter=dataset&limit=12&facets=%7B%22country%22%3A%5B%22sk%22%5D%7D	deu-sk-vpm	200	application/json	189078		rc=0		
+2026-11-28T19:10:34Z	GET	www.sluzbyzamestnanosti.gov.sk	https://www.sluzbyzamestnanosti.gov.sk/robots.txt	sk-sz-robots	200	text/plain;charset=UTF-8	52		rc=0		
+2026-11-28T19:10:36Z	GET	www.sluzbyzamestnanosti.gov.sk	https://www.sluzbyzamestnanosti.gov.sk/	sk-sz-home	200	text/html;charset=UTF-8	147771		rc=0		
+2026-11-28T19:10:39Z	GET	open.slovensko.sk	https://open.slovensko.sk/VK	sk-vk	000		0		rc=28	curl: (28) Connection timed out after 30001 milliseconds 	
+2026-11-28T19:11:18Z	GET	www.profesia.sk	https://www.profesia.sk/robots.txt	sk-profesia-robots	200	text/plain	2204		rc=0		
+2026-11-28T19:11:20Z	GET	kariera.zoznam.sk	https://kariera.zoznam.sk/robots.txt	sk-kariera-robots	200	text/plain; charset=utf8	1233		rc=0		
+2026-11-28T19:11:31Z	GET	kariera.zoznam.sk	https://kariera.zoznam.sk/	sk-kariera-home	200	text/html; charset=UTF-8	64723		rc=0		
+2026-11-28T19:11:40Z	GET	kariera.zoznam.sk	https://kariera.zoznam.sk/obchodne-podmienky	sk-kariera-terms	200	text/html; charset=UTF-8	49635		rc=0		
+2026-11-28T19:11:50Z	GET	www.profesia.sk	https://www.profesia.sk/vseobecne-obchodne-podmienky	sk-profesia-terms	301	text/html; charset=utf-8	386	https://www.almacareer.com/legal/sk	rc=0		
+2026-11-28T19:11:53Z	GET	www.almacareer.com	https://www.almacareer.com/legal/sk	sk-alma-sk	200	text/html; charset=utf-8	196011		rc=0		
