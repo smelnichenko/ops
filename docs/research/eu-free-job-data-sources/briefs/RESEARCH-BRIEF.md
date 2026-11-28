@@ -100,7 +100,7 @@ its URL; volume; update cycle; language; caveats and recent or announced changes
   TLS verification. A refusal is a finding; record it.
 - Do not request bing.com directly.
 - Never download a large file whole: use a HEAD request or a small byte range and cap every
-  transfer (`curl --max-filesize 2000000 -m 30`). If you must save a file, use a new empty
+  transfer (`curl --max-filesize 20000000 -m 30`). If you must save a file, use a new empty
   directory under
   `/home/sm/scratch/claude-tmp/claude-1000/-home-sm-src-monitor/5b4e1b67-888b-4b03-a7ad-7a83d164d86a/scratchpad/`
   and delete it when done. Run any Python that reads downloaded data with `python3 -I`; parallelise

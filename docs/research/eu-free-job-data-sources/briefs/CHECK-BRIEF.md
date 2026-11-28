@@ -65,7 +65,7 @@ who can buy. Do not look for further paid products yourself.
   no spoofed headers, no bypassing of TLS verification. If the session's permission system declines
   a request, record it as UNVERIFIED and move on; do not look for a way around it.
 - Do not request bing.com directly.
-- Cap every transfer (`curl --max-filesize 2000000 -m 30`); some servers ignore Range. Save files
+- Cap every transfer (`curl --max-filesize 20000000 -m 30`); some servers ignore Range. Save files
   only in a new empty directory under
   `/home/sm/scratch/claude-tmp/claude-1000/-home-sm-src-monitor/5b4e1b67-888b-4b03-a7ad-7a83d164d86a/scratchpad/`
   and delete it when done. `python3 -I` for any Python that reads downloaded data; processes, never

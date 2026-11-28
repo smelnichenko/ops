@@ -78,3 +78,19 @@
 2026-11-28T19:35:47Z	GET	www.iefp.pt	https://www.iefp.pt/politica-de-privacidade-de-dados-pessoais	pt-iefp-termos	200	text/html;charset=UTF-8	101748		rc=0		
 2026-11-28T19:36:00Z	GET	iefponline.iefp.pt	https://iefponline.iefp.pt/robots.txt	pt-iefponline-robots	404	text/html;charset=utf-8	104		rc=0		
 2026-11-28T19:36:00Z	GET	iefponline.iefp.pt	https://iefponline.iefp.pt/IEFP/pesquisas/search.do?cat=ofertaEmprego	pt-iefponline-search	200	text/html;charset=UTF-8	361608		rc=0		
+2026-11-28T19:36:26Z	GET	www.bep.gov.pt	https://www.bep.gov.pt/	pt-bep-home	302	text/html; charset=utf-8	213	https://www.sgu.gov.pt/v3/loginAux.aspx?retorno=aHR0cDovL3d3dy5iZXAuZ292LnB0L2RlZmF1bHQuYXNweA==	rc=0		
+2026-11-28T19:36:26Z	GET	www.itjobs.pt	https://www.itjobs.pt/api	pt-itjobs-api	200	text/html; charset=utf-8	25433		rc=0		
+2026-11-28T19:36:39Z	GET	www.itjobs.pt	https://www.itjobs.pt/termos_condicoes	pt-itjobs-terms	200	text/html; charset=utf-8	39484		rc=0		
+2026-11-28T19:36:57Z	GET	www.itjobs.pt	https://www.itjobs.pt/mcp	pt-itjobs-mcp	200	text/html; charset=utf-8	26144		rc=0		
+2026-11-28T19:37:05Z	GET	emprego.sapo.pt	https://emprego.sapo.pt/robots.txt	pt-sapo-robots	200	text/plain; charset=utf-8	791		rc=0		
+2026-11-28T19:37:06Z	GET	ajuda.sapo.pt	https://ajuda.sapo.pt/condicoes-de-utilizacao-emprego-53404/	pt-sapo-conditions	200	text/html; charset=UTF-8	166401		rc=0		
+2026-11-28T19:37:15Z	GET	www.net-empregos.com	https://www.net-empregos.com/robots.txt	pt-netempregos-robots	000		0		rc=56	curl: (56) Recv failure: Connection reset by peer 	
+2026-11-28T19:37:23Z	GET	landing.jobs	https://landing.jobs/tos	pt-landing-tos	200	text/html; charset=utf-8	117564		rc=0		
+2026-11-28T19:37:35Z	GET	e-justice.europa.eu	https://e-justice.europa.eu/topics/registers-business-insolvency-land/business-registers-eu-countries/pt_pt	pt-ejustice-register	200	text/html; charset=utf-8	73395		rc=0		
+2026-11-28T19:37:35Z	GET	www.sicae.pt	https://www.sicae.pt/	pt-sicae-home	000		0		rc=7	curl: (7) Failed to connect to www.sicae.pt port 443 after 105 ms: Could not connect to server 	
+2026-11-28T19:37:41Z	GET	publicacoes.mj.pt	https://publicacoes.mj.pt/	pt-publicacoes-home	200	text/html; charset=utf-8	26156		rc=0		
+2026-11-28T19:37:50Z	GET	www.gov.pt	https://www.gov.pt/servicos/pedir-a-certidao-permanente-do-registo-comercial	pt-govpt-pedir-certidao	200	text/html; charset=utf-8	50808		rc=0		
+2026-11-28T19:38:06Z	GET	registo.justica.gov.pt	https://registo.justica.gov.pt/en/Companies/Request-permanent-certificate	pt-registo-certidao	200	text/html; charset=utf-8	41407		rc=0		
+2026-11-28T19:38:14Z	GET	www.einforma.pt	https://www.einforma.pt/ficheiros-dados-publicos	pt-einforma-ficheiros	200	text/html;charset=ISO-8859-1	64034		rc=0		
+2026-11-28T19:38:22Z	GET	data.europa.eu	https://data.europa.eu/api/hub/search/search?q=ofertas%20de%20emprego%20an%C3%BAncios%20vagas&filter=dataset&limit=30&facets=%7B%22country%22%3A%5B%22pt%22%5D%7D	deu-pt-vacancies	200	application/json	825915		rc=0		
+2026-11-28T19:38:33Z	GET	dados.gov.pt	https://dados.gov.pt/api/1/datasets/?q=an%C3%BAncios%20de%20emprego&page_size=30	pt-dados-anuncios	200	application/json	94		rc=0		

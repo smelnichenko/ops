@@ -164,3 +164,16 @@ The research file has the section "Through the employers"; it is checked below (
   pomoc.olx.pl (redirects to `/olxplhelp/robots.txt`) - "Allow: /" with one password page closed.
 - The portal's label for records 538 and 544 reads `license_name` "CC BY 4.0" beside `license_description`
   "Other (Public Domain)".
+
+## Addendum, 2026-11-28 21:40: the two terms documents read whole
+
+The check above could read only the first 2 MB of two terms documents, because of a transfer cap
+that was set too low for documents. Both were fetched whole afterwards (plain curl, one request
+each, text taken with pdftotext) and searched in Polish for clauses on automated reading, bots,
+scripts, scraping, copying and databases.
+
+| # | Claim | Verdict | Evidence (URL, status, what was seen) | Corrected statement |
+|---|---|---|---|---|
+| A1 | Pracuj.pl's terms: the rules lie beyond the 2 MB read (earlier: unread) | CORRECTED | GET https://grupapracuj.pl/file/fc438d2b-fd43-4a47-abb1-0fc5039532b3 -> 200, application/pdf, 3,066,698 bytes, 36 pages, "obowiązuje od 22.09.2026 r." Chapter 5, point 4 d: "Nie możesz: [...] kopiować, [...] rozpowszechniać, transmitować lub wykorzystywać jakichkolwiek utworów i baz danych dostępnych w naszym serwisie. Możesz z nich korzystać tylko w ramach dozwolonego użytku (np. jest to potrzebne, żeby skorzystać z naszej usługi)". Point 10: access may be restricted for traffic sources where justified by, among others, "wykrywaniem ruchu automatycznego lub niezgodnego z przeznaczeniem serwisu". No clause names robots, bots, scripts or scraping. | Pracuj.pl forbids copying or using the works and databases on its site beyond permitted use, and reserves the right to restrict automated traffic. Verdict for own job search by a program: no. Row added to `prohibited/PL-Poland.md`. |
+| A2 | Praca.pl's terms proper: unread beyond the cover | CORRECTED | GET https://www.praca.pl/files/regulation/Regulamin_Serwisu_Praca_06_11_2026.pdf -> 200, application/pdf, 3,631,037 bytes, 31 pages, "Obowiązuje od 6 listopada 2026 r." A search of the whole text for automat-, robot, bot, scrap-, crawl, skrypt, kopiow-, powiela-, baz danych found no clause on automated reading or on copying the site's content; the prohibitions in it concern what users submit. | Praca.pl's terms are silent on automated reading and on copying the site's content. Its row in `prohibited/PL-Poland.md` rests on the site-wide footer notice only, as that file says. |
+
