@@ -195,3 +195,127 @@ and text and data mining in terms revised on 2026-09-03.
 - Terms of cvonline.lt and cv.lt; who operates cv.lt: not read.
 - Content of the older file (dataset 241): not examined.
 - Other boards (darbo.lt, skelbiu.lt jobs, LinkedIn): not checked.
+
+## Through the employers
+
+Added 2026-11-28 in a later pass; not covered by the first check of this file.
+
+Client for this pass: curl 8.14.1 with its default User-Agent, one capped GET per URL, one at a time, and web
+search for leads. No account, key or login. Six small requests went to `get.data.gov.lt` (three single
+records or lists, three `count()` queries); none to `data.gov.lt`, which had answered 429 to this file's check.
+No person's details were read out of the data: contact fields were looked at by name only.
+
+### Business register
+- Publisher: valstybės įmonė Registrų centras (State Enterprise Centre of Registers), keeper of the Juridinių
+  asmenų registras, JAR (Register of Legal Entities).
+- Documentation: the records on data.europa.eu (catalogue "data-gov-lt"), e.g. data.gov.lt dataset 1484
+  "Juridinių asmenų registre įregistruoti juridiniai asmenys (RAW data)". The register's own page
+  https://www.registrucentras.lt/atviri-duomenys-ir-statistika/jar-pirminiai-duomenys-raw-data could not be
+  read (see Seen).
+- Data or endpoint: `https://get.data.gov.lt/datasets/gov/rc/jar/iregistruoti/JuridinisAsmuo` (JSON; query
+  functions such as `?limit(1)`, `?count()`); bulk forms
+  `https://get.data.gov.lt/datasets/gov/rc/jar/iregistruoti/JuridinisAsmuo/:format/csv` and
+  `.../iregistruoti/:all/:format/jsonl` (also `json`, `rdf`).
+- Holds, per legal entity: `ja_kodas` (code), `ja_pavadinimas` (name), `pilnas_adresas` and `adresas` (both
+  empty in the record seen), `reg_data` (registration date), `isreg_data` (deregistration date), `forma` (legal
+  form, as a reference), `statusas` (status, as a reference), `stat_data` (status date). Against the eight
+  minimum attributes: name, status, registration date, legal form and registration number are there; the address
+  fields exist, and a separate dataset (1562) holds registered offices; **no activity code** and no Member State
+  field. **No website, e-mail, telephone or number of employees.**
+- Access: API and bulk download.
+- Registration or key: none.
+- Cost: free.
+- Licence or terms (exact wording, with URL): the record gives every distribution
+  https://creativecommons.org/licenses/by/4.0/deed.lt (CC BY 4.0).
+- Usable for own job search: yes - CC BY 4.0, no key, API and bulk.
+- High-value dataset: yes. data.europa.eu lists 28 Lithuanian records in the category "Companies and company
+  ownership", most of them the register's, each with Regulation (EU) 2023/138 as applicable legislation:
+  registered entities (1484), deregistered entities (1485), registered offices (1562), management bodies
+  (1564), authorised capital (1570), participants (1710, 1731-1734), balance sheets (1806) and profit and loss
+  statements (1666) from filed financial statements, state and municipal entities (1711), and others.
+- Volume: `{"count()":550482}` legal entities in the model on 2026-11-28.
+- Update cycle: declared monthly; the record was modified 2026-01-05. Not checked against the data.
+- Seen on 2026-11-28: GET `...JuridinisAsmuo?limit(1)` -> 200, application/json, 635 bytes, one record (a
+  company registered 1991-03-11, deregistered 2002-03-22); GET of the dataset address with `Accept:
+  application/json` -> 200, 118 bytes, one model ("Juridinis asmuo"); GET `...?count()` -> 200, 30 bytes.
+  **Not readable:** https://www.registrucentras.lt/p/1094 -> 301 to the raw-data page, which answered 200 with
+  an application shell of 698 bytes (text loaded by script).
+- Caveats: the record's description says the names of individual enterprises and partnerships are
+  depersonalised. `forma` and `statusas` are identifiers of code-list entries that were not fetched. The
+  employer's legal form, status, registration date and office address are also carried on every record of the
+  Employment Service's vacancy dataset (below), so for employers that have advertised there the register adds
+  little.
+
+### Applicant-tracking vendors seen in the country
+
+| Vendor | Local or international | Public feed for an employer's board (format, key?) | Documentation URL | Basis for "used here" |
+|---|---|---|---|---|
+| Teamdash | International for Lithuania (an Estonian vendor, Tallinn) | None documented: the help article describes a "Teamdash Feed" only as an export channel inside the product that fills a "Careers" block on the employer's page. Terms not read | https://support.teamdash.com/en/articles/881880-career-pages-in-teamdash | The production system's source list (`/home/sm/src/masi/docs/sources.md`): Helmes' Teamdash page showed 4 jobs on 2026-09-22, "all Latvia/Lithuania today". A search summary of a post by the vendor says it works in Lithuania under the name Elesen (not opened) |
+
+No Lithuanian vendor is listed: no vendor's documentation or customer page for Lithuania was opened. A search
+summary says CVbankas lists "Individualūs integracijos sprendimai" among its extra services for employers; not
+opened.
+
+### Links to employers' own pages
+- The Employment Service's vacancy dataset (in this file) has no address of the employer's website, but it does
+  carry the employer's registry code, name and office address on every record, and an e-mail field
+  (`darbdavio_el_pastas`, personal data where it is a person's address) whose domain often is the employer's.
+- "Vilniaus miesto savivaldybės darbo skelbimai" (this file's check) has an advert-address field.
+- The Register of Legal Entities' open data carry no websites.
+
+### Employer directories
+- Infobalt (the ICT industry association), https://infobalt.lt/nariai/ : a plain list of member names (some
+  180 lines); no links to members' websites in the HTML received. GET -> 200, text/html, 295 894 bytes. No terms
+  on the page; robots.txt not requested.
+- Startup Lithuania (Innovation Agency Lithuania): its menu links a "Unicorns database"
+  (`https://www.startuplithuania.com/startup/`) and a "Dealroom database"
+  (`https://www.startuplithuania.com/dealroom-database/`); neither was opened (one request, to a guessed
+  address, answered 404).
+- The vacancy dataset itself is the largest free list of Lithuanian employers that hire: registry code, name
+  and address, by occupation.
+
+### Archives of past adverts
+- **The Employment Service's dataset "Užimtumo Tarnybos skelbiamos laisvos darbo vietos" is the archive** (this
+  file's check: 3 254 766 of 3 254 974 records archived, from the 1990s to November 2026; CC BY 4.0; no key).
+  Added here, from one recent record and two counts:
+  - **Every record names the employer with its registration number**: `jar_kodas` is filled in all
+    3 254 974 records (`?jar_kodas!=null&count()`), beside `darbdavys` (name), `teisines_formos_pav` (legal
+    form), `teisinio_statuso_pav` (status), `imones_iregistravimas` (registration date) and `darbdavio_bustine`
+    (office address).
+  - Occupation: `profesijos_grupes_kodas` and `profesijos_grupes_pav` (group), `profesijos_kodas` (a six-digit
+    code, "911202" in the record seen) and `profesijos_pareigybes_pav` (job title); the code is filled in
+    3 233 027 records. Skills and requirements: `reik_kompetencijos_lt`, `reik_gebejimai`,
+    `reik_darbo_patirtis`, `reik_issilavinimo_pav`, `reik_mok_progr_pav` (empty or "nenurodoma" in the record
+    seen), and the free-text `darbo_aprasymas_lt`.
+  - Place and dates: `darbo_vietos_adresas`, `darbo_vietos_sav_pav` (municipality); `ikelimo_data`,
+    `galioja_nuo`, `galioja_iki`; pay in `prelim_`, `vid_` and `maks_darbo_uzmokestis` with `valiuta`.
+  - So employers can be picked out by occupation code and place, with their registry codes, over three decades.
+  - Seen on 2026-11-28: GET `...Vieta?sort(-ikelimo_data)&limit(1)` -> 200, application/json, 2 070 bytes (a
+    cleaning post in Šiauliai loaded 2026-11-25); the two counts -> 200, 31 bytes each.
+  - Caveat: the records also hold a contact person, a contact method, telephone numbers and an e-mail address;
+    the open licence does not lift data-protection law.
+- Two smaller frozen sets found by this file's check: "Aktualūs darbo skelbimai viešajame sektoriuje" (211
+  records, newest 2024-02-05, with the institution's registry code) and "Vilniaus miesto savivaldybės darbo
+  skelbimai" (9 581 records, none current), both CC BY 4.0.
+
+## Paid products
+
+Added 2026-11-28 in a later pass; not covered by the first check of this file.
+
+| Product and seller | What it gives | Price as published (with date) | Who can buy | Price or product page |
+|---|---|---|---|---|
+| Data, extracts and copies of documents from the Register of Legal Entities (Registrų centras) | Register data and information beyond the open datasets, certified extracts, copies of filed documents | Not published on a page that could be read. The EU e-Justice page (last updated 07/04/2023) says: "Už Registro duomenų, informacijos ir dokumentų kopijų teikimą imamas Lietuvos Respublikos Vyriausybės nustatyto dydžio atlyginimas" (a fee of the size set by the Government) and "Nemokai dokumentų gauti negalima"; no amounts | Anyone, through the self-service system, by e-mail, post or in person (same page) | https://e-justice.europa.eu/topics/registers-business-insolvency-land/business-registers-eu-countries/lt_lt ; the register's own site (script shell, not readable) |
+| Lursoft IT's database of Lithuanian companies (SIA Lursoft IT, Latvia) | "Lietuva - pamatdati, finanšu dati, apdrošināto personu dati, sociālās apdrošināšanas parāda informācija, transportlīdzekļi" (basic data, financial data, insured persons, social-insurance debt, vehicles), inside its 24-hour and permanent subscriptions | "9 .90 EUR" for 24 hours; permanent packages "no 21 .00 EUR" a month (see this study's Latvia file). Page read 2026-11-28 | By subscription; automated access forbidden without written agreement | https://www.lursoft.lv/lv/abonesana |
+| Rekvizitai.lt and Okredo (Lithuanian sellers of company data) | Not read | Not read: `https://rekvizitai.vz.lt/` answered 403 with a "Just a moment..." challenge page and `https://okredo.com/` 403 "Sorry, you have been blocked"; both hosts were dropped | Not read | Not read |
+
+Checked and nothing sold: (2) Užimtumo tarnyba sells no feed; its vacancy data are open (this file). (3)
+CVbankas: one web search found no official data, feed or API product for reading adverts; the host was not
+requested again. Third-party scrapers of cvbankas.lt are sold on apify.com (search results; not offers of the
+source). Cross-border data vendors are in the EU-wide file.
+
+Gaps of this pass: the register's own description of its open data and its price list (site not readable by
+this client; the amounts are in a Government resolution that was not looked up); the code lists behind `forma`
+and `statusas`; whether any open dataset carries activity codes of Lithuanian companies; a lead not opened -
+the social insurance fund's open data on employers (insured persons per company; seen only on third-party
+pages); recruitment systems used by Lithuanian employers; a directory with members' websites; the two startup
+databases.

@@ -1,6 +1,6 @@
 # Malta (MT) - check of the research
 
-Checked on 2026-11-28 (19:52-19:56 UTC). Client: curl 8.14.1 with its default User-Agent (`curl/8.14.1`), no
+Checked on 2026-11-28 (19:52-19:54 UTC). Client: curl 8.14.1 with its default User-Agent (`curl/8.14.1`), no
 added headers, no `-L` (one redirect of the Malta Business Registry followed by hand, same publisher), one request
 at a time. Data: a 2 MB cap and small samples; terms of use, price lists and documentation: a 20 MB cap, read
 whole and searched in English (robot, automat, scrap, crawl, spider, extract, reproduc, copy, database, prohibit,
