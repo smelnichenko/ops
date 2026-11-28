@@ -53,9 +53,11 @@ def busybox():
     if r.returncode != 0:
         return None
     for p in json.loads(r.stdout)["items"]:
-        for c in p["spec"].get("initContainers", []) + p["spec"].get("containers", []):
-            if c["image"].split("@")[0].rsplit("/", 1)[-1].startswith("busybox:"):
-                return c["image"]
+        spec = p["spec"]
+        for c in spec.get("initContainers", []) + spec.get("containers", []):
+            image = c["image"]
+            if image.split("@")[0].rsplit("/", 1)[-1].startswith("busybox:"):
+                return image
     return None
 
 
