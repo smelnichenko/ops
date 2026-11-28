@@ -88,9 +88,10 @@ Write `report/<CC>-<Name>.md` (same `<CC>-<Name>` as the input files) with exact
   - **No** = web pages for manual use only: nothing a program may read was found, or the terms
     forbid automated reading.
 - **The line `[[LISTS]]` stays exactly as it is, once.** The report builder replaces it with the
-  country's three lists, taken from the files you write as second and third output (and from
-  `prohibited/`): "Included", "For future investigation", "Explicitly prohibited". So do not
-  retype source tables in the section: every source belongs in one of those three files.
+  country's four lists, taken from the files you write as second, third and fourth output (and
+  from `prohibited/`): "Included", "For future investigation", "Explicitly prohibited", "Paid
+  products". So do not retype source tables in the section: every source belongs in one of
+  those files.
 - "Caveats and recent changes": bullets on what a developer must know that is not a source row -
   services that moved or closed, figures that were not recounted, paid products, anything a
   source row would not carry. "None." if there is nothing.
@@ -130,9 +131,18 @@ For each country also write `pending/<CC>-<Name>.md` in the format of `briefs/IN
 make the include list because its terms are unclear, its access needs someone's approval, its host
 refused the request, or the check could not confirm it - each with the one concrete step that
 would settle it. Then run `python3 -I investigate_list.py` in the folder; it must exit 0.
-Every source in the country's research and check files must end up in exactly one of the three
-(`included/`, `prohibited/`, `pending/`) or be dropped as closed, paid or statistics; say in your
-final message which were dropped.
+
+## Fourth output: the country's paid products
+
+For each country also write `paid/<CC>-<Name>.md` in the format of `briefs/PAID-BRIEF.md` (read
+it): one row per product that would serve the purpose and is sold, with its price exactly as
+published ("on request" or "not published" where that is the case) and `confirmed` only where the
+check saw the price or product page. Then run `python3 -I paid_list.py`; it must exit 0.
+
+Every source in the country's research and check files must end up in one of the four
+(`included/`, `pending/`, `prohibited/`, `paid/`) or be dropped as closed or statistics; say in
+your final message which were dropped. A site may be in `prohibited/` for free reading and in
+`paid/` for a product it sells.
 
 Final message: one line per country - the file written, the "Readable by a program for own job
 search" value, and anything in the inputs that was contradictory or that you could not place.

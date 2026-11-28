@@ -48,12 +48,13 @@ def register_row(text):
 
 LISTS = [("included", "Included: a program may read these", "None."),
          ("pending", "For future investigation: excluded until settled", "None."),
-         ("prohibited", "Explicitly prohibited", "None found.")]
+         ("prohibited", "Explicitly prohibited", "None found."),
+         ("paid", "Paid products", "None found.")]
 PLACEHOLDER = "[[LISTS]]"
 
 
 def lists_block(stem, problems):
-    """The unit's three lists as markdown, taken from included/, pending/ and prohibited/ as they stand."""
+    """The unit's four lists as markdown, taken from included/, pending/, prohibited/ and paid/ as they stand."""
     out = []
     for folder, heading, _ in LISTS:
         path = HERE / folder / f"{stem}.md"

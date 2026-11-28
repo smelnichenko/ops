@@ -34,6 +34,13 @@ Archives of past adverts count as usable: they show which companies hire in a gi
 Never give one the verdict "no" for being old; check its years, size, licence and whether it
 carries the employer's name or registration number and an occupation or skills field.
 
+## Paid products
+
+The operator may consider paying. Where a research file names a paid product (in a "Paid
+products" section, or in passing under "Not free or not allowed"), check its price or product page
+once and record in your claims table what the page says today: the price exactly as published,
+who can buy. Do not look for further paid products yourself.
+
 ## What to do, per country (or per topic for the EU-wide file)
 
 1. Read the research file fully. List every checkable claim: each source URL, endpoint, feed or

@@ -38,8 +38,13 @@ so mention those only where there is something specific to your country.
 5. **EURES**: whether the country's public employment service sends its vacancies to EURES.
 6. **Official vacancy statistics** from the national statistics office or the employment service
    (open data tables), in two or three lines.
-7. **What is not free or not allowed**: paid data products, feeds for partners only, terms that
-   forbid reuse.
+7. **What is not free or not allowed**: feeds for partners only, terms that forbid reuse.
+   **Paid products are wanted, not waste** (the operator may consider paying): for every paid
+   API, data licence, subscription or per-query fee that would give vacancies, past adverts,
+   employers' feeds or company data, record the product and seller, what it gives, the price
+   exactly as published with its date ("on request" or "not published" where that is the case),
+   who can buy (anyone, companies only, by contract) and the exact URL of the price or product
+   page. One request to that page; never estimate a price.
 8. **The employer route** (added 2026-11-28, 18:43). The tool this serves already finds jobs in
    Estonia through the companies: it takes a list of companies and reads each employer's own
    careers feed, so the application goes straight to the employer. Find what that route needs in
@@ -153,6 +158,11 @@ commercial boards)
 ### Employer directories
 
 ### Archives of past adverts
+
+## Paid products
+
+| Product and seller | What it gives | Price as published (with date) | Who can buy | Price or product page |
+|---|---|---|---|---|
 
 ## Not free or not allowed
 
