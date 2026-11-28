@@ -921,6 +921,385 @@ board: a remote job is open to an EU country when its restriction field says so.
   study would be that table. Third-party blog lists of ATS endpoints (TheirStack, Cavuno, Fantastic.jobs) exist for
   topic 5.
 
+## 11. Paid job-posting data: products sold across EU countries
+
+Paid pass, made on 28 November 2026 after topics 1-10. Client: curl 8.14.1 with its default User-Agent, no other
+headers; each page requested once; at most three requests to a host, redirect hops counted (Textkernel's price
+address redirected twice, which used that host's three). No account, key, trial, quote request or accepted terms; no
+data endpoint, sample file or demo API was requested. Hosts that topics 1-10 had already asked three times today
+(`developer.adzuna.com`, `www.careerjet.com`) or that had refused a plain client (`jooble.org`, `themuse.com`,
+`weworkremotely.com`) were not requested again. Prices are copied from the page as a plain client received it;
+a figure a page draws by script was not seen. WebSearch was used only to find page addresses; nothing below rests
+on a search result unless it says "third party".
+
+Summary: **every product here is a third party's collection of adverts from other sites** (employers' career
+pages and applicant-tracking boards, job boards, public employment services, Google's job search). No EU-wide
+product sold by the owners of the adverts was found. Three groups:
+- **self-service, priced per record or per month, card or marketplace account** - TheirStack, Techmap,
+  Fantastic.jobs, Coresignal, JobsPikr, Jobdata API, JSearch, SerpApi, PredictLeads, Bright Data, Apify actors;
+- **for professionals, by subscription contract** - Mantiks;
+- **price on request** - Textkernel Market IQ, Lightcast, index Salesdriver.
+For reaching employers directly, the fields that matter (employer website or domain, the advert's own URL, full
+text) are documented for TheirStack, Techmap, Fantastic.jobs and Jobdata API; the last two read applicant-tracking
+boards only, so every advert is the employer's own.
+
+### TheirStack - job postings API, datasets, "hiring signals"
+- Seller: THEIRSTACK SL (Spain; "tax identification number ESB56963697").
+- Official or third party: third party's collection - "aggregates jobs collected from publicly available sources";
+  "Every posting from career sites, ATSs and job boards, deduplicated."
+- What it gives: "Explore all 60 job dataset fields": `job_title`, `company_name`, `description` ("Full description
+  of the job", fill rate 100.00%), `url` ("If we have a URL where the job board redirects to, where the job is
+  originally posted, this URL will be returned here. Otherwise ... the same as ... `source_url`"), `date_posted`,
+  `discovered_at`, `closed_at`, `location`, `country_codes`, `remote`, `hybrid`, salary fields, `seniority`,
+  `employment_statuses`, `keyword_slugs` ("technology slugs of technologies mentioned in the job title,
+  description, or URL"), and per employer `company.domain` (73.08%), `company.linkedin_url` (59.15%),
+  `company.employee_count` (67.55%), `company.industry_id`, `company.iso2`, `company.num_jobs`,
+  `company.num_jobs_last_30_days`. No register number. Also a company search and "technographics".
+- EU countries, in the seller's words: "History back to 2021 across 195 countries and 376k sources"; "Jobs dataset -
+  278M records + 472k new per day". A per-country page exists ("Job Postings Data by Country", not opened).
+- Delivery: web app, REST API, webhooks ("new jobs, closed jobs and new companies pushed to you"), MCP server;
+  datasets as "JSON, CSV or Parquet" to "S3, GCS, Azure Blob, Snowflake or an HTTPS endpoint".
+- Price as published (2026-11-28): "1,500 credits - $19 per month", "5,000 credits - $45 per month", "10,000
+  credits - $69 per month", "20,000 credits - $85 per month", "50,000 credits - $155 per month", "100,000 credits -
+  $225 per month", up to "5,000,000 credits - $5,500 per month"; "A job costs 1, and the company behind it comes
+  free with the job"; a company found in a search costs 3. "Unused credits roll over for 12 months." One-off: "You
+  have the option to purchase a credits package (one-time payment) or subscribe for just one month and cancel".
+  Datasets (whole archive or updates): "Talk to sales".
+- Free tier or trial: "The Free plan includes 350 credits per month."
+- Who can buy: self-service ("Sign up and start for free", "Subscribe", "Cancel anytime, no commitment"); the terms
+  are written for an organisation: ""User" means the legal entity that subscribes to or accesses the Services".
+- Terms on use (https://theirstack.com/en/docs/legal/terms-and-conditions): a "perpetual, worldwide, royalty-free,
+  non-exclusive, non-sublicensable license to keep and use all TheirStack data lawfully obtained through the
+  Services ... for the Purpose for which it was obtained"; "No deletion when the relationship ends"; prohibited:
+  "Distributing, sublicensing, reselling, or otherwise making available TheirStack data in a way that competes with
+  TheirStack's primary business". Data got on the free plan "may be used only internally to evaluate the Services".
+- Pricing page: https://theirstack.com/en/pricing
+- Seen on 2026-11-28: pricing page -> 200, 26 kB; terms -> 200, 66 kB; field list
+  (https://theirstack.com/en/docs/datasets/options/job) -> 200, 48 kB.
+
+### Techmap - job postings API, per-country data feeds, historical datasets
+- Seller: Techmap GmbH (Germany; "Made in Germany"); sold through RapidAPI and AWS Data Exchange - "Techmap does
+  not invoice directly."
+- Official or third party: third party's collection - "collects job postings from 270+ sources - ATS career pages,
+  job boards, aggregators, and employment offices"; "Collected from crawlers, ATS pages, employment offices,
+  LinkedIn & more". `isDirect` marks a posting "found on the employer's own career page or an applicant tracking
+  system (about 33 %)".
+- What it gives (data dictionary, with the share of postings that carry each field): `name` (title, 100%),
+  `company.name` (100%), `company.url` ("Website of the employer", 77%), `company.urls.*` ("homepage, careerpage,
+  the social networks", 68%), `text` and `html` (full text, 100%), `url` ("The link where we found the job
+  posting", 100%), `json.externalApplyUrl` ("The link to apply at the employer, where the portal gives one", 22%),
+  `skills` (86%), `newTags.skills` ("ESCO linked", 79%), `location.orgAddress.*` and geocoded
+  `location.geoAddress.*`, `dateCreated` (100%), `dateExpired` (2.4%), `dateScraped`, `portal`, `source`,
+  `isRecruiter`, `contact.email` (16%), `company.info.industryClassification.nace21` (68%),
+  `company.info.companySize` (14%). No register number.
+- EU countries, in the seller's words: "250 Countries & Territories Covered per Month"; an "EU" bundle. Its country
+  table for 2026-10 lists all 27 member states, from Germany (1,833,631 new jobs, 147 sources) and France
+  (1,373,929; 115) down to Estonia (6,722; 44), Lithuania (5,776; 43), Malta (4,350; 44) and Cyprus (4,157; 38).
+- Delivery: API (JSON, CSV, RSS, Atom, XML, Parquet; "Global job postings (last 3 months)"); data feeds as "daily
+  gzip-compressed JSON Lines files on AWS S3, refreshed hourly", last 3 months; historical datasets "from January
+  2020 onwards".
+- Price as published (2026-11-28): Jobs API and RSS API "$1 per 1000 job postings"; "The Pro plan costs $29/month
+  for 3,000 requests (30,000 job postings)"; on AWS Data Exchange "$0.010 per successful request (10 job postings
+  per search request ...), no monthly fee". Data feeds "$9 - $699* per country & month" ("3mo: -8% · 12mo: -17%");
+  historic datasets "$49 - $5,999* per country, one-time" ("e.g. Germany $699/month or $4,999 ... France
+  $649/month or $1,999"). Bundles: "Global (all countries): $4,999/mo", "EU: $2,499/mo", "DACH (DE, AT, CH):
+  $799/mo". "Every country page under /data/countries shows its prices" (no country page was opened).
+- Free tier or trial: "the BASIC plan of the Jobs API on RapidAPI (100 requests = 1,000 job postings per month)",
+  the same for the RSS API, "and on AWS Data Exchange the free Luxembourg data feed and Luxembourg historical
+  dataset".
+- Who can buy: anyone with a RapidAPI account and card ("API plans are paid via RapidAPI by credit card") or an AWS
+  account ("billed by AWS through your AWS account").
+- Terms on use (the pricing page's own answer; the terms page was not opened): "Public display on job portals is
+  allowed, as is storing the postings in your own database for matching, enrichment and analytics. Reselling the
+  raw job postings to third parties is not."
+- Pricing page: https://jobdatafeeds.com/pricing
+- Seen on 2026-11-28: pricing page -> 200, 26 kB; https://jobdatafeeds.com/data/countries -> 200, 122 kB;
+  https://jobdatafeeds.com/job-data-overview -> 200, 24 kB (data dictionary).
+
+### Fantastic.jobs - job posting API (and the same data as Apify actors)
+- Seller: Fantastic.jobs.
+- Official or third party: third party's collection, but of employers' own boards: "275k+ career sites across 60
+  ATS platforms, plus 9M+ LinkedIn, Wellfound, and Y Combinator jobs every month". The ATS list names Workday,
+  Greenhouse, Lever, SmartRecruiters, Personio, Teamtailor, Recruitee, Softgarden, JOIN.com, SuccessFactors and
+  others.
+- What it gives (output fields of its Apify actor, the only field list read): `title`, `organization`,
+  `organization_url`, `date_posted`, `date_created`, `date_valid_through` ("Null in most cases"), locations, `url`
+  ("The URL of the job, can be used to direct traffic to apply for the job"), `source_domain`, `domain_derived`
+  ("the domain of the employer's main website. The accuracy of this field is ~98%"), `description_text` /
+  `description_html`, `ai_key_skills`, and matched LinkedIn company data ("the number of employees, industry, and
+  more"). Expired-jobs and modified-jobs endpoints.
+- EU countries, in the seller's words: "Our APIs are purposely very global. The selection of ATS that we index jobs
+  from typically cover companies with a large international presence. For our Job Board API we target jobs from
+  every country in the world." Monthly estimates per country exist ("browse our monthly job estimates by country",
+  not opened). History: "a backfill API with jobs from the last 6 months".
+- Delivery: REST API, hourly refresh; Apify actors (JSON, CSV, XML).
+- Price as published (2026-11-28), own API: "Free for 14 days" (500 jobs, 100 API requests); "$45 /month" (5,000
+  jobs and 2,500 API requests a month); "$95 /month" (20,000); "$175 /month" (50,000); "$250 /month" (100,000);
+  "$500 /month" (250,000); "$900 /month" (500,000); "$1,600 /month" (1,000,000); "$2,800 /month" (2,000,000);
+  above that "Custom pricing". Overages from "$0.0025 / job" down to "$0.0014 / job" on the larger plans. "Prices
+  exclude tax; taxes may be added at checkout if applicable." On Apify: Career Site Job Listing API "from $4.00 /
+  1,000 jobs"; its companion actor for expired jobs "$20 per month".
+- Free tier or trial: "Free for 14 days. No credit card required."
+- Who can buy: self-service ("Get API Key"); who may subscribe is not stated on the page.
+- Terms on use: not read (no terms page was opened).
+- Pricing page: https://fantastic.jobs/api ; https://apify.com/fantastic-jobs/career-site-job-listing-api
+- Seen on 2026-11-28: both pages -> 200 (35 kB, 97 kB).
+
+### Coresignal - Jobs API and job postings dataset
+- Seller: Coresignal (coresignal.com).
+- Official or third party: third party's collection - "Jobs data from company websites, professional networks, ATS
+  platforms, and major jobs data aggregators"; "we do not scrape behind login-secured areas".
+- What it gives: "job titles, descriptions, locations, required qualifications, and more"; filters "by job title,
+  company, location, skills, and other attributes"; each posting matched "to the right company". Active and
+  historical: "job postings scraped since August 2020". The field dictionary (docs.coresignal.com) was not opened.
+- EU countries, in the seller's words: "195+ countries covered"; "52M+ active jobs"; "28M active jobs in the US".
+  No list of EU states on the pages read.
+- Delivery: REST API, MCP server, webhooks; "Snowflake, Databricks, or S3"; datasets "in JSON, JSONL, Parquet".
+- Price as published (2026-11-28), API plans by monthly credits: "Mini $49/month" (2,500 credits), "Starter
+  $199/month" (12,000), "Pro $499/month" (35,000), "Growth $1,000/month" (150,000), "Premium $1,500/month"
+  (1,000,000), "Scale $3,000/month" (4,000,000), "Elite $5,000/month" (10,000,000); yearly "10% off". "Job posting:
+  One price, full data record - 1 credit"; a company record 20 credits in full, 10 for "Core". Datasets: "Starting
+  from $1,000", "Monthly payments with a yearly contract", "The final price is determined by agreement duration,
+  record count, and other factors."
+- Free tier or trial: "7-day free trial that includes 2,000 credits ... no credit card is required".
+- Who can buy: self-service for the API ("no sales call required"); datasets by contract.
+- Terms on use: not established - the terms page read (https://coresignal.com/terms-and-conditions/, "Last updated:
+  February 21, 2022") covers the website only; the data licence was not found in three requests.
+- Pricing page: https://coresignal.com/pricing/
+- Seen on 2026-11-28: pricing -> 200, 54 kB; https://coresignal.com/solutions/jobs-data-api/ -> 200, 40 kB; terms
+  -> 200, 32 kB.
+
+### JobsPikr - job data feeds and Job Search API
+- Seller: JobsPikr ("From the makers of PromptCloud").
+- Official or third party: third party's collection - "70K+ Global Data Sources"; a customer quotation on the page:
+  "JobsPikr scrapes data from multiple job boards and company websites every day"; its sample-request form names
+  Indeed, LinkedIn, Glassdoor, Monster, Reed, Eurojobs, "Career jet" and others as platforms.
+- What it gives (the plan comparison's feature names): "Job Title", "Hiring Company Name", "Job Post Date", "Job
+  URL", "Location", "Category", "Job Description" (also "HTML style format"), "Name of JobBoard", "Extracted
+  Salary", "Contact Details", "Post Valid Through Date"; enriched: "Standardized Location", "Apply Button URL",
+  "Skills Requirement", "Standardized Hiring Company Name", "Company Type", "Industry", "Seniority Requirement".
+  Which plan carries which feature is shown by icons that a plain client does not get. "Historical data from
+  2019". No employer website or identifier is named.
+- EU countries, in the seller's words: "Structured job posting data feed from across the globe"; no country list
+  on the page.
+- Delivery: "Live XML Feeds", "Manual File Downloads" (CSV, JSON, XML), "Scheduled Export to Remote Storage" (S3,
+  FTP), "Access to API".
+- Price as published (2026-11-28; the figures are pictures on the page, two were fetched and read): Kick-off Plan,
+  1000 credits ("jobs that can be downloaded in a month"): "$79 /pm billed monthly"; Starter Plan, 5000 credits:
+  "$240 /pm billed monthly"; Growth Plan, 25000 credits: figure not read; yearly billing "Pay for 10 and get 12
+  months" (figures not read); Enterprise "TALK TO US"; "Single Use Data Download ... REQUEST DETAILED PRICING".
+- Free tier or trial: "7 Days Free Trial" on the three priced plans.
+- Who can buy: self-service trial sign-up; the forms ask for a company name and industry.
+- Terms on use: not read.
+- Pricing page: https://www.jobspikr.com/jobspikr-data-pricing/ (`/pricing/` redirects to it)
+- Seen on 2026-11-28: the page -> 301 then 200, 148 kB; two price images (`.../2023/07/1.png`,
+  `.../JP-Data-Starter-Plan-Monthly.png`) -> 200 each. Three requests used.
+
+### Jobdata API (jobdataapi.com) - flat-rate API over applicant-tracking boards
+- Seller: foorilla LLC (Zurich, Switzerland).
+- Official or third party: third party's collection of employers' own boards - "We aggregate job listings from
+  100+ different ATS and HR software providers"; "No sourcing of 3rd party job sites"; it "functions as an
+  aggregator and provider of the data but does not assert ownership over it".
+- What it gives (the home page's example answer): `company` (`name`, `logo`, `website_url`, `linkedin_url`),
+  `title`, `location`, `types`, `regions`, `countries`, `cities`, `has_remote`, `published`, `description_md` ("All
+  job descriptions in HTML and Markdown format"), `experience_level`, `language`, `salary_min` / `salary_max` /
+  `salary_currency`, `application_url` ("Apply links go directly to ATS or career site"). From "access pro":
+  expired-jobs information, company search, full-text search. Role taxonomy tags at "pro+".
+- EU countries, in the seller's words: "Listings from over 84,000 companies globally"; "Structured geo data to
+  filter jobs globally by geographical region, country or even down to state and city level"; "Tech & knowledge
+  worker jobs". "55,686,283 Total Jobs in Database", "jobs published since January 2023". No EU list on the pages
+  read.
+- Delivery: REST API (JSON); weekly "CSV and Parquet dumps" on the top plan.
+- Price as published (2026-11-28), "Subscribe monthly, cancel any time": "jobdata API access lite $345/mo -
+  Monthly local pricing @ €295 / £255 / SFr275 (+VAT in CH)" (jobs of the past 90 days only); "access $495/mo"
+  (€425); "access pro $765/mo" (€660); "access pro+ $985/mo" (€850); "access ultra $1750/mo" (€1510). "No credit
+  system", "Unlimited monthly usage".
+- Free tier or trial: none - "We DO NOT give discounts, hand out trial API keys"; instead "All our endpoints are
+  public, so you can test them before subscribing" (topic 4: about 10 requests an hour without a key) and a "free
+  sample dataset (5,000 recent jobs as CSV + SQLite demo)" (not downloaded).
+- Who can buy: anyone with a card - "We accept all major credit cards. Payments are processed securely by Stripe";
+  "We do not offer any refunds after subscribing and creating an API or download key".
+- Terms on use (on the pricing page): "You agree not to use the data to create or operate a competing API
+  service"; "No need to backlink to anther job site or mention publicly where the data came from."
+- Pricing page: https://jobdataapi.com/accounts/pricing/
+- Seen on 2026-11-28: home page -> 200, 18 kB; pricing page -> 200, 19 kB (with the docs page read for topic 4,
+  three requests to this host today).
+
+### Mantiks - "hiring signals", job API and job dataset
+- Seller: LinkLight SASU, Marseille ("registered in the Marseille Trade and Companies Register under the number
+  889 163 457"), under the name Mantiks.
+- Official or third party: third party's collection from job boards - "Indeed job dataset", "LinkedIn job dataset",
+  "Glassdoor job dataset", "Welcome To The Jungle job dataset".
+- What it gives: "Data points: Job title, Job description, Company name, Location, Publication date, Salary,
+  Seniority"; "20+ Data points on Jobs"; company information ("industry of number of employees", as printed) and contacts
+  ("Emails, phones, and LinkedIn profiles" of decision-makers). Built for sales prospecting ("Turn hiring signals
+  into sales opportunities"). No employer website or identifier is named on the pages read.
+- EU countries, in the seller's words: "Get jobs dataset across all countries, refreshed daily"; "Worldwide".
+- Delivery: web platform, exports, "API and webhooks" (Growth plan and above), dataset as "JSON Lines, CSV, Webhook
+  or API".
+- Price as published (2026-11-28; shown under "Best price with a 12-month commitment", with a banner "Black Friday
+  · 40% off annual plans · Today only"): Starter "99 € excl. tax / month" (1 seat, 500 credits a month); Growth
+  "190 € excl. tax / month" (1,000 credits; adds "API and webhooks"); Ultimate "350 € excl. tax / month" (1,500
+  credits). "Annual commitment · 3-month Discovery available". Job & Contact Dataset: "Starting at $500 / month",
+  "Pricing doesn't vary with volume".
+- Free tier or trial: none stated; a sample of the dataset on request.
+- Who can buy: professionals, by contract - "The Site and the Services are intended exclusively for professionals
+  in the context of their activity"; acceptance "is evidenced by the signing of a contract provided by Linklight".
+- Terms on use (https://mantiks.io/terms-of-use): "It is strictly forbidden to monetize, sell or license all or
+  part of the access to the Services or the Site, as well as the information hosted and/or shared therein."
+- Pricing page: https://mantiks.io/pricing ; dataset price on https://mantiks.io/job-postings-dataset
+- Seen on 2026-11-28: three pages -> 200 (39 kB, 53 kB, 43 kB).
+
+### JSearch (OpenWeb Ninja) - job search API over Google's job search
+- Seller: OpenWeb Ninja (also sold on RapidAPI).
+- Official or third party: third party reading a search engine - "Real-Time Job Postings and Salary Data from
+  LinkedIn, Indeed, Glassdoor, ZipRecruiter, and All Public Job Sites via Google for Jobs".
+- What it gives (the page's sample answer): `employer_website`, `job_publisher`, `job_apply_link`,
+  `job_apply_is_direct`, a list of apply links with `publisher`, `job_description` (full text), `job_country`,
+  salary fields; "job posting expirations, employer details".
+- EU countries: not stated on the page. Google's job search covers ten EU states (topic 9).
+- Delivery: REST API, one search per request.
+- Price as published (2026-11-28, "Prices in USD"): "Free $0/mo - 200 Requests / Month - Hard limit"; "Pro $25/mo -
+  10,000 Requests / Month + $0.003 per additional"; "Ultra $75/mo - 50,000 Requests / Month + $0.002 per
+  additional"; "Mega $150/mo - 200,000 Requests / Month + $0.001 per additional"; "Pay As You Go ... $0.005 / use
+  ... No monthly fee".
+- Free tier or trial: the free plan above, "no credit card required".
+- Who can buy: self-service ("Subscribe on the OpenWeb Ninja portal, or on RapidAPI. Cancel anytime.").
+- Terms on use: not read.
+- Pricing page: https://www.openwebninja.com/api/jsearch
+- Seen on 2026-11-28: the page -> 200, 42 kB.
+
+### SerpApi - Google Jobs API
+- Seller: SerpApi.
+- Official or third party: third party reading a search engine's result pages; "Google Jobs API" is one of the
+  search APIs listed on its pricing page. Fields and countries were not read (one page only).
+- Delivery: REST API, one search per request.
+- Price as published (2026-11-28), "Month-to-month. Cancel anytime.": "Free $0 / month - 250 searches per month";
+  "Starter $25 / month - 1,000 searches per month"; "Developer $75 / month - 5,000 searches per month";
+  "Production $150 / month - 15,000 searches per month"; "Big Data $275 / month - 30,000 searches per month";
+  "Enterprise - Contact sales for pricing".
+- Free tier or trial: the free plan above.
+- Who can buy: self-service ("Register", "Get started").
+- Terms on use: not read.
+- Pricing page: https://serpapi.com/pricing
+- Seen on 2026-11-28: the page -> 200, 22 kB.
+
+### PredictLeads - job openings per company ("who is hiring")
+- Seller: PredictLeads.
+- Official or third party: third party's collection. Company-level data: job openings, news events, technologies,
+  website changes per company. Field list and country coverage were not read (one page only).
+- What it gives: "Up to 1,000 latest job openings per company" for one credit; a search for companies "by job
+  openings, news events, technologies and more" at one credit per company found.
+- Delivery: API, MCP, webhooks, "Full Flat files".
+- Price as published (2026-11-28): prepaid credits, "No subscription and no monthly minimum"; "Top up any amount
+  from $10. A credit starts at $0.04 and gets cheaper with every tier, down to $0.0025": top-up "$10-$149 $0.04",
+  "$150-$499 $0.03", "$500-$999 $0.01667", "$1,000-$1,999 $0.0125", "$2,000-$4,999 $0.00625", "$5,000-$9,999
+  $0.003125", "$10,000+ $0.0025" a credit. "Credits stay valid for 12 months". Flat files: no price on the page.
+- Free tier or trial: "A new account gets $20 in free credits".
+- Who can buy: self-service sign-up; who may buy is not stated on the page.
+- Terms on use: not read.
+- Pricing page: https://predictleads.com/pricing
+- Seen on 2026-11-28: the page -> 200, 32 kB.
+
+### Bright Data - ready-made job datasets (LinkedIn, Indeed, Glassdoor)
+- Seller: Bright Data.
+- Official or third party: third party's collection from three job sites, none of which is the seller.
+- What it gives: four datasets - "Linkedin job listings information" (21.7M records: "URL, Job posting id, Job
+  title, Company name, Company id, Job location, Job summary, Job seniority level, and more"), "Indeed job
+  listings information" (50.5M: "Jobid, Company name, Date posted parsed, Job title, Description text, Benefits,
+  Qualifications, Job type, and more"), "Glassdoor job listings information" (2.7M), "LinkedIn profiles Jobs
+  Listings" (55M); "direct application links".
+- EU countries: not stated on the page.
+- Delivery: files ("JSON, NDJSON, JSON Lines, CSV, Parquet") to "Snowflake, Amazon S3 bucket, Google Cloud, Azure,
+  and SFTP"; one-time or refreshed.
+- Price as published (2026-11-28): "Starts at - Up to $0.0025 per record"; "Min Order $250"; the site menu:
+  Datasets "Starts from $250/100K rec". Refresh plans: "Biannual Save 25%", "Quarterly Save 50%", "Monthly Save
+  80%". The price table by volume (100K to 20M records) is drawn by script and was not seen.
+- Free tier or trial: "you can request sample data".
+- Who can buy: not stated on the page (the datasets are tagged "Business"; "Contact sales").
+- Terms on use: not read.
+- Pricing page: https://brightdata.com/products/datasets/jobs
+- Seen on 2026-11-28: the page -> 200, 54 kB.
+
+### Apify - marketplace of ready-made collectors ("actors")
+- Seller: Apify (platform); each actor is priced and maintained by its own developer ("Maintained by Community").
+- Official or third party: third parties' collectors, run on the buyer's account against other sites. "Browse
+  138,584 Actors". Two were opened as examples:
+  - **Career Site Job Listing API** (developer Fantastic.jobs): "from $4.00 / 1,000 jobs" - see Fantastic.jobs above.
+  - **EURES Jobs Scraper** (developer Bence Kadi): "$0.60 per 1,000 jobs on the base Apify plan (down to $0.48 on
+    higher plans)"; reads the EURES portal's search back end ("through the portal's own open API (no login, no
+    key, no browser)"), "Returns per job: title, employer, country, city, occupation, salary, posted date, URL";
+    "Last updated: 24 November 2026". Its statement "Open data under CC BY 4.0" is the developer's; nothing ELA
+    publishes says so (topic 1). The free route to the same data is topic 1.
+- EU countries: by actor.
+- Delivery: run on Apify; results as JSON, CSV, Excel, XML, or through Apify's API.
+- Price as published (2026-11-28), platform plans: "Free $0 - $5 to spend in Apify Store or on your own Actors" ("No
+  credit card required"); "Starter $19 / month + pay as you go"; "Scale $199 / month + pay as you go"; "Business
+  $999 / month + pay as you go"; plus each actor's own price.
+- Who can buy: anyone (self-service).
+- Terms on use: not read (Apify's and each actor's).
+- Pricing page: https://apify.com/pricing
+- Seen on 2026-11-28: pricing -> 200, 66 kB; the two actor pages -> 200 (97 kB, 106 kB).
+
+### Textkernel Market IQ (formerly Jobfeed) - price on request
+- Seller: Textkernel. The lead "Jobfeed" was not found under that name: the labour-market price address redirects
+  to the Market IQ page (that Market IQ is the renamed Jobfeed is from search-result text, third party).
+- Official or third party: third party's collection - "over 3 billion current and historical job postings from more
+  than 33 million websites"; "We crawl millions of websites across 15 key North American, European and APAC
+  markets"; deduplicated; "We analyze each job using 50+ data points, including skills, professions, and
+  industries"; it can "distinguish between direct employers and agencies".
+- EU countries, in the seller's words: "across 15 countries"; "We cover all major European countries, and we're
+  continuously expanding our coverage. If there's a specific country you're interested in, let us know." The 15 are
+  not listed on the page.
+- Delivery: "Market IQ Portal" (web, "2 years historical data", "Excel download - 500 jobs per download") and
+  "Market IQ Data Feed / API" ("3+ years historical data", "Data Feed with public jobs").
+- Price as published (2026-11-28): none - both plans end in "Contact us". **On request.**
+- Free tier or trial: none stated ("Schedule a Demo").
+- Who can buy: by contract; the page addresses staffing agencies, job boards, investors, governments, employers.
+- Terms on use: not read.
+- Product page: https://www.textkernel.com/products-solutions/labour-market-insights/market-iq/
+- Seen on 2026-11-28: `.../labour-market-insights/pricing` -> 301 -> 301 -> 200, 45 kB (three requests).
+
+### Lightcast - Global Job Postings API and data shares - price on request
+- Seller: Lightcast.
+- Official or third party: third party's collection (job postings classified with "our proprietary ...
+  taxonomies"; the pages read do not name its sources).
+- What it gives: "The Global Job Postings API provides access to Lightcast's comprehensive dataset of job postings
+  from around the world. It allows you to retrieve, filter, sort, and rank postings based on multiple properties
+  such as company, occupation, skills, geography, and more." Region-specific sets: "Global Postings", UK, Canada;
+  a company-specific set. Whether full text and employer links are returned was not read.
+- EU countries: not stated on the pages read (the European page speaks of "local, regional and national markets").
+- Delivery: "Software, APIs and Data Shares"; API with an OAuth 2.0 token; "a maximum of 5 requests per second".
+- Price as published (2026-11-28): none ("Speak with a Data Pro", "get in touch"). **On request.**
+- Who can buy: by contract; addressed to "Educators", "Government", "HR Leaders".
+- Product pages: https://lightcast.io/our-data/api/menu ; https://lightcast.io/euro ;
+  https://docs.lightcast.io/lightcast-api/reference/overview-global-job-postings
+- Seen on 2026-11-28: the three pages -> 200 (39 kB, 44 kB, 148 kB).
+
+### index Salesdriver (formerly index Advertsdata) - price on request
+- Seller: index Internet und Mediaforschung GmbH ("part of the index Group", "headquarters in Berlin"). Not among
+  the leads given; found through Mantiks' comparison link.
+- Official or third party: third party's collection - "Every day, we collect job postings from job portals,
+  company websites, newspapers and magazines. With around 38 million job advertisements a year, we are the market
+  leader in Europe."
+- What it gives: adverts with full-text search, position, job locations, and per company: registered office,
+  sector, "Number of employees", "Company turnover"; a web tool for sales to employers, with "API & Data delivery"
+  in its menu.
+- EU countries, in the seller's words: "We currently evaluate the following job markets for you: Germany, Austria,
+  Switzerland, Denmark, Sweden, Norway, France, Belgium, the Netherlands, Luxembourg" - eight EU states.
+- Price as published (2026-11-28): none - "every customer will only pay for what they really need. We would be very
+  pleased to talk to you and to give you an individual quotation." **On request.**
+- Free tier or trial: "you can get a non-binding and free trial" (a demo account after a training session).
+- Who can buy: companies, by contract (HR service firms, publishers, job boards are named as the target groups).
+- Product page: https://www.advertsdata.com/faq/
+- Seen on 2026-11-28: the page -> 200, 44 kB.
+
+### Leads that could not be opened or priced
+- **LinkUp** (job listings taken from employers' own sites): `https://www.linkup.com/products/raw` -> **HTTP 403**,
+  `cf-mitigated: challenge`; host dropped. Third party (Datarade's listing, from a search result): pricing "varies
+  by use case, scope, client, and contract length".
+- **Adzuna's paid tiers**, **Careerjet Jobs Data API**, **Jooble**, **Talent.com**: see topic 13.
+
 ## Coverage by country
 
 Columns are the cross-border sources that do not cover every state alike. "yes / no" as the source itself lists
