@@ -78,6 +78,13 @@ fresh() {  # fresh <available MB> <active domains...>: a host of its own (stub s
 clock() { echo "$1.00 0.00" > "$STUB/uptime"; }
 guard() { out=$(timeout 30 bash scripts/copy-host-guard.sh "$@" 2>&1); }  # a hang (a lock never let go) a failure, said
 watcher() { cat "$COPY_HOST_DIR/host-guard.pid" 2> /dev/null; }
+loops_now() {  # the watchers of this host (their environment names its directory)
+  for e in /proc/[0-9]*/environ; do { tr '\0' '\n' < "$e"; } 2> /dev/null | grep -qxF "COPY_HOST_DIR=$COPY_HOST_DIR" \
+    && grep -q '_loop' "${e%environ}cmdline" 2> /dev/null && echo x; done | wc -l
+}
+loop_seen() { [ "$(loops_now)" -ge 1 ]; }
+lock_free() { flock -n "$COPY_HOST_DIR/host-guard.alive" true; }
+pid_file() { [ -s "$COPY_HOST_DIR/host-guard.pid" ]; }
 pid_on() {  # alive, and no zombie; /proc - CI has no ps
   local st
   read -r st 2> /dev/null < "/proc/$1/stat" || return 1
@@ -269,13 +276,18 @@ stop_watcher
 # a watcher slow to start (a loaded host: 6 s): its caller waits for it by the clock - never "did not start" - and the
 # second caller finds it watching, one watcher
 fresh 9000 ops_kubeadm
+t0=$SECONDS
 COPY_HOST_LOOP_DELAY=6 bash scripts/copy-host-guard.sh watch > "$W/w1.out" 2>&1 & w1=$!
 sleep 1
 bash scripts/copy-host-guard.sh watch > "$W/w2.out" 2>&1 & w2=$!
-wait "$w1"; r1=$?; wait "$w2"
+wait "$w1"; r1=$?; waited=$((SECONDS - t0)); wait "$w2"
 loops=$(for e in /proc/[0-9]*/environ; do { tr '\0' '\n' < "$e"; } 2> /dev/null | grep -qxF "COPY_HOST_DIR=$COPY_HOST_DIR" && grep -q '_loop' "${e%environ}cmdline" 2> /dev/null && echo x; done | wc -l)
-check "a watcher 6 s slow to start: its caller waited (rc 0, no REFUSED), the other found it, one watcher" \
-  "$r1 $(grep -c REFUSED "$W/w1.out") $(grep -c 'watches already' "$W/w2.out") $loops" "0 0 1 1"
+got="$r1 $(grep -c REFUSED "$W/w1.out") $(grep -c 'watches already' "$W/w2.out") $loops"
+# it failed once in CI (2026-11-27, eight harnesses at once): what to read the next time - the first caller's wait (under
+# its 30 s bound: its watcher died; at it: the watcher slower than the bound), both callers' words, the guard's log
+[ "$got" = "0 0 1 1" ] || printf '    diagnosis: the first caller waited %s s; it said: %s; the second said: %s; the guard log: %s\n' \
+  "$waited" "$(tr '\n' ' ' < "$W/w1.out")" "$(tr '\n' ' ' < "$W/w2.out")" "$(tail -6 "$COPY_HOST_DIR/host-guard.log" 2> /dev/null | tr '\n' '|')"
+check "a watcher 6 s slow to start: its caller waited (rc 0, no REFUSED), the other found it, one watcher" "$got" "0 0 1 1"
 p=$(watcher)
 read -r st < "/proc/$p/stat"; st=${st##*) }; set -- $st; loop_sid=$4   # after the name: state ppid pgrp session
 read -r st < "/proc/$$/stat"; st=${st##*) }; set -- $st; my_sid=$4
@@ -283,12 +295,68 @@ check "  the watcher in a session of its own (its own leader)" "$([ "$loop_sid" 
 timeout 10 bash scripts/copy-host-guard.sh watch > /dev/null 2>&1; rc=$?
 check "  a caller while it lives returns at once (not held by a lock the watcher kept)" "$rc" 0
 stop_watcher
+# the caller's 30 s bound read on the guard's clock, the time since boot (bash's SECONDS follows the wall clock: a step
+# forward refused a watcher starting fine, a step back held every caller's lock longer - the concurrency review's S3,
+# 2026-11-28): that clock moved past the bound while a slow watcher starts - REFUSED then, its 6 s not waited for
+fresh 9000 ops_kubeadm
+COPY_HOST_LOOP_DELAY=6 bash scripts/copy-host-guard.sh watch > "$W/w1.out" 2>&1 & w1=$!
+wait_for 10 loop_seen; sleep 0.5
+t0=$SECONDS; clock 131
+wait "$w1"; r1=$?; waited=$((SECONDS - t0))
+check "the caller's 30 s bound on the guard's clock (since boot): moved past it, REFUSED at once - the watcher's 6 s not waited" \
+  "$r1 $(grep -c 'did not start' "$W/w1.out") $([ "$waited" -le 2 ] && echo soon || echo "after $waited s")" "1 1 soon"
+wait_for 10 pid_file
+stop_watcher
+# a probe holding the lock the moment the watcher takes it (a caller's flock -n ... true holds it a moment): the watcher
+# waits for it and watches - a take refused ended it, nothing watching (the slow-start case's CI flake, 2026-11-27). Held
+# here from its slow start (5 s) to past its take, then let go
+fresh 9000 ops_kubeadm
+COPY_HOST_LOOP_DELAY=5 bash scripts/copy-host-guard.sh watch > "$W/w1.out" 2>&1 & w1=$!
+wait_for 10 loop_seen
+flock -n "$COPY_HOST_DIR/host-guard.alive" sleep 7 & holder=$!
+wait "$w1"; wait "$holder"; held=$?
+wait_for 10 pid_file
+check "  the lock held across the watcher's take: it waited and watches (its pid written, one watcher)" \
+  "$held $([ -n "$(watcher)" ] && pid_on "$(watcher)" && echo watching) $(loops_now)" "0 watching 1"
+stop_watcher
 
+# a watcher killed mid-poll: its sleep and its virsh hold no lock (fd 7 closed in them) - the next caller starts a watcher,
+# never "watches already" with nothing watching (the concurrency review, 2026-11-28: a killed watcher's sleep kept it)
+fresh 9000 ops_kubeadm
+COPY_HOST_POLL=3 guard watch; p=$(watcher)
+wait_for 10 polls_ge 1
+kill -9 "$p" 2> /dev/null; wait_for 10 pid_off "$p"
+check "  a watcher killed mid-poll: its sleep holds no lock" "$(lock_free && echo free)" free
+guard watch; p2=$(watcher)
+check "  the next caller starts a watcher - never 'watches already' with none alive" \
+  "$(grep -c 'watches already' <<< "$out") $([ -n "$p2" ] && [ "$p2" != "$p" ] && pid_on "$p2" && echo watching) $(loops_now)" "0 watching 1"
+stop_watcher
+# the lock held with no watcher alive (a phantom holder): a watcher started all the same, waiting for it - never trusted
+fresh 9000 ops_kubeadm
+echo 999999 > "$COPY_HOST_DIR/host-guard.pid"
+flock -n "$COPY_HOST_DIR/host-guard.alive" sleep 3 & phantom=$!
+wait_for 5 bash -c '! flock -n "$0/host-guard.alive" true' "$COPY_HOST_DIR"
+guard watch; rc=$?
+wait "$phantom"
+wait_for 15 pid_file
+check "  the lock held by no watcher alive: a watcher started, waited for it, watches - said once it does" \
+  "$rc $(grep -c 'watches already' <<< "$out") $(grep -cF "the host guard watches (pid $(watcher))" <<< "$out") $(pid_on "$(watcher)" && echo watching) $(loops_now)" "0 0 1 watching 1"
+stop_watcher
+# a watcher that loses (the lock held past its wait) says so in the guard's log
+fresh 9000 ops_kubeadm
+flock -n "$COPY_HOST_DIR/host-guard.alive" sleep 14 & phantom=$!
+wait_for 5 bash -c '! flock -n "$0/host-guard.alive" true' "$COPY_HOST_DIR"
+guard watch; rc=$?
+kill "$phantom" 2> /dev/null; wait "$phantom" 2> /dev/null
+check "  the lock held past the watcher's wait: the caller refused, the watcher's loss logged" \
+  "$rc $(grep -c 'REFUSED' <<< "$out") $(grep -c 'not started: host-guard.alive held past 10 s' "$COPY_HOST_DIR/host-guard.log")" "1 1 1"
 # its lifetime: on a whole grace after its VMs stopped (the clock is the test's), then ends
 fresh 9000 ops_kubeadm
 COPY_HOST_GRACE=10 guard watch; p=$(watcher)
 wait_for 10 polls_ge 2
-: > "$STUB/active"; clock 109; c=$(polls); wait_for 10 polls_ge $((c + 4))
+# the VMs gone seen by the watcher before its clock moves (each time below): a poll reading the active file before the
+# write and the clock after it took the moved clock as a VM's last sight - 2 s of a 10 s grace, no end (CI, 2026-11-27)
+: > "$STUB/active"; c=$(polls); wait_for 10 polls_ge $((c + 2)); clock 109; c=$(polls); wait_for 10 polls_ge $((c + 4))
 check "its VMs stopped: still watching within the grace (a halt before an up, a destroy before a build)" "$(pid_on "$p" && echo on)" on
 clock 111
 wait_for 10 pid_off "$p"; gone=$?
@@ -297,7 +365,7 @@ check "  a whole grace with no VM: ends" "$gone" 0
 fresh 9000 ops_kubeadm
 COPY_HOST_GRACE=10 guard watch; p=$(watcher)
 wait_for 10 polls_ge 2
-: > "$STUB/active"; clock 105
+: > "$STUB/active"; c=$(polls); wait_for 10 polls_ge $((c + 2)); clock 105
 COPY_HOST_GRACE=10 guard watch; rc=$?
 clock 111; c=$(polls); wait_for 10 polls_ge $((c + 4))
 check "a watch while it is quiet (a vagrant up after a destroy): it says it watches, and the grace starts again" \
@@ -306,7 +374,7 @@ check "a watch while it is quiet (a vagrant up after a destroy): it says it watc
 # was a whole grace with no VM - it ended (CI, 2026-11-19: "got '  <pid>', want 'on <pid>'")
 echo ops_kubeadm > "$STUB/active"; c=$(polls); wait_for 10 polls_ge $((c + 2)); clock 130; c=$(polls); wait_for 10 polls_ge $((c + 4))
 check "  the VMs back: still the same watcher, watching" "$(pid_on "$p" && echo on) $(watcher)" "on $p"
-: > "$STUB/active"; clock 150; c=$(polls); wait_for 10 polls_ge $((c + 4)); clock 161
+: > "$STUB/active"; c=$(polls); wait_for 10 polls_ge $((c + 2)); clock 150; c=$(polls); wait_for 10 polls_ge $((c + 4)); clock 161
 wait_for 10 pid_off "$p"; gone=$?
 check "  a whole grace with no VM and no caller since: ends" "$gone" 0
 # none started: on until the grace, then ends

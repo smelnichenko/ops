@@ -3,7 +3,8 @@
 # local server, a process of its own, its answers from the case's fixture, paged as Forgejo pages): units grouped by
 # branch across infra, platform and ops, their kind (major by label, wave-patches a patch); the pick's order -
 # wave-patches, the family minors in order, other minors, majors - a unit with a try on record (the runner's) behind the
-# ones with none; vetoed units left out (an upgrade-blocked label holds nothing - no blocked state); every unit, a major,
+# ones with none; no per-unit hold (a veto or an upgrade-blocked label holds nothing - no blocked state, no veto since
+# 2026-11-27); every unit, a major,
 # a one-way one and one carrying the agent's fix alike, proven at once - no notice, no clock (operator 2026-11-21); STEPS:
 # a unit never goes while a lower step of its dependency is open (17 -> 18 -> 19: held, tried or unlabelled, the lower one
 # still holds the higher), test- steps their own path; bodies UNIT DIR - the pull requests' bodies; the kill switch on the dashboard issue (found by its title, on any page;
@@ -31,6 +32,19 @@ class H(http.server.BaseHTTPRequestHandler):
             data = data[(page - 1) * limit:page * limit]
         body = json.dumps(data).encode()
         self.send_response(200); self.end_headers(); self.wfile.write(body)
+    def do_PATCH(self):  # an issue's edit, as replenish ticks a dashboard: recorded, and the fixture answers with it after
+        path = urllib.parse.urlparse(self.path).path.removeprefix("/api/v1")
+        payload = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
+        fx = json.load(open(os.path.join(W, "fixture.json")))
+        repo_issues, _, number = path.rpartition("/")
+        issue = next((i for i in fx.get(repo_issues, []) if str(i.get("number")) == number), None)
+        if issue is None or fx.get("patch_fails"):
+            self.send_response(500); self.end_headers(); self.wfile.write(b'{"message":"no"}'); return
+        issue.update(payload)
+        json.dump(fx, open(os.path.join(W, "fixture.json"), "w"))
+        with open(os.path.join(W, "patches.jsonl"), "a") as f:
+            f.write(json.dumps({"path": path, **payload}) + "\n")
+        self.send_response(200); self.end_headers(); self.wfile.write(json.dumps(issue).encode())
     def log_message(self, *a): pass
 s = http.server.HTTPServer(("127.0.0.1", 0), H)
 open(os.path.join(W, "port.tmp"), "w").write(str(s.server_port)); os.rename(os.path.join(W, "port.tmp"), os.path.join(W, "port"))
@@ -54,19 +68,35 @@ def pr(number, unit, *labels, user="renovate-bot", fork=False, renovate=True):
     labels = list(labels) + (["upgrade-cycle"] if renovate and not {"upgrade-cycle", "major", "one-way"} & set(labels) else [])
     return {"number": number, "head": {"ref": f"renovate/{unit}", "repo": "FORK" if fork else None},
             "user": {"login": user}, "labels": [{"name": x} for x in labels]}
+def tries(unit, *keys):
+    os.makedirs(TRIES, exist_ok=True)
+    open(os.path.join(TRIES, unit), "w").write("".join(f"{k} 2026-11-20T10:00:00Z a try\n" for k in keys))
 DASH_TITLE = json.load(open("renovate/upgrade-cycle.json"))["dependencyDashboardTitle"]
+DASH_NUMBER = {"infra": 44, "platform": 33, "ops": 56}
+def board(units, ticked=()):  # a dashboard's body: Renovate's pending-approval boxes for these units, one ticked or not
+    lines = ["This issue lists Renovate updates.", "", "## Pending Approval", "",
+             "These branches will be created by Renovate only once you click their checkbox below.", ""]
+    lines += [f" - [{'x' if u in ticked else ' '}] <!-- approve-branch=renovate/{u} -->Update {u}" for u in units]
+    return "\n".join(lines + ["", "## Detected Dependencies", ""])
 def fixture(infra=(), platform=(), ops=(), comments=None, dashboard_labels=(), dashboard=True, others=1, infra_dash=(),
-            dash_user="renovate-bot", dash_title=None, platform_dash=()):
+            dash_user="renovate-bot", dash_title=None, platform_dash=(), boxes=None, patch_fails=False):
     # the dashboard behind other open issues (one labelled upgrades-paused itself: the title, not the first issue, decides)
     issues = [{"title": f"an issue {i}", "labels": [{"name": "upgrades-paused"}], "user": {"login": "renovate-bot"}} for i in range(others)]
+    boxes = boxes or {}
     if dashboard:
-        issues.append({"title": dash_title or DASH_TITLE, "user": {"login": dash_user}, "labels": [{"name": x} for x in dashboard_labels]})
+        issues.append({"title": dash_title or DASH_TITLE, "user": {"login": dash_user}, "number": DASH_NUMBER["ops"],
+                       "body": board(boxes.get("ops", ())), "labels": [{"name": x} for x in dashboard_labels]})
     fx = {"/repos/schnappy/infra/pulls": list(infra), "/repos/schnappy/platform/pulls": list(platform),
           "/repos/schnappy/ops/pulls": list(ops), "/repos/schnappy/ops/issues": issues,
           "/repos/schnappy/platform/issues": [{"title": DASH_TITLE, "user": {"login": "renovate-bot"},
+                                               "number": DASH_NUMBER["platform"], "body": board(boxes.get("platform", ())),
                                                "labels": [{"name": x} for x in platform_dash]}],
           "/repos/schnappy/infra/issues": [{"title": DASH_TITLE, "user": {"login": "renovate-bot"},
-                                            "labels": [{"name": x} for x in infra_dash]}]}
+                                            "number": DASH_NUMBER["infra"], "body": board(boxes.get("infra", ())),
+                                            "labels": [{"name": x} for x in infra_dash]}],
+          "patch_fails": patch_fails}
+    if os.path.exists(os.path.join(W, "patches.jsonl")):
+        os.remove(os.path.join(W, "patches.jsonl"))
     # a comment: its body (the bot's), or (author, body)
     for (repo, n), bodies in (comments or {}).items():
         fx[f"/repos/schnappy/{repo}/issues/{n}/comments"] = [
@@ -77,10 +107,14 @@ def fixture(infra=(), platform=(), ops=(), comments=None, dashboard_labels=(), d
             p["head"]["repo"] = {"full_name": "someone/" + repo if p["head"]["repo"] == "FORK" else f"schnappy/{repo}"}
             fx.setdefault(f"/repos/schnappy/{repo}/issues/{p['number']}/comments", [])
     json.dump(fx, open(os.path.join(W, "fixture.json"), "w"))
-def run(*args, url=None):
+def run(*args, url=None, unit=None):
     env = {**os.environ, "UPGRADE_FORGEJO_URL": url or f"http://127.0.0.1:{PORT}/api/v1", "UPGRADE_FORGEJO_TOKEN": "t",
            "UPGRADE_TRIES": TRIES}
+    env.pop("UPGRADE_UNIT", None)
+    if unit is not None:
+        env["UPGRADE_UNIT"] = unit
     r = subprocess.run([sys.executable, "scripts/upgrade-units.py", *args], capture_output=True, text=True, env=env, timeout=60)
+    run.err = r.stderr
     return r.returncode, r.stdout.strip()
 fixture()
 check("no unit open: nothing", run("pick"), (0, "NOTHING"))
@@ -145,26 +179,26 @@ check("test units in their twins' order (wave-patches' first)", run("pick"), (0,
 fixture(infra=[pr(1, "test-istio-1.32", "upgrade-blocked"), pr(2, "istio-1.32"), pr(3, "observability")])
 check("an upgrade-blocked label (left from before 2026-11-20) holds nothing: the test unit picked", run("pick"),
       (0, "test test-istio-1.32 minor"))
-fixture(infra=[pr(1, "test-istio-1.32", "veto"), pr(2, "istio-1.32"), pr(3, "observability")])
-check("a production unit waits while its test unit is open - vetoed too: the next unit instead", run("pick"),
+fixture(infra=[pr(1, "test-istio-1.32"), pr(2, "istio-1.32"), pr(3, "observability")])
+tries("test-istio-1.32", "schnappy/infra#1")
+check("a production unit waits while its test unit is open - its test unit tried too: the next unit instead", run("pick"),
       (0, "prove observability minor"))
+tries("test-istio-1.32")
 fixture(infra=[pr(1, "test-grafana-k6-2.x", "major")])
 check("a major's test unit: merged as a test unit (its production twin proven after)", run("pick"),
       (0, "test test-grafana-k6-2.x major"))
 fixture(infra=[pr(1, "test-grafana-k6-2.x", "veto"), pr(2, "grafana-k6-2.x", "major")])
-check("a vetoed test unit holds its production twin too: nothing", run("pick"), (0, "NOTHING"))
+check("a veto label holds nothing (no veto since 2026-11-27): its test unit first, as any", run("pick"), (0, "test test-grafana-k6-2.x minor"))
 # no shadow mode (its pick, the test environment's units left out, gone 2026-11-20): pick takes no option
 check("pick takes no option - --shadow nor any other", (run("pick", "--shadow")[0], run("pick", "--all")[0]), (2, 2))
 fixture(infra=[pr(2, "istio-x.32"), pr(3, "istio")])
 check("a name that only looks versioned is not (istio-x.32 is no istio minor): the family's own unit first",
       run("pick"), (0, "prove istio minor"))
-fixture(infra=[pr(1, "wave-patches", "upgrade-blocked"), pr(2, "istio", "veto"), pr(3, "observability")])
-check("an upgrade-blocked label ignored (no blocked state), a vetoed unit left out", run("pick"), (0, "prove wave-patches patch"))
+fixture(infra=[pr(2, "istio", "veto"), pr(3, "observability", "upgrade-blocked")])
+check("a veto or an upgrade-blocked label holds nothing (no blocked state, no veto): istio first, in its order", run("pick"),
+      (0, "prove istio minor"))
 # no blocked state (operator 2026-11-20): a unit with a try on record (the runner's) behind the units with none - its own
 # pull requests' tries alone (another unit of the name before had other pull requests), a key with no "#" the unit's
-def tries(unit, *keys):
-    os.makedirs(TRIES, exist_ok=True)
-    open(os.path.join(TRIES, unit), "w").write("".join(f"{k} 2026-11-20T10:00:00Z a try\n" for k in keys))
 fixture(infra=[pr(1, "wave-patches"), pr(2, "observability")], ops=[pr(9, "wave-patches")])
 tries("wave-patches", "schnappy/ops#9,schnappy/infra#1")
 check("a unit with a try on record (its pull requests', in any order) behind one with none", run("pick"), (0, "prove observability minor"))
@@ -174,6 +208,21 @@ tries("wave-patches", "none")
 check("  a try with its pull requests not read (none): the unit's", run("pick"), (0, "prove observability minor"))
 tries("observability", "test-environment")
 check("  both with tries: their order again", run("pick"), (0, "prove wave-patches patch"))
+shutil.rmtree(TRIES)
+# the operator's one-run choice (UPGRADE_UNIT): the unit named when the pick may take it, whatever the order - a tried
+# one ahead of one with none; one it may not take (not open, a lower step open, its test twin open, a bad name): nothing,
+# said - never another unit in its place (2026-11-28: wave-patches' fixes in, two untried units ahead of it)
+fixture(infra=[pr(1, "wave-patches"), pr(2, "observability"), pr(3, "test-scylladb-2026.3"), pr(4, "scylladb-2026.3"),
+               pr(5, "kubernetes-1.36"), pr(6, "kubernetes-1.37")], ops=[pr(9, "wave-patches")])
+tries("wave-patches", "schnappy/ops#9,schnappy/infra#1")
+check("UPGRADE_UNIT names a tried unit behind untried ones: that one", run("pick", unit="wave-patches"), (0, "prove wave-patches patch"))
+check("  unset: the queue's order (the test unit first)", run("pick"), (0, "test test-scylladb-2026.3 minor"))
+check("  a test unit named: tested", run("pick", unit="test-scylladb-2026.3"), (0, "test test-scylladb-2026.3 minor"))
+for why, name in (("its test twin open", "scylladb-2026.3"), ("a lower step open", "kubernetes-1.37"),
+                  ("not open", "argocd"), ("not a unit's name", "wave-patches;x")):
+    rc, out = run("pick", unit=name)
+    check(f"  {why}: nothing, said - never another unit", (rc, out, f"UPGRADE_UNIT={name}: not a unit the pick may take" in run.err),
+          (0, "NOTHING", True))
 shutil.rmtree(TRIES)
 fixture(infra=[pr(1, "test-observability"), pr(2, "test-wave-patches")])
 tries("test-wave-patches", "schnappy/infra#2")
@@ -200,7 +249,7 @@ check("  majors still last: the minor first", run("pick"), (0, "prove observabil
 fixture(infra=[pr(3, "postgresql-19.x", "major"), pr(4, "postgresql-18.x", "major")])
 check("two steps of one dependency (17 -> 18 -> 19): the lower first", run("pick"), (0, "prove postgresql-18.x major"))
 fixture(infra=[pr(3, "postgresql-19.x", "major"), pr(4, "postgresql-18.x", "major", "veto")])
-check("  the lower vetoed: the higher still waits - nothing (a step never jumped)", run("pick"), (0, "NOTHING"))
+check("  a veto label on the lower holds nothing: the lower first", run("pick"), (0, "prove postgresql-18.x major"))
 fixture(infra=[pr(3, "postgresql-19.x", "major"), pr(4, "postgresql-18.x", "major"), pr(5, "observability")])
 tries("postgresql-18.x", "schnappy/infra#4")
 check("  the lower with a try on record: another unit first - never the higher", run("pick"), (0, "prove observability minor"))
@@ -233,7 +282,7 @@ check("  alone: proven (kind kept)", run("pick"), (0, "prove scylladb-2026.3 min
 fixture(infra=[pr(1, "istio-1.32", "agent-fixed"), pr(2, "observability")])
 check("a unit carrying the agent's fix: proven in its order like any - no notice", run("pick"), (0, "prove istio-1.32 minor"))
 fixture(infra=[pr(3, "postgresql-19.x", "major", "veto")])
-check("a vetoed major: never picked (the operator's hold)", run("pick"), (0, "NOTHING"))
+check("a major labelled veto: picked as any (no veto since 2026-11-27)", run("pick"), (0, "prove postgresql-19.x major"))
 fixture(infra=[pr(3, "zzz-2.x", "major"), pr(4, "aaa-3.x", "major")])
 check("two majors of different dependencies: in their order", run("pick"), (0, "prove aaa-3.x major"))
 fixture(infra=[pr(i, f"other-{i:03d}") for i in range(60)] + [pr(99, "wave-patches")])
@@ -265,8 +314,8 @@ check("  a test unit waits for the production unit of a lower step (the test env
       run("pick"), (0, "prove scylladb-2026.3 minor"))
 fixture(infra=[pr(1, "scylladb-2027.1"), pr(2, "scylladb-2026.12")])
 check("  the year rolls over: 2026.12 before 2027.1 (each part a number, the major first)", run("pick"), (0, "prove scylladb-2026.12 minor"))
-fixture(infra=[pr(1, "postgresql-17-alpine"), pr(2, "postgresql-16.x", "major", "veto")])
-check("  a name that is no step (a digest unit, postgresql-17-alpine) never waits - beside a vetoed postgresql-16.x",
+fixture(infra=[pr(1, "postgresql-17-alpine"), pr(2, "postgresql-16.x", "major")])
+check("  a name that is no step (a digest unit, postgresql-17-alpine) never waits - beside postgresql-16.x",
       run("pick"), (0, "prove postgresql-17-alpine minor"))
 fixture(infra=[tabled(5, "test-k6-1.8", [("grafana/k6", "minor", "2.4.0", "2.5.0")]), tabled(6, "k6-1.8", [("grafana/k6", "minor", "1.7.1", "1.8.0")])])
 check("  a test unit moving a package higher than its production twin (k6: 2.x in test, 1.x in production): no deadlock - the "
@@ -323,32 +372,20 @@ def read_or(path):  # a file missing is a FAIL with its value, never a traceback
 check("bodies: each pull request's body (Renovate's table, its release notes) to <dir>/<repo>.pr.md - the review's input",
       (r, read_or(os.path.join(out, "infra.pr.md")), read_or(os.path.join(out, "ops.pr.md"))),
       ((0, f"{out}/infra.pr.md\n{out}/ops.pr.md"), b1["body"], "ops' table"))
-NOTES = "\n\n---\n\n### Release Notes\n\n<details>\n<summary>istio/istio (istiod)</summary>\n\n1.32: a value renamed\n</details>\n"
-def body(p, rows, notes=""):
-    p["body"] = "| Package | Update | Change |\n|---|---|---|\n" + "".join(f"| [{k}](https://x/{k}) | {u} | `{a}` → `{b}` |\n" for k, u, a, b in rows) + notes
-    return p
-fixture(infra=[body(pr(3, "istiod-2.x", "major"), [("istiod", "major", "1.31.4", "2.0.0")])], ops=[body(pr(5, "istiod-2.x", "major"), [("istiod", "major", "1.31.4", "2.0.0")], NOTES)])
-check("notes: a major whose pull request in one repo has no release notes (Renovate fetched none: no github.com token, "
-      "and it says nothing) - exit 3, that repo named", run("notes", "istiod-2.x"), (3, "schnappy/infra: no release notes"))
-fixture(infra=[body(pr(3, "istiod-2.x", "major"), [("istiod", "major", "1.31.4", "2.0.0")], NOTES)])
-check("notes: a major with its notes - exit 0", run("notes", "istiod-2.x"), (0, ""))
-fixture(infra=[body(pr(3, "postgres-19.x", "major"), [("postgres", "major", "17-alpine", "19-alpine")])])
-check("notes: a major of a package that publishes none (docker-library's postgres - review.md's path rule) - exit 0",
-      run("notes", "postgres-19.x"), (0, ""))
-fixture(infra=[body(pr(3, "nginx-1.x"), [("nginx", "minor", "1.30", "1.31")])])
-check("notes: a minor, no family's, not one-way - never asked: exit 0", run("notes", "nginx-1.x"), (0, ""))
-fixture(infra=[body(pr(3, "kubernetes-1.37"), [("kubernetes", "minor", "1.36.5", "1.37.0")])])
-check("notes: a family minor (one minor at a time: kubernetes, istio, gateway-api, cilium) with none - exit 3",
-      run("notes", "kubernetes-1.37"), (3, "schnappy/infra: no release notes"))
-fixture(infra=[body(pr(3, "scylladb-2026.3", "one-way"), [("scylladb/scylla", "minor", "2026.2.3", "2026.3.1")])])
-check("notes: a one-way minor with none - exit 3", run("notes", "scylladb-2026.3"), (3, "schnappy/infra: no release notes"))
-check("notes: a unit not open", run("notes", "nope"), (1, "NO UNIT nope"))
-check("a command it does not take - noticed and apply among them (no notice any more)",
-      (run("apply")[0], run("noticed", "postgresql-19.x")[0]), (2, 2))
+mv1 = pr(3, "observability"); mv1["body"] = ("| Package | Update | Change |\n|---|---|---|\n| [grafana/grafana](https://x) | minor | `13.2.6` → `13.3.2` |\n"
+    "| docker.io/grafana/k6 | minor | `1.7.1` → `1.8.3` |\n| nginx | digest | `b4bbd2e` → `c437b7c` |\n\n### Release Notes\n| x | major | `1` → `2` |\n")
+mv2 = pr(5, "observability"); mv2["body"] = "| Package | Update | Change |\n|---|---|---|\n| grafana/grafana | minor | `13.2.6` → `13.3.2` |\n"
+fixture(infra=[mv1], platform=[mv2])
+check("moves: each row's package, from and to, once - a digest row's too (its 7 hex digits); a table in the release notes left out",
+      run("moves", "observability"), (0, "grafana/grafana 13.2.6 13.3.2\ngrafana/k6 1.7.1 1.8.3\nnginx b4bbd2e c437b7c digest"))
+check("moves: a unit not open", run("moves", "nope"), (1, "NO UNIT nope"))
+check("a command it does not take - noticed, apply and notes among them (no notice any more; missing release notes never "
+      "stop a unit, operator 2026-11-25)", (run("apply")[0], run("noticed", "postgresql-19.x")[0], run("notes", "istiod-2.x")[0]),
+      (2, 2, 2))
 fixture(infra=[pr(1, "wave-patches"), pr(2, "istio", "veto"), pr(3, "observability", "upgrade-blocked", "veto")])
-check("held: what holds a unit now - nothing for a free one, veto for a vetoed one (an upgrade-blocked label holds nothing)",
+check("held: nothing holds a unit by a label (no veto, no blocked state) - nothing for each; an unknown one said",
       (run("held", "wave-patches"), run("held", "istio"), run("held", "observability"), run("held", "nope")),
-      ((0, ""), (0, "veto"), (0, "veto"), (1, "NO UNIT nope")))
+      ((0, ""), (0, ""), (0, ""), (1, "NO UNIT nope")))
 fixture(infra=[pr(1, "wave-patches")], dashboard_labels=["upgrades-paused"])
 check("held: the dashboard's kill switch - paused", run("held", "wave-patches"), (0, "paused"))
 fixture(infra=[pr(1, "wave-patches")], dashboard_labels=["upgrades-paused"], others=60)
@@ -374,6 +411,48 @@ check("another account's pull request, or one from a fork, named renovate/<unit>
 fixture(infra=[pr(1, "test-istio-1.32", "agent-fixed")])
 check("a test environment's unit labelled agent-fixed (by a hand - the test path has no fix): merged at once as a test "
       "unit (the test environment its own proof)", run("pick"), (0, "test test-istio-1.32 minor"))
+# replenish: the dashboards hold every update for approval; one unit's box ticked when nothing open is left to pick
+check("the preset holds every update on the dashboard for approval (replenish's premise)",
+      json.load(open("renovate/upgrade-cycle.json")).get("dependencyDashboardApproval"), True)
+def patches():
+    try:
+        return [json.loads(x) for x in open(os.path.join(W, "patches.jsonl")).read().splitlines()]
+    except OSError:
+        return []
+def ticked(repo):  # the units whose box is ticked on that repo's dashboard now
+    fx = json.load(open(os.path.join(W, "fixture.json")))
+    body = next(i for i in fx[f"/repos/schnappy/{repo}/issues"] if i.get("title") == DASH_TITLE)["body"]
+    return sorted(m.split("approve-branch=renovate/")[1].split(" ")[0] for m in body.splitlines() if "- [x] <!--" in m)
+PENDING = {"infra": ("wave-patches", "istio-1.33", "kubernetes-1.37", "kubernetes-1.36", "manual-woodpecker"),
+           "platform": ("kubernetes-1.36", "kubernetes-1.37"), "ops": ("istio-1.33", "wave-patches")}
+fixture(infra=[pr(1, "observability")], boxes=PENDING)
+check("replenish: a unit to pick is open - nothing asked of Renovate", (run("replenish"), patches()), ((0, "OPEN"), []))
+fixture(boxes=PENDING)
+check("replenish: nothing open - the pick's first among the waiting (wave-patches) ticked on every dashboard listing it, "
+      "as the bot, and nothing else", (run("replenish"), ticked("infra"), ticked("ops"), ticked("platform"),
+                                        sorted(p["path"] for p in patches())),
+      ((0, "APPROVED wave-patches infra,ops"), ["wave-patches"], ["wave-patches"], [],
+       ["/repos/schnappy/infra/issues/44", "/repos/schnappy/ops/issues/56"]))
+before = board(PENDING["infra"])
+check("replenish: the body written whole, only the one box changed",
+      json.load(open(os.path.join(W, "fixture.json")))["/repos/schnappy/infra/issues"][0]["body"],
+      before.replace("- [ ] <!-- approve-branch=renovate/wave-patches -->", "- [x] <!-- approve-branch=renovate/wave-patches -->"))
+fixture(boxes={"infra": ("kubernetes-1.37", "kubernetes-1.36", "manual-woodpecker"), "platform": ("kubernetes-1.37", "kubernetes-1.36")})
+check("replenish: a step waits for the lower one waiting - kubernetes-1.36 asked, never 1.37 first; a manual- unit never",
+      (run("replenish"), ticked("infra"), ticked("platform")), ((0, "APPROVED kubernetes-1.36 infra,platform"),
+                                                               ["kubernetes-1.36"], ["kubernetes-1.36"]))
+fixture(infra=[pr(2, "kubernetes-1.36", renovate=False)], boxes={"infra": ("kubernetes-1.37", "observability")})
+check("replenish: a lower step open but never picked (unlabelled) still holds the higher - the next unit asked instead",
+      run("replenish"), (0, "APPROVED observability infra"))
+fixture(boxes={"infra": ("scylladb-2026.2", "test-scylladb-2026.2", "wave-patches")})
+check("replenish: a test environment's unit before its twin, before the wave", run("replenish"),
+      (0, "APPROVED test-scylladb-2026.2 infra"))
+fixture(boxes={"infra": ("manual-woodpecker",)})
+check("replenish: nothing to ask (a manual- unit alone) - nothing ticked", (run("replenish"), patches()), ((0, "NOTHING"), []))
+fixture(boxes=PENDING, dashboard_labels=("upgrades-paused",))
+check("replenish: the kill switch - nothing asked", (run("replenish"), patches()), ((0, "PAUSED"), []))
+fixture(boxes=PENDING, patch_fails=True)
+check("replenish: the dashboard's edit refused - not read (exit 1), never 'approved'", run("replenish")[0], 1)
 print("upgrade-units: " + ("ALL-PASS" if not fails else f"{fails} FAILED"))
 sys.exit(1 if fails else 0)
 PYCHECK

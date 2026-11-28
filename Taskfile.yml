@@ -90,6 +90,15 @@ tasks:
     cmds:
       - task: test:backend
 
+  # ops' CI here, as Woodpecker runs it - before any push: .woodpecker/ci.yaml's steps (ansible-lint and the whole unit
+  # suite by default, or the steps named) in their own images, commands, environment and memory limits, as the operator's
+  # user over this tree (scripts/ci-local.sh reads them from ci.yaml). Never beside a copy run: it refuses while the
+  # copy's VMs run
+  test:ci:
+    desc: "Run ops' CI here as Woodpecker runs it: ansible-lint and the whole unit suite (or the steps named: -- <step>...) in CI's images - before any push; refused while the copy's VMs run"
+    cmds:
+      - cmd: scripts/ci-local.sh {{.CLI_ARGS}}
+
   test:backend:
     desc: Run backend tests
     dir: '{{.SRC_DIR}}/monitor'
@@ -580,6 +589,9 @@ tasks:
       # the refs the copy is to run, recorded first (their commits now): one that fails half-way is still a change's copy
       - cmd: scripts/copy-refs.sh set '{{.INFRA_REF}}' '{{.PLATFORM_REF}}'
       - cmd: env -i HOME="$HOME" PATH="$PATH" scripts/vagrant-gitops-mirror.py --infra-ref {{.INFRA_REF}} --platform-ref {{.PLATFORM_REF}}
+      # what a chart the change moves stopped shipping, deleted once Argo runs the new version - declared objects only
+      # (scripts/upgrade-leftovers.json; prune is off, so they would keep the app OutOfSync), as the cycle does in production
+      - cmd: scripts/upgrade-leftovers.py --on copy --base main --head {{.INFRA_REF}}
       # Argo on the pushed commits, every app green and every pod ready; the apps the build recorded - or, for a change
       # that adds or removes apps, recorded anew (their names printed)
       - cmd: cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/copy/argo-settled.yml -e expect_mirror=true {{if eq .APPS_CHANGED "true"}}-e record_apps=true{{else}}-e expect_apps=true{{end}} -e restart_stage=change-$(date +%Y%m%d%H%M%S) {{.COPY_SETTLE}}
@@ -700,7 +712,7 @@ tasks:
       - cmd: 'UPGRADE_FORGEJO_TOKEN="$RENOVATE_TOKEN" scripts/upgrade-cycle.sh'
 
   upgrade:run:
-    desc: "PRODUCTION. Renovate opens or updates PRs in infra, platform and ops; then one update is tested on the Vagrant copy, reviewed (compatibility with what production runs among its passes) and applied to production. Stop the radar first."
+    desc: "PRODUCTION. Renovate updates its open PRs in infra, platform and ops - and, when none is left to pick, the next unit approved on its dashboards and opened; then one update is tested on the Vagrant copy, reviewed (compatibility with what production runs among its passes) and applied to production. Stop the radar first. UPGRADE_UNIT=<unit> task upgrade:run: that unit this run, past the queue's order (nothing when it may not be taken)."
     deps: [deploy:install]
     prompt: "Run the upgrade cycle against PRODUCTION? The radar must be stopped."
     preconditions:
@@ -712,6 +724,12 @@ tasks:
       - cmd: scripts/copy-lock.sh
       - cmd: scripts/upgrade-cycle.sh --preflight
       - cmd: scripts/upgrade-renovate.sh
+      # the dashboards hold every update for approval: when nothing open is left to pick, the next unit's box ticked
+      # (scripts/upgrade-units.py replenish) and Renovate run again to open its pull requests - one unit's at a time
+      - cmd: |
+          r=$(UPGRADE_FORGEJO_TOKEN="$RENOVATE_TOKEN" scripts/upgrade-units.py replenish) || { echo "$r"; exit 1; }
+          echo "replenish: $r"
+          case "$r" in APPROVED*) scripts/upgrade-renovate.sh ;; esac
       # the bot's token (ops/.env RENOVATE_TOKEN) the runner's, by the environment - never on a command line
       - cmd: 'UPGRADE_FORGEJO_TOKEN="$RENOVATE_TOKEN" scripts/upgrade-cycle.sh'
 
@@ -724,10 +742,11 @@ tasks:
       - cmd: scripts/etcd-backup-now.sh
 
   # the copy proof's step for a new Renovate image (scripts/upgrade-renovate.sh's pin - the copy runs no Renovate): it
-  # starts, and its config validator reads both presets (the wave-patches review, 2026-11-23: it rode a wave unproven).
+  # starts, its config validator reads both presets, and a lookup with it reads infra, platform and ops as Forgejo serves
+  # them, logging no error (the wave-patches review, 2026-11-23: it rode a wave unproven).
   # The presets read-only; the container as the operator's user (a bind mount)
   test:copy:renovate-image:
-    desc: "The copy proof's step for a new Renovate image: renovate --version, and its config validator on renovate/upgrade-cycle.json and renovate/apps.json"
+    desc: "The copy proof's step for a new Renovate image: renovate --version, its config validator on renovate/upgrade-cycle.json and renovate/apps.json, and a lookup with it against infra, platform and ops (their configs as Forgejo serves them; read-only, the bot's token from the runner's environment) that must log no error"
     requires:
       vars: [IMAGE]
     preconditions:
@@ -736,6 +755,9 @@ tasks:
     cmds:
       - cmd: docker run --rm --user "$(id -u):$(id -g)" --entrypoint renovate '{{.IMAGE}}' --version
       - cmd: docker run --rm --user "$(id -u):$(id -g)" -v "$PWD/renovate:/presets:ro" --entrypoint renovate-config-validator '{{.IMAGE}}' /presets/upgrade-cycle.json /presets/apps.json
+      # the image doing its job: the three repos read, their dependencies looked up - the validator alone reads no repo
+      # and no registry (inside the runner, which holds its lock: the image smoke alone runs beside it, memory-capped)
+      - cmd: UPGRADE_RENOVATE_IMAGE='{{.IMAGE}}' scripts/upgrade-renovate.sh --lookup
 
   test:copy:check:
     desc: "Every check on the built copy: Argo settled; data, survival, storage, metrics, k6 smoke, production's data paths and isolation at once (scripts/copy-checks.sh); a barman base backup; every certificate renewed; Postgres recovered and a Velero volume restored (restore-check); a Velero backup from production's daily schedule; a Scylla Manager backup; ScyllaDB's and ClickHouse's backups restored; the PR-env sweeper; the inventory against production's (after a change: its own differences printed, any it did not make judged). Run on its own it checks the refs the copy runs (.copy/copy-refs)"
@@ -811,10 +833,12 @@ tasks:
       # after a change: its own differences printed for review, any the build had too failing (production moved), and
       # what the checks changed since the change settled failing (a check's leftovers)
       - cmd: scripts/vagrant-inventory.sh
+      # COPY_UNIT_MOVES (the environment's): what the unit moves - the upgrade cycle's proof sets it (scripts/upgrade-cycle.sh's
+      # prove); the change's inventory must show it
       - cmd: |
           if [ "{{.CHANGE}}" = yes ]; then
             scripts/copy-change-inventory.sh tests/ansible/copy/prod-inventory.txt .copy/vagrant-inventory-build.txt \
-              .copy/vagrant-inventory-after-change.txt .copy/vagrant-inventory.txt {{.ALLOWED_MISSING}}
+              .copy/vagrant-inventory-after-change.txt .copy/vagrant-inventory.txt {{.ALLOWED_MISSING}} ${COPY_UNIT_MOVES:-}
           else
             scripts/inventory-diff.sh tests/ansible/copy/prod-inventory.txt .copy/vagrant-inventory.txt {{.ALLOWED_MISSING}}
           fi
@@ -1228,6 +1252,105 @@ tasks:
     cmds:
       - venv/bin/ansible-playbook -i inventory/production.yml playbooks/upgrade-forgejo.yml {{.CLI_ARGS}}
 
+  deploy:keycloak:upgrade:
+    desc: "PRODUCTION: Keycloak on both Pis to vars/keycloak.yml's version - a pg_dump first (named for the database's schema), both stopped, the VIP's Pi started first (it migrates), then the other (logins down while it migrates)"
+    dir: deploy/ansible
+    deps: [deploy:install]
+    dotenv: ['../../.env']
+    prompt: "Upgrade Keycloak on PRODUCTION's Pis (logins down while its database migrates)?"
+    cmds:
+      - venv/bin/ansible-playbook -i inventory/production.yml playbooks/upgrade-keycloak.yml {{.CLI_ARGS}}
+
+  deploy:keycloak:way-back:
+    desc: "PRODUCTION: the way back from a Keycloak upgrade - after the unit is reverted (vars/keycloak.yml's old pin - refused otherwise), confirmed with -- -e confirm=<the dump's file name>: both Pis stopped, the keycloak database restored from the newest pre-upgrade dump (or -e keycloak_restore_dump=<path> -e keycloak_restore_host=<pi>), the old version's install back, the VIP's Pi started first (everything since the dump lost)"
+    dir: deploy/ansible
+    deps: [deploy:install]
+    dotenv: ['../../.env']
+    prompt: "Restore Keycloak's database on PRODUCTION from a dump (everything since it lost, logins down meanwhile)?"
+    cmds:
+      - venv/bin/ansible-playbook -i inventory/production.yml playbooks/restore-keycloak.yml {{.CLI_ARGS}}
+
+  test:copy:keycloak-way-back:
+    desc: "Vagrant: Keycloak's way back with production's playbooks - KEYCLOAK_TO=<newer> KEYCLOAK_TO_SHA256=<its tarball's> (the Keycloak unit's target): a marker, upgrade-keycloak.yml to it, a second marker, restore-keycloak.yml (its dump, the pin's install back): the pin serving on both Pis, the first marker there, the second gone (logins down meanwhile - a readied copy, alone)"
+    dir: deploy/ansible
+    deps: [deploy:install]
+    requires:
+      vars: [KEYCLOAK_TO, KEYCLOAK_TO_SHA256]
+    cmds:
+      # the copy's VMs used: one run at a time (scripts/copy-lock.sh - a nested task shares its caller's lock)
+      - cmd: ../../scripts/copy-lock.sh
+      # each playbook behind the Vagrant guard, production's secrets kept out (env -i), the marker one per run
+      - cmd: |
+          set -euo pipefail
+          M=way-back-$(date -u +%Y%m%dT%H%M%SZ)
+          C=../../tests/ansible/copy/keycloak-way-back-check.yml
+          pb() { env -i HOME="$HOME" PATH="$PATH" venv/bin/ansible-playbook -i inventory/vagrant.yml "$@"; }
+          trap 'pb "$C" -e phase=cleanup -e marker="$M"' EXIT
+          pb "$C" -e phase=before -e marker="$M" -e keycloak_to='{{.KEYCLOAK_TO}}'
+          pb ../../tests/ansible/vagrant-only-play.yml playbooks/upgrade-keycloak.yml -e keycloak_version='{{.KEYCLOAK_TO}}' -e keycloak_sha256='{{.KEYCLOAK_TO_SHA256}}'
+          pb "$C" -e phase=after -e marker="$M"
+          pb ../../tests/ansible/vagrant-only-play.yml playbooks/restore-keycloak.yml -e confirm="$(cat ../../.copy/keycloak-way-back-confirm)"
+          pb "$C" -e phase=verify -e marker="$M"
+          # on success the cleanup a command of its own (a failing EXIT trap never fails the task); the trap for a failure
+          trap - EXIT
+          pb "$C" -e phase=cleanup -e marker="$M"
+
+  test:copy:vault-way-back:
+    desc: "Vagrant: Vault's way back with production's playbooks - VAULT_TO=<newer> VAULT_TO_SHA256=<its amd64 zip's> (the Vault unit's target): a secret, upgrade-vault.yml to it, a second secret, restore-vault.yml (its export, the pin's binary back): the pin unsealed on both Pis, one active, the first secret there, the second gone (a readied copy, alone)"
+    dir: deploy/ansible
+    deps: [deploy:install]
+    requires:
+      vars: [VAULT_TO, VAULT_TO_SHA256]
+    cmds:
+      # the copy's VMs used: one run at a time (scripts/copy-lock.sh - a nested task shares its caller's lock)
+      - cmd: ../../scripts/copy-lock.sh
+      # each playbook behind the Vagrant guard, production's secrets kept out (env -i), the marker one per run
+      - cmd: |
+          set -euo pipefail
+          M=way-back-$(date -u +%Y%m%dT%H%M%SZ)
+          C=../../tests/ansible/copy/vault-way-back-check.yml
+          V="-e @vars/vault.yml -e @vars/vault-vagrant.yml"
+          pb() { env -i HOME="$HOME" PATH="$PATH" venv/bin/ansible-playbook -i inventory/vagrant.yml "$@"; }
+          trap 'pb "$C" $V -e phase=cleanup -e marker="$M"' EXIT
+          pb "$C" $V -e phase=before -e marker="$M" -e vault_to='{{.VAULT_TO}}'
+          pb ../../tests/ansible/vagrant-only-play.yml playbooks/upgrade-vault.yml $V -e vault_version='{{.VAULT_TO}}' -e '{"vault_checksums": {"amd64": "{{.VAULT_TO_SHA256}}"}}'
+          pb "$C" $V -e phase=after -e marker="$M"
+          pb ../../tests/ansible/vagrant-only-play.yml playbooks/restore-vault.yml $V -e confirm="$(cat ../../.copy/vault-way-back-confirm)"
+          pb "$C" $V -e phase=verify -e marker="$M"
+          # on success the cleanup a command of its own (a failing EXIT trap never fails the task); the trap for a failure
+          trap - EXIT
+          pb "$C" $V -e phase=cleanup -e marker="$M"
+
+  test:copy:consul-way-back:
+    desc: "Vagrant: Consul's way back with production's playbooks - CONSUL_TO=<newer> CONSUL_TO_SHA256=<its amd64 zip's> (the Consul unit's target) [MODE=current|snapshot - run both]: a KV marker, upgrade-consul.yml to it, a second marker and a Patroni switchover, restore-consul.yml from the running cluster's KV (current) or the pre-upgrade snapshot: the pin on all three servers, three voters and a leader, the first marker there, the second kept (current) or gone (snapshot), the same primary on the same timeline, Patroni not paused, the database writable, Vault unsealed with one active, the locked jobs' timers back, External Secrets reading it (a readied copy, alone)"
+    dir: deploy/ansible
+    deps: [deploy:install]
+    requires:
+      vars: [CONSUL_TO, CONSUL_TO_SHA256]
+    vars:
+      MODE: '{{.MODE | default "current"}}'
+    preconditions:
+      - sh: '[ "{{.MODE}}" = current ] || [ "{{.MODE}}" = snapshot ]'
+        msg: "MODE=current|snapshot"
+    cmds:
+      # the copy's VMs used: one run at a time (scripts/copy-lock.sh - a nested task shares its caller's lock)
+      - cmd: ../../scripts/copy-lock.sh
+      # each playbook behind the Vagrant guard, production's secrets kept out (env -i), the marker one per run
+      - cmd: |
+          set -euo pipefail
+          M=way-back-$(date -u +%Y%m%dT%H%M%SZ)
+          C=../../tests/ansible/copy/consul-way-back-check.yml
+          pb() { env -i HOME="$HOME" PATH="$PATH" venv/bin/ansible-playbook -i inventory/vagrant.yml "$@"; }
+          trap 'pb "$C" -e phase=cleanup -e marker="$M"' EXIT
+          pb "$C" -e phase=before -e marker="$M" -e mode='{{.MODE}}' -e consul_to='{{.CONSUL_TO}}'
+          pb ../../tests/ansible/vagrant-only-play.yml playbooks/upgrade-consul.yml -e consul_version='{{.CONSUL_TO}}' -e '{"consul_checksums": {"amd64": "{{.CONSUL_TO_SHA256}}"}}'
+          pb "$C" -e phase=after -e marker="$M" -e mode='{{.MODE}}'
+          pb ../../tests/ansible/vagrant-only-play.yml playbooks/restore-consul.yml -e consul_restore_from='{{.MODE}}' -e confirm="$(cat ../../.copy/consul-way-back-confirm)"
+          pb "$C" -e phase=verify -e marker="$M" -e mode='{{.MODE}}'
+          # on success the cleanup a command of its own (a failing EXIT trap never fails the task); the trap for a failure
+          trap - EXIT
+          pb "$C" -e phase=cleanup -e marker="$M"
+
   test:pi:rerun-guards:
     desc: "Vagrant: re-running the Pi playbooks is safe - setup-patroni refuses while Patroni is stopped (its data untouched), passes while it runs and keeps the database port; setup-consul keeps the key and restarts nothing; setup-keepalived reloads a changed config (PgBouncer put in front first, as on the Pis, where missing)"
     deps: [deploy:install]
@@ -1260,7 +1383,8 @@ tasks:
     cmds:
       # the copy's VMs used: one run at a time (scripts/copy-lock.sh - a nested task shares its caller's lock)
       - cmd: scripts/copy-lock.sh
-      - cmd: cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/test-pi-restore-check.yml
+      # -- -e @<vars>: a unit's moved values (copy-unit.sh: the Postgres image it restores in)
+      - cmd: cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/test-pi-restore-check.yml {{.CLI_ARGS}}
 
   deploy:pi-restore-check:
     desc: "PRODUCTION: the backups restored on the Pis, in turn every day - production's Postgres from its base backup and WAL, ten's etcd snapshot, the Pis' tier-0 backup (setup-pi-restore-check.yml; after deploy:pi-backups)"
@@ -1321,6 +1445,14 @@ tasks:
     cmds:
       - venv/bin/ansible-playbook -i inventory/production.yml playbooks/upgrade-vault.yml -e @vars/vault.yml {{.CLI_ARGS}}
 
+  deploy:vault:way-back:
+    desc: "PRODUCTION: the way back from a Vault upgrade - after the unit is reverted (vars/vault.yml's old pin - refused otherwise), confirmed with -- -e confirm=<the export's file name>: both Vaults stopped, vault/ restored from the pre-upgrade export, the kept old binary back, each unsealed, one active (everything written to Vault since the export lost)"
+    dir: deploy/ansible
+    deps: [deploy:install]
+    prompt: "Restore Vault's keys on PRODUCTION from the pre-upgrade export (everything written since it lost)?"
+    cmds:
+      - venv/bin/ansible-playbook -i inventory/production.yml playbooks/restore-vault.yml -e @vars/vault.yml {{.CLI_ARGS}}
+
   # Production's runs of the playbooks a cluster change may need once merged - each tried on the Vagrant copy first
   # (task test:copy:playbook PLAYBOOK=<it>), its variables after -- (task <name> -- -e k=v)
   deploy:kubeadm:upgrade:
@@ -1349,6 +1481,15 @@ tasks:
     prompt: "Swap containerd on PRODUCTION (the kubelet stopped for the install)?"
     cmds:
       - venv/bin/ansible-playbook -i inventory/production.yml playbooks/upgrade-containerd.yml {{.CLI_ARGS}}
+
+  deploy:argo:sync:
+    desc: "PRODUCTION: an Argo CD application synced now, its hooks required to succeed (argo-sync-app.yml -- -e argo_app=<it>) - the upgrade cycle's command after a unit moving what production runs only as a hook (k6)"
+    dir: deploy/ansible
+    deps: [deploy:install]
+    dotenv: ['../../.env']
+    prompt: "Sync the Argo CD application on PRODUCTION?"
+    cmds:
+      - venv/bin/ansible-playbook -i inventory/production.yml playbooks/argo-sync-app.yml {{.CLI_ARGS}}
 
   deploy:mesh:restart:
     desc: "PRODUCTION: every sidecar brought to the control plane's Istio version (restart-mesh-workloads.yml -- -e istio_version=<it>) - the data stores first, then the apps"
@@ -1446,6 +1587,23 @@ tasks:
     cmds:
       - venv/bin/ansible-playbook -i inventory/production.yml playbooks/clickhouse-backup-check.yml {{.CLI_ARGS}}
 
+  check:production:cnpg-settled:
+    desc: "PRODUCTION, read only: a CNPG cluster settled - healthy, every instance ready on its spec's image, its primary CNPG's target, no backup of it running - waited for, 20 min at most (cnpg-settled.yml; -- -e pg_namespace=, cluster=); the upgrade cycle runs it before each base backup after a CNPG move"
+    dir: deploy/ansible
+    deps: [deploy:install]
+    dotenv: ['../../.env']
+    cmds:
+      - venv/bin/ansible-playbook -i inventory/production.yml playbooks/cnpg-settled.yml {{.CLI_ARGS}}
+
+  check:production:restore-check-age:
+    desc: "PRODUCTION: the Pis' restore checks judged now - a Job from the restore-check-age CronJob (kube-system), waited for, its verdict said (restore-check-age-now.yml); the upgrade cycle runs it after a unit moving rclone, the image it runs in"
+    dir: deploy/ansible
+    deps: [deploy:install]
+    dotenv: ['../../.env']
+    prompt: "Run the restore check's age check on PRODUCTION?"
+    cmds:
+      - venv/bin/ansible-playbook -i inventory/production.yml playbooks/restore-check-age-now.yml {{.CLI_ARGS}}
+
   test:copy:clickhouse-restore:
     desc: "Vagrant: ClickHouse's backup restores - production's backup taken (tasks/clickhouse-backup.yml), logs.podlogs restored beside the live table as the backup user, counted, dropped (clickhouse-restore-check.yml)"
     dir: deploy/ansible
@@ -1526,6 +1684,16 @@ tasks:
     prompt: "Upgrade Consul on PRODUCTION?"
     cmds:
       - venv/bin/ansible-playbook -i inventory/production.yml playbooks/upgrade-consul.yml {{.CLI_ARGS}}
+
+  deploy:consul:way-back:
+    desc: "PRODUCTION: the way back from a Consul upgrade - after the unit is reverted (setup-consul.yml's old pin), confirmed with -- -e confirm=consul-<pin>: Vault stopped, the running cluster's whole KV exported, Patroni paused and stopped (Postgres keeps running), the three servers a new cluster on the kept old binary, the KV imported (nothing in it lost), Vault unsealed, Patroni back (the primary first); for a cluster that cannot be read: -- -e consul_restore_from=snapshot -e confirm=<the snapshot's file name> (everything written since the snapshot lost)"
+    dir: deploy/ansible
+    deps: [deploy:install]
+    dotenv: ['../../.env']
+    prompt: "Take Consul on PRODUCTION back to the pinned version (its servers a new cluster, its KV carried over - or the snapshot's)?"
+    cmds:
+      # one way back at a time (a second would take up the first's record and stop Consul under its import)
+      - mkdir -p ../../.copy && flock -n -E 75 ../../.copy/consul-way-back.lock venv/bin/ansible-playbook -i inventory/production.yml playbooks/restore-consul.yml {{.CLI_ARGS}}
 
   test:consul-upgrade:
     desc: "Vagrant: Consul's servers set back to 1.20.5, a key written; a server down refused; upgrade-consul.yml as in production, sampled - every server on setup-consul.yml's version, never 15 s without a leader, the key back, the old binary kept, the snapshot this run's; again nothing to do; a downgrade refused"

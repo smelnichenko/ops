@@ -171,19 +171,23 @@ def render(text, given):
     return out
 TB = os.path.join(W, "tb")
 os.makedirs(os.path.join(TB, "scripts"), exist_ok=True)
-for name in ("copy-lock.sh", "upgrade-cycle.sh", "upgrade-renovate.sh", "upgrade-apps-merge.py"):
+for name in ("copy-lock.sh", "upgrade-cycle.sh", "upgrade-renovate.sh", "upgrade-apps-merge.py", "upgrade-units.py"):
     path = os.path.join(TB, "scripts", name)
-    open(path, "w").write(f'#!/bin/sh\necho "{name} $* token=${{UPGRADE_FORGEJO_TOKEN:-none}}" >> "$REC"\n')
+    # upgrade-units.py answers as the case says (replenish: APPROVED, OPEN, NOTHING), the others say nothing
+    answer = '\necho "${REPLENISH:-NOTHING}"' if name == "upgrade-units.py" else ""
+    open(path, "w").write(f'#!/bin/sh\necho "{name} $* token=${{UPGRADE_FORGEJO_TOKEN:-none}}" >> "$REC"{answer}\n')
     os.chmod(path, 0o755)
-def admitted(t, given):
-    return all(subprocess.run(["sh", "-c", render(p["sh"], given)], cwd=TB).returncode == 0 for p in t.get("preconditions", []))
-def ran(t):
+def admitted(t, given, shell="sh"):
+    # go-task's own interpreter is bash-like ([[ ]] in it): bash for a precondition that uses it
+    return all(subprocess.run([shell, "-c", render(p["sh"], given)], cwd=TB).returncode == 0 for p in t.get("preconditions", []))
+def ran(t, replenish="NOTHING"):
     rec = os.path.join(TB, "rec")
     if os.path.exists(rec):
         os.remove(rec)
     for c in t["cmds"]:
-        subprocess.run(["sh", "-c", render(c if isinstance(c, str) else c.get("cmd", ""), {})], cwd=TB,
-                       env={**os.environ, "REC": rec, "RENOVATE_TOKEN": "the-bots"})
+        # what a command prints is the task's console, not this report: the record is what was run
+        subprocess.run(["sh", "-c", render(c if isinstance(c, str) else c.get("cmd", ""), {})], cwd=TB, capture_output=True,
+                       env={**os.environ, "REC": rec, "RENOVATE_TOKEN": "the-bots", "REPLENISH": replenish})
     return open(rec).read().split("\n")[:-1] if os.path.exists(rec) else []
 check_t, run_t = tasks["upgrade:check"], tasks["upgrade:run"]
 OLD = [{n: v} for n in ("LOOKUP", "RUNNER", "SHADOW") for v in ("true", "false", "1", "yes")]
@@ -191,7 +195,7 @@ print("upgrade" in tasks, sorted(k for k in check_t if k != "desc"), ran(check_t
 print("PRODUCTION" in run_t.get("prompt", "") and "radar" in run_t.get("prompt", ""), run_t.get("deps"), run_t.get("vars"),
       any("ignore_error" in c for c in run_t["cmds"] if isinstance(c, dict)), admitted(run_t, {}),
       [g for g in OLD if admitted(run_t, g)], sep="|")
-print(ran(run_t))
+print(ran(run_t), ran(run_t, "APPROVED wave-patches infra,ops"), ran(run_t, "OPEN"), sep="|")
 ac, ar = tasks["upgrade:apps:check"], tasks["upgrade:apps:run"]
 print(any(k.startswith("renovate:apps") for k in tasks), sorted(k for k in ac if k != "desc"), ran(ac), sep="|")
 print("prompt" in ar, ar.get("deps"), ar.get("vars"), admitted(ar, {}),
@@ -199,14 +203,32 @@ print("prompt" in ar, ar.get("deps"), ar.get("vars"), admitted(ar, {}),
 ap, am = tasks["upgrade:apply"], tasks["upgrade:apps:merge"]
 print("PRODUCTION" in ap.get("prompt", ""), ap.get("deps"), ap.get("vars"), admitted(ap, {}), ran(ap), sep="|")
 print("prompt" in am, am.get("deps"), am.get("vars"), ran(am), sep="|")
+# the copy proof's smoke of a unit's new image, its commands as rendered against a docker and an upgrade-renovate.sh that
+# record what they were given (the image the lookup is told, by the environment)
+ri = tasks["test:copy:renovate-image"]
+RB = os.path.join(W, "rb")
+os.makedirs(os.path.join(RB, "scripts"), exist_ok=True)
+os.makedirs(os.path.join(RB, "bin"), exist_ok=True)
+for path, line in ((os.path.join(RB, "bin", "docker"), 'docker $*'),
+                   (os.path.join(RB, "scripts", "upgrade-renovate.sh"), 'upgrade-renovate.sh $* image=${UPGRADE_RENOVATE_IMAGE:-none}')):
+    open(path, "w").write(f'#!/bin/sh\necho "{line}" >> "$REC"\n')
+    os.chmod(path, 0o755)
+NEW = "renovate/renovate:44.258.1@sha256:" + "b" * 64
+rec = os.path.join(RB, "rec")
+for c in ri["cmds"]:
+    subprocess.run(["sh", "-c", render(c if isinstance(c, str) else c.get("cmd", ""), {"IMAGE": NEW})], cwd=RB,
+                   capture_output=True, env={**os.environ, "REC": rec, "PATH": os.path.join(RB, "bin") + ":" + os.environ["PATH"]})
+got = open(rec).read().split("\n")[:-1] if os.path.exists(rec) else []
+print(len(got), sum(NEW in g for g in got), got[-1:] == [f"upgrade-renovate.sh --lookup image={NEW}"],
+      admitted(ri, {"IMAGE": NEW}, "bash"), admitted(ri, {"IMAGE": "renovate/renovate:44.258.1"}, "bash"), sep="|")
 PYCHECK
 )
 check "task upgrade gone; upgrade:check: Renovate's lookup alone - no variable, prompt, precondition or dependency to change it" \
   "$(sed -n 1p <<< "$got")" "False|['cmds']|['upgrade-renovate.sh --lookup token=none']"
 check "upgrade:run: a prompt naming production and the radar, the venv first, no variable, no step's failure ignored; admitted with nothing given, refused with LOOKUP, RUNNER or SHADOW at any value" \
   "$(sed -n 2p <<< "$got")" "True|['deploy:install']|None|False|True|[]"
-check "upgrade:run's commands as run: the lock, the gates, Renovate writing, the runner (no option) with the bot's token" \
-  "$(sed -n 3p <<< "$got")" "['copy-lock.sh  token=none', 'upgrade-cycle.sh --preflight token=none', 'upgrade-renovate.sh  token=none', 'upgrade-cycle.sh  token=the-bots']"
+check "upgrade:run's commands as run: the lock, the gates, Renovate writing, replenish with the bot's token, the runner (no option) with the bot's token - Renovate again only when replenish approved a unit" \
+  "$(sed -n 3p <<< "$got")" "['copy-lock.sh  token=none', 'upgrade-cycle.sh --preflight token=none', 'upgrade-renovate.sh  token=none', 'upgrade-units.py replenish token=the-bots', 'upgrade-cycle.sh  token=the-bots']|['copy-lock.sh  token=none', 'upgrade-cycle.sh --preflight token=none', 'upgrade-renovate.sh  token=none', 'upgrade-units.py replenish token=the-bots', 'upgrade-renovate.sh  token=none', 'upgrade-cycle.sh  token=the-bots']|['copy-lock.sh  token=none', 'upgrade-cycle.sh --preflight token=none', 'upgrade-renovate.sh  token=none', 'upgrade-units.py replenish token=the-bots', 'upgrade-cycle.sh  token=the-bots']"
 check "task renovate:apps (and :check, :run) gone; upgrade:apps:check: the app repos' lookup alone - no variable, prompt, precondition or dependency" \
   "$(sed -n 4p <<< "$got")" "False|['cmds']|['upgrade-renovate.sh --apps --lookup token=none']"
 check "upgrade:apps:run: no prompt, no variable; admitted with nothing given, refused with LOOKUP at any value; Renovate writing" \
@@ -217,16 +239,38 @@ check "upgrade:apply: a prompt naming production, the venv first, no variable; t
   "$(sed -n 6p <<< "$got")" "True|['deploy:install']|None|True|['copy-lock.sh  token=none', 'upgrade-cycle.sh --preflight token=none', 'upgrade-cycle.sh  token=the-bots']"
 check "upgrade:apps:merge: no prompt, no variable; the merge script alone" \
   "$(sed -n 7p <<< "$got")" "False|None|None|['upgrade-apps-merge.py  token=none']"
+check "test:copy:renovate-image: --version, the validator, then a lookup told the new image (by the environment) - each on the new image; a tag alone refused" \
+  "$(sed -n 8p <<< "$got")" "3|3|True|True|False"
 ARGS=()
 exec 8>> .upgrade-cycle/lock
 flock -n 8 || { echo "the lock is held by something else - the next check cannot run"; exit 1; }
 check "Renovate beside a running runner (its lock held): refused, docker never run" \
   "$(run RENOVATE_TOKEN=$TOKEN) $([ -e "$W/argv" ] && echo ran || echo not-run) $(grep -c 'holds' "$W/out")" "1 not-run 1"
+# a lookup by hand beside a proof: refused too (the memory the copy's VMs hold); the proof's own smoke of a unit's new
+# image runs beside it (the runner holds the lock it runs inside), its container capped
+ARGS=(--lookup)
+NEWIMG=renovate/renovate:44.258.1@sha256:$(printf 'c%.0s' {1..64})
+check "a lookup beside a running runner (its lock held): refused, docker never run; the image smoke: run, memory-capped" \
+  "$(run RENOVATE_TOKEN=$TOKEN FAKE_LOG="$LOOKUP_LOG") $([ -e "$W/argv" ] && echo ran || echo not-run) $(run RENOVATE_TOKEN=$TOKEN FAKE_LOG="$LOOKUP_LOG" UPGRADE_RENOVATE_IMAGE=$NEWIMG) $(grep -cxE -- '--memory=1536m|--memory-swap=1536m' "$W/argv")" \
+  "1 not-run 0 2"
 exec 8>&-
+check "  a lookup of the pinned image: no cap (the copy not up beside it)" \
+  "$(run RENOVATE_TOKEN=$TOKEN FAKE_LOG="$LOOKUP_LOG") $(grep -c -- '--memory' "$W/argv")" "0 0"
+# another image: a lookup's, one exact pin - the image is given the bot's token; a writing run never
+rc=$(run RENOVATE_TOKEN=$TOKEN FAKE_LOG="$LOOKUP_LOG" UPGRADE_RENOVATE_IMAGE=$NEWIMG)
+check "a lookup told another image: that image run, the pinned one not; the console names it" \
+  "$rc $(grep -cx "$NEWIMG" "$W/argv") $(grep -cx "$pin" "$W/argv") $(grep -cF "($NEWIMG)" "$W/out")" "0 1 0 1"
+check "another image refused unless one renovate/renovate:x.y.z@sha256 pin (a tag alone, another repository): docker never run" \
+  "$(run RENOVATE_TOKEN=$TOKEN UPGRADE_RENOVATE_IMAGE=renovate/renovate:44.258.1) $([ -e "$W/argv" ] && echo ran || echo not-run) $(run RENOVATE_TOKEN=$TOKEN UPGRADE_RENOVATE_IMAGE=evil/renovate:44.258.1@sha256:$(printf 'c%.0s' {1..64})) $([ -e "$W/argv" ] && echo ran || echo not-run)" \
+  "2 not-run 2 not-run"
+ARGS=()
+check "a writing run told another image: refused, docker never run" \
+  "$(run RENOVATE_TOKEN=$TOKEN UPGRADE_RENOVATE_IMAGE=$NEWIMG) $([ -e "$W/argv" ] && echo ran || echo not-run) $(grep -c 'lookup only' "$W/out")" "2 not-run 1"
 check "no CI cron runs Renovate any more (.woodpecker/renovate.yaml gone)" "$([ -e .woodpecker/renovate.yaml ] && echo present || echo gone)" "gone"
 # platform's CI check runs the chart's Alertmanager image (its render step refuses the two apart): the preset finds both,
 # one depName - one branch moves them together: a CI check that runs in production's image refuses the two apart
-# (platform's alertmanager-render.sh and clickhouse-config-start.sh, infra's tests/stale-pr-envs-sweeper and
+# (platform's alertmanager-render.sh, clickhouse-config-start.sh, reports-nginx-test.sh - its nginx left out until it
+# kept wave-patches red, 2026-11-28 - and backup-prune-rclone-test.sh, infra's tests/stale-pr-envs-sweeper and
 # tests/restore-check-age), so a unit that moved only production's stayed red for good (wave-patches, 2026-11-16: infra#36
 # alpine/k8s 1.35.10, platform#38 ClickHouse 26.8.37.168) - the step's image and its CI_STEP_IMAGE_CHECK both, digest kept;
 # CI's own tools (helm, kubeconform, postgres, Prometheus - its tag follows a chart's appVersion) never a unit; a values key
@@ -249,19 +293,37 @@ ci = ("  - name: stale-pr-envs-sweeper\n    image: alpine/k8s:1.35.9\n    comman
       "      CI_STEP_IMAGE_CHECK: rclone/rclone:1.75.1" + dig + "\n"
       "  - name: clickhouse-config-start\n    image: clickhouse/clickhouse-server:26.8.34.13-alpine\n    environment:\n"
       "      CI_STEP_IMAGE_CHECK: clickhouse/clickhouse-server:26.8.34.13-alpine\n"
+      "  - name: reports-nginx-test\n    image: nginx:1.27-alpine\n    environment:\n"
+      "      CI_STEP_IMAGE_CHECK: nginx:1.27-alpine\n"
       "  - name: rules-unit-tests\n    image: quay.io/prometheus/prometheus:v3.15.0\n"
       "  - name: alertmanager-check\n    image: prom/alertmanager:v0.34.1\n"
       "  - name: lint\n    image: alpine/helm:3.20.0\n  - name: kubeconform\n    image: ghcr.io/yannh/kubeconform:v0.7.0-alpine\n"
       "  - name: init-users-script\n    image: postgres:17-alpine\n")
 prod = ("              image: alpine/k8s:1.35.9\n              image: rclone/rclone:1.75.1" + dig + "\n")
-values = ("alertmanager:\n  image: prom/alertmanager:v0.34.1\nclickhouse:\n  image: clickhouse/clickhouse-server:26.8.34.13-alpine\n"
+values = ("reports:\n  image: nginx:1.27-alpine\nalertmanager:\n  image: prom/alertmanager:v0.34.1\nclickhouse:\n  image: clickhouse/clickhouse-server:26.8.34.13-alpine\n"
           "  backup:\n    rcloneImage: rclone/rclone:1.71.2\ncnpg:\n  ephemeralImage: ghcr.io/cloudnative-pg/postgresql:18.6-system-bullseye\n"
           "  imagePullPolicy: IfNotPresent\n  bootstrapServers: \"schnappy-kafka-bootstrap:9092\"\n")
 print(found(".woodpecker/ci.yaml", ci))
 print(found("clusters/production/cluster-config/restore-check-age.yaml", prod), found("helm/schnappy-observability/values.yaml", values))
 PYPRESET
-)" "[('alpine/k8s', '1.35.9', False), ('rclone/rclone', '1.75.1', True), ('rclone/rclone', '1.75.1', True), ('clickhouse/clickhouse-server', '26.8.34.13-alpine', False), ('clickhouse/clickhouse-server', '26.8.34.13-alpine', False), ('prom/alertmanager', 'v0.34.1', False)]
-[('alpine/k8s', '1.35.9', False), ('rclone/rclone', '1.75.1', True)] [('prom/alertmanager', 'v0.34.1', False), ('clickhouse/clickhouse-server', '26.8.34.13-alpine', False), ('rclone/rclone', '1.71.2', False), ('ghcr.io/cloudnative-pg/postgresql', '18.6-system-bullseye', False)]"
+)" "[('alpine/k8s', '1.35.9', False), ('rclone/rclone', '1.75.1', True), ('rclone/rclone', '1.75.1', True), ('clickhouse/clickhouse-server', '26.8.34.13-alpine', False), ('clickhouse/clickhouse-server', '26.8.34.13-alpine', False), ('nginx', '1.27-alpine', False), ('nginx', '1.27-alpine', False), ('prom/alertmanager', 'v0.34.1', False)]
+[('alpine/k8s', '1.35.9', False), ('rclone/rclone', '1.75.1', True)] [('nginx', '1.27-alpine', False), ('prom/alertmanager', 'v0.34.1', False), ('clickhouse/clickhouse-server', '26.8.34.13-alpine', False), ('rclone/rclone', '1.71.2', False), ('ghcr.io/cloudnative-pg/postgresql', '18.6-system-bullseye', False)]"
+# the Pis' restore check's Postgres image moves with production's: the preset finds its digest-pinned entry (one depName with
+# infra's data cluster image - one branch moves both), never its 17 entry (a tag alone), never a major (a digest move left the Pis on an image production no longer ran)
+check "the Pis' restore check's Postgres pin found as production's image is (depName, tag, digest); its 17 entry not; no major" \
+  "$("$PY" - <<'PYPIPIN'
+import json, re
+d = json.load(open("renovate/upgrade-cycle.json"))
+path = "deploy/ansible/playbooks/setup-pi-restore-check.yml"
+text = open(path).read()
+found = [(g.group("depName"), g.group("currentValue"), bool(g.groupdict().get("currentDigest")))
+         for m in d["customManagers"] if any(re.search(p.strip("/"), path) for p in m["managerFilePatterns"])
+         for s in m["matchStrings"] for g in re.finditer(s.replace("(?<", "(?P<"), text)]
+no_major = any(r.get("enabled") is False and r.get("matchUpdateTypes") == ["major"] and path in r.get("matchFileNames", [])
+               for r in d["packageRules"])
+print(found, no_major)
+PYPIPIN
+)" "[('ghcr.io/cloudnative-pg/postgresql', '18.7-system-trixie', True)] True"
 # what Renovate moves in ops, the copy can prove: each ops value the preset reads (renovate_preset.reads: its managers,
 # ignorePaths, the rules turning a dependency off) is one copy-unit.sh follows or proves - its file a vars file it hands
 # over, or its key one that file's branch accepts - unless every dependency in the file goes to a manual- unit (never
@@ -286,10 +348,10 @@ PROVEN = {  # the keys each playbook's branch in copy-unit.sh accepts, read from
     "deploy/ansible/playbooks/setup-host-hardening.yml": pyset("NODE_EXPORTER"),
     "deploy/ansible/playbooks/setup-caddy.yml": pyset("CADDY"),
     "deploy/ansible/playbooks/setup-consul.yml": pyset("CONSUL"),
+    "deploy/ansible/playbooks/setup-pi-restore-check.yml": pyset("PI_RESTORE"),
 }
 VARS_FILES = set(re.findall(r'"(deploy/ansible/vars/[^"]+)": \(', cu))
 NO_PROOF = {  # tracked, with no proof path on the copy yet - such a unit is refused by the proof, after its build
-    "deploy/ansible/playbooks/setup-pi-services.yml": "Keycloak",
 }
 bad, unproven = [], set()
 for root, dirs, files in os.walk("deploy/ansible"):
@@ -320,7 +382,7 @@ for root, _, files in os.walk("tests/ansible/copy"):
                         copy_pins.add(f"{os.path.join(root, f)} {name}")
 print(bad, sorted(unproven), sorted(copy_pins - set(PIN_OK)))
 PYPROVABLE
-)" "[] ['Keycloak'] []"
+)" "[] [] []"
 # a one-way change's needs are decided in one table (scripts/upgrade-stores.json): every package the preset marks one-way
 # is a store's there and every store's package is marked; each store has its backups or names what is missing; each
 # backup is a task ops has. A new kind of store fails here when the preset starts tracking it - never first met in a run
@@ -546,18 +608,58 @@ cases = [
     ("registry.k8s.io/kube-apiserver", "minor", "1.37.2"), ("scylladb/scylla", "minor", "2026.3.6"),
     ("https://github.com/kubernetes-sigs/gateway-api", "minor", "1.7.0"), ("ghcr.io/woodpecker-ci/helm/woodpecker", "minor"),
     ("quay.io/strimzi/kafka", "minor"), ("clickhouse/clickhouse-server", "minor"), ("grafana/grafana", "minor"),
-    ("hashicorp/consul", "minor")]
+    ("hashicorp/consul", "minor"), ("caddy", "minor"), ("quay.io/keycloak/keycloak", "minor", "26.8.2")]
 print([branch(c[0], c[1], version=c[2] if len(c) > 2 else "1.2.0") for c in cases],
       branch("nginx", "minor", "clusters/production/schnappy-test/values.yaml"),
       sorted(p[1:] for p in wave["matchPackageNames"]) == sorted({p for s in t["stores"] for p in s["packages"]}))
 PYWAVE
-)" "['wave-patches', 'wave-patches', 'wave-patches', 'wave-patches', 'wave-patches', 'wave-patches', 'own', 'observability', 'observability', 'data-operators', 'data-operators', 'argocd', 'pi-services', 'pi-services', 'istio-1.32', 'kubernetes-1.37', 'scylladb-2026.3', 'gateway-api-1.7', 'manual-woodpecker', 'data-operators', 'observability', 'observability', 'pi-services'] test-wave-patches True"
+)" "['wave-patches', 'wave-patches', 'wave-patches', 'wave-patches', 'wave-patches', 'wave-patches', 'own', 'observability', 'grafana-1.2', 'data-operators', 'data-operators', 'argocd', 'vault-1.2', 'pi-services', 'istio-1.32', 'kubernetes-1.37', 'scylladb-2026.3', 'gateway-api-1.7', 'manual-woodpecker', 'data-operators', 'clickhouse-1.2', 'grafana-1.2', 'consul-1.2', 'pi-services', 'keycloak-26.8'] test-wave-patches True"
+# The wave-patches review (2026-11-27): velero-plugin-for-aws 1.15.0 rode in the wave beside Velero 1.18.4 (off the
+# compatibility matrix - its minor follows Velero's, moved with Velero's by that unit's fix: never proposed alone, its
+# patches in the wave); fluent-bit's cr.fluentbit.io image and blackbox-exporter's prometheus-operator config-reloader
+# rode in the wave too (observability's); versitygw 1.8 -> 1.11 (three minors, a data migration among them) rode in the
+# wave and the Pis' rule named versity/versitygw alone - the cluster's and the Pis' a unit of their own
+check "the preset: Velero's plugin never moves a minor alone; fluent-bit and the prometheus-operator images in observability; versitygw a unit of its own" \
+  "$("$PY" - <<'PYREGROUP'
+import sys
+sys.path.insert(0, "tests/ansible/unit")
+from renovate_preset import branch
+print([branch(p, k, version=v) for p, k, v in (
+    ("velero/velero-plugin-for-aws", "minor", "1.15.0"), ("velero/velero-plugin-for-aws", "major", "2.0.0"),
+    ("velero/velero-plugin-for-aws", "patch", "1.14.5"), ("velero/velero", "minor", "1.19.0"),
+    ("cr.fluentbit.io/fluent/fluent-bit", "minor", "5.2.0"), ("fluent-bit", "minor", "5.2.0"),
+    ("quay.io/prometheus-operator/prometheus-config-reloader", "minor", "0.95.2"),
+    ("ghcr.io/versity/versitygw", "minor", "1.11.0"), ("versity/versitygw", "minor", "1.11.0"), ("ghcr.io/versity/versitygw", "patch", "1.8.1"),
+    ("forgejo/forgejo", "minor", "14.1.0"))])
+PYREGROUP
+)" "[None, None, 'wave-patches', 'wave-patches', 'observability', 'observability', 'observability', 'versitygw', 'versitygw', 'wave-patches', 'pi-services']"
+# The observability review (2026-11-25): Grafana's and ClickHouse's minors rode in renovate/observability, labelled
+# upgrade-cycle alone - a store's version outside its own unit, so nothing backed it up (Grafana migrates its database
+# one way on every new version from 13 on). Each its own unit now, renovate/<store>-<X.Y>, labelled one-way - its name
+# the store's in scripts/upgrade-stores.json; Grafana's k6 (no store) stays in observability
+check "the preset: Grafana's, ClickHouse's, Keycloak's, Vault's, Consul's and OpenSearch's minors each a one-way unit of its own, named for its store; k6 in observability; OpenSearch's patches in the wave" \
+  "$("$PY" - <<'PYSTOREMIN'
+import json, re, sys
+sys.path.insert(0, "tests/ansible/unit")
+from renovate_preset import branch, resolved
+t = {s["store"]: s for s in json.load(open("scripts/upgrade-stores.json"))["stores"]}
+got = [(p, branch(p, "minor", version=v), "one-way" in resolved(p, "minor").get("addLabels", []))
+       for p, v in (("grafana", "13.3.2"), ("grafana/grafana", "13.3.2"), ("clickhouse/clickhouse-server", "26.8.1"),
+                    ("quay.io/keycloak/keycloak", "26.8.2"), ("hashicorp/vault", "1.22.1"), ("hashicorp/consul", "1.22.8"),
+                    ("opensearchproject/opensearch", "3.10.1"))]
+print(got, [bool(re.search(t[s]["units"], b)) for s, (_, b, _) in zip(("grafana", "grafana", "clickhouse", "keycloak", "vault", "consul", "opensearch"), got)],
+      branch("grafana/k6", "minor", version="1.8.3"), "one-way" in resolved("grafana/k6", "minor").get("addLabels", []),
+      branch("opensearchproject/opensearch", "patch", version="3.9.1"), "one-way" in resolved("opensearchproject/opensearch", "patch").get("addLabels", []))
+PYSTOREMIN
+)" "[('grafana', 'grafana-13.3', True), ('grafana/grafana', 'grafana-13.3', True), ('clickhouse/clickhouse-server', 'clickhouse-26.8', True), ('quay.io/keycloak/keycloak', 'keycloak-26.8', True), ('hashicorp/vault', 'vault-1.22', True), ('hashicorp/consul', 'consul-1.22', True), ('opensearchproject/opensearch', 'opensearch-3.10', True)] [True, True, True, True, True, True, True] observability False wave-patches False"
 # The wave-patches review (2026-11-23): SonarQube a store of its own (every release migrates its database one way) - its
-# updates out of the wave and the majors, on renovate/sonarqube-<N>.x, labelled one-way. Woodpecker's own database and
+# updates out of the wave and the majors, on renovate/manual-sonarqube-<N>.x (a manual unit since 2026-11-27, the operator's:
+# the copy cannot hold SonarQube), labelled one-way. Woodpecker's own database and
 # Renovate's image stay in the cycle's units (operator 2026-11-23: a manual unit defeats the automation - never a
-# manual- unit for them): the runner waits for an idle Woodpecker before a merge that restarts its database, and the
-# copy proof smoke-runs a new Renovate image
-check "the preset: SonarQube a one-way unit of its own; Woodpecker's database and Renovate's image in the wave, no manual unit" \
+# manual- unit for them): the runner waits for an idle Woodpecker (no CI step pod on ten) before a merge that restarts its
+# database and reads the merge's own infra pipeline after its verify (scripts/upgrade-cycle.sh - a claim with no code
+# behind it until 2026-11-27), and the copy proof smoke-runs a new Renovate image
+check "the preset: SonarQube a one-way unit of its own, manual (operator 2026-11-27: the copy cannot hold it); Woodpecker's database and Renovate's image in the wave, no manual unit" \
   "$("$PY" - <<'PYSPLIT'
 import sys
 sys.path.insert(0, "tests/ansible/unit")
@@ -568,7 +670,7 @@ print([branch("sonarqube", k, version="26.10.0") for k in ("patch", "minor", "ma
       branch("ghcr.io/cloudnative-pg/postgresql", "digest", path="clusters/production/schnappy-production-data/values.yaml"),
       [branch("renovate/renovate", k, path="scripts/upgrade-renovate.sh") for k in ("patch", "minor", "digest")])
 PYSPLIT
-)" "['sonarqube-26.x', 'sonarqube-26.x', 'sonarqube-26.x'] [True, True] wave-patches wave-patches ['wave-patches', 'wave-patches', 'wave-patches']"
+)" "['manual-sonarqube-26.x', 'manual-sonarqube-26.x', 'manual-sonarqube-26.x'] [True, True] wave-patches wave-patches ['wave-patches', 'wave-patches', 'wave-patches']"
 # The majors that can be undone in one unit too (operator 2026-11-23): renovate/wave-majors, each package's newest
 # major alone (two majors of one package in one branch collide - Renovate keeps either); a store's major (one-way,
 # backed up first) and a release line's (Kubernetes, Cilium, Istio, the Gateway API, ScyllaDB) each its own unit - the
@@ -588,11 +690,14 @@ alone = {p for s in t["stores"] for p in s["packages"]} | set(lines["matchPackag
 cases = ["kube-prometheus-stack", "grafana/k6", "postgres", "nginx", "argo-cd", "ghcr.io/cloudnative-pg/postgresql",
          "hashicorp/vault", "hashicorp/consul", "scylladb/scylla", "quay.io/strimzi/kafka", "grafana/grafana",
          "registry.k8s.io/kube-apiserver", "istiod", "cilium", "https://github.com/kubernetes-sigs/gateway-api",
-         "ghcr.io/woodpecker-ci/helm/woodpecker"]
+         "ghcr.io/woodpecker-ci/helm/woodpecker", "quay.io/keycloak/keycloak"]
 print([branch(c, "major") for c in cases], branch("nginx", "major", "clusters/production/schnappy-test/values.yaml"),
       [resolved(c).get("separateMultipleMajor", PRESET["separateMultipleMajor"]) for c in cases],
       {p[1:] for p in group["matchPackageNames"]} == alone, newest["matchPackageNames"] == group["matchPackageNames"],
-      "major" in resolved("kube-prometheus-stack", "major").get("addLabels", []))
+      "major" in resolved("kube-prometheus-stack", "major").get("addLabels", []),
+      # a store's major is one-way wherever its package is named - the runner backs it up first, or blocks it
+      sorted(p for s in t["stores"] for p in s["packages"] if not p.startswith("/")
+             and "one-way" not in resolved(p, "major").get("addLabels", [])))
 PYMAJORS
-)" "['wave-majors', 'wave-majors', 'wave-majors', 'wave-majors', 'wave-majors', 'own', 'own', 'own', 'own', 'own', 'own', 'own', 'own', 'own', 'own', 'manual-woodpecker'] test-wave-majors [False, False, False, False, False, True, True, True, True, True, True, True, True, True, True, False] True True True"
+)" "['wave-majors', 'wave-majors', 'wave-majors', 'wave-majors', 'wave-majors', 'own', 'own', 'own', 'own', 'own', 'own', 'own', 'own', 'own', 'own', 'manual-woodpecker', 'own'] test-wave-majors [False, False, False, False, False, True, True, True, True, True, True, True, True, True, True, False, True] True True True []"
 if [ "$fails" = 0 ]; then echo "upgrade-renovate: ALL-PASS"; else echo "upgrade-renovate: $fails FAILED"; exit 1; fi

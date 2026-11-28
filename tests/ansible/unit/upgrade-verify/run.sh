@@ -17,11 +17,26 @@ cat > "$W/bin/ssh" <<'STUB'
 [ ! -e "$W/down" ] || exit 255
 read -r u _ < "$W/uptime"; echo "$((${u%.*} + 61)).00 0.00" > "$W/uptime"
 case "$*" in
+  # the read of what the copy leaves out, at the hold's end: the looks' apps unless the case gives that read its own
+  *"get -n argocd application.argoproj.io"*) if [ -e "$W/apps-final.json" ]; then cat "$W/apps-final.json"; else cat "$W/apps.json"; fi ;;
   *"get applications"*) n=$(cat "$W/looks" 2>/dev/null || echo 0)
     if [[ " $(cat "$W/bad-app-looks" 2>/dev/null) " == *" $n "* ]]; then
       if [ -e "$W/apps-bad.$n.json" ]; then cat "$W/apps-bad.$n.json"; else cat "$W/apps-bad.json"; fi
     else cat "$W/apps.json"; fi ;;
   *"get pods"*) n=$(cat "$W/looks" 2>/dev/null || echo 0); if [ -e "$W/pods.$n.json" ]; then cat "$W/pods.$n.json"; else cat "$W/pods.json"; fi ;;
+  # the Jobs made during the hold, read at its end (none unless the case gives them)
+  *"get jobs,namespaces -A -o json"*) if [ -e "$W/jobs.json" ]; then cat "$W/jobs.json"; else echo '{"items": []}'; fi ;;
+  # Mimir through the API server: each query recorded; the case's answer (none by default)
+  *"get --raw '/api/v1/namespaces/schnappy-infra/services/schnappy-mimir:9009/proxy/prometheus/api/v1/query?query="*)
+    echo "$*" >> "$W/mimir-q"
+    if [ -e "$W/mimir-fail-once" ]; then rm "$W/mimir-fail-once"; echo "Error from server (ServiceUnavailable)" >&2; exit 1; fi
+    case "$*" in *"timestamp%28up%29"*) if [ -e "$W/mimir-up.json" ]; then cat "$W/mimir-up.json"; exit 0; fi ;; esac
+    # the case's sample is in the window asked only when that window reaches back far enough (mimir-min-window seconds)
+    if [ -e "$W/mimir-min-window" ]; then
+      win=$(sed -n 's/.*%5B\([0-9]*\)s%3A30s%5D.*/\1/p' <<< "$*")
+      [ -n "$win" ] && [ "$win" -ge "$(cat "$W/mimir-min-window")" ] || { echo '{"status":"success","data":{"resultType":"vector","result":[]}}'; exit 0; }
+    fi
+    if [ -e "$W/mimir.json" ]; then cat "$W/mimir.json"; else echo '{"status":"success","data":{"resultType":"vector","result":[]}}'; fi ;;
 
   *"amtool alert query"*) n=$(cat "$W/looks" 2>/dev/null || echo 0); echo $((n + 1)) > "$W/looks"
     if [ -e "$W/alert-looks" ]; then
@@ -64,11 +79,26 @@ def pod(ns, name, phase="Running", ready=(True,), native=None):
         out["status"]["initContainerStatuses"] = [{"name": "istio-proxy", "ready": native}, {"name": "setup", "ready": False}]
     return out
 def run(apps, pods, alerts=(), alert_after=None, down=False, settle="0", hold="2", pods_raw=None, streak="5", revs="",
-        alert_until=None, alert_looks=None, bad_app_looks=None, bad_apps=None, apps_by_look=None, pods_by_look=None):
-    for f in [x for x in os.listdir(W) if x.startswith(("apps-bad.", "pods."))] + ["down", "looks", "alert-after", "alert-until", "alert-looks", "bad-app-looks"]:
+        alert_until=None, alert_looks=None, bad_app_looks=None, bad_apps=None, apps_by_look=None, pods_by_look=None, final_apps=None,
+        jobs=None, mimir=None, jobs_from="", mimir_up=None, mimir_fail_once=False, mimir_min_window=None):
+    for f in [x for x in os.listdir(W) if x.startswith(("apps-bad.", "pods."))] + ["down", "looks", "alert-after", "alert-until", "alert-looks", "bad-app-looks", "apps-final.json", "jobs.json", "mimir.json", "mimir-q", "mimir-up.json", "mimir-fail-once", "mimir-min-window"]:
         if os.path.exists(os.path.join(W, f)):
             os.remove(os.path.join(W, f))
     json.dump({"items": apps}, open(os.path.join(W, "apps.json"), "w"))
+    if mimir is not None:  # Mimir's answer to the k6 query: a sample's time (seconds), or the raw answer
+        open(os.path.join(W, "mimir.json"), "w").write(mimir if isinstance(mimir, str) else json.dumps(
+            {"status": "success", "data": {"resultType": "vector", "result": [{"metric": {}, "value": [0, str(mimir)]}]}}))
+    if mimir_up is not None:  # Mimir's answer to max(timestamp(up)): a time (seconds)
+        open(os.path.join(W, "mimir-up.json"), "w").write(json.dumps(
+            {"status": "success", "data": {"resultType": "vector", "result": [{"metric": {}, "value": [0, str(mimir_up)]}]}}))
+    if mimir_min_window is not None:
+        open(os.path.join(W, "mimir-min-window"), "w").write(str(mimir_min_window))
+    if mimir_fail_once:
+        open(os.path.join(W, "mimir-fail-once"), "w").write("")
+    if jobs is not None:  # a list: those Jobs and namespaces; a string: the read's raw answer
+        open(os.path.join(W, "jobs.json"), "w").write(jobs if isinstance(jobs, str) else json.dumps({"items": jobs}))
+    if final_apps is not None:  # a list: those apps; a string: the read's raw answer
+        open(os.path.join(W, "apps-final.json"), "w").write(final_apps if isinstance(final_apps, str) else json.dumps({"items": final_apps}))
     json.dump({"items": pods}, open(os.path.join(W, "pods.json"), "w"))
     if pods_raw is not None:
         open(os.path.join(W, "pods.json"), "w").write(pods_raw)
@@ -91,7 +121,8 @@ def run(apps, pods, alerts=(), alert_after=None, down=False, settle="0", hold="2
     env = {**os.environ, "PATH": os.path.join(W, "bin") + ":" + os.environ["PATH"], "W": W,
            "UPGRADE_VERIFY_SETTLE": settle, "UPGRADE_VERIFY_HOLD": hold, "UPGRADE_VERIFY_POLL": "0",
            "UPGRADE_VERIFY_UPTIME": os.path.join(W, "uptime"), "UPGRADE_VERIFY_STREAK": streak,
-           "UPGRADE_VERIFY_REVISIONS": revs, "UPGRADE_VERIFY_REPOS": os.path.join(W, "repos")}
+           "UPGRADE_VERIFY_REVISIONS": revs, "UPGRADE_VERIFY_REPOS": os.path.join(W, "repos"), "UPGRADE_VERIFY_JOBS_FROM": jobs_from,
+           "UPGRADE_VERIFY_MIMIR_RETRY": "0"}
     r = subprocess.run(["bash", "scripts/upgrade-verify.sh"], capture_output=True, text=True, env=env, timeout=60)
     return r.returncode, r.stdout
 OK_APPS = [app("root", op=None), app("schnappy-production-data")]
@@ -103,6 +134,20 @@ for name, apps in (("an app out of sync", [app("x", sync="OutOfSync")]), ("an ap
                    ("a sync still running", [app("x", op="Running")])):
     rc, out = run(apps, OK_PODS)
     check(f"{name}: not settled, named", (rc, "NOT SETTLED" in out, "app x" in out), (1, True, True))
+LEFT = app("x", sync="OutOfSync")
+LEFT["status"]["resources"] = [{"kind": "Service", "name": "s", "status": "Synced"},
+                               {"kind": "Job", "name": "hook", "hook": True, "requiresPruning": True}] + \
+    [{"kind": "ClusterRole", "name": f"r{i}", "status": "OutOfSync", "requiresPruning": True} for i in range(7)]
+rc, out = run([LEFT], OK_PODS)
+UNKNOWN = app("y", sync="Unknown")
+UNKNOWN["status"]["resources"] = [{"kind": "Deployment", "name": "d", "status": "Unknown", "requiresPruning": True}]
+rc2, out2 = run([UNKNOWN], OK_PODS)
+check("a failed render (every object Unknown, marked requiresPruning): not settled, nothing named a leftover",
+      (rc2, "app y Unknown" in out2, "needs pruning" in out2), (1, True, False))
+check("an app out of sync for a chart's leftovers: those needing pruning named exactly - five and the count of the rest, "
+      "nothing synced, no hook",
+      (rc, "app x OutOfSync Healthy Succeeded - needs pruning: ClusterRole/r0, ClusterRole/r1, ClusterRole/r2, "
+           "ClusterRole/r3, ClusterRole/r4 and 2 more" in out, "Service/s" in out or "Job/hook" in out), (1, True, False))
 rc, out = run(OK_APPS, [pod("schnappy-production", "monitor-1", ready=(True, False))])
 check("a running pod unready: not settled, named", (rc, "pod schnappy-production/monitor-1 unready: c1" in out), (1, True))
 rc, out = run(OK_APPS, [pod("schnappy-production", "chat-1", native=False)])
@@ -124,6 +169,117 @@ held = [re.fullmatch(r"\d\d:\d\d:\d\d quiet - (\d+) of 25 min held", l) for l in
 check("a quiet hold of 25 min: its start said with its time, then one line every 10 minutes - how far, never past the hold",
       (rc, bool(re.fullmatch(r"SETTLED at \d\d:\d\d:\d\d - the hold: 25 min", lines[0])), [int(m.group(1)) for m in held if m],
        lines[-1], len(lines)), (0, True, [12, 21], "SETTLED AND QUIET for 25 min", 4))
+# what the copy leaves out (vagrant-gitops-mirror.py's INFRA_DROP) proven here alone: each named at the hold's end, before
+# the verdict line; an app the copy runs, or one production lacks, unnamed
+W_APPS = OK_APPS + [app("woodpecker", sources=[("https://git.pmon.dev/schnappy/infra.git", "main")], revisions=["a" * 40], single=True),
+                    app("schnappy-sonarqube", op="Succeeded", sources=[("https://git.pmon.dev/schnappy/platform.git", "main"),
+                                                                       ("https://git.pmon.dev/schnappy/infra.git", "main")],
+                        revisions=["b" * 40, "c" * 40]),
+                    app("kagent-crds"), app("schnappy-test-apps"), app("pr-12-site"), app("pr-13-site"), app("schnappy-testing")]
+W_APPS[-3]["metadata"]["ownerReferences"] = [{"kind": "ApplicationSet", "name": "schnappy-pr-envs"}]
+W_APPS[-2]["metadata"]["ownerReferences"] = [{"kind": "ApplicationSet", "name": "someone-elses"}]
+rc, out = run(W_APPS, OK_PODS, hold="2")
+lines = out.strip().splitlines()
+proven = [l for l in lines if l.startswith("PROVEN IN PRODUCTION ALONE")]
+P = "PROVEN IN PRODUCTION ALONE (the copy leaves it out): "
+check("the apps the copy leaves out named at the hold's end with their state - by a dropped app file's stem (kagent-crds "
+      "beside kagent's), a dropped directory, a dropped ApplicationSet's own; a multi-source app's revisions; the copy's own, "
+      "another set's and a name only like one unnamed; the verdict still the last line", (rc, proven, lines[-1]),
+      (0, [P + "kagent-crds - Synced/Healthy at ?, its last sync Succeeded",
+           P + "pr-12-site - Synced/Healthy at ?, its last sync Succeeded",
+           P + "schnappy-sonarqube - Synced/Healthy at bbbbbbbb,cccccccc, its last sync Succeeded",
+           P + "schnappy-test-apps - Synced/Healthy at ?, its last sync Succeeded",
+           P + "woodpecker - Synced/Healthy at aaaaaaaa, its last sync Succeeded"],
+       "SETTLED AND QUIET for 2 min"))
+# an app left out not healthy (the test environment's, which the looks leave unjudged), one with no last sync, a short
+# revision: each said as it is - never "proven"
+NP_APPS = OK_APPS + [app("schnappy-test-apps"), app("kagent", op=None),
+                     app("woodpecker", sources=[("https://git.pmon.dev/schnappy/infra.git", "main")], revisions=["abc"], single=True)]
+NP_FINAL = OK_APPS + [app("schnappy-test-apps", health="Degraded")] + NP_APPS[-2:]
+rc, out = run(NP_APPS, OK_PODS, hold="2", final_apps=NP_FINAL)
+said = [l for l in out.strip().splitlines() if "(the copy leaves it out)" in l]
+check("  an app left out not healthy: NOT PROVEN, its state said; no last sync: none; a short revision as it is",
+      said, ["PROVEN IN PRODUCTION ALONE (the copy leaves it out): kagent - Synced/Healthy at ?, its last sync none",
+             "NOT PROVEN IN PRODUCTION (the copy leaves it out): schnappy-test-apps - Synced/Degraded at ?, its last sync Succeeded",
+             "PROVEN IN PRODUCTION ALONE (the copy leaves it out): woodpecker - Synced/Healthy at abc, its last sync Succeeded"])
+# a Job made during the hold that failed for good (a CronJob's run on a moved image - no pod, a warning alert): not quiet,
+# named; made before the hold, in a preview, still retrying, or succeeding on a retry: none of the hold's failures
+def job(ns, name, created="2099-01-01T00:00:00Z", failed=1, succeeded=0, gave_up=True):
+    st = {"failed": failed, "succeeded": succeeded,
+          "conditions": [{"type": "Failed", "status": "True", "reason": "BackoffLimitExceeded"}] if gave_up else []}
+    return {"kind": "Job", "metadata": {"namespace": ns, "name": name, "creationTimestamp": created}, "status": st}
+PREVIEW_NS = {"kind": "Namespace", "metadata": {"name": "pr-12", "labels": {"preview-env": "true"}}}
+rc, out = run(OK_APPS, OK_PODS, hold="2", jobs=[job("kube-system", "etcd-backup-29012345")])
+lines = out.strip().splitlines()
+check("a Job made during the hold failed for good: not quiet, named with its reason", (rc, lines[-2:]),
+      (1, ["NOT QUIET: a Job made during the hold failed:", "job kube-system/etcd-backup-29012345 failed (BackoffLimitExceeded)"]))
+rc, out = run(OK_APPS, OK_PODS, hold="2", jobs=[job("kube-system", "old", created="2000-01-01T00:00:00Z"), job("pr-12", "smoke"), PREVIEW_NS,
+                                                job("velero", "retrying", gave_up=False), job("schnappy-infra", "retried", succeeded=1)])
+check("  made before the hold, a preview's, still retrying, succeeding on a retry: quiet", (rc, out.strip().splitlines()[-1]), (0, "SETTLED AND QUIET for 2 min"))
+rc, out = run(OK_APPS, OK_PODS, hold="2", jobs="not json")
+check("  the Jobs not read: not quiet, said - none judged", (rc, out.strip().splitlines()[-1]), (1, "NOT QUIET: the Jobs made during the hold not read - none judged"))
+# k6's smoke run during the hold (the apps' PostSync hook): it exits 0 when its push to Mimir fails, so a sample of its
+# run must be behind it - k6_checks_rate{source="k6"} in its namespace no older than its start
+K6 = job("schnappy-production", "schnappy-production-k6-smoke", failed=0, succeeded=1, gave_up=False)
+START = 4070908800  # 2099-01-01T00:00:00Z, the Job's creation (no startTime: its creation taken)
+rc, out = run(OK_APPS, OK_PODS, hold="2", jobs=[K6], mimir=START + 3)
+q = open(os.path.join(W, "mimir-q")).read() if os.path.exists(os.path.join(W, "mimir-q")) else ""
+import urllib.parse  # noqa: E402
+check("a k6 smoke run during the hold with a sample of it in Mimir: quiet; asked for k6's own metric in its namespace",
+      (rc, out.strip().splitlines()[-1], 'k6_checks_rate{source="k6",namespace="schnappy-production"}' in urllib.parse.unquote(q)),
+      (0, "SETTLED AND QUIET for 2 min", True))
+for why, mimir in (("its newest sample older than its start", START - 100), ("no sample at all", None)):
+    rc, out = run(OK_APPS, OK_PODS, hold="2", jobs=[K6], mimir=mimir)
+    lines = out.strip().splitlines()
+    check(f"  {why}: not quiet, the run named - k6 exits 0 when its push fails", (rc, lines[-2], "pushed no metric" in lines[-1]
+          and "schnappy-production/schnappy-production-k6-smoke" in lines[-1]), (1, "NOT QUIET: a Job made during the hold failed:", True))
+import time as _t  # noqa: E402
+rc, out = run(OK_APPS, OK_PODS, hold="2", jobs=[K6], mimir=None, mimir_up=_t.time())
+check("  no k6 sample while Mimir takes others (up fresh): k6's push named as the cause",
+      (rc, "no k6_checks_rate sample since in Mimir" in out), (1, True))
+rc, out = run(OK_APPS, OK_PODS, hold="2", jobs=[K6], mimir=None, mimir_up=_t.time() - 3600)
+check("  no k6 sample and no fresh sample of anything (up an hour old): Mimir's state said, not k6's push",
+      (rc, "Mimir holds no fresh sample of anything" in out), (1, True))
+rc, out = run(OK_APPS, OK_PODS, hold="2", jobs=[K6], mimir=START + 3, mimir_fail_once=True)
+check("  Mimir's read failing once: read again - quiet", (rc, out.strip().splitlines()[-1]), (0, "SETTLED AND QUIET for 2 min"))
+# a run two hours old (its start, not its creation): the window asked reaches back to its start and ten minutes more, and
+# a sample from before its start (an earlier run's) is no sample of it; a run still going (no success yet) not judged
+ts = lambda t: _t.strftime("%Y-%m-%dT%H:%M:%SZ", _t.gmtime(t))
+now = int(_t.time())
+OLD = job("schnappy-production", "schnappy-production-k6-smoke", created=ts(now - 3 * 3600), failed=0, succeeded=1, gave_up=False)
+OLD["status"]["startTime"] = ts(now - 2 * 3600)
+rc, out = run(OK_APPS, OK_PODS, hold="2", jobs=[OLD], jobs_from="2000-01-01T00:00:00Z", mimir=now - 2 * 3600 + 5, mimir_min_window=2 * 3600 + 590)
+check("  a run two hours old: the window asked reaches its start (and ten minutes more) - its sample found, quiet",
+      (rc, out.strip().splitlines()[-1]), (0, "SETTLED AND QUIET for 2 min"))
+rc, out = run(OK_APPS, OK_PODS, hold="2", jobs=[OLD], jobs_from="2000-01-01T00:00:00Z", mimir=now - 2 * 3600 - 60)
+check("  the newest sample from before its start (an earlier run's, after its creation): not its run's - not quiet",
+      (rc, "pushed no metric" in out), (1, True))
+RUNNING = job("schnappy-production", "schnappy-production-k6-smoke", failed=0, succeeded=0, gave_up=False)
+rc, out = run(OK_APPS, OK_PODS, hold="2", jobs=[RUNNING])
+check("  a run still going (no success yet): not judged, Mimir never asked",
+      (rc, os.path.exists(os.path.join(W, "mimir-q"))), (0, False))
+rc, out = run(OK_APPS, OK_PODS, hold="2", jobs=[K6], mimir="not json")
+check("  Mimir not read: not quiet, said", (rc, out.strip().splitlines()[-1]), (1, "NOT QUIET: the Jobs made during the hold not read - none judged"))
+# the runner's own sync runs k6's hook before the hold: from the apply's start (UPGRADE_VERIFY_JOBS_FROM) its run judged
+OLD_K6 = job("schnappy-production", "schnappy-production-k6-smoke", created="2000-01-01T00:00:00Z", failed=0, succeeded=1, gave_up=False)
+rc, out = run(OK_APPS, OK_PODS, hold="2", jobs=[OLD_K6], jobs_from="1999-12-31T00:00:00Z")
+check("a k6 run made after the apply's start, before the hold (the runner's own sync): judged - no sample, not quiet",
+      (rc, "pushed no metric" in out), (1, True))
+rc, out = run(OK_APPS, OK_PODS, hold="2", jobs=[OLD_K6], jobs_from="2099-12-31T00:00:00Z")
+check("  an apply's start after the hold's (never earlier than it): the hold's start kept - that run not judged",
+      (rc, out.strip().splitlines()[-1]), (0, "SETTLED AND QUIET for 2 min"))
+rc, out = run(OK_APPS, OK_PODS, hold="2", jobs_from="yesterday")
+check("  not a UTC time: refused before anything", (rc, out.strip().splitlines()[-1][:40]), (2, "REFUSED: UPGRADE_VERIFY_JOBS_FROM 'yeste"))
+rc, out = run(OK_APPS, OK_PODS, hold="2", jobs=[job("pr-12", "pr-12-k6-smoke", failed=0, succeeded=1, gave_up=False), PREVIEW_NS,
+                                                job("schnappy-production", "schnappy-production-k6-smoke", created="2000-01-01T00:00:00Z",
+                                                    failed=0, succeeded=1, gave_up=False)])
+check("  a preview's k6 run, one made before the hold: none judged, Mimir never asked",
+      (rc, out.strip().splitlines()[-1], os.path.exists(os.path.join(W, "mimir-q"))), (0, "SETTLED AND QUIET for 2 min", False))
+rc, out = run(W_APPS, OK_PODS, hold="2", final_apps="not json")
+lines = out.strip().splitlines()
+check("  the apps left out not read at the end: said so - nothing named, the verdict (the looks') still the last line",
+      (rc, [l for l in lines if "(the copy leaves it out)" in l], "the apps the copy leaves out: not read here - the looks above judged them" in lines, lines[-1]),
+      (0, [], True, "SETTLED AND QUIET for 2 min"))
 rc, out = run(OK_APPS, OK_PODS, alerts=CRIT, alert_after=1, alert_until=3, streak="3", hold="15")
 check("one firing 2 looks, then gone (a rollout's minutes): quiet", (rc, out.strip().splitlines()[-1]), (0, "SETTLED AND QUIET for 15 min"))
 rc, out = run(OK_APPS, OK_PODS, alerts=CRIT, alert_looks=(1, 2, 4, 5), streak="3", hold="15")

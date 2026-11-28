@@ -75,6 +75,14 @@ cat > "$W/src/ops/deploy/ansible/playbooks/setup-consul.yml" <<'Y'
     consul_datacenter: "schnappy"
   tasks: []
 Y
+cat > "$W/src/ops/deploy/ansible/playbooks/setup-pi-services.yml" <<'Y'
+- name: pi services
+  hosts: pi1,pi2
+  vars:
+    keycloak_db_user: keycloak
+  tasks: []
+Y
+printf 'keycloak_version: "26.5.7"\nkeycloak_sha256: "%s"\n' "$(printf '34%.0s' $(seq 32))" > "$W/src/ops/deploy/ansible/vars/keycloak.yml"
 cat > "$W/src/ops/deploy/ansible/playbooks/setup-istio.yml" <<'Y'
 - name: istio
   hosts: target
@@ -102,6 +110,27 @@ spec:
       targetRevision: main
       ref: values
 Y
+# the charts ops restates (setup-kubeadm's cert_manager_version, cnpg_chart_version) as production's Argo apps carry them
+for c in "cert-manager cert-manager v1.21.3" "cnpg cloudnative-pg 0.29.1"; do
+  set -- $c
+  printf 'apiVersion: argoproj.io/v1alpha1\nkind: Application\nmetadata:\n  name: %s\nspec:\n  sources:\n    - repoURL: https://charts.example\n      chart: %s\n      targetRevision: %s\n' \
+    "$1" "$2" "$3" > "$W/src/infra/clusters/production/argocd/apps/$1.yaml"
+done
+# the Pis' restore check's Postgres pins (17 by its tag, 18 by its digest) and production's data cluster image (infra)
+PGA=$(printf 'a%.0s' $(seq 64)) PGB=$(printf 'b%.0s' $(seq 64)) PGC=$(printf 'c%.0s' $(seq 64))
+cat > "$W/src/ops/deploy/ansible/playbooks/setup-pi-restore-check.yml" <<Y
+- name: restore check
+  hosts: pis
+  vars:
+    pi_restore_check_pg_images:
+      "17": "ghcr.io/cloudnative-pg/postgresql:17"
+      "18": "ghcr.io/cloudnative-pg/postgresql:18.7-system-trixie@sha256:$PGA"
+    pi_restore_check_pg_base_max_age_h: 30
+  tasks: []
+Y
+mkdir -p "$W/src/infra/clusters/production/schnappy-production-data"
+printf 'cnpg:\n  imageName: ghcr.io/cloudnative-pg/postgresql:18.7-system-trixie@sha256:%s\n' "$PGA" \
+  > "$W/src/infra/clusters/production/schnappy-production-data/values.yaml"
 for r in infra platform ops; do (cd "$W/src/$r" && g add -A && g commit -qm base && g push -q origin main 2> /dev/null); done
 # unit <repo> <unit> <sed on its files> <file>...: the unit's branch on origin, the clone left on main
 unit() {
@@ -116,6 +145,9 @@ unit ops cilium-1.21 's/"1.20.4"/"1.21.0"/' deploy/ansible/playbooks/setup-kubea
 unit ops forgejo 's/15.0.11/15.0.12/' deploy/ansible/vars/forgejo.yml
 unit ops vault 's/1.21.4/1.21.5/' deploy/ansible/vars/vault.yml
 unit ops follows 's/v1.21.3/v1.21.4/' deploy/ansible/playbooks/setup-kubeadm.yml
+unit infra cnpg-chart 's/targetRevision: 0.29.1/targetRevision: 0.29.2/' clusters/production/argocd/apps/cnpg.yaml
+unit infra cnpg-both 's/targetRevision: 0.29.1/targetRevision: 0.29.2/' clusters/production/argocd/apps/cnpg.yaml
+unit ops cnpg-both 's/cnpg_chart_version: "0.29.1"/cnpg_chart_version: "0.29.2"/' deploy/ansible/playbooks/setup-kubeadm.yml
 unit ops unknown 's/"1.0"/"1.1"/' deploy/ansible/playbooks/setup-kubeadm.yml
 unit ops bad-value 's/"1.20.4"/"1.21.0; rm -rf x"/' deploy/ansible/playbooks/setup-kubeadm.yml
 unit ops argocd 's/"10.9.7"/"10.18.0"/' deploy/ansible/playbooks/setup-argocd.yml
@@ -125,10 +157,17 @@ unit ops argocd-tasks 's/tasks: \[\]/tasks: [{debug: {msg: x}}]/' deploy/ansible
 unit ops argocd-bad 's/"10.9.7"/"10.18.0 -e x=y"/' deploy/ansible/playbooks/setup-argocd.yml
 unit ops node-exporter 's/"1.12.1"/"1.13.0"/; s/b51d8a76aa2a9156a55d501aca6276fae09e262259a5e4e831d2c2222f084e63/'"$(printf 'ab%.0s' $(seq 32))"'/' deploy/ansible/playbooks/setup-host-hardening.yml
 unit ops node-exporter-port 's/node_exporter_port: 9100/node_exporter_port: 9101/' deploy/ansible/playbooks/setup-host-hardening.yml
+unit infra pi-pin "s/$PGA/$PGB/" clusters/production/schnappy-production-data/values.yaml
+unit ops pi-pin "s/$PGA/$PGB/" deploy/ansible/playbooks/setup-pi-restore-check.yml
+unit ops pi-pin-lag "s/$PGA/$PGC/" deploy/ansible/playbooks/setup-pi-restore-check.yml
+unit ops pi-pin-other 's/pi_restore_check_pg_base_max_age_h: 30/pi_restore_check_pg_base_max_age_h: 40/' deploy/ansible/playbooks/setup-pi-restore-check.yml
 unit ops caddy 's/"2.10.0"/"2.10.2"/' deploy/ansible/playbooks/setup-caddy.yml
 unit ops consul 's/"1.20.6"/"1.20.7"/; s/96ba60faadde5d92f36d536818a6382159344983c79529015e5d991fd1199d4b/1111111111111111111111111111111111111111111111111111111111111111/; s/37fc6f213a44c6db3a2b912966fb1415939e9b189ce1bc1eb07b7f87449a28c2/2222222222222222222222222222222222222222222222222222222222222222/' deploy/ansible/playbooks/setup-consul.yml
 unit ops consul-dc 's/"1.20.6"/"1.20.7"/; s/"schnappy"/"other"/' deploy/ansible/playbooks/setup-consul.yml
 unit ops consul-task 's/"1.20.6"/"1.20.7"/; s/tasks: \[\]/tasks: [{name: x, command: id}]/' deploy/ansible/playbooks/setup-consul.yml
+unit ops keycloak 's/"26.5.7"/"26.8.2"/; s/: "3434[34]*"$/: "3333333333333333333333333333333333333333333333333333333333333333"/' deploy/ansible/vars/keycloak.yml
+unit ops keycloak-conn 's/^keycloak_version: "26.5.7"$/keycloak_version: "26.8.2"\nansible_ssh_common_args: "1"/' deploy/ansible/vars/keycloak.yml
+unit ops keycloak-pis 's/keycloak_db_user: keycloak/keycloak_db_user: other/' deploy/ansible/playbooks/setup-pi-services.yml
 unit ops caddy-peer 's/"2.10.0"/"2.10.2"/; s/10.0.0.2/10.0.0.3/' deploy/ansible/playbooks/setup-caddy.yml
 unit ops caddy-task 's/"2.10.0"/"2.10.2"/; s/tasks: \[\]/tasks: [{name: x, command: id}]/' deploy/ansible/playbooks/setup-caddy.yml
 unit ops caddy-bad 's/"2.10.0"/"2.10.2 -e x=y"/' deploy/ansible/playbooks/setup-caddy.yml
@@ -151,11 +190,11 @@ unit infra istio-kubeadm-alone 's/a:1/a:8/' clusters/v.yaml
 unit ops istio-kubeadm-alone 's/"1.31.1"/"1.31.4"/' deploy/ansible/playbooks/setup-kubeadm.yml
 # cut before main moves Istio (at the end, below): its tips read the old version, a move it never made (the open units
 # cut before wave-patches read 1.31.1 at their tips beside main's 1.31.4 - one planned a restart down to 1.31.1)
-unit infra stale-other 's/a:1/a:9/' clusters/v.yaml
+unit infra stale-other 's/a:1/a:9/; s/targetRevision: 0.29.1/targetRevision: 0.29.3/' clusters/v.yaml clusters/production/argocd/apps/cnpg.yaml
 unit ops stale-other 's/"0.29.1"/"0.29.3"/' deploy/ansible/playbooks/setup-kubeadm.yml
 unit infra istio-task 's/a:1/a:5/' clusters/v.yaml
 # a data operator's chart version restated in setup-kubeadm's play vars moves with infra's chart (2026-11-17)
-unit infra data-follow 's/a:1/a:7/' clusters/v.yaml
+unit infra data-follow 's/a:1/a:7/; s/targetRevision: 0.29.1/targetRevision: 0.29.2/' clusters/v.yaml clusters/production/argocd/apps/cnpg.yaml
 unit ops data-follow 's/"0.29.1"/"0.29.2"/' deploy/ansible/playbooks/setup-kubeadm.yml
 unit ops istio-task 's/"1.31.1"/"1.31.4"/; s/tasks: \[\]/tasks: [{name: x, command: id}]/' deploy/ansible/playbooks/setup-istio.yml
 unit ops istio-alone 's/"1.31.1"/"1.31.4"/' deploy/ansible/playbooks/setup-istio.yml
@@ -195,8 +234,8 @@ check "infra and platform: test:copy:change on both branches" "$(plan wave-patch
   "test:copy:change INFRA_REF=renovate/wave-patches PLATFORM_REF=renovate/wave-patches"
 check "infra alone: platform's main stands for it" "$(plan observability)" \
   "test:copy:change INFRA_REF=renovate/observability PLATFORM_REF=main"
-check "Kubernetes: upgrade-kubeadm to the version (the package's revision dropped), restarts expected" "$(plan kubernetes-1.36.7)" \
-  "test:copy:playbook PLAYBOOK=upgrade-kubeadm.yml ARGS='-e k8s_upgrade_to=1.36.7' RESTARTS_EXPECTED=true"
+check "Kubernetes: upgrade-kubeadm to the version and its pinned package revision (never the repository's newest), restarts expected" "$(plan kubernetes-1.36.7)" \
+  "test:copy:playbook PLAYBOOK=upgrade-kubeadm.yml ARGS='-e k8s_upgrade_to=1.36.7 -e k8s_upgrade_package=1.36.7-1.1' RESTARTS_EXPECTED=true"
 check "Cilium: setup-kubeadm's Cilium tasks at the version" "$(plan cilium-1.21)" \
   "test:copy:playbook PLAYBOOK=setup-kubeadm.yml ARGS='--tags cilium -e cilium_version=1.21.0'"
 out=$(plan forgejo)
@@ -225,8 +264,13 @@ check "setup-argocd's tasks changed, no value: refused" "$rc $(grep -c 'REFUSED.
 out=$(plan argocd-bad); rc=$?
 check "Argo CD's chart no version: refused" "$rc $(grep -c 'REFUSED.*no version' <<< "$out")" "1 1"
 out=$(plan follows); rc=$?
-check "a value production's Argo charts carry: no playbook for it - nothing to prove from ops, refused as such" \
-  "$rc $(grep -c 'nothing to prove' <<< "$out")" "1 1"
+check "a value production's Argo charts carry, moved in ops alone: refused - it disagrees with production's chart" \
+  "$rc $(grep -c 'cert_manager_version v1.21.4' <<< "$out")" "1 1"
+out=$(plan cnpg-chart); rc=$?
+check "an infra unit moving a chart ops restates, ops not moved with it: refused, the value and the chart named" \
+  "$rc $(grep -c 'REFUSED: ops restates' <<< "$out") $(grep -c "cnpg_chart_version 0.29.1 .*cloudnative-pg \['0.29.2'\]" <<< "$out")" "1 1 1"
+out=$(plan cnpg-both); rc=$?
+check "  both moved together: not refused for it" "$(grep -c 'REFUSED: ops restates' <<< "$out")" "0"
 out=$(plan unknown); rc=$?
 check "a changed value with no known proof: refused, named" "$rc $(grep -c 'REFUSED.*some_other_version' <<< "$out")" "1 1"
 out=$(plan bad-value); rc=$?
@@ -247,6 +291,19 @@ out=$(plan node-exporter); f=$(vars_of setup-host-hardening.yml "$out")
 check "node_exporter's version and its hash: production's setup-host-hardening on the copy, the branch's two handed to it" \
   "$(sed "s|@$f|@VARS|" <<< "$out") | $( [ -n "$f" ] && tr '\n' ' ' < "$f")" \
   "test:copy:playbook PLAYBOOK=setup-host-hardening.yml ARGS='-e @VARS' | node_exporter_sha256: $(printf 'ab%.0s' $(seq 32)) node_exporter_version: 1.13.0 "
+# the Pis' restore check's Postgres image: moved to exactly the image production's data cluster runs at the unit's infra
+# head, proven by the copy's own restore check run in it (test:pi-restore-check, its vars handed); one production does
+# not run, or another value of the playbook: refused
+out=$(plan pi-pin); f=$(sed -n "s/^test:pi-restore-check -- -e @\(.*\)$/\1/p" <<< "$out")
+check "the Pis' Postgres pin moved with production's image: the copy's restore check run in it, after the infra change" \
+  "$(grep -c '^test:copy:change INFRA_REF=renovate/pi-pin' <<< "$out") $(grep -n '' <<< "$out" | grep -E 'test:copy:change|test:pi-restore-check' | cut -d: -f1 | tr '\n' ' ')| $( [ -n "$f" ] && grep -c "18.7-system-trixie@sha256:$PGB" "$f")" \
+  "1 1 2 | 1"
+out=$(plan pi-pin-lag); rc=$?
+check "  a pin production does not run (its data cluster on another digest): refused, named" \
+  "$rc $(grep -c 'pi_restore_check_pg_images (its 18 not the image production runs' <<< "$out") $(grep -c 'test:pi-restore-check' <<< "$out")" "1 1 0"
+out=$(plan pi-pin-other); rc=$?
+check "  another value of the playbook: refused, named" \
+  "$rc $(grep -c 'setup-pi-restore-check.yml pi_restore_check_pg_base_max_age_h' <<< "$out")" "1 1"
 for u in vault-jinja forgejo-conn forgejo-hash-jinja forgejo-vault-tag argocd-pin-jinja; do
   out=$(plan "$u"); rc=$?
   check "  $u: a value the copy would hand Ansible that is no version or hash (a template, a connection setting, a tag): refused" \
@@ -290,6 +347,14 @@ for u in consul-dc consul-task; do
   check "  $u: another of its values, or its tasks: refused" \
     "$rc $(grep -c '^REFUSED' <<< "$out") $(grep -c 'test:copy:playbook' <<< "$out")" "1 1 0"
 done
+out=$(plan keycloak); f=$(sed -n "s/^test:copy:playbook PLAYBOOK=upgrade-keycloak.yml ARGS='-e @\([^']*\)'$/\1/p" <<< "$out")
+check "Keycloak's version: upgrade-keycloak.yml with the branch's vars file (its version and hash)" \
+  "$( [ -n "$f" ] && awk '{ gsub(/["\047]/, "") } /keycloak_version:/ { v = $2 } /keycloak_sha256:/ { h = substr($2, 1, 4) } END { print v, h }' "$f")" "26.8.2 3333"
+for u in keycloak-conn keycloak-pis; do
+  out=$(plan "$u"); rc=$?
+  check "  $u: a connection variable smuggled into its vars file, or setup-pi-services changed (no proof): refused" \
+    "$rc $(grep -c '^REFUSED' <<< "$out") $(grep -c 'test:copy:playbook' <<< "$out")" "1 1 0"
+done
 for u in caddy-peer caddy-task caddy-bad; do
   out=$(plan "$u"); rc=$?
   check "  $u: another of its values, its tasks, or no version beside it: refused" \
@@ -329,7 +394,7 @@ check "a unit changing the vendors' keys (renovate/keys): refused, never proven"
 # check that fails refuses the unit, nothing proven (task, a stub saying what it was asked)
 mkdir -p "$W/bin"
 # the task stub notes the locale's encoding as Ansible reads it at its start (it refuses any but UTF-8)
-printf '#!/bin/bash\necho "task $*" >> "$W/ran"\npython3 -c "import locale; locale.setlocale(locale.LC_ALL, \\"\\"); print(locale.getlocale()[1])" > "$W/locale" 2>&1\n' > "$W/bin/task"
+printf '#!/bin/bash\necho "task $* moves=${COPY_UNIT_MOVES-unset}" >> "$W/ran"\npython3 -c "import locale; locale.setlocale(locale.LC_ALL, \\"\\"); print(locale.getlocale()[1])" > "$W/locale" 2>&1\n' > "$W/bin/task"
 printf '#!/bin/bash\necho "pins $*" >> "$W/ran"\nexit "${PINS_RC:-0}"\n' > "$W/bin/pins"
 chmod +x "$W/bin/task" "$W/bin/pins"
 runit() { rm -f "$W/ran"; PATH="$W/bin:$PATH" W="$W" COPY_UNIT_SRC="$W/src" COPY_UNIT_PINS="$W/bin/pins" \
@@ -374,5 +439,16 @@ out=$(plan istio-follow); rc=$?
 check "  an Istio unit cut before it: its own move (its merge base's 1.31.1 to 1.31.4) - the restart to its version" \
   "$rc $(tr '\n' '|' <<< "$out")" \
   "0 test:copy:change INFRA_REF=renovate/istio-follow PLATFORM_REF=main|test:copy:playbook PLAYBOOK=restart-mesh-workloads.yml ARGS='-e istio_version=1.31.4'|"
+# what the unit moves judged by the check after its last step that changes the copy, never earlier: an earlier step's
+# check asked for a later playbook's moves (wave-patches, 2026-11-27: cilium and kube-apiserver "NOT MOVED" at the end
+# of test:copy:change, before setup-kubeadm and upgrade-kubeadm ran); a smoke step runs no check
+echo "x 1 2" > "$W/moves.txt"
+rc=$(COPY_UNIT_MOVES="$W/moves.txt" runit istio-follow)
+check "run: the unit's moves handed to its last copy-changing step alone (the change's check before the restart's has none)" \
+  "$rc | $(grep '^task' "$W/ran" | sed 's/ .* moves=/ moves=/' | tr '\n' '|')" \
+  "0 | task moves=unset|task moves=$W/moves.txt|"
+rc=$(COPY_UNIT_MOVES="$W/moves.txt" runit renovate-image)
+check "  a unit with no copy-changing step (an image smoke alone): no step handed the moves - none runs the check" \
+  "$rc $(grep -c "^task.*moves=$W/moves.txt" "$W/ran")" "0 0"
 echo "copy-unit: $([ $fails -eq 0 ] && echo ALL-PASS || echo "$fails FAILED")"
 [ $fails -eq 0 ]

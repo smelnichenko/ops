@@ -11,29 +11,37 @@ grouped by branch (renovate/<unit> - the same name in each repo).
                            passes - then applied in the same run; no notice, no waiting: operator 2026-11-21)
                  STEPS: a unit never goes while a lower step of the same dependency is open - postgres-19.x waits for
                  postgres-18.x, kubernetes-1.37 for kubernetes-1.36, scylladb-2026.3 for scylladb-2026.2 - whatever
-                 holds the lower one (a try on record, a veto, unlabelled): an upgrade that needs several steps takes
+                 holds the lower one (a try on record, unlabelled): an upgrade that needs several steps takes
                  them one at a time, the next one rebased by Renovate onto the step before. The same dependency is
                  known by its name AND by the packages in Renovate's table (a family's minors and its major are named
                  apart: scylladb-2026.3 and scylladb-scylla-2027.x move one package) - a major or minor unit waits
                  while another (the patch wave aside) moves one of its packages to a lower version; a test- unit waits
                  for the production unit of a lower step too (the test environment one step ahead at most). To skip a
                  step (not needed, or failing for good) the operator closes its pull requests - Renovate then ignores
-                 that version; a veto on it holds every higher step.
+                 that version.
                  The order: renovate/wave-patches, then the family minors (istio, gateway-api, kubernetes, cilium, observability,
                  data-operators, argocd, pi-services - the first three one minor at a time, named <family>-<X.Y>, the
                  lowest first), then any other minor (a <name>-<X.Y> one by its version), then majors - the units with
                  a try on record (the runner's .upgrade-cycle/tries) after the ones with none (no blocked state: one
                  that keeps failing never holds the queue - except the higher steps of its own dependency). Left out:
                  a manual- unit (renovate/manual-<unit>: what the copy cannot prove - Woodpecker - applied by hand),
-                 a unit labelled veto (the operator's hold, no clock), a unit any of whose pull
+                 a unit any of whose pull
                  requests lacks Renovate's own labels (upgrade-cycle, major, one-way: its kind not known - Forgejo applies
                  only labels a repo has); everything while the
                  dashboard issue carries upgrades-paused (the kill switch) - and no dashboard issue open: not read (exit 1)
   bodies UNIT DIR  each of the unit's pull requests' body written to DIR/<repo>.pr.md (infra.pr.md, ...): Renovate's
                  table and release notes - what the review's compatibility pass reads
-  held UNIT      what holds the unit now, one a line - veto (on any of its pull requests), paused (the
-                 dashboard's upgrades-paused); nothing when nothing does: the runner asks again right before a merge
-                 (a veto or the kill switch set during the proof and the review was not seen at the pick's time)
+  replenish      one unit's pull requests asked of Renovate when nothing open is left to pick - "PAUSED", "OPEN" (a
+                 unit to pick is open: nothing asked), "NOTHING" (none waits either), or "APPROVED <unit> <repos>": the
+                 dashboards hold every update for approval (dependencyDashboardApproval), and the unit the pick would
+                 take first among the ones waiting - the same order, steps and test twins - gets its box ticked on
+                 every dashboard that lists it, as the bot; Renovate's next run opens its pull requests. So only the
+                 unit being worked on exists as pull requests (operator 2026-11-24: dozens open were noise). The
+                 runner runs Renovate itself before and after (task upgrade:run); the body is written whole with the
+                 one box changed, and nothing else writes the dashboard while the run holds the copy lock
+  held UNIT      what holds the unit now - paused (the dashboard's upgrades-paused, the kill switch: no per-unit hold,
+                 no veto since 2026-11-27, the operator's); nothing when nothing does: the runner asks again right
+                 before a merge (the kill switch set during the proof and the review was not seen at the pick's time)
 
 A unit is the bot's own pull requests, from branches of the repositories themselves - another account's, or a fork's,
 named renovate/<unit> all the same, is no unit.
@@ -65,6 +73,8 @@ STEP = re.compile(r"(?P<base>[a-z0-9][a-z0-9.-]*?)-(?P<ver>\d+(?:\.\d+)*)(?:\.x)
 # renovate/upgrade-cycle.json's dependencyDashboardTitle - each repo's dashboard (all three extend the preset)
 DASHBOARD = "Upgrade cycle - Renovate's dashboard (label upgrades-paused: the cycle stops)"
 RENOVATE_LABELS = {"upgrade-cycle", "major", "one-way"}
+# the answers pick and replenish share
+PAUSED, NOTHING = "PAUSED", "NOTHING"
 # the runner's tries, one file a unit (scripts/upgrade-cycle.sh retry): a unit with one on record goes behind the units
 # with none - there is no blocked state (operator 2026-11-20), so one that keeps failing never holds the queue
 TRIES = os.environ.get("UPGRADE_TRIES",
@@ -73,6 +83,11 @@ TRIES = os.environ.get("UPGRADE_TRIES",
 
 class NotRead(Exception):
     pass
+
+
+# a box the dashboard holds for approval (Renovate's markdown: "- [ ] <!-- approve-branch=renovate/<unit> -->...")
+APPROVE = re.compile(r"^(?P<pre>[ \t]*- )\[ \](?P<post> <!-- approve-branch=renovate/(?P<unit>[a-z0-9][a-z0-9.-]*) -->)",
+                     re.M)
 
 
 def get(path, paged=True, **params):
@@ -95,6 +110,19 @@ def get(path, paged=True, **params):
         if len(data) < 50:
             return out
         page += 1
+
+
+def patch(path, payload):
+    """One PATCH as the bot, its answer read - or NotRead."""
+    req = urllib.request.Request(f"{API}{path}", data=json.dumps(payload).encode(), method="PATCH",
+                                 headers={"Content-Type": "application/json"})
+    if TOKEN:  # not kept across a redirect: the token never reaches another host
+        req.add_unredirected_header("Authorization", f"token {TOKEN}")
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            return json.loads(r.read() or b"null")
+    except (OSError, ValueError) as e:
+        raise NotRead(f"{path}: {e}") from None
 
 
 def ours(repo, pr):
@@ -272,29 +300,92 @@ def tried(name, u):
 
 def pick():
     if paused():
-        return "PAUSED"
+        return PAUSED
     all_units = units()
     # unlabelled (Renovate's labels not on it): never picked - a major unlabelled read as a minor, applied with no notice
     # a manual- unit (renovate/manual-woodpecker, the preset's): what the copy cannot prove - applied by hand, never picked
-    open_units = {n: u for n, u in all_units.items() if "veto" not in u["labels"] and not u["unlabelled"]
-                  and not n.startswith("manual-")}
+    # no per-unit hold: a label (veto, upgrade-blocked) holds nothing - the kill switch stops all, a bad unit is fixed
+    open_units = {n: u for n, u in all_units.items() if not u["unlabelled"] and not n.startswith("manual-")}
     # the units with a try on record after the ones with none, each group in its order
     def queue(n):
         return (tried(n, open_units[n]), order(n, open_units[n]))
-    # a step waits for the lower steps of its dependency - against every open unit, held or not (a vetoed or failing
-    # postgres-18.x never lets postgres-19.x jump it)
+    # a step waits for the lower steps of its dependency - against every open unit, pickable or not (a failing or
+    # unlabelled postgres-18.x never lets postgres-19.x jump it)
     open_units = {n: u for n, u in open_units.items() if not lower_step_open(n, all_units)}
     tests = sorted((n for n in open_units if n.startswith("test-")), key=queue)
-    # a production unit waits while its test environment's is open - vetoed too (its twin goes first); a test
+    # a production unit waits while its test environment's is open - tried or not (its twin goes first); a test
     # unit itself is never a production one
     prod = sorted((n for n in open_units if f"test-{n}" not in all_units and not n.startswith("test-")), key=queue)
+    # the operator's one-run choice (UPGRADE_UNIT=<unit>): that unit when the pick may take it at all - open, labelled, no
+    # lower step or test twin open - whatever the queue's order; else nothing, said (never another unit in its place)
+    only = os.environ.get("UPGRADE_UNIT", "")
+    if only:
+        if re.fullmatch(r"[a-z0-9][a-z0-9.-]*", only) and only in (set(tests) | set(prod)):
+            return f"{'test' if only.startswith('test-') else 'prove'} {only} {open_units[only]['kind']}"
+        print(f"UPGRADE_UNIT={only}: not a unit the pick may take now (open, labelled, no lower step or test twin open) "
+              "- nothing picked", file=sys.stderr)
+        return NOTHING
     # tests first - unless the first has a try and a production unit has none (one that keeps failing never holds the
     # queue: no blocked state)
     if tests and not (tried(tests[0], open_units[tests[0]]) and prod and not tried(prod[0], open_units[prod[0]])):
         return f"test {tests[0]} {open_units[tests[0]]['kind']}"
     for name in prod:
         return f"prove {name} {open_units[name]['kind']}"
-    return "NOTHING"
+    return NOTHING
+
+
+def dashboards():
+    """Each repo's dashboard issue (Renovate's: its title, the bot's), {repo: issue}."""
+    found = {}
+    for repo in REPOS:
+        for issue in get(f"/repos/{repo}/issues", state="open", type="issues"):
+            if issue.get("title") == DASHBOARD and (issue.get("user") or {}).get("login") == BOT:
+                found[repo] = issue
+    return found
+
+
+def pending_kind(name):
+    """A waiting unit's kind before its pull requests carry Renovate's labels, by its name: the waves, a major line
+    (hashicorp-vault-2.x), a minor else - for the order alone; the pick reads the labels once its pull requests open."""
+    name = twin(name)
+    if name == "wave-patches":
+        return "patch"
+    return "major" if name == "wave-majors" or re.fullmatch(r".*-\d+\.x", name) else "minor"
+
+
+def replenish():
+    if paused():
+        return PAUSED
+    if pick() != NOTHING:
+        return "OPEN"
+    boards = dashboards()
+    waiting = {}
+    for repo, issue in boards.items():
+        for m in APPROVE.finditer(issue.get("body") or ""):
+            waiting.setdefault(m["unit"], []).append(repo)
+    # a manual- unit is applied by hand, never asked for here; a step waits for a lower one waiting or open
+    shaped = {n: {"repos": dict.fromkeys(rs, 0), "labels": set(), "unlabelled": False, "bodies": {},
+                  "kind": pending_kind(n)} for n, rs in waiting.items() if not n.startswith("manual-")}
+    known = {**units(), **shaped}
+    ready = {n: u for n, u in shaped.items() if not lower_step_open(n, known)}
+    tests = sorted((n for n in ready if n.startswith("test-")), key=lambda n: order(n, ready[n]))
+    prod = sorted((n for n in ready if not n.startswith("test-") and f"test-{n}" not in known),
+                  key=lambda n: order(n, ready[n]))
+    chosen = (tests or prod or [None])[0]
+    if chosen is None:
+        return NOTHING
+    for repo in waiting[chosen]:
+        issue = boards[repo]
+        body = issue.get("body") or ""
+        box = next(m for m in APPROVE.finditer(body) if m["unit"] == chosen)
+        body = body[:box.start()] + box["pre"] + "[x]" + box["post"] + body[box.end():]
+        patch(f"/repos/{repo}/issues/{issue['number']}", {"body": body})
+    return f"APPROVED {chosen} {','.join(r.split('/')[1] for r in waiting[chosen])}"
+
+
+def show_replenish():
+    print(replenish())
+    return 0
 
 
 def show_list():
@@ -314,8 +405,6 @@ def show_held(name):
     if u is None:
         print(f"NO UNIT {name}")
         return 1
-    for reason in sorted({"veto"} & u["labels"]):
-        print(reason)
     if paused():
         print("paused")
     return 0
@@ -335,38 +424,32 @@ def show_bodies(name, out_dir):
     return 0
 
 
-# Renovate's release notes section (its changelogs template) - in a body only when it fetched them (a github.com token)
-NOTES = "### Release Notes"
-# packages that publish none (docker-library images) - review.md spells out their path
-NO_NOTES = {"postgres"}
-# the families taken one minor at a time - a minor of theirs carries breaking changes as a major does
-NOTES_FAMILIES = ("istio", "gateway-api", "kubernetes", "cilium")
+MARK = {"digest": " digest"}  # a digest row's move marked (its from and to are digests, never versions)
 
 
-def show_notes(name):
-    """What the review's compatibility pass judges a major, a one-way unit or a family minor by: Renovate's release
-    notes in its pull requests (it fetches them with a github.com token, and says nothing when it did not - a positive
-    check, its skip note never in the body). Exit 3 naming the repos when such a unit has none (a unit all of whose
-    packages publish none - NO_NOTES - aside); 0 when it has them or needs none; 1 with no such unit."""
+def show_moves(name):
+    """What the unit moves, from its pull requests' tables: '<package> <from> <to>' a line, each once (patch, minor,
+    major and digest rows - a digest's from and to its first 7 hex digits, the line marked ' digest': all digits can be a
+    digest as well as a version) - the copy's inventory after the change must show production's lines of it at the new
+    version (scripts/copy-change-inventory.sh)."""
     u = units().get(name)
     if u is None:
         print(f"NO UNIT {name}")
         return 1
-    family = any(twin(name) == f or twin(name).startswith(f + "-") for f in NOTES_FAMILIES)
-    needs = u["kind"] == "major" or "one-way" in u["labels"] or family
-    if not needs:
-        return 0
-    rows = set(table_steps(u))
-    if rows and rows <= NO_NOTES:
-        return 0
-    missing = [repo for repo, body in sorted(u["bodies"].items()) if NOTES not in body]
-    for repo in missing:
-        print(f"{repo}: no release notes")
-    return 3 if missing else 0
+    seen = []
+    for body in u.get("bodies", {}).values():
+        for row in table_rows(body):
+            values = re.findall(r"`([^`]+)`", row.get("Change", ""))
+            update = row.get("Update", "")
+            line = f"{package(row['Package'])} {values[0]} {values[-1]}{MARK.get(update, '')}" if len(values) >= 2 else ""
+            if update in ("major", "minor", "patch", "digest") and line and line not in seen:
+                seen.append(line)
+    print("\n".join(seen))
+    return 0
 
 
 def main(argv):
-    commands = {("list",): show_list, ("pick",): show_pick}
+    commands = {("list",): show_list, ("pick",): show_pick, ("replenish",): show_replenish}
     try:
         if tuple(argv) in commands:
             return commands[tuple(argv)]()
@@ -374,12 +457,12 @@ def main(argv):
             return show_held(argv[1])
         if len(argv) == 3 and argv[0] == "bodies":
             return show_bodies(argv[1], argv[2])
-        if len(argv) == 2 and argv[0] == "notes":
-            return show_notes(argv[1])
+        if len(argv) == 2 and argv[0] == "moves":
+            return show_moves(argv[1])
     except NotRead as e:
         print(f"NOT READ: Forgejo's answer - {e}")
         return 1
-    print("usage: upgrade-units.py list | pick | held UNIT | bodies UNIT DIR | notes UNIT")
+    print("usage: upgrade-units.py list | pick | replenish | held UNIT | bodies UNIT DIR | moves UNIT")
     return 2
 
 

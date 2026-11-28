@@ -2,8 +2,7 @@
 # scripts/upgrade-cycle.sh - the upgrade cycle's run - in a throwaway ops directory, every helper and tool stubbed (the
 # pick, the labels, the notices, verify, record, copy-main-current; task, the agent, ssh, vagrant, git), each call
 # recorded:
-#   the backup windows at their edges (the function itself, span 0 and over midnight) and the run's two spans at
-#   theirs; the gates (before anything, and again before the merge): an open page (posted again), a run stopped
+#   the gates (before anything, and again before the merge): an open page (posted again), a run stopped
 #   mid-apply (its journal - paged now), ops not on main / changed (but for the copy's inventory) / not origin's, the
 #   local mains stale (at the start alone), production's Alertmanager not routing the notices (its loaded config),
 #   production not settled - each refuses; the copy's memory for a unit
@@ -16,11 +15,12 @@
 #   repository of the runner's, kept inside the unit's own files, pushed to Forgejo's URL as the bot, labelled
 #   stop-updating and agent-fixed, read until Forgejo shows it, proven again, reviewed - then applied in that run (no
 #   notice: operator 2026-11-21), a major or one-way unit too; the review handed Renovate's pull request bodies and the
-#   repos the unit does not touch, its compatibility pass required; no fix: blocked (labelled on the agent's NO FIX
-#   alone), no rebuild
+#   repos the unit does not touch, its compatibility pass required; no fix (the agent's NO FIX): a try, its reason
+#   said, never labelled, no rebuild
 #   a refused merge: the journal gone; a partial one, a failed command, a stop after (or during) the merge: paged and
 #   paused; a stop before it: nothing; a closed terminal after the journal: nothing stops; --dry runs and writes
-#   nothing; one run at a time; no step holds the run's lock
+#   nothing; one run at a time; no step holds the run's lock; no run leaves its reads of its pull requests (heads-*)
+#   in .upgrade-cycle, however it ends
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 REAL=$PWD
@@ -59,10 +59,11 @@ case "$1" in
     elif [ -e "$ST/list" ]; then cat "$ST/list"; else read -r _ u k < "$ST/pick"; echo "$u $k schnappy/infra upgrade-cycle"; fi ;;
   held) [ ! -e "$ST/held.fail" ] || exit 1; cat "$ST/held" 2>/dev/null; exit 0 ;;
   bodies) [ ! -e "$ST/bodies.rc" ] || exit "$(cat "$ST/bodies.rc")"; echo "| x | 1 -> 2 |" > "$3/infra.pr.md"; echo "$3/infra.pr.md" ;;
-  notes) [ ! -e "$ST/notes.rc" ] || { echo "schnappy/infra: release notes skipped"; exit "$(cat "$ST/notes.rc")"; } ;;
+  moves) [ ! -e "$ST/moves.rc" ] || exit "$(cat "$ST/moves.rc")"; cat "$ST/moves" 2> /dev/null || echo "x 1 2" ;;
   *) cat "$ST/pick"; exit "$(cat "$ST/pick.rc" 2>/dev/null || echo 0)" ;;
 esac''')
 stub(os.path.join(OPS, "scripts/upgrade-label.py"), LOG + '''
+[ "$1" != --main-ci ] || exit "$(cat "$ST/mainci.rc" 2>/dev/null || echo 0)"
 case "$2" in
   --heads) [ ! -e "$ST/heads.fail" ] || exit 1
     n=$(cat "$ST/heads.n" 2>/dev/null || echo 0); f="$ST/heads.$n"; [ -e "$f" ] || f="$ST/heads.last"
@@ -70,7 +71,7 @@ case "$2" in
     cat "$f"; [ -e "$ST/heads.$((n + 1))" ] && echo $((n + 1)) > "$ST/heads.n"; exit 0 ;;
   --green) exit "$(cat "$ST/green.rc" 2>/dev/null || echo 0)" ;;
   --update) exit "$(cat "$ST/update.rc" 2>/dev/null || echo 0)" ;;
-  --merge) cp "$4" "$ST/merged.expect"; echo "MERGED schnappy/infra#4"
+  --merge) cp "$4" "$ST/merged.expect"; cat "$ST/merged.lines" 2>/dev/null || echo "MERGED schnappy/infra#4"
     [ ! -e "$ST/slowmerge" ] || { touch "$ST/slowmerge.started"; for _ in $(seq 50); do sleep 0.1; done; }
     exit "$(cat "$ST/merge.rc" 2>/dev/null || echo 0)" ;;
 esac
@@ -86,11 +87,13 @@ exit "$(cat "$ST/notice.$1.rc" 2>/dev/null || echo 0)"''')
 stub(os.path.join(OPS, "scripts/upgrade-verify.sh"), LOG + '''
 if [ "${UPGRADE_VERIFY_HOLD:-}" = 0 ] && [ "${UPGRADE_VERIFY_SETTLE:-}" = 0 ]; then exit "$(cat "$ST/health.rc" 2>/dev/null || echo 0)"; fi
 if [ "${UPGRADE_VERIFY_HOLD:-}" = 0 ]; then echo "upgrade-verify.sh ARGO ${UPGRADE_VERIFY_REVISIONS:-}" >> "$ST/calls"; exit "$(cat "$ST/argo.rc" 2>/dev/null || echo 0)"; fi
-echo "upgrade-verify.sh AFTER ${UPGRADE_VERIFY_REVISIONS:-}" >> "$ST/calls"
+echo "upgrade-verify.sh AFTER ${UPGRADE_VERIFY_REVISIONS:-}" >> "$ST/calls"; echo "${UPGRADE_VERIFY_JOBS_FROM:-}" > "$ST/verify.jobs_from"
 [ ! -e "$ST/slowverify" ] || { echo "verify under way"; touch "$ST/slowverify.started"; for _ in $(seq 50); do sleep 0.1; done; }
 rc=$(cat "$ST/verify.rc" 2>/dev/null || echo 0); [ "$rc" = 0 ] || cat "$ST/verify.out" 2>/dev/null
 exit "$rc"''')
 stub(os.path.join(OPS, "scripts/upgrade-record.sh"), LOG + '\nexit "$(cat "$ST/record.rc" 2>/dev/null || echo 0)"')
+# the objects a moved chart stopped shipping, deleted on production after the merge (its verdict from a file)
+stub(os.path.join(OPS, "scripts/upgrade-leftovers.py"), LOG + '\nexit "$(cat "$ST/leftovers.rc" 2>/dev/null || echo 0)"')
 # the copy's snapshot: used (the copy halted after a run), forget (the proof after a fix on a base built fresh)
 stub(os.path.join(OPS, "scripts/copy-snapshot.sh"), LOG + '\nexit "$(cat "$ST/snap.rc" 2>/dev/null || echo 0)"')
 # the local mains (the start's gate) apart from the unit's branches (fresh: a list, one verdict a call)
@@ -108,6 +111,8 @@ case "$*" in
     python3 -c 'import locale; locale.setlocale(locale.LC_ALL, ""); print(locale.getlocale()[1])' > "$ST/build.locale" 2>&1
     exit "$(cat "$ST/build.rc" 2>/dev/null || echo 0)" ;;
   test:copy:unit*) [ ! -e "$ST/slowproof" ] || { touch "$ST/slowproof.started"; for _ in $(seq 50); do sleep 0.1; done; }
+    # the mirror in the proof: what only the copy's left-out apps render, as the case says (none by default)
+    [ ! -e "$ST/leftout" ] || cp "$ST/leftout" "$(dirname "$ST")/ops/.copy/left-out.txt"
     n=$(head -1 "$ST/proofs"); sed -i 1d "$ST/proofs"; exit "${n:-0}" ;;
   "--yes deploy:etcd:backup"*) [ ! -e "$ST/slow" ] || { touch "$ST/slow.started"; for _ in $(seq 30); do sleep 0.1; done; }
     echo "etcd-backup OK: etcd-20261120-120000.db uploaded; current backups:"
@@ -125,6 +130,7 @@ echo "${GIT_AUTHOR_NAME:-} <${GIT_AUTHOR_EMAIL:-}> ${GIT_COMMITTER_NAME:-} <${GI
 case "$*" in
   *"upgrade-cycle review"*) { ls; cat ./*.commits ./*.diff; } > "$ST/review.saw" 2>&1  # what lies beside its clones
     cat ./prod-inventory.txt > "$ST/review.saw-inventory" 2>&1
+    cat ./left-out.txt > "$ST/review.saw-leftout" 2>&1
     n=$(( $(cat "$ST/review.n" 2>/dev/null || echo 0) + 1 )); echo "$n" > "$ST/review.n"
     if [ -e "$ST/verdict.$n" ]; then cat "$ST/verdict.$n"; else cat "$ST/verdict"; fi
     exit "$(cat "$ST/review.rc" 2>/dev/null || echo 0)" ;;
@@ -156,6 +162,9 @@ case "$args" in
     esac
     if [ -e "$ST/fix.raw$sfx" ]; then cat "$ST/fix.raw$sfx"
     else { cat "$ST/fix.files$sfx" 2>/dev/null || echo "$def"; } | while IFS= read -r f; do printf ':100644 100644 1111111 2222222 M\t%s\n' "$f"; done; fi ;;
+  # the paths whose change restarts CI, every one asked (a path dropped falls through to the default below: a change)
+  *"diff --name-only eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee "*" -- clusters/production/woodpecker clusters/production/argocd/apps/woodpecker.yaml clusters/production/argocd/apps/cnpg.yaml clusters/production/cnpg")
+    cat "$ST/woodpecker.diff" 2>/dev/null; exit "$(cat "$ST/woodpecker.diff.rc" 2>/dev/null || echo 0)" ;;
   *" diff "*"--name-only"*) case "$dir" in
       */ops) cat "$ST/fix.files.ops" 2>/dev/null || echo deploy/ansible/vars/vault.yml ;;
       *) cat "$ST/fix.files" 2>/dev/null || echo clusters/production/istio/values.yaml ;;
@@ -213,7 +222,22 @@ case "$args" in
 esac''')
 # ssh: production's Alertmanager routing the cycle's notices (the probe), else nothing
 stub(os.path.join(BIN, "ssh"), LOG + '''
-case "$*" in *"amtool config routes test"*) cat "$ST/am" 2>/dev/null || echo email-notice ;; esac''')
+case "$*" in *"amtool config routes test"*) cat "$ST/am" 2>/dev/null || echo email-notice ;;
+  # CI's live step pods: asked bounded and filtered as the runner asks; a read a line at a time when the case gives a
+  # sequence (wpods.seq: one read's answer a line, "|" its newlines)
+  *"ServerAliveInterval=15 ten kubectl --request-timeout=30s -n woodpecker get pods --no-headers --field-selector=status.phase!=Succeeded,status.phase!=Failed -o custom-columns=NAME:.metadata.name,GONE:.metadata.deletionTimestamp")
+    if [ -s "$ST/wpods.seq" ]; then head -1 "$ST/wpods.seq" | tr '|' '\n'; [ "$(wc -l < "$ST/wpods.seq")" -le 1 ] || sed -i 1d "$ST/wpods.seq"
+    else cat "$ST/wpods" 2>/dev/null; fi
+    exit "$(cat "$ST/wpods.rc" 2>/dev/null || echo 0)" ;;
+  # production's CNPG clusters, each with its store's path (the test environment's without one), asked bounded
+  *"ServerAliveInterval=15 ten kubectl --request-timeout=30s get clusters.postgresql.cnpg.io -A -o jsonpath="*)
+    # the query exactly as kubectl must get it (its fields and its newline - a field misnamed reads nothing)
+    [ "$*" = "-o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 ten kubectl --request-timeout=30s get clusters.postgresql.cnpg.io -A -o jsonpath='{range .items[*]}{.metadata.namespace}/{.metadata.name} {.spec.backup.barmanObjectStore.destinationPath}{\\"\\\\n\\"}{end}'" ] \\
+      || { echo "unexpected CNPG query: $*" >&2; exit 2; }
+    if [ -e "$ST/cnpg" ]; then cat "$ST/cnpg"; else printf '%s\n' "schnappy-infra/schnappy-grafana-pg s3://postgres-backups/" \
+      "schnappy-test/schnappy-test-postgres " "schnappy-production/schnappy-production-postgres s3://postgres-backups/" \
+      "woodpecker/woodpecker-postgres s3://postgres-backups/"; fi
+    exit "$(cat "$ST/cnpg.rc" 2>/dev/null || echo 0)" ;; esac''')
 stub(os.path.join(BIN, "vagrant"), LOG + '\nexit "$(cat "$ST/vagrant.rc" 2>/dev/null || echo 0)"')
 H1 = "schnappy/infra 4 " + "a" * 40 + " " + "e" * 40 + "\nschnappy/ops 7 " + "c" * 40 + " " + "e" * 40 + "\n"
 H2 = "schnappy/infra 4 " + "b" * 40 + " " + "e" * 40 + "\nschnappy/ops 7 " + "c" * 40 + " " + "e" * 40 + "\n"
@@ -257,26 +281,26 @@ def setup(pick, proofs=(0,), plan="test:copy:change INFRA_REF=renovate/x PLATFOR
     open(os.path.join(ST, "heads.last"), "w").write(heads[-1])
     for f, v in (files or {}).items():
         open(os.path.join(ST, f), "w").write(v)
-def environ(hm, dow, env=None):
-    e = {**os.environ, "PATH": BIN + ":" + os.environ["PATH"], "ST": ST, "UPGRADE_NOW_DOW": dow, "UPGRADE_WORK": WORK,
+def environ(env=None):
+    e = {**os.environ, "PATH": BIN + ":" + os.environ["PATH"], "ST": ST, "UPGRADE_WORK": WORK,
          "UPGRADE_MEMINFO": os.path.join(ST, "meminfo"), "UPGRADE_HEADS_WAIT": "0",
          "UPGRADE_HEADS_READS": "3", "ANTHROPIC_API_KEY": "sk-the-apps-key", "RENOVATE_TOKEN": "bot-token",
-         "VAULT_ROOT_TOKEN": "root", "UPGRADE_FORGEJO_TOKEN": "bot-token"}
-    if isinstance(hm, list):
-        open(os.path.join(ST, "hm"), "w").write("".join(f"{x}\n" for x in hm))
-        e["UPGRADE_NOW_HM_FILE"] = os.path.join(ST, "hm")
-    else:
-        e["UPGRADE_NOW_HM"] = hm
+         "VAULT_ROOT_TOKEN": "root", "UPGRADE_FORGEJO_TOKEN": "bot-token", "UPGRADE_CI_IDLE_POLL": "0"}
     e.update(env or {})
     return e
 def calls_now():
     p = os.path.join(ST, "calls")
     return open(p).read().splitlines() if os.path.exists(p) else []
-def night(pick, hm="12:00", dow="3", args=(), env=None, **kw):
+LEFT = []  # each run's reads of its pull requests (heads-*) still in .upgrade-cycle after it ended - checked at the end
+def left(pick, args):
+    d = os.path.join(OPS, ".upgrade-cycle")
+    LEFT.extend(f"{' '.join((pick, *args))}: {f}" for f in sorted(os.listdir(d)) if f.startswith("heads-"))
+def night(pick, args=(), env=None, **kw):
     setup(pick, **kw)
     r = subprocess.run(["bash", os.path.join(OPS, "scripts/upgrade-cycle.sh"), *args], capture_output=True, text=True,
-                       env=environ(hm, dow, env), timeout=120)
+                       env=environ(env), timeout=120)
     night.out = r.stdout
+    left(pick, args)
     return r.returncode, calls_now()
 def has(calls, prefix):
     return [c for c in calls if c.startswith(prefix)]
@@ -320,41 +344,16 @@ def stopped(sig, flag_file, pick="prove wave-patches patch", **kw):
         for s_ in (signal.SIGINT, signal.SIGQUIT, signal.SIGTERM, signal.SIGHUP):
             signal.signal(s_, signal.SIG_DFL)
     p = subprocess.Popen(["bash", os.path.join(OPS, "scripts/upgrade-cycle.sh")], stdout=subprocess.DEVNULL,
-                         stderr=subprocess.DEVNULL, env=environ("12:00", "3"), preexec_fn=defaults)
+                         stderr=subprocess.DEVNULL, env=environ(), preexec_fn=defaults)
     for _ in range(400):
         if os.path.exists(os.path.join(ST, flag_file)):
             break
         time.sleep(0.05)
     p.send_signal(sig)
     p.wait(timeout=60)
+    left(pick, (sig.name,))
     return p.returncode, calls_now()
-# ── the backup windows: the function itself at its edges ─────────────────────────────────────────────────────────────
-src = open(os.path.join(OPS, "scripts/upgrade-cycle.sh")).read()
-funcs = "\n".join(src[src.index(f"\n{n}() {{") + 1:].split("\n}\n", 1)[0] + "\n}" for n in ("now_hm", "window_within"))
-def window(hm, dow, span):
-    r = subprocess.run(["bash", "-c", funcs + f"\nwindow_within {span}"], capture_output=True, text=True,
-                       env={**os.environ, "UPGRADE_NOW_HM": hm, "UPGRADE_NOW_DOW": dow})
-    return r.returncode == 0
-for hm, dow, span, want, why in (("00:49", "3", 0, False, "a minute before the night's backups"),
-                                 ("00:50", "3", 0, True, "their first minute"), ("04:00", "3", 0, True, "their last minute"),
-                                 ("04:01", "3", 0, False, "after them, a weekday"),
-                                 ("04:01", "7", 0, True, "after them, Sunday: ScyllaDB's repair"),
-                                 ("05:00", "7", 0, True, "the repair's last minute"), ("05:01", "7", 0, False, "after it"),
-                                 ("05:19", "3", 0, False, "before the restore check"), ("05:20", "3", 0, True, "its first minute"),
-                                 ("05:50", "3", 0, True, "its last minute"), ("05:51", "3", 0, False, "after it"),
-                                 ("23:49", "3", 60, False, "an hour from 23:49: 00:49 tomorrow"),
-                                 ("23:50", "3", 60, True, "an hour from 23:50: 00:50 tomorrow (over midnight)"),
-                                 ("23:50", "7", 60, True, "Sunday night into Monday's 00:50 (the week's wrap)")):
-    check(f"window {hm} day {dow}, {span} min on: {'meets one' if want else 'none'} - {why}", window(hm, dow, span), want)
 # ── the gates ─────────────────────────────────────────────────────────────────────────────────────────────────────────
-for hm, dow, why in (("03:00", "3", "in Velero's, the Pis' and ScyllaDB's"), ("05:30", "3", "the Pis' restore check"),
-                     ("04:30", "7", "Sunday's ScyllaDB repair"), ("19:20", "3", "00:50 the start's span's last minute (330)")):
-    rc, calls = night("prove wave-patches patch", hm=hm, dow=dow)
-    check(f"a backup window ({hm}, day {dow}: {why}): refused at once, nothing asked", (rc, calls), (1, []))
-rc, calls = night("prove wave-patches patch", hm="19:19", dow="3")
-check("19:19: 00:50 a minute past the start's span - on", (rc, picked(calls)), (0, True))
-rc, calls = night("prove wave-patches patch", hm="06:00", dow="3")
-check("06:00: the day's windows behind it - on", (rc, picked(calls)), (0, True))
 rc, calls = night("prove wave-patches patch", files={"open": "scylla-2026.3\n"})
 check("an open page: refused, nothing picked - nothing posted (no mail since 2026-11-20)",
       (rc, has(calls, "upgrade-notice.sh"), picked(calls)), (1, ["upgrade-notice.sh open"], False))
@@ -406,7 +405,7 @@ for p in ("NOTHING", "PAUSED"):
     check(f"{p}: the pick alone, nothing readied or halted", (rc, has(calls, "task"), has(calls, "vagrant")), (0, [], []))
 # ── a unit, proven and applied ────────────────────────────────────────────────────────────────────────────────────────
 PLAN = ("test:copy:change INFRA_REF=renovate/wave-patches PLATFORM_REF=main\n"
-        "test:copy:playbook PLAYBOOK=upgrade-kubeadm.yml ARGS='-e k8s_upgrade_to=1.36.7' RESTARTS_EXPECTED=true\n"
+        "test:copy:playbook PLAYBOOK=upgrade-kubeadm.yml ARGS='-e k8s_upgrade_to=1.36.7 -e k8s_upgrade_package=1.36.7-1.1' RESTARTS_EXPECTED=true\n"
         "test:copy:playbook PLAYBOOK=upgrade-forgejo.yml ARGS='-e @/x/forgejo.yml'\n")
 REVS = "infra=" + "f" * 40
 rc, calls = night("prove wave-patches patch", plan=PLAN)
@@ -428,6 +427,12 @@ check("a patch unit: heads, green, its plan read, built, proven, heads again, re
            "upgrade-verify.sh ARGO " + REVS, "task --yes deploy:kubeadm:upgrade", "task --yes deploy:forgejo:upgrade",
            "upgrade-verify.sh AFTER " + REVS, "task test:copy:inventory", "upgrade-record.sh wave-patches"]))
 check("  said applied on the terminal - nothing mailed", notices(calls), ["applied wave-patches"])
+check("  what its charts stopped shipping cleared on production after the merge, before Argo is waited on - from infra's "
+      "proven base to its proven head",
+      ([words(c, 3) for c in calls if c.startswith(("upgrade-label.py wave-patches --merge", "upgrade-leftovers.py",
+                                                     "upgrade-verify.sh ARGO"))], has(calls, "upgrade-leftovers.py")),
+      (["upgrade-label.py wave-patches --merge", "upgrade-leftovers.py --on ten", "upgrade-verify.sh ARGO " + REVS],
+       ["upgrade-leftovers.py --on ten --base " + "e" * 40 + " --head " + "a" * 40]))
 check("  merged at the heads proven - head and base each - ops brought by fetch and fast-forward (never a pull)",
       (open(os.path.join(ST, "merged.expect")).read(), len(has(calls, "git -C " + OPS + " merge -q --ff-only origin/main")),
        has(calls, "git -C " + OPS + " pull")), (H1, 1, []))
@@ -449,8 +454,8 @@ check("  the review's context: each repo the unit does not touch cloned at main,
         if c.startswith("git -c credential.helper=") and " clone " in c and "/context/" in c],
        [c.split()[:3] + [c.split()[3].startswith(WORK)] for c in has(calls, "upgrade-units.py bodies")]),
       (["-q --depth 1 platform"], [["upgrade-units.py", "bodies", "wave-patches", True]]))
-check("  Kubernetes to the proven version", has(calls, "task --yes deploy:kubeadm"),
-      ["task --yes deploy:kubeadm:upgrade -- -e k8s_upgrade_to=1.36.7"])
+check("  Kubernetes to the proven version and package revision", has(calls, "task --yes deploy:kubeadm"),
+      ["task --yes deploy:kubeadm:upgrade -- -e k8s_upgrade_to=1.36.7 -e k8s_upgrade_package=1.36.7-1.1"])
 check("  the journal of the apply gone with its record; no step that may leave a process behind (task - the copy's host "
       "guard -, vagrant, the agents) handed the run's lock",
       (inflight(), [c for c in (open(os.path.join(ST, "fd9")).read().splitlines() if os.path.exists(os.path.join(ST, "fd9")) else [])
@@ -480,7 +485,7 @@ check("  beside each clone, before the review starts: its diff against main and 
       "refused, platform's and ops' diffs never read) - as text, git's external diff and textconv off",
       (open(os.path.join(ST, "review.saw")).read().splitlines(),
        len([c for c in calls if c.startswith("git -C " + WORK) and "diff --text --no-ext-diff --no-textconv --no-color origin/main...HEAD" in c])),
-      (["context", "infra", "infra.commits", "infra.diff", "infra.pr.md", "ops", "ops.commits", "ops.diff", "pi-versions.yml", "prod-inventory.txt", "the commits of infra", "the commits of ops",
+      (["context", "infra", "infra.commits", "infra.diff", "infra.pr.md", "left-out.txt", "ops", "ops.commits", "ops.diff", "pi-versions.yml", "prod-inventory.txt", "the commits of infra", "the commits of ops",
         "the diff of infra", "the diff of ops"], 2))
 rc, calls = night("prove centrifugo minor")
 check("a unit with no production command: ops brought to origin's main all the same (its ops part may be a file no "
@@ -515,7 +520,7 @@ check("  the third try for the unit's pull requests (red CI, its heads moved bet
 setup("prove wave-patches patch", plan=PLAN, files={"green.rc": "4"})
 os.makedirs(os.path.join(OPS, ".upgrade-cycle/tries"), exist_ok=True)
 open(os.path.join(OPS, ".upgrade-cycle/tries/wave-patches"), "w").write("schnappy/infra#1,schnappy/ops#2 2026-11-01T00:00:00Z old\n" * 5)
-subprocess.run(["bash", os.path.join(OPS, "scripts/upgrade-cycle.sh")], capture_output=True, text=True, env=environ("12:00", "3"), timeout=120)
+subprocess.run(["bash", os.path.join(OPS, "scripts/upgrade-cycle.sh")], capture_output=True, text=True, env=environ(), timeout=120)
 check("  tries of an earlier unit of the name (other pull requests): not this one's - a first try, not labelled",
       has(calls_now(), "upgrade-label.py wave-patches upgrade-blocked"), [])
 rc, calls = night("prove wave-patches patch", plan=PLAN, files={"green.rc": "4"})
@@ -616,7 +621,7 @@ check("a fix whose stop-updating label does not set (Renovate would rewrite it):
 setup("prove istio minor", proofs=(1, 0), files={"fix.heads": H2, "merge.rc": "1"})  # ends before the apply clears it
 os.makedirs(os.path.join(OPS, ".upgrade-cycle/fixes"), exist_ok=True)
 open(os.path.join(OPS, ".upgrade-cycle/fixes/istio.diff"), "w").write("=== the agent's fix of renovate/istio, long ago (applied) - files:\nOLD\n")
-subprocess.run(["bash", os.path.join(OPS, "scripts/upgrade-cycle.sh")], capture_output=True, text=True, env=environ("12:00", "3"), timeout=120)
+subprocess.run(["bash", os.path.join(OPS, "scripts/upgrade-cycle.sh")], capture_output=True, text=True, env=environ(), timeout=120)
 check("a unit of a name fixed before (its record of an applied instance): this fix's record alone - the old one never mailed",
       "OLD" in open(os.path.join(OPS, ".upgrade-cycle/fixes/istio.diff")).read(), False)
 rc, calls = night("prove istio minor", proofs=(1, 0), files={"fix.heads": H2, "blob": "v: 1.0.1\n# " + "y" * 120000 + "\n"})
@@ -778,17 +783,6 @@ check("a clone's diff not written for the review: blocked, no review run, nothin
       (rc, [c for c in calls if c.startswith("claude")], merged(calls, "istio"), has(calls, "upgrade-label.py istio upgrade-blocked"),
        notices(calls), "its diffs not written for the review" in " ".join(stopped_lines())),
       (1, [], False, [], ["stopped istio"], True))
-# the apply's span holds what it waits for: Argo's settle and verify's (each its settle default), verify's hold, the
-# commands (30 min at least)
-import re as _re
-vsrc = open(os.path.join(REAL, "scripts/upgrade-verify.sh")).read()
-vsettle = int(_re.search(r"settle=\$\{UPGRADE_VERIFY_SETTLE:-([0-9]+)\}", vsrc).group(1))
-vhold = int(_re.search(r"hold=\$\{UPGRADE_VERIFY_HOLD:-([0-9]+)\}", vsrc).group(1))
-aspan = int(_re.search(r"APPLY_SPAN=([0-9]+)", src).group(1))
-esrc = open(os.path.join(REAL, "scripts/etcd-backup-now.sh")).read()
-etcd = int(_re.search(r"tries=\$\{ETCD_BACKUP_TRIES:-([0-9]+)\}", esrc).group(1)) * int(_re.search(r"poll=\$\{ETCD_BACKUP_POLL:-([0-9]+)\}", esrc).group(1)) // 60
-check(f"the apply's span ({aspan} min) holds the etcd snapshot ({etcd}), Argo's settle and verify's ({vsettle} min each), "
-      f"verify's hold ({vhold}) and 30 min of commands", aspan >= etcd + 2 * vsettle + vhold + 30, True)
 AF = {"list": "istio-1.32 minor schnappy/infra agent-fixed,stop-updating,upgrade-cycle\n"}
 rc, calls = night("prove istio-1.32 minor", files=AF)
 check("a unit an earlier run fixed (agent-fixed, stop-updating): proven, reviewed, applied in this run - no notice, no "
@@ -823,9 +817,21 @@ check("  applied (the unit further): its count of tries starts again",
 check("  its review handed what production runs NOW - the inventory this run read (beside the clones), not ops' committed one",
       open(os.path.join(ST, "review.saw-inventory")).read() if os.path.exists(os.path.join(ST, "review.saw-inventory")) else None,
       "image istio/proxyv2 1.31.4 read-this-run\n")
+# what only the copy's left-out apps render (the mirror's left_out, in the proof): handed to the review as left-out.txt;
+# emptied before each proof - one that mirrors nothing (ops alone) never hands on an earlier unit's
+rc, calls = night("prove centrifugo-7.x major", files={**MAJOR, "leftout": "infra/clusters/production/woodpecker/manifests/postgres.yaml\n"})
+check("  its review handed the changes the copy ran on no app of its own (left-out.txt, the proof's)",
+      open(os.path.join(ST, "review.saw-leftout")).read() if os.path.exists(os.path.join(ST, "review.saw-leftout")) else None,
+      "infra/clusters/production/woodpecker/manifests/postgres.yaml\n")
+setup("prove centrifugo-7.x major", files=MAJOR)
+os.makedirs(os.path.join(OPS, ".copy"), exist_ok=True)
+open(os.path.join(OPS, ".copy/left-out.txt"), "w").write("platform/helm/schnappy-sonarqube/values.yaml\n")  # an earlier unit's
+r = subprocess.run(["bash", os.path.join(OPS, "scripts/upgrade-cycle.sh")], capture_output=True, text=True, env=environ(), timeout=120)
+check("  an earlier unit's list emptied before this proof (it mirrored nothing): the review handed none",
+      open(os.path.join(ST, "review.saw-leftout")).read() if os.path.exists(os.path.join(ST, "review.saw-leftout")) else None, "")
 setup("prove centrifugo-7.x major", files=MAJOR)
 os.remove(os.path.join(OPS, "tests/ansible/copy/prod-inventory.txt"))
-r = subprocess.run(["bash", os.path.join(OPS, "scripts/upgrade-cycle.sh")], capture_output=True, text=True, env=environ("12:00", "3"), timeout=120)
+r = subprocess.run(["bash", os.path.join(OPS, "scripts/upgrade-cycle.sh")], capture_output=True, text=True, env=environ(), timeout=120)
 calls = calls_now()
 check("  production's inventory missing: no review run, nothing merged, said",
       (r.returncode, [c for c in calls if c.startswith("claude")], merged(calls, "centrifugo-7.x"),
@@ -835,16 +841,11 @@ rc, calls = night("prove centrifugo-7.x major", files=MAJOR,
 check("  a NOTE (a straggler the fix agent cannot reach): said on the terminal, never a finding - CLEAN goes on, merged",
       (rc, merged(calls, "centrifugo-7.x"), any("REVIEW NOTE: platform/.woodpecker/ci.yaml:12" in l for l in run_log().splitlines())),
       (0, True, True))
-rc, calls = night("prove centrifugo-7.x major", files={**MAJOR, "notes.rc": "3"})
-check("  its release notes skipped by Renovate (no github.com token): nothing built, no agent, a try naming the token",
-      (rc, has(calls, "task"), [c for c in calls if c.startswith("claude")], tries_now("centrifugo-7.x"),
-       "RENOVATE_GITHUB_TOKEN" in " ".join(stopped_lines())), (1, [], [], 1, True))
-rc, calls = night("prove centrifugo-7.x major", files={**MAJOR, "notes.rc": "1"})
-check("  its release notes not read (Forgejo's answer): nothing built, said, no try", (rc, has(calls, "task"), tries_now("centrifugo-7.x"),
-      "release notes not read" in " ".join(stopped_lines())), (1, [], 0, True))
-rc, calls = night("prove istio minor")
-check("the runner asks each unit's notes (upgrade-units.py says which need them) - a unit needing none goes on, merged",
-      (rc, merged(calls, "istio"), [words(c, 3) for c in has(calls, "upgrade-units.py notes")]), (0, True, ["upgrade-units.py notes istio"]))
+rc, calls = night("prove centrifugo-7.x major", files=MAJOR)
+check("  its pull requests carrying no release notes (the stub's body is Renovate's table alone): never a reason to stop - "
+      "built, reviewed, merged; the runner asks for no notes (operator 2026-11-25: none is no reason to leave a unit out)",
+      (rc, bool(has(calls, "task")), merged(calls, "centrifugo-7.x"), has(calls, "upgrade-units.py notes"), tries_now("centrifugo-7.x")),
+      (0, True, True, [], 0))
 many = "".join(f"NOTE: f{i}.yaml - x at 1, the unit moves it to 2\n" for i in range(60))
 rc, calls = night("prove centrifugo-7.x major", files=MAJOR,
                   verdict="NOTE: a.yaml - \x1b[2J\x1b]0;owned\x07 cleared " + "y" * 400 + "\n  NOTE: mid-line, never a note\n" + many + CLEAN)
@@ -857,6 +858,72 @@ rc, calls = night("prove centrifugo-7.x major", files=MAJOR, verdict="REFUSE: th
 check("  a REFUSE line (an upstream request beyond moving versions): a try, said - never handed to the fix agent, nothing merged",
       (rc, merged(calls, "centrifugo-7.x"), [c for c in calls if c.startswith("claude") and "upgrade-cycle fix" in c],
        tries_now("centrifugo-7.x"), any("its review refused it: the 7.0 notes ask" in l for l in stopped_lines())), (1, False, [], 1, True))
+for nothing in ("REFUSE: none", "REFUSE: None.", "REFUSE: n/a"):
+    rc, calls = night("prove centrifugo-7.x major", files=MAJOR, verdict=nothing + "\n" + CLEAN)
+    check(f"  '{nothing}' (the review refusing nothing, said as a line - the observability review, 2026-11-25): no refusal - merged",
+          (rc, merged(calls, "centrifugo-7.x"), tries_now("centrifugo-7.x")), (0, True, 0))
+rc, calls = night("prove observability minor", files={"moves": "grafana/grafana 13.2.6 13.3.2\ngrafana/k6 1.7.1 1.8.3\n"})
+# a hook's image moved (k6's, curl in k6's and SonarQube's hooks, the data chart's): no sync of the runner's - each chart's
+# hook-templates ConfigMap hashes its hooks, so the app's own sync runs them and the verify judges that operation (the
+# forced syncs ran each hook twice, below its deadline, against the wrong app)
+check("a unit moving hooks' images (k6, curl): applied with no forced sync - the apps' own syncs run their hooks",
+      (rc, merged(calls, "observability"), has(calls, "task --yes deploy:argo:sync")), (0, True, []))
+# a unit moving rclone (production's backup Jobs: etcd's snapshot, Kafka's dump, ClickHouse's backup and prune): each
+# backup taken once after the apply, before the verify - their first runs on the new image the unit's (the wave-patches
+# review, 2026-11-28); a unit not moving it, none
+rc, calls = night("prove wave-patches patch", plan=PLAN, files={"moves": "rclone/rclone 1.75.2 1.76.0\nnginx 1.29.1 1.31.0\n"})
+merge_at = next((i for i, c in enumerate(calls) if c.startswith("upgrade-label.py wave-patches --merge")), -1)
+verify_at = next((i for i, c in enumerate(calls) if c.startswith("upgrade-verify.sh AFTER")), -1)
+# after the merge (the kubeadm step's etcd snapshot before it is the backup a one-way step takes - another matter)
+backups = [words(c, 3) for i, c in enumerate(calls) if merge_at < i < verify_at and c.startswith("task --yes ")
+           and any(t in c for t in ("deploy:etcd:backup", "check:production:kafka-backup", "check:production:clickhouse-backup",
+                                    "check:production:restore-check-age"))]
+age_pre = [i for i, c in enumerate(calls) if c.startswith("task --yes check:production:restore-check-age") and i < merge_at]
+check("a unit moving rclone: the restore check's age judged before the merge too (the Pis' restores, no unit's)",
+      (rc, len(age_pre)), (0, 1))
+check("  etcd's, Kafka's and ClickHouse's backups each taken after the merge, before the verify - and the age check run "
+      "(every third hour: the hold saw one a third of the time)",
+      (rc, backups), (0, ["task --yes deploy:etcd:backup", "task --yes check:production:kafka-backup", "task --yes check:production:clickhouse-backup",
+                          "task --yes check:production:restore-check-age"]))
+rc, calls = night("prove wave-patches patch", plan=PLAN, files={"moves": "rclone/rclone 1.75.2 1.76.0\n",
+                                                              "task.check_production_restore-check-age.rc": "1"})
+check("  the age check failing before the merge (a Pi's restore already stale): stopped - nothing merged, no try, said",
+      (rc, merged(calls, "wave-patches"), tries_now("wave-patches"),
+       "its step before the change failed (task check:production:restore-check-age)" in night.out), (1, False, 0, True))
+rc, calls = night("prove wave-patches patch", plan=PLAN, files={"moves": "nginx 1.29.1 1.31.0\n"})
+merge_at = next((i for i, c in enumerate(calls) if c.startswith("upgrade-label.py wave-patches --merge")), -1)
+check("  a unit not moving rclone: no backup after the apply",
+      [c for i, c in enumerate(calls) if i > merge_at and c.startswith("task --yes ")
+       and any(t in c for t in ("deploy:etcd:backup", "check:production:kafka-backup", "check:production:clickhouse-backup"))], [])
+# a unit moving CNPG's Postgres image (a version or a digest): every production cluster with an object store (read from ten
+# when the plan is made) has its archiving checked and a base backup taken after the merge, before the verify - the
+# test environment's cluster (no store) not; ten not read: stopped, nothing merged, no try
+PGMOVE = {"moves": "ghcr.io/cloudnative-pg/postgresql b4bbd2e c437b7c digest\nnginx 1.29.1 1.31.0\n"}
+rc, calls = night("prove wave-patches patch", plan=PLAN, files=PGMOVE)
+merge_at = next((i for i, c in enumerate(calls) if c.startswith("upgrade-label.py wave-patches --merge")), -1)
+verify_at = next((i for i, c in enumerate(calls) if c.startswith("upgrade-verify.sh AFTER")), -1)
+check("a unit moving CNPG's Postgres image: each production cluster with a store settled, then backed up - after the merge, "
+      "before the verify", (rc, [c[len("task --yes "):] for i, c in enumerate(calls) if merge_at < i < verify_at
+                                  and ("deploy:postgres:base-backup" in c or "check:production:cnpg-settled" in c)]),
+      (0, [f"{t} -- -e pg_namespace={ns} -e cluster={cl}" for ns, cl in (("schnappy-infra", "schnappy-grafana-pg"),
+           ("schnappy-production", "schnappy-production-postgres"), ("woodpecker", "woodpecker-postgres"))
+           for t in ("check:production:cnpg-settled", "deploy:postgres:base-backup")]))
+rc, calls = night("prove wave-patches patch", plan=PLAN, files={"moves": "cloudnative-pg 0.29.1 0.29.2\n"})
+check("  the operator's chart moved alone (every instance manager restarts): the same",
+      (rc, len(has(calls, "task --yes deploy:postgres:base-backup")), len(has(calls, "task --yes check:production:cnpg-settled"))), (0, 3, 3))
+for why, extra, said in (("ten not read", {"cnpg.rc": "255"}, "production's CNPG clusters not read (ten)"),
+                         ("none with a store read", {"cnpg": ""}, "no production CNPG cluster with an object store read")):
+    rc, calls = night("prove wave-patches patch", plan=PLAN, files={**PGMOVE, **extra})
+    check(f"  its clusters {why}: stopped before the merge - nothing merged, no try, said",
+          (rc, merged(calls, "wave-patches"), tries_now("wave-patches"), said in night.out),
+          (1, False, 0, True))
+rc, calls = night("prove wave-patches patch", plan=PLAN, files={"moves": "nginx 1.29.1 1.31.0\n"})
+check("  a unit not moving it: no cluster read, no base backup", ([c for c in calls if "clusters.postgresql.cnpg.io" in c],
+      has(calls, "task --yes deploy:postgres:base-backup")), ([], []))
+rc, calls = night("prove wave-patches patch", plan=PLAN, files={"moves": "curlimages/curl 8.10.1 8.23.0\n"})
+jobs_from = open(os.path.join(ST, "verify.jobs_from")).read().strip() if os.path.exists(os.path.join(ST, "verify.jobs_from")) else ""
+check("the verify after the apply judges the Jobs made since the apply's start (the hooks its own syncs ran come before its hold)",
+      (rc, bool(re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", jobs_from))), (0, True))
 rc, calls = night("prove centrifugo-7.x major", files=MAJOR, args=("--dry",))
 check("  --dry: its notes never asked of Forgejo", has(calls, "upgrade-units.py notes"), [])
 for retired in ("notice centrifugo-7.x major", "apply centrifugo-7.x major"):
@@ -912,7 +979,7 @@ try:
               (rc, merged(calls, unit), has(calls, "task"), NET_GAPS[st] in blocked_why(calls)), (1, False, [], True))
 finally:
     open(TABLE, "w").write(REAL_TABLE)
-SCYLLA_WHOLE = {"backups": ["check:production:scylla-backup"], "missing": [], "minutes": 30}
+SCYLLA_WHOLE = {"backups": ["check:production:scylla-backup"], "missing": []}
 try:
     table_with(scylladb=SCYLLA_WHOLE)
     rc, calls = night("prove scylladb-2026.3 minor", files={"list": "scylladb-2026.3 minor schnappy/infra one-way,upgrade-cycle\n"})
@@ -920,17 +987,10 @@ try:
     check("a one-way unit whose store is backed up whole (a table where ScyllaDB is): proven, its backup run, then merged",
           (rc, [words(c, 3) for c in seq], has(calls, "upgrade-label.py scylladb-2026.3 upgrade-blocked")),
           (0, ["task --yes check:production:scylla-backup", "upgrade-label.py scylladb-2026.3 --merge"], []))
-    rc, calls = night("prove scylladb-2026.3 minor", files={"list": "scylladb-2026.3 minor schnappy/infra one-way,upgrade-cycle\n", "notes.rc": "3"})
-    check("  a one-way minor (its store backed up whole), its release notes skipped: nothing built, a try - one-way is judged by its notes",
-          (rc, has(calls, "task"), merged(calls, "scylladb-2026.3"), tries_now("scylladb-2026.3")), (1, [], False, 1))
     rc, calls = night("prove scylladb-2026.3 minor", files={"list": "scylladb-2026.3 minor schnappy/infra one-way,upgrade-cycle\n",
                                                             "task.check_production_scylla-backup.rc": "1"})
     check("  its backup failing: nothing merged, blocked (said)", (rc, merged(calls, "scylladb-2026.3"), notices(calls)),
           (1, False, ["stopped scylladb-2026.3"]))
-    table_with(scylladb={**SCYLLA_WHOLE, "minutes": 900})
-    rc, calls = night("prove scylladb-2026.3 minor", files={"list": "scylladb-2026.3 minor schnappy/infra one-way,upgrade-cycle\n"})
-    check("  its backups' bound in the apply's span: one that reaches a backup window refuses the apply, nothing merged",
-          (rc, merged(calls, "scylladb-2026.3"), "a gate refused it now" in blocked_why(calls)), (1, False, True))
     table_with(scylladb={**SCYLLA_WHOLE, "backups": ["check:production:scylla-backup -- -e a=b",
                                                      "deploy:postgres:base-backup -- -e pg_namespace=x -e cluster=y"]})
     rc, calls = night("prove scylladb-2026.3 minor", files={"list": "scylladb-2026.3 minor schnappy/infra one-way,upgrade-cycle\n"})
@@ -954,29 +1014,53 @@ finally:
 check("a test unit whose production twin's store cannot take it (a table where ScyllaDB has a gap): blocked, never merged, the twin's "
       "parts named - a test environment ahead of production for good proves nothing",
       (rc, merged(calls, "test-scylladb-2026.3"), "its production twin scylladb-2026.3's" in blocked_why(calls)), (1, False, True))
+# the Vault and Consul stores' gaps made up away (their way backs are not rehearsed - the real table blocks both, below):
+# what a store whose own command takes the backup does once its gap clears
 VAULT_PLAN = "test:copy:change INFRA_REF=main PLATFORM_REF=main\ntest:copy:playbook PLAYBOOK=upgrade-vault.yml ARGS='-e @/x/vault.yml'\n"
-rc, calls = night("prove hashicorp-vault-2.x major", plan=VAULT_PLAN,
-                  files={"list": "hashicorp-vault-2.x major schnappy/ops major,one-way,upgrade-cycle\n"})
-check("a one-way unit whose own command takes the backup (Vault: upgrade-vault.yml snapshots Consul first): its command "
-      "in the plan - merged, the command run", (rc, merged(calls, "hashicorp-vault-2.x"), has(calls, "task --yes deploy:vault:upgrade")),
-      (0, True, ["task --yes deploy:vault:upgrade"]))
-rc, calls = night("prove hashicorp-vault-2.x major", files={"list": "hashicorp-vault-2.x major schnappy/ops major,one-way,upgrade-cycle\n"})
-check("  that command not in its plan: blocked, nothing merged, the command named",
-      (rc, merged(calls, "hashicorp-vault-2.x"), "deploy:vault:upgrade" in blocked_why(calls)), (1, False, True))
 CONSUL_PLAN = "test:copy:playbook PLAYBOOK=upgrade-consul.yml ARGS='-e @/x/upgrade-consul-vars.yml'\n"
-rc, calls = night("prove hashicorp-consul-2.x major", plan=CONSUL_PLAN,
-                  files={"list": "hashicorp-consul-2.x major schnappy/ops major,one-way,upgrade-cycle\n"})
-check("a Consul unit (its own command takes the snapshot - upgrade-consul.yml): its command in the plan - merged, the command run",
-      (rc, merged(calls, "hashicorp-consul-2.x"), has(calls, "task --yes deploy:consul:upgrade")),
-      (0, True, ["task --yes deploy:consul:upgrade"]))
-rc, calls = night("prove hashicorp-consul-2.x major", files={"list": "hashicorp-consul-2.x major schnappy/ops major,one-way,upgrade-cycle\n"})
-check("  that command not in its plan: blocked, nothing merged, the command named",
-      (rc, merged(calls, "hashicorp-consul-2.x"), "deploy:consul:upgrade" in blocked_why(calls)), (1, False, True))
+try:
+    table_with(vault={"missing": []}, consul={"missing": []})
+    rc, calls = night("prove hashicorp-vault-2.x major", plan=VAULT_PLAN,
+                      files={"list": "hashicorp-vault-2.x major schnappy/ops major,one-way,upgrade-cycle\n"})
+    check("a one-way unit whose own command takes the backup (Vault: upgrade-vault.yml snapshots Consul first), its gap "
+          "cleared: its command in the plan - merged, the command run",
+          (rc, merged(calls, "hashicorp-vault-2.x"), has(calls, "task --yes deploy:vault:upgrade")),
+          (0, True, ["task --yes deploy:vault:upgrade"]))
+    rc, calls = night("prove hashicorp-vault-2.x major", files={"list": "hashicorp-vault-2.x major schnappy/ops major,one-way,upgrade-cycle\n"})
+    check("  that command not in its plan: blocked, nothing merged, the command named",
+          (rc, merged(calls, "hashicorp-vault-2.x"), "deploy:vault:upgrade" in blocked_why(calls)), (1, False, True))
+    rc, calls = night("prove hashicorp-consul-2.x major", plan=CONSUL_PLAN,
+                      files={"list": "hashicorp-consul-2.x major schnappy/ops major,one-way,upgrade-cycle\n"})
+    check("a Consul unit (its own command takes the snapshot - upgrade-consul.yml), its gap cleared: its command in the "
+          "plan - merged, the command run",
+          (rc, merged(calls, "hashicorp-consul-2.x"), has(calls, "task --yes deploy:consul:upgrade")),
+          (0, True, ["task --yes deploy:consul:upgrade"]))
+    rc, calls = night("prove hashicorp-consul-2.x major", files={"list": "hashicorp-consul-2.x major schnappy/ops major,one-way,upgrade-cycle\n"})
+    check("  that command not in its plan: blocked, nothing merged, the command named",
+          (rc, merged(calls, "hashicorp-consul-2.x"), "deploy:consul:upgrade" in blocked_why(calls)), (1, False, True))
+finally:
+    open(TABLE, "w").write(REAL_TABLE)
+# on the REAL table: Vault's and Consul's way backs rehearsed green (2026-11-28): each proven, merged and applied by its
+# own command - a store's `missing` back (another store's) blocks its units as the cases above show
+for unit, plan, cmd in (("hashicorp-vault-2.x", VAULT_PLAN, "deploy:vault:upgrade"), ("hashicorp-consul-2.x", CONSUL_PLAN, "deploy:consul:upgrade")):
+    rc, calls = night(f"prove {unit} major", plan=plan, files={"list": f"{unit} major schnappy/ops major,one-way,upgrade-cycle\n"})
+    check(f"{unit} on the REAL table (its way back rehearsed): proven, merged, applied by its own command",
+          (rc, merged(calls, unit), bool(has(calls, f"task --yes {cmd}"))), (0, True, True))
 rc, calls = night("prove centrifugo-6.x minor", files={"list": "centrifugo-6.x minor schnappy/infra upgrade-cycle\n",
                                                      "list.later": "centrifugo-6.x minor schnappy/infra one-way,upgrade-cycle\n"})
 check("a one-way label put on during the proof (its labels read again after it): blocked, nothing merged - the copy built",
       (rc, merged(calls, "centrifugo-6.x"), bool(has(calls, "task test:copy:ready")), "scripts/upgrade-stores.json" in blocked_why(calls)),
       (1, False, True, True))
+# Keycloak on the REAL table (its way back rehearsed green on the copy, 2026-11-27): a store its own command takes - its
+# units merged with upgrade-keycloak.yml in the plan and the command run; without it, blocked, the command named
+KEYCLOAK_PLAN = "test:copy:playbook PLAYBOOK=upgrade-keycloak.yml ARGS='-e @/x/keycloak.yml'\n"
+for unit, kind in (("keycloak-26.8", "minor"), ("quay.io-keycloak-keycloak-27.x", "major")):
+    rc, calls = night(f"prove {unit} {kind}", plan=KEYCLOAK_PLAN, files={"list": f"{unit} {kind} schnappy/ops one-way,upgrade-cycle\n"})
+    check(f"{unit} (Keycloak, one-way, its command taking the dump): its command in the plan - merged, the command run",
+          (rc, merged(calls, unit), has(calls, "task --yes deploy:keycloak:upgrade")), (0, True, ["task --yes deploy:keycloak:upgrade"]))
+    rc, calls = night(f"prove {unit} {kind}", files={"list": f"{unit} {kind} schnappy/ops one-way,upgrade-cycle\n"})
+    check(f"  {unit}: that command not in its plan - blocked, nothing merged, the command named",
+          (rc, merged(calls, unit), "deploy:keycloak:upgrade" in blocked_why(calls)), (1, False, True))
 rc, calls = night("prove data-operators minor", files={"list": "data-operators minor schnappy/infra one-way,upgrade-cycle\n"})
 check("a unit labelled one-way, its name no store's: blocked, never merged, the table named (a new store is decided there)",
       (rc, merged(calls, "data-operators"), "scripts/upgrade-stores.json" in blocked_why(calls)), (1, False, True))
@@ -1018,11 +1102,66 @@ check("  its plan not read (no refusal said): blocked, not labelled, nothing bui
 rc, calls = night("prove wave-patches patch", plan=PLAN, files={"plan.fail": ""})
 check("the plan's task failing (even printing steps): blocked, nothing merged",
       (rc, merged(calls, "wave-patches"), notices(calls)), (1, False, ["stopped wave-patches"]))
+# a merge restarting CI (the wave-patches review, 2026-11-27, and its own review): Woodpecker idle - two reads in a row, live
+# CI pods only - before the gates and the kill switch are read for the merge; infra's merge pipeline read, from its pull
+# request, after the record - not green a notice, never a page
+WPDB = {"woodpecker.diff": "clusters/production/woodpecker/manifests/postgres.yaml\n"}
+def order(calls):
+    woods = [i for i, c in enumerate(calls) if c.startswith("ssh ") and "-n woodpecker get pods" in c]
+    held = max((i for i, c in enumerate(calls) if c.startswith("upgrade-units.py held")), default=-1)
+    merge = next((i for i, c in enumerate(calls) if c.startswith("upgrade-label.py wave-patches --merge")), -1)
+    record = next((i for i, c in enumerate(calls) if c.startswith("upgrade-record.sh")), -1)
+    mainci = [(i, c) for i, c in enumerate(calls) if c.startswith("upgrade-label.py --main-ci")]
+    return woods, held, merge, record, mainci
+rc, calls = night("prove wave-patches patch", plan=PLAN, files=WPDB)
+woods, held, merge_at, record_at, mainci = order(calls)
+check("a unit restarting CI: Woodpecker read idle twice on ten, then the kill switch read, then the merge; infra's merge "
+      "pipeline read from its pull request after the record; applied",
+      (rc, len(woods), bool(woods) and max(woods) < held < merge_at, [c for _, c in mainci],
+       bool(mainci) and mainci[0][0] > record_at > merge_at, notices(calls)),
+      (0, 2, True, ["upgrade-label.py --main-ci schnappy/infra#4 60"], True, ["applied wave-patches"]))
+rc, calls = night("prove wave-patches patch", plan=PLAN, files={**WPDB, "merged.lines": "MERGED schnappy/infra#4\nMERGED schnappy/platform#5\nMERGED schnappy/ops#7\n"})
+check("  infra, platform and ops merged: infra's and platform's merge pipelines read - ops' merge commit is [CI SKIP]",
+      (rc, [c for _, c in order(calls)[4]]), (0, ["upgrade-label.py --main-ci schnappy/infra#4 60", "upgrade-label.py --main-ci schnappy/platform#5 60"]))
+rc, calls = night("prove wave-patches patch", plan=PLAN, files={**WPDB, "wpods.seq": "\nwp-01abc <none>\n\n\n"})
+check("  idle once, then a pipeline's next step: read again until idle twice in a row", (rc, len(order(calls)[0])), (0, 4))
+# the wait's bound in minutes: busy for three reads a second apart, then idle - within a minute's wait merged, within
+# none stopped (a bound read as seconds, or the loop gone, stops it)
+SLOW = {**WPDB, "wpods.seq": "wp-1 <none>\nwp-1 <none>\nwp-1 <none>\n\n\n"}
+rc, calls = night("prove wave-patches patch", plan=PLAN, files=SLOW, env={"UPGRADE_CI_IDLE_WAIT": "1", "UPGRADE_CI_IDLE_POLL": "1"})
+check("  busy, then idle within the wait (a minute, reads a second apart): merged after five reads", (rc, len(order(calls)[0]), merged(calls, "wave-patches")), (0, 5, True))
+rc, calls = night("prove wave-patches patch", plan=PLAN, files=SLOW, env={"UPGRADE_CI_IDLE_WAIT": "0", "UPGRADE_CI_IDLE_POLL": "1"})
+check("  the same with no wait: stopped after one read", (rc, len(order(calls)[0]), merged(calls, "wave-patches")), (1, 1, False))
+rc, calls = night("prove wave-patches patch", plan=PLAN, files=WPDB, args=("--dry",))
+check("  --dry with a merge restarting CI: no read of ten, no merge pipeline read",
+      (rc, [c for c in calls if "-n woodpecker" in c], has(calls, "upgrade-label.py --main-ci")), (0, [], []))
+rc, calls = night("prove wave-patches patch", plan=PLAN, files={**WPDB, "wpods": "wp-01gone 2026-11-28T00:00:00Z\nwoodpecker-server-0 <none>\n"})
+check("  a CI pod going (its deletion set) and Woodpecker's own pods: idle", (rc, merged(calls, "wave-patches")), (0, True))
+for why, files, said in (("a pipeline running", {**WPDB, "wpods": "wp-01abcdef <none>\nwoodpecker-server-0 <none>\n"}, "pipelines running (wp-01abcdef)"),
+                         ("ten not read", {**WPDB, "wpods.rc": "255"}, "ten not read")):
+    rc, calls = night("prove wave-patches patch", plan=PLAN, files=files, env={"UPGRADE_CI_IDLE_WAIT": "0"})
+    check(f"  Woodpecker not idle in the wait ({why}): stopped before the gates and the merge - nothing merged, no try "
+          "counted, what was seen said",
+          (rc, merged(calls, "wave-patches"), has(calls, "upgrade-units.py held wave-patches")[1:],
+           os.path.exists(os.path.join(OPS, ".upgrade-cycle/tries/wave-patches")),
+           any("Woodpecker not idle" in l and said in l for l in stopped_lines())), (1, False, [], False, True))
+rc, calls = night("prove wave-patches patch", plan=PLAN, files={**WPDB, "woodpecker.diff.rc": "128"})
+check("  whether it restarts CI not read (infra's diff failing): stopped - nothing merged, no wait",
+      (rc, merged(calls, "wave-patches"), order(calls)[0], any("restarts CI not read" in l for l in stopped_lines())), (1, False, [], True))
+rc, calls = night("prove wave-patches patch", plan=PLAN, files={**WPDB, "mainci.rc": "1"})
+check("  infra's merge pipeline not green after the record: a notice to run it again - applied and recorded, never paged",
+      (rc, notices(calls), bool(has(calls, "upgrade-record.sh"))), (1, ["applied wave-patches", "stopped wave-patches"], True))
+rc, calls = night("prove wave-patches patch", plan=PLAN)
+check("  a unit not restarting CI: no wait, no read of the merge's pipeline",
+      ([c for c in calls if "-n woodpecker" in c], has(calls, "upgrade-label.py --main-ci"), rc), ([], [], 0))
+rc, calls = night("prove wave-patches patch", plan=PLAN, env={"UPGRADE_CI_IDLE_POLL": "x"})
+check("  the wait's settings not whole numbers: refused before anything", (rc, has(calls, "upgrade-units.py")), (2, []))
 rc, calls = night("prove wave-patches patch", plan="test:copy:playbook PLAYBOOK=setup-mystery.yml ARGS=''\n")
 check("a part with no production command: refused BEFORE the merge - nothing merged, not paged",
       (rc, merged(calls, "wave-patches"), notices(calls)), (1, False, ["stopped wave-patches"]))
 for step, why in (("test:copy:playbook PLAYBOOK=upgrade-kubeadm.yml ARGS='-e k8s_version=1.36'", "no Kubernetes version"),
                   ("test:copy:playbook PLAYBOOK=upgrade-kubeadm.yml ARGS='-e k8s_upgrade_to=next'", "a Kubernetes version that is none"),
+                  ("test:copy:playbook PLAYBOOK=upgrade-kubeadm.yml ARGS='-e k8s_upgrade_to=1.36.7'", "no Kubernetes package revision"),
                   ("test:copy:playbook PLAYBOOK=setup-kubeadm.yml ARGS='--tags cilium'", "no Cilium version"),
                   ("test:copy:playbook PLAYBOOK=restart-mesh-workloads.yml ARGS=''", "no Istio version")):
     rc, calls = night("prove wave-patches patch", plan=step + "\n")
@@ -1032,6 +1171,7 @@ for pb, cmd in (("upgrade-patroni.yml", "deploy:patroni:upgrade"), ("upgrade-con
                 ("upgrade-vault.yml", "deploy:vault:upgrade"),
                 ("setup-host-hardening.yml", "deploy:host-hardening"), ("setup-argocd.yml", "deploy:argocd"),
                 ("upgrade-forgejo.yml", "deploy:forgejo:upgrade"), ("setup-caddy.yml", "deploy:caddy"),
+                ("upgrade-keycloak.yml", "deploy:keycloak:upgrade"),
                 ("setup-kubeadm.yml ARGS='--tags cilium -e cilium_version=1.20.5'", "deploy:cilium:upgrade -- -e cilium_version=1.20.5"),
                 ("restart-mesh-workloads.yml ARGS='-e istio_version=1.32.0'", "deploy:mesh:restart -- -e istio_version=1.32.0")):
     rc, calls = night("prove centrifugo minor", plan=f"test:copy:playbook PLAYBOOK={pb}\n")
@@ -1040,17 +1180,17 @@ for pb, cmd in (("upgrade-patroni.yml", "deploy:patroni:upgrade"), ("upgrade-con
                       files={f"task.{cmd.split()[0].replace(':', '_')}.rc": "1"})
     check("  its failure: paged, the cycle paused, the journal kept", (rc, notices(calls), paused(calls), inflight()),
           (1, ["page centrifugo"], True, True))
+# the copy's restore check run in the unit's Postgres pin (copy-unit.sh's test:pi-restore-check): production's Pis get the
+# check with that pin after the merge
+rc, calls = night("prove wave-patches patch", plan="test:pi-restore-check -- -e @/x/setup-pi-restore-check-vars.yml\n")
+check("test:pi-restore-check -> task --yes deploy:pi-restore-check (the Pis' restore check in production's image)",
+      (rc, [c[len("task --yes "):] for c in has(calls, "task --yes")]), (0, ["deploy:pi-restore-check"]))
 # ── the apply ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 rc, calls = night("prove wave-patches patch", plan=PLAN, files={"task.deploy_etcd_backup.rc": "1"})
 check("the etcd snapshot failing (before the merge): blocked, nothing merged, not paged, no journal",
       (rc, merged(calls, "wave-patches"), has(calls, "task --yes deploy:kubeadm"), notices(calls), inflight()),
       (1, False, [], ["stopped wave-patches"], False))
-for hm, want, why in ((["12:00", "21:19"], True, "21:19: 00:50 a minute past the apply's 210 min - applied"),
-                      (["12:00", "21:20"], False, "21:20: 00:50 the apply's last minute - not applied, reported")):
-    rc, calls = night("prove wave-patches patch", plan=PLAN, hm=hm)
-    check(f"the gate before the merge, {why}", (merged(calls, "wave-patches"), notices(calls)[-1:]),
-          (want, ["applied wave-patches"] if want else ["stopped wave-patches"]))
-for files, why in (({"held": "veto\n"}, "a veto set since the pick"), ({"held": "paused\n"}, "the kill switch set since"),
+for files, why in (({"held": "paused\n"}, "the kill switch set since the pick"),
                    ({"held.fail": ""}, "held not read")):
     rc, calls = night("prove wave-patches patch", plan=PLAN, files=files)
     check(f"{why}: nothing merged, reported, no journal", (rc, merged(calls, "wave-patches"), notices(calls), inflight()),
@@ -1158,7 +1298,9 @@ for out_, why in (("NOT SETTLED after 30 min:\napps not read\n", "production not
     rc, calls = night("test test-observability minor", files={"verify.rc": "1", "verify.out": out_})
     check(f"  {why}: paged (never read as the test environment's)", (rc, notices(calls)), (1, ["page test-observability"]))
 for out_, why in (("SETTLED\nNOT QUIET during the hold (10 looks in a row):\napp schnappy-test-apps Synced Degraded -\n", "the hold's own headers"),
-                  ("NOT SETTLED after 30 min:\npod schnappy-test-valkey/valkey-0 unready: c0\n", "a namespace of the test environment's (schnappy-test-valkey)")):
+                  ("NOT SETTLED after 30 min:\npod schnappy-test-valkey/valkey-0 unready: c0\n", "a namespace of the test environment's (schnappy-test-valkey)"),
+                  ("SETTLED\nNOT QUIET: a Job made during the hold failed:\njob schnappy-test-data/kafka-backup-29012 failed (BackoffLimitExceeded)\n",
+                   "a failed Job of the test environment's")):
     rc, calls = night("test test-observability minor", files={"verify.rc": "1", "verify.out": out_})
     check(f"  the test environment alone ({why}): its twin behind the others, not paged", (rc, notices(calls)), (1, ["stopped test-observability"]))
 for out_, why in (("NOT SETTLED after 30 min:\napp schnappy-testing-x Synced Degraded -\n", "an app only named like it (schnappy-testing-x)"),
@@ -1190,7 +1332,7 @@ rc, calls = night("test observability minor")
 check("a test action for a unit with no test- name: refused, nothing done", (rc, has(calls, "upgrade-label.py")), (1, []))
 # the log keeps every line when the terminal is gone (its stdout a pipe whose reader died)
 setup("prove wave-patches patch", plan=PLAN)
-subprocess.run(f"bash {os.path.join(OPS, 'scripts/upgrade-cycle.sh')} | true", shell=True, env=environ("12:00", "3"), timeout=120)
+subprocess.run(f"bash {os.path.join(OPS, 'scripts/upgrade-cycle.sh')} | true", shell=True, env=environ(), timeout=120)
 logs = [os.path.join(OPS, ".copy", f) for f in os.listdir(os.path.join(OPS, ".copy")) if f.startswith("upgrade-cycle-")]
 check("stdout a pipe whose reader is gone (a closed terminal): the run goes on to its end, its log holds every line",
       (bool(logs) and "APPLIED wave-patches" in open(logs[0]).read(), notices(calls_now())[-1:]), (True, ["applied wave-patches"]))
@@ -1214,6 +1356,26 @@ HO = "schnappy/ops 7 " + "c" * 40 + " " + "e" * 40 + "\n"
 rc, calls = night("prove centrifugo minor", heads=(HO,), plan="test:copy:playbook PLAYBOOK=upgrade-forgejo.yml ARGS='-e @/x/f.yml'\n")
 check("a unit of ops alone: no merge commit of infra's or platform's for Argo to reach - none asked of verify",
       (rc, [c for c in calls if c.startswith("upgrade-verify.sh AFTER")]), (0, ["upgrade-verify.sh AFTER "]))
+rc, calls = night("prove wave-patches patch", plan=PLAN, files={"leftovers.rc": "1"})
+check("its charts' leftovers not cleared after the merge: paged, and nothing after it - no wait on Argo, no production "
+      "command, no verify, no record",
+      (rc, notices(calls), [c for c in calls if c.startswith(("upgrade-verify.sh ARGO", "upgrade-verify.sh AFTER",
+                                                               "task --yes deploy:kubeadm", "upgrade-record.sh"))]),
+      (1, ["page wave-patches"], []))
+journal_now = open(os.path.join(OPS, ".upgrade-cycle/inflight")).read() if inflight() else ""
+check("  the journal says the step began and never ended; the page says what was not cleared",
+      (re.search(r"Z leftovers$", journal_now, re.M) is not None, "leftovers done" in journal_now,
+       any("what its charts stopped shipping not cleared" in c for c in has(calls, "upgrade-notice.sh page"))),
+      (True, False, True))
+H_BADBASE = "schnappy/infra 4 " + "a" * 40 + " main\nschnappy/ops 7 " + "c" * 40 + " " + "e" * 40 + "\n"
+rc, calls = night("prove wave-patches patch", plan=PLAN, heads=(H_BADBASE,))
+check("infra's base in the heads no commit (a branch name): paged after the merge, no leftovers asked about, nothing after",
+      (merged(calls, "wave-patches"), notices(calls), has(calls, "upgrade-leftovers.py"),
+       [c for c in calls if c.startswith(("upgrade-verify.sh AFTER", "task --yes deploy:kubeadm"))],
+       any("infra's proven base and head not read" in c for c in has(calls, "upgrade-notice.sh page"))),
+      (True, ["page wave-patches"], [], [], True))
+rc, calls = night("prove centrifugo minor", heads=(HO,), plan="test:copy:playbook PLAYBOOK=upgrade-forgejo.yml ARGS='-e @/x/f.yml'\n")
+check("a unit of ops alone: no chart of infra's moved - no leftovers asked about", has(calls, "upgrade-leftovers.py"), [])
 # ── refusals, the lock ──────────────────────────────────────────────────────────────────────────────────────
 rc, calls = night("prove wave-patches patch", plan=PLAN)
 check("the run's pick the plain one (the test environment's units first)", has(calls, "upgrade-units.py pick"),
@@ -1231,11 +1393,13 @@ check("Forgejo not read: the run changes nothing", (rc, has(calls, "task")), (1,
 setup("prove wave-patches patch", plan=PLAN)
 holder = subprocess.Popen(["flock", os.path.join(OPS, ".upgrade-cycle/lock"), "sleep", "5"])
 time.sleep(0.3)
-r = subprocess.run(["bash", os.path.join(OPS, "scripts/upgrade-cycle.sh")], capture_output=True, text=True, env=environ("12:00", "3"))
+r = subprocess.run(["bash", os.path.join(OPS, "scripts/upgrade-cycle.sh")], capture_output=True, text=True, env=environ())
 holder.kill()
 holder.wait()
 check("a second run while one holds the lock: refused, nothing read", (r.returncode, "another upgrade run" in r.stdout, calls_now()),
       (1, True, []))
+check("no run leaves its reads of its pull requests (heads-*: .key, .after, .expected) in .upgrade-cycle - a try, a stop, "
+      "--dry, applied: each removed however the run ends", LEFT, [])
 print("upgrade-cycle: " + ("ALL-PASS" if not fails else f"{fails} FAILED"))
 sys.exit(1 if fails else 0)
 PYCHECK

@@ -26,7 +26,19 @@ class H(http.server.BaseHTTPRequestHandler):
         q = urllib.parse.parse_qs(u.query)
         with open(os.path.join(W, "reads"), "a") as f:
             f.write(p + "\n")
+        drops = fx.get("drop_get", {}).get(p, 0)  # its first n reads closed with no answer (a connection reset)
+        if drops:
+            d_path = os.path.join(W, "drop." + p.replace("/", "_"))
+            d = int(open(d_path).read()) if os.path.exists(d_path) else 0
+            open(d_path, "w").write(str(d + 1))
+            if d < drops:
+                self.close_connection = True; return
         data = fx.get(p)
+        if isinstance(data, dict) and "__seq__" in data:  # one answer a read, the last kept
+            n_path = os.path.join(W, "seq." + p.replace("/", "_"))
+            n = int(open(n_path).read()) if os.path.exists(n_path) else 0
+            open(n_path, "w").write(str(n + 1))
+            data = data["__seq__"][min(n, len(data["__seq__"]) - 1)]
         if p.endswith(".diff") and isinstance(data, str):  # a pull request's diff: text, as Forgejo serves it
             body = data.encode(); self.send_response(200); self.end_headers(); self.wfile.write(body); return
         if isinstance(data, list) and "page" in q:  # Forgejo's pages, newest first: 50 a page
@@ -94,8 +106,12 @@ def status(st):
     if st == "stability-only":
         return {"state": "success", "statuses": [days]}
     return {"state": st, "statuses": [days, {"context": "ci/woodpecker/pr/ci", "status": st}]}
-def fixture(prs, states, labels=None, base=None, fail_post=(), merged=None, issues=None, drop_post=(), extra=None, fail_code=409):
-    fx = {"fail_post": list(fail_post), "drop_post": list(drop_post), "fail_code": fail_code}
+def fixture(prs, states, labels=None, base=None, fail_post=(), merged=None, issues=None, drop_post=(), extra=None, fail_code=409,
+            drop_get=None):
+    fx = {"fail_post": list(fail_post), "drop_post": list(drop_post), "fail_code": fail_code, "drop_get": drop_get or {}}
+    for f in os.listdir(W):
+        if f.startswith("drop."):
+            os.remove(os.path.join(W, f))
     for repo in ("infra", "platform", "ops"):
         fx[f"/repos/schnappy/{repo}/branches/main"] = {"commit": {"id": (base or {}).get(repo, BASE)}}
         for p in prs.get(repo, []):
@@ -120,9 +136,9 @@ def fixture(prs, states, labels=None, base=None, fail_post=(), merged=None, issu
 def writes():
     p = os.path.join(W, "writes")
     return [json.loads(x) for x in open(p)] if os.path.exists(p) else []
-def run(*args, url=None):
+def run(*args, url=None, env_extra=None):
     env = {**os.environ, "UPGRADE_FORGEJO_URL": url or f"http://127.0.0.1:{PORT}/api/v1", "UPGRADE_FORGEJO_TOKEN": "t",
-           "UPGRADE_MERGE_READS": "3", "UPGRADE_MERGE_WAIT": "0.05"}
+           "UPGRADE_MERGE_READS": "3", "UPGRADE_MERGE_WAIT": "0.05", "UPGRADE_API_RETRY_DELAYS": "0.01 0.01 0.01", **(env_extra or {})}
     r = subprocess.run([sys.executable, "scripts/upgrade-label.py", *args], capture_output=True, text=True, env=env, timeout=60)
     return r.returncode, r.stdout.strip()
 UNIT = {"infra": [pr(1, "wave-patches", "a1"), pr(2, "istio", "a2")], "platform": [pr(5, "wave-patches", "b1")],
@@ -298,7 +314,8 @@ def flip():
     fx[f"/repos/schnappy/platform/commits/{SHA['b1']}/status"] = status("success")
     write_fixture(fx)
 t = threading.Thread(target=flip); t.start()
-env = {**os.environ, "UPGRADE_FORGEJO_URL": f"http://127.0.0.1:{PORT}/api/v1", "UPGRADE_FORGEJO_TOKEN": "t", "UPGRADE_GREEN_POLL": "0.1"}
+env = {**os.environ, "UPGRADE_FORGEJO_URL": f"http://127.0.0.1:{PORT}/api/v1", "UPGRADE_FORGEJO_TOKEN": "t", "UPGRADE_GREEN_POLL": "0.1",
+       "UPGRADE_API_RETRY_DELAYS": "0.01 0.01 0.01"}
 r = subprocess.run([sys.executable, "scripts/upgrade-label.py", "wave-patches", "--green", "60"], capture_output=True, text=True, env=env, timeout=60)
 t.join()
 check("green with a wait: the running one waited for until it is green - exit 0", (r.returncode, r.stdout.strip().split("\n")[-1]),
@@ -323,6 +340,24 @@ fixture(UNIT, {"a1": "success", "b1": "stability-only", "c1": "success"})
 rc, out = run("wave-patches", "--green")
 check("green: a head \"success\" by Renovate's stability-days alone - its pipeline never started (2026-11-19) - no CI "
       "(exit 5), named: never green", (rc, out.split("\n")[-1]), (5, "NO CI: no CI on: schnappy/platform#5"))
+# a read whose answer was lost (Forgejo reset the connection: run 4 of 2026-11-28 stopped on one) read again, three times
+# at most; a write never sent twice
+def reads_of(path):
+    p = os.path.join(W, "reads")
+    return sum(1 for x in open(p) if x.strip() == path) if os.path.exists(p) else 0
+ST = f"/repos/schnappy/platform/commits/{SHA['b1']}/status"
+fixture(UNIT, {"a1": "success", "b1": "success", "c1": "success"}, drop_get={ST: 1})
+rc, out = run("wave-patches", "--green")
+check("a read's connection reset once: read again - green (exit 0), that head's status read twice",
+      (rc, out.split("\n")[-1], reads_of(ST)), (0, "schnappy/ops#8 success", 2))
+fixture(UNIT, {"a1": "success", "b1": "success", "c1": "success"}, drop_get={ST: 99})
+rc, out = run("wave-patches", "--green")
+check("  reset every time: refused (exit 1) after four reads - the first and three again",
+      (rc, "REFUSED" in out, reads_of(ST)), (1, True, 4))
+fixture(UNIT, {"a1": "success", "b1": "success", "c1": "success"}, drop_post=["/repos/schnappy/infra/pulls/1/merge"])
+run("wave-patches", "--merge", "--expect", PROVEN)
+check("  a merge's answer lost: the merge never sent again (the outcome read instead)",
+      sum(1 for x in writes() if x[0] == "/repos/schnappy/infra/pulls/1/merge"), 1)
 fixture(UNIT, {"a1": "success", "b1": "stability-only", "c1": "success"})
 proven()
 rc, out = run("wave-patches", "--merge", "--expect", PROVEN)
@@ -361,9 +396,64 @@ check("pause without a dashboard issue open: one made under Renovate's own title
 fixture(UNIT, {})
 rc, out = run("nope", "--heads")
 check("no pull request for the unit: refused", (rc, out.startswith("REFUSED"), writes()), (1, True, []))
-check("Forgejo unreachable: refused", run("wave-patches", "veto", url="http://127.0.0.1:1/api/v1")[0], 1)
+check("Forgejo unreachable: refused", run("wave-patches", "agent-fixed", url="http://127.0.0.1:1/api/v1")[0], 1)
 for args in (("wave-patches",), ("Bad/Unit", "x"), ("wave-patches", "--comment", "x"), ("wave-patches", "Bad Label")):
     check(f"usage refused: {args}", (run(*args)[0], writes()), (2, []))  # --comment: the veto notice's, gone 2026-11-21
+# a main commit's CI after a merge that restarted CI's own database (upgrade-cycle.sh): green 0, red 1, none or not
+# finished in the wait 3 - only a ci/ context counts (Renovate's status alone is no CI)
+M = "9" * 40
+outs = []
+for st, want in (("success", 0), ("failure", 1), ("error", 1), ("pending", 3), ("", 3), ("stability-only", 3)):
+    fixture(UNIT, {M: st})
+    rc, out = run("--main-ci", "schnappy/infra", M, "0")
+    outs.append((st, rc == want, out.split(" ")[0]))
+check("--main-ci: green 0, red 1, pending or no CI (Renovate's status alone) 3 - each said", outs,
+      [("success", True, "GREEN"), ("failure", True, "RED"), ("error", True, "RED"), ("pending", True, "NOT"), ("", True, "NOT"),
+       ("stability-only", True, "NOT")])
+check("  its arguments: a schnappy repo, a whole commit, minutes - else usage",
+      [run(*a_)[0] for a_ in (("--main-ci", "other/infra", M, "0"), ("--main-ci", "schnappy/infra", "abc", "0"), ("--main-ci", "schnappy/infra", M, "x"))],
+      [2, 2, 2])
+# a merged pull request's own merge commit (main's head may be a CD commit since); a pipeline canceled for a later push
+# followed to main's head; a read failing waited through to the end - never a red, never a traceback
+N = "8" * 40
+def ci(st, desc=""):
+    return {"state": st, "statuses": [{"context": "ci/woodpecker/push/ci", "status": st, "description": desc}]}
+def pr_merged(merged=True, sha=M):  # a merge commit named either way: "merged" is what decides
+    return {"/repos/schnappy/infra/pulls/4": {"merged": merged, "merge_commit_sha": sha}}
+fixture(UNIT, {}, extra={**pr_merged(), f"/repos/schnappy/infra/commits/{M}/status": ci("success")})
+rc, out = run("--main-ci", "schnappy/infra#4", "0")
+reads = open(os.path.join(W, "reads")).read().split()
+check("--main-ci REPO#PR: the pull request's merge commit read, its CI judged", (rc, out, "/repos/schnappy/infra/pulls/4" in reads),
+      (0, f"GREEN schnappy/infra {M}", True))
+fixture(UNIT, {}, extra={**pr_merged(False), f"/repos/schnappy/infra/commits/{M}/status": ci("success")})
+check("  a pull request not merged: not judged (3), said", run("--main-ci", "schnappy/infra#4", "0")[:2], (3, "NOT MERGED schnappy/infra#4: no merge commit"))
+CANCELED = ci("failure", "Pipeline was canceled")
+fixture(UNIT, {}, base={"infra": N}, extra={**pr_merged(), f"/repos/schnappy/infra/commits/{M}/status": CANCELED,
+                                            f"/repos/schnappy/infra/commits/{N}/status": ci("success")})
+rc, out = run("--main-ci", "schnappy/infra#4", "1", env_extra={"UPGRADE_GREEN_POLL": "0.05"})
+check("  its pipeline canceled for a later push: main's head followed - green there, green", (rc, out.splitlines()[0].split(" ")[0], out.splitlines()[-1]),
+      (0, "CANCELED", f"GREEN schnappy/infra {N}"))
+fixture(UNIT, {}, base={"infra": M}, extra={**pr_merged(), f"/repos/schnappy/infra/commits/{M}/status": CANCELED})
+check("  canceled with nothing later on main (canceled by hand): red", run("--main-ci", "schnappy/infra#4", "1", env_extra={"UPGRADE_GREEN_POLL": "0.05"})[0], 1)
+fixture(UNIT, {}, extra={**pr_merged(), f"/repos/schnappy/infra/commits/{M}/status": ci("failure", "Pipeline failed")})
+check("  red for its own reason: red, the reason said", run("--main-ci", "schnappy/infra#4", "0"), (1, f"RED schnappy/infra {M}: failure (Pipeline failed)"))
+fixture(UNIT, {}, extra=pr_merged())
+rc, out = run("--main-ci", "schnappy/infra#4", "0")
+check("  a read failing (Forgejo's 404/5xx): waited through to the end - not finished (3), the failure said, no traceback",
+      (rc, out.startswith(f"NOT FINISHED schnappy/infra {M}") and "the last read failed" in out, "Traceback" in out), (3, True, False))
+# polling: pending three reads 0.6 s apart, then green - within a minute's wait green (one read, or a bound read as
+# seconds, gives not finished)
+for f in os.listdir(W):
+    if f.startswith("seq."):
+        os.remove(os.path.join(W, f))
+fixture(UNIT, {}, extra={**pr_merged(), f"/repos/schnappy/infra/commits/{M}/status": {"__seq__": [ci("pending")] * 3 + [ci("success")]}})
+rc, out = run("--main-ci", "schnappy/infra#4", "1", env_extra={"UPGRADE_GREEN_POLL": "0.6"})
+reads = open(os.path.join(W, "reads")).read().split()
+check("  pending, then green within the wait: polled until green", (rc, out, reads.count(f"/repos/schnappy/infra/commits/{M}/status")),
+      (0, f"GREEN schnappy/infra {M}", 4))
+check("  REPO#PR's arguments: a schnappy repo, a number, minutes - else usage",
+      [run(*a_)[0] for a_ in (("--main-ci", "other/infra#4", "0"), ("--main-ci", "schnappy/infra#x", "0"), ("--main-ci", "schnappy/infra#4", "x"))],
+      [2, 2, 2])
 print("upgrade-label: " + ("ALL-PASS" if not fails else f"{fails} FAILED"))
 sys.exit(1 if fails else 0)
 PYCHECK

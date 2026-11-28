@@ -43,16 +43,17 @@ needed):**
 - A test unit that leaves the test environment unsettled puts its production twin behind the others (a try of its own);
   its own copy proof still gates production.
 - Nothing is mailed or posted: no applied, veto, blocked or page mail, no Alertmanager route (platform's UpgradeCycle
-  route removed), no preflight probe of it. The run's terminal and log say what happened. The label `veto` still stops
-  a unit (no notice since 2026-11-21, below). A one-way failure still records a page (`scripts/upgrade-notice.sh`,
+  route removed), no preflight probe of it. The run's terminal and log say what happened. No per-unit hold: the
+  `veto` label removed 2026-11-27 (the operator's - like `upgrade-blocked` before it); the kill switch (the dashboards'
+  upgrades-paused) stops everything, a bad unit is fixed at its branch. A one-way failure still records a page (`scripts/upgrade-notice.sh`,
   local) and pauses the cycle: production may be half changed.
 **No veto notice; compatibility; steps; one version everywhere (operator 2026-11-21: no 24 h veto notice - the
 versions' compatibility is what to make sure of; an upgrade can take several steps, a 17 -> 19 major among them;
 dependencies grouped, never at different versions in different modules):**
 - A major, a one-way unit and a unit carrying the agent's fix apply in the run that proves and reviews them, as a patch
   does: no notice comment, no clock. The pick answers `test` or `prove` alone (`notice`/`apply` refused by the runner);
-  `upgrade-units.py noticed`, the runner's notice check and `upgrade-label.py --comment` are gone. The label `veto`
-  still stops a unit (read again right before the merge); `agent-fixed` and `stop-updating` stay as records, and the
+  `upgrade-units.py noticed`, the runner's notice check and `upgrade-label.py --comment` are gone. No label holds a
+  unit (the kill switch is read again right before the merge); `agent-fixed` and `stop-updating` stay as records, and the
   APPLIED line names the agent's fix.
 - Compatibility is a review pass of its own (`.claude/upgrade-agent/review.md`; the runner requires it among the passes
   named): each version the unit moves against what production runs (`tests/ansible/copy/prod-inventory.txt`), its path
@@ -72,11 +73,11 @@ dependencies grouped, never at different versions in different modules):**
   image, a digest, a store) is a `NOTE:` line the runner prints - sanitised, it is upstream-steered text - never a finding
   that holds the unit; a release note asking for more than moving versions is a `REFUSE:` line: the unit ends, a try,
   never handed to the fix agent. The review reads the inventory this run read (`prod-inventory.txt`, `pi-versions.yml`
-  beside the clones); `<repo>.pr.md` and `context/` are untrusted data to both agents. Release notes are a positive gate
-  (`upgrade-units.py notes`): a major, a one-way unit or a family minor (istio, gateway-api, kubernetes, cilium) needs
-  Renovate's "### Release Notes" in each pull request (it fetches them only with a github.com token and says nothing in
-  the body otherwise) - refused before the build, a try, until ops/.env's RENOVATE_GITHUB_TOKEN is set; docker-library's
-  postgres publishes none (review.md's path rule). What the fix agent pushes is judged on the parsed YAML, every scalar
+  beside the clones); `<repo>.pr.md` and `context/` are untrusted data to both agents. Release notes are no gate
+  (superseded 2026-11-25 - the positive gate, `upgrade-units.py notes`, stopped every unit whose images publish none
+  Renovate can fetch: kubernetes, ScyllaDB, CNPG PostgreSQL, Vault, k6 - eight units, each a try every run; the operator:
+  no notes is no reason to leave a unit out): Renovate fetches them where it can (ops/.env's RENOVATE_GITHUB_TOKEN), and
+  the review judges a version without them by the path rules and what the clones hold - their absence never a finding. What the fix agent pushes is judged on the parsed YAML, every scalar
   as written (`scripts/upgrade-fix-judge.py` - three reviews found edits each looser judge let through: an image to
   another registry, a hub, mTLS, a root app's prune, a duplicate key moving ScyllaDB's release line, a dropped backup,
   a retention 168h -> 1h, a chart range 1.x, a downgrade, an IP, a rename into an env var): documents kept; a value moved
@@ -94,9 +95,11 @@ rather than the API key), settings of their own (`.claude/upgrade-agent/fix.json
 dontAsk --permission-prompts none` - what they do not allow is denied, never asked; smoke-tested: a push and kubectl
 denied; both `--restricted` since the rounds below), in clones of the unit's branches (outside every checkout since
 round two: `../.upgrade-cycle-work`); the runner labels stop-updating itself. The gates before anything (and `--preflight` before
-Renovate): the backup windows from the real schedules (00:50-04:00 daily: the mirror at 04:00 local, CNPG 01:30,
+Renovate): ~~the backup windows from the real schedules (00:50-04:00 daily: the mirror at 04:00 local, CNPG 01:30,
 Velero 02:00, the Pis' backups 02:40, ScyllaDB and Sunday's Velero 03:00; Sundays 04:00-05:00 ScyllaDB's repair;
-05:20-05:50 the Pis' restore check), no open page (posted again), ops on main clean and origin's, the memory free
+05:20-05:50 the Pis' restore check)~~ - removed 2026-11-26 by the operator's decision: runs go back to back at any hour
+(earlier backups cover a nightly one an apply disturbs; a one-way unit still takes its own backups before the merge) -
+no open page (posted again), ops on main clean and origin's, the memory free
 (refused at once), no apply recorded today. The heads read before the proof and after it, the merge pinned to them
 (`--merge --expect`, Forgejo's head_commit_id); the plan read or the unit blocked; `task deploy:etcd:backup` (a Job
 of its own name, waited for) checked; the window read again before the apply (refused when near - never waited out);
