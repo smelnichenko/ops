@@ -213,7 +213,9 @@ office's API could not be reached from this address.
 Added 2026-11-28 in a later pass; not covered by the first check of this file.
 
 Client for this pass: curl 8.14.1 with its default User-Agent, one capped GET per URL, one at a time, and web
-search for leads. No account, key or login. Terms, price lists and documentation were read whole, in Latvian.
+search for leads. No account, key or login. Terms, price lists and documentation were read whole, in Latvian
+(the register's record, the regulation with its price list, Lursoft's price page, LIKTA's page); Teamdash's
+article was read in English.
 
 ### Business register
 - Publisher: Latvijas Republikas Uzņēmumu reģistrs, UR (Register of Enterprises of the Republic of Latvia).

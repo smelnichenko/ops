@@ -225,7 +225,8 @@ Added 2026-11-28 in a later pass; not covered by the first check of this file.
 Client for this pass: curl 8.14.1 with its default User-Agent, one capped GET per URL, one at a time, and web
 search for leads. Hosts named in the production file (`/home/sm/src/masi/docs/sources.md`): one request, to
 `avaandmed.ariregister.rik.ee` (its documentation page); none to a data endpoint, none to any board. "masi"
-below means that file, read on 2026-11-28.
+below means that file, read on 2026-11-28. The register's pages were read in their English versions, the price
+list in Estonian as well; the description of the XML services is in Estonian.
 
 ### Business register
 - Publisher: Registrite ja Infosüsteemide Keskus, RIK (Centre of Registers and Information Systems), which runs
@@ -331,7 +332,7 @@ Added 2026-11-28 in a later pass; not covered by the first check of this file.
 
 | Product and seller | What it gives | Price as published (with date) | Who can buy | Price or product page |
 |---|---|---|---|---|
-| Documents from the public files of non-profit organisations, e-Business Register (RIK) | Single documents; everything else in the register is free | "Public file documents of NGOs - 2€" (page read 2026-11-28; "prescribed with Regulation No. 2 of the Minister of Justice from 04.01.2023") | Anyone; contractual customers pay "Monthly payment by invoice for chargable services (Land register, NGO File documents)" | https://ariregister.rik.ee/eng/pricelist |
+| Documents from the public files of non-profit organisations, e-Business Register (RIK) | Single documents; everything else in the register is free | "Mittetulundusühingu avaliku toimiku dokument - 2€" ("Public file documents of NGOs - 2€"); "Ostetud andmetega saab 24 tunni jooksul korduvalt tutvuda"; "Äriregistri hindasid ja teenuseid reguleerib justiitsministri 04.01.2023 a. määrus nr. 2". Page read 2026-11-28; the whole price list is this one item | Anyone; contractual customers pay "Monthly payment by invoice for chargable services (Land register, NGO File documents)" | https://ariregister.rik.ee/est/pricelist (English: `/eng/pricelist`) |
 | Inforegister API (Register OÜ, registry code 11735006) | Company search "by name, industry, turnover and employee count", company details, "Enriched company contacts" ("Combine registry contacts with company-submitted and web-sourced contacts. Each contact identifies its source."), financial, ownership and credit data; "300,000+ Estonian companies"; sources named: the Commercial Register, the Tax and Customs Board, the Land Register, the Estonian Internet Foundation and "Data collected from the web" | Not read: the page links a "Pricing" page (`https://apidocs.inforegister.ee/en/pricing`) that was not opened (one request per seller, spent on the product page) | Not stated on the page; a test key on request ("We will contact you about your test key") | https://apidocs.inforegister.ee/en |
 
 Checked and nothing sold: (1) the register's API services are free under a contract (above) - the price list

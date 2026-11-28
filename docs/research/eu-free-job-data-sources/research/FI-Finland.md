@@ -217,8 +217,9 @@ its site to unnamed robots and forbids scraping in its terms.
 Added 2026-11-28 in a later pass; not covered by the first check of this file.
 
 Client for this pass: curl 8.14.1 with its default User-Agent, one capped GET or HEAD per URL, one at a time,
-and web search for leads. No account, key or login. Terms, price lists and documentation were read whole, in
-Finnish where a Finnish version exists.
+and web search for leads. No account, key or login. Terms, price lists and documentation were read whole: PRH's
+pages, the interface description and the data archive's record in Finnish; TalentAdore's article and Vainu's
+price page in their English versions.
 
 ### Business register
 - Publisher: Patentti- ja rekisterihallitus, PRH (Finnish Patent and Registration Office); the data come from

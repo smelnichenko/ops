@@ -187,8 +187,9 @@ read.
 Added 2026-11-28 in a later pass; not covered by the first check of this file.
 
 Client for this pass: curl 8.14.1 with its default User-Agent, one capped GET or HEAD per URL, one at a time,
-and web search for leads. No account, key or login. Terms, price lists and documentation were read whole, in
-Swedish where a Swedish version exists.
+and web search for leads. No account, key or login. Terms, price lists and documentation were read whole: SCB's
+pages and Bolagsverket's catalogue records in Swedish; the vendors' documentation and Roaring's price page in
+their English versions.
 
 ### Business register
 - Publisher: Bolagsverket (Swedish Companies Registration Office) together with Statistikmyndigheten SCB

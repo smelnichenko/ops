@@ -203,7 +203,8 @@ robots.txt forbids all automated reading.
 Added 2026-11-28 in a later pass; not covered by the first check of this file.
 
 Client for this pass: curl 8.14.1 with its default User-Agent, one capped GET per URL, one at a time, and web
-search for leads. No account, key or login.
+search for leads. No account, key or login. The authority's pages, the order and Datafordeleren's page were
+read in Danish; Jobindex's archive page and the reseller's price page in their English versions.
 
 ### Business register
 - Publisher: Erhvervsstyrelsen (Danish Business Authority), owner of Det Centrale Virksomhedsregister, CVR
