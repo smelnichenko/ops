@@ -1,0 +1,9 @@
+time_utc	host	url	id	status	content_type	bytes	redirect_to	curl	note
+2026-11-28T18:42:32Z	eures.europa.eu	https://eures.europa.eu/eures-legal-notice_en	eures_legal	200	text/html; charset=utf-8	87287		curl_rc=0	
+2026-11-28T18:42:33Z	eures.europa.eu	https://eures.europa.eu/data-protection-statements/data-protection-statement-and-specific-terms-and-conditions-use-eures-portal-services_en	eures_dps	200	text/html; charset=utf-8	125337		curl_rc=0	
+2026-11-28T18:42:33Z	europa.eu	https://europa.eu/robots.txt	europa_robots	200	text/plain; charset=UTF-8	4930		curl_rc=0	
+2026-11-28T18:42:58Z	europa.eu	https://europa.eu/eures/api/jv-searchengine/public/jv-search/search	eures_search	200	application/json	30656		curl_rc=0	
+2026-11-28T18:43:15Z	data.europa.eu	https://data.europa.eu/api/hub/search/search?q=%22job%20vacancies%22&filter=dataset&limit=10	deu_jv	200	application/json	422430		curl_rc=0	
+2026-11-28T18:43:23Z	data.europa.eu	https://data.europa.eu/api/hub/search/search?q=EURES&filter=dataset&limit=25	deu_eures	200	application/json	1029557		curl_rc=0	
+2026-11-28T18:43:36Z	single-market-scoreboard.ec.europa.eu	https://single-market-scoreboard.ec.europa.eu/node/270_en	sms_eures	200	text/html; charset=UTF-8	47524		curl_rc=0	
+2026-11-28T18:43:46Z	eures.europa.eu	https://eures.europa.eu/eures-services/help-and-support_en	eures_help	200	text/html; charset=utf-8	135767		curl_rc=0	

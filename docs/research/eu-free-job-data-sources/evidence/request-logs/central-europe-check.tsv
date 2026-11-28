@@ -1,0 +1,14 @@
+2026-11-28T18:42:20Z	GET	api.dane.gov.pl	https://api.dane.gov.pl/1.4/datasets/538	pl-dane-538	200	application/vnd.api+json	3031		rc=0		
+2026-11-28T18:42:24Z	GET	api.dane.gov.pl	https://api.dane.gov.pl/1.4/datasets/538/resources?per_page=50	pl-dane-538res	200	application/vnd.api+json	8117		rc=0		
+2026-11-28T18:42:31Z	GET	api.dane.gov.pl	https://api.dane.gov.pl/media/resources/20261102/Warunki_udost%C4%99pniania_przez_Ministerstwo_Rodziny_Pracy_i_Polityki_Spo%C5%82ecznej_ofert_pracy_upowszechnianych_w_ePraca.pdf	pl-dane-warunki.pdf	200	application/pdf	88582		rc=0		
+2026-11-28T18:42:45Z	GET	api.dane.gov.pl	https://api.dane.gov.pl/media/resources/20210315/instrukcja_pobierania_danych_z_cbop.pdf	pl-dane-instr.pdf	200	application/pdf	439944		rc=0		
+2026-11-28T18:43:03Z	GET	api.dane.gov.pl	https://api.dane.gov.pl/1.4/datasets?title%5Bphrase%5D=oferty%20pracy&per_page=50	pl-dane-title	200	application/vnd.api+json	7620		rc=0		
+2026-11-28T18:43:06Z	GET	api.dane.gov.pl	https://api.dane.gov.pl/1.4/datasets/27606	pl-dane-27606	200	application/vnd.api+json	3891		rc=0		
+2026-11-28T18:43:09Z	GET	api.dane.gov.pl	https://api.dane.gov.pl/1.4/datasets/544	pl-dane-544	200	application/vnd.api+json	3813		rc=0		
+2026-11-28T18:43:25Z	GET	data.europa.eu	https://data.europa.eu/api/hub/search/search?q=&filter=dataset&limit=1&facets=%7B%22country%22%3A%5B%22pl%22%2C%22cz%22%2C%22sk%22%2C%22hu%22%2C%22si%22%5D%2C%22is_hvd%22%3A%5B%22true%22%5D%7D	deu-hvd-facet	200	application/json	200706		rc=0		
+2026-11-28T18:43:36Z	GET	data.europa.eu	https://data.europa.eu/api/hub/search/search?q=&filter=dataset&limit=10&facets=%7B%22country%22%3A%5B%22pl%22%2C%22cz%22%2C%22sk%22%2C%22hu%22%2C%22si%22%5D%2C%22hvdCategory%22%3A%5B%22c_56a1bf47%22%5D%7D	deu-hvd-comp	200	application/json	40273		rc=0		
+2026-11-28T18:43:48Z	GET	data.europa.eu	https://data.europa.eu/api/hub/search/search?q=oferty%20pracy&filter=dataset&limit=20&facets=%7B%22country%22%3A%5B%22pl%22%5D%7D	deu-pl-oferty	200	application/json	1071264		rc=0		
+2026-11-28T18:44:00Z	GET	api.dane.gov.pl	https://api.dane.gov.pl/1.4/datasets?title%5Bphrase%5D=oferty%20rekrutacyjne&per_page=50	pl-dane-rekr	200	application/vnd.api+json	3667		rc=0		
+2026-11-28T18:44:09Z	GET	api.dane.gov.pl	https://api.dane.gov.pl/1.4/datasets/3288/resources?per_page=50	pl-dane-3288res	200	application/vnd.api+json	2428		rc=0		
+2026-11-28T18:44:18Z	GET	api.dane.gov.pl	https://api.dane.gov.pl/media/resources/20230808/2021-01.csv	pl-dane-3288csv	206	application/octet-stream	1500		rc=0		-r 0-1499
+2026-11-28T18:44:29Z	GET	oferty.praca.gov.pl	https://oferty.praca.gov.pl/integration/services/oferta?wsdl	pl-epraca-wsdl	200	text/xml;charset=UTF-8	4781		rc=0		
