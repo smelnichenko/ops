@@ -135,3 +135,20 @@
 2026-11-28T19:48:58Z	GET	inrecruiting.freshdesk.com	https://inrecruiting.freshdesk.com/support/solutions/articles/14000140221-linkedin-job-wrapping	it-inrecruiting-jobwrapping	200	text/html; charset=utf-8	195789		rc=0		 [document cap 20 MB]
 2026-11-28T19:49:06Z	GET	data.europa.eu	https://data.europa.eu/api/hub/search/search?q=offerte%20di%20lavoro%20annunci&filter=dataset&limit=30&facets=%7B%22country%22%3A%5B%22it%22%5D%7D	deu-it-vacancies	200	application/json	1517719		rc=0		 
 2026-11-28T19:49:16Z	GET	siisl.lavoro.gov.it	https://siisl.lavoro.gov.it/robots.txt	it-siisl-robots	404		0		rc=0		 
+2026-11-28T19:52:21Z	GET	jobsplus.gov.mt	https://jobsplus.gov.mt/robots.txt	mt-jobsplus-robots	200	text/plain	71		rc=0		 
+2026-11-28T19:52:21Z	GET	jobsplus.gov.mt	https://jobsplus.gov.mt/terms-of-use	mt-jobsplus-terms	200	text/html; charset=utf-8	53558		rc=0		 [document cap 20 MB]
+2026-11-28T19:52:31Z	GET	jobsinmalta.com	https://jobsinmalta.com/	mt-jim-home	200	text/html; charset=UTF-8	65624		rc=0		 
+2026-11-28T19:52:44Z	GET	jobsinmalta.com	https://jobsinmalta.com/privacy-policy	mt-jim-privacy	200	text/html; charset=UTF-8	77672		rc=0		 [document cap 20 MB]
+2026-11-28T19:53:06Z	GET	jobsinmalta.com	https://jobsinmalta.com/robots.txt	mt-jim-robots	200	text/plain	68		rc=0		 
+2026-11-28T19:53:06Z	GET	keepmeposted.com.mt	https://keepmeposted.com.mt/robots.txt	mt-kmp-robots	200	text/plain; charset=UTF-8	247		rc=0		 
+2026-11-28T19:53:07Z	GET	keepmeposted.com.mt	https://keepmeposted.com.mt/	mt-kmp-home	200	text/html; charset=utf-8	57530		rc=0		 
+2026-11-28T19:53:14Z	GET	keepmeposted.com.mt	https://keepmeposted.com.mt/blog/privacy-policy	mt-kmp-privacy	301	text/html; charset=UTF-8	167	https://keepmeposted.com.mt/blog/privacy-policy/	rc=0		 [document cap 20 MB]
+2026-11-28T19:53:23Z	GET	openapi.baros.mbr.mt	https://openapi.baros.mbr.mt/swaggerui	mt-mbr-swagger	200	text/html; charset=utf-8	2094		rc=0		 
+2026-11-28T19:53:24Z	GET	openapi.baros.mbr.mt	https://openapi.baros.mbr.mt/api/v1/openapi	mt-mbr-openapi	200	application/json; charset=utf-8	7579		rc=0		 [document cap 20 MB]
+2026-11-28T19:53:29Z	GET	openapi.baros.mbr.mt	https://openapi.baros.mbr.mt/api/v1/companies?limit=2	mt-mbr-companies	200	application/json; charset=utf-8	818		rc=0		 
+2026-11-28T19:53:36Z	GET	openapi.baros.mbr.mt	https://openapi.baros.mbr.mt/api/v1/companies/C%2090000	mt-mbr-company	200	application/json; charset=utf-8	397		rc=0		 
+2026-11-28T19:53:45Z	GET	data.europa.eu	https://data.europa.eu/api/hub/search/datasets/4b07f8fa-1df6-4aa4-be73-7d68cef3938f	mt-deu-mbr	200	application/json	27963		rc=0		 
+2026-11-28T19:53:55Z	GET	www.mbr.mt	https://www.mbr.mt/post/mbr-s-launch-of-the-api-packages-for-subject-persons	mt-mbr-post	200	text/html; charset=UTF-8	1142898		rc=0		 [document cap 20 MB]
+2026-11-28T19:54:05Z	GET	www.mbr.mt	https://www.mbr.mt/fees	mt-mbr-fees	301		0	https://www.mbr.mt/website-pages/fee-structure	rc=0		 [document cap 20 MB]
+2026-11-28T19:54:13Z	GET	www.mbr.mt	https://www.mbr.mt/website-pages/fee-structure	mt-mbr-fee-structure	200	text/html; charset=UTF-8	1156001		rc=0		 [document cap 20 MB]
+2026-11-28T19:54:23Z	GET	data.europa.eu	https://data.europa.eu/api/hub/search/search?q=vacancies%20jobs%20recruitment%20employment&filter=dataset&limit=40&facets=%7B%22country%22%3A%5B%22mt%22%5D%7D	deu-mt-vacancies	200	application/json	560098		rc=0		 

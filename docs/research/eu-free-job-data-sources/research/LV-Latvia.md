@@ -207,3 +207,109 @@ office's API could not be reached from this address.
 - A separate civil-service vacancy portal: search results say competitions are published on NVA's CVVP; no
   other portal was found, and none was looked for further.
 - ss.lv job classifieds, LinkedIn, prakse.lv and other boards: not checked.
+
+## Through the employers
+
+Added 2026-11-28 in a later pass; not covered by the first check of this file.
+
+Client for this pass: curl 8.14.1 with its default User-Agent, one capped GET per URL, one at a time, and web
+search for leads. No account, key or login. Terms, price lists and documentation were read whole, in Latvian.
+
+### Business register
+- Publisher: Latvijas Republikas Uzņēmumu reģistrs, UR (Register of Enterprises of the Republic of Latvia).
+- Documentation: the dataset "Uzņēmumu reģistrs" on the national portal, https://data.gov.lv/dati/lv/dataset/uz ;
+  its record `https://data.gov.lv/dati/api/3/action/package_show?id=4de9697f-850b-45ec-8bba-61fa09ce932f`.
+- Data or endpoint: bulk file
+  `https://data.gov.lv/dati/dataset/4de9697f-850b-45ec-8bba-61fa09ce932f/resource/25e80bf3-f107-4ab4-89ef-251b5b9374e9/download/register.csv`
+  (129 140 181 bytes); API
+  `https://data.gov.lv/dati/api/3/action/datastore_search?resource_id=25e80bf3-f107-4ab4-89ef-251b5b9374e9`.
+- Holds: `regcode` (registration number), `sepa`, `name` (and its parts before, in and after the quotation
+  marks), `regtype` / `regtype_text` (which register, e.g. "Komercreģistrs"), `type` / `type_text` (legal form,
+  e.g. "Pilnsabiedrība"), `registered`, `terminated`, `closed` (a status code), `address`, `index` (postcode),
+  `addressid`, `region`, `city`, `atvk` (territory code), `reregistration_term`. In the record's own words:
+  "tiesību subjekta veids; juridiskā adrese; aktuālais nosaukums; reģistrācijas numurs; vienotās euro maksājumu
+  telpas maksājuma saņēmēja identifikators (ja tāds ir piešķirts); reģistrācijas datums; datums, kad tiesību
+  subjekts izslēgts no reģistra". Against the eight minimum attributes: name, status (the removal date and the
+  `closed` code), registration date, registered address, legal form and registration number are there; **no
+  activity code in this file** and no Member State field. **No website, e-mail, telephone or number of
+  employees.** Removed entities are included.
+- Access: bulk CSV and the portal's API (search and filters over the same table).
+- Registration or key: none.
+- Cost: free.
+- Licence or terms (exact wording, with URL): `license_id` "CC0-1.0" in the record.
+- Usable for own job search: yes - CC0, no key, bulk file and API.
+- High-value dataset: yes. The national record carries `hvd_category`
+  "http://data.europa.eu/bna/c_a9135398", `applicable_legislation`
+  "http://data.europa.eu/eli/reg_impl/2023/138/oj" and the tag "augstvērtīgā datu kopa"; data.europa.eu lists
+  it in the category "Companies and company ownership" (its copy is dated 2024-07-01 and shows no licence).
+- Volume: the file is 129 MB; the row count was not read (a search for "SIA" through the API matched 340 534
+  rows).
+- Update cycle: "Uzņēmumu reģistrs piedāvātos datus aktualizē katru dienu"; declared DAILY; last modified
+  2026-11-27T21:25.
+- Seen on 2026-11-28: GET of the record -> 200, application/json, 5 381 bytes; GET
+  `datastore_search?...&limit=1&q=SIA` -> 200, 2 146 bytes, one record (a partnership registered 2000-03-20,
+  removed 2013-01-03, with its Riga address); GET
+  `package_search?q=uzņēmumu reģistrs&rows=40` (twice) -> 200, 7 778 bytes, 35 datasets.
+- Caveats: the register publishes some 25 further CC0 datasets on the portal, most modified 2026-11-27, among
+  them "Tiesību subjektu darbības mērķi un veidi" (`area-of-activity`: purposes and kinds of activity),
+  "Tiesību subjektu vēsturiskie nosaukumi" (historical names), "Patiesie labuma guvēji" (beneficial owners),
+  "Pamatkapitālu un ieguldījumu informācija", "Gada pārskatu finanšu dati" (annual-report figures; also marked
+  high-value), "Maksātnespējas procesi", "Publisko personu un iestāžu saraksts". Whether `area-of-activity`
+  holds NACE codes or free text was not examined. None of the titles suggests contact data.
+
+### Applicant-tracking vendors seen in the country
+
+| Vendor | Local or international | Public feed for an employer's board (format, key?) | Documentation URL | Basis for "used here" |
+|---|---|---|---|---|
+| Teamdash | International for Latvia (an Estonian vendor, Tallinn) | None documented: the help article describes a "Teamdash Feed" only as an export channel inside the product that fills a "Careers" block on the employer's page. Terms not read | https://support.teamdash.com/en/articles/881880-career-pages-in-teamdash | The production system's source list (`/home/sm/src/masi/docs/sources.md`): Helmes' Teamdash page showed 4 jobs on 2026-09-22, "all Latvia/Lithuania today". A search summary of the vendor's own job advert of 2023 names Latvia among its customers' countries |
+
+No Latvian vendor is listed: one web search for recruitment systems used in Latvia returned only marketing
+lists, and no vendor's documentation or customer page for Latvia was opened. cv.lv's site mentions an API key by
+which an employer links its own systems to its cv.lv account (this file's Sources) - an employer-side
+integration, not a feed.
+
+### Links to employers' own pages
+- The State Chancellery's vacancy table (in this file; not refreshed since 2026-07-18) has an external-link
+  field and the page address on the institution's own website, with the institution's registration number.
+- NVA's "Vakances" dataset links each row to the advert on the agency's portal, not to the employer.
+- The Register of Enterprises' files carry no websites.
+
+### Employer directories
+- LIKTA (Latvian Information and Communications Technology Association),
+  https://likta.lv/biedri-un-partneri/ : "kopumā vairāk nekā 140 biedrus" (more than 140 members). The members
+  are shown on the page; the HTML received holds no links out to their websites. GET -> 200, text/html,
+  338 342 bytes (after a redirect from `/biedri/`). No terms on the page; robots.txt not requested.
+- For picking companies by field, the register's `area-of-activity` dataset (above) is the free candidate; not
+  examined.
+
+### Archives of past adverts
+- None found. NVA's "Vakances" dataset is a daily snapshot, not an archive: its record holds one file, renamed
+  each day (this file's check, claim 5), though rows stay in it for long - update dates run from 2025-06-02 to
+  2026-11-27 (check). Each row names the employer **by registration number only**
+  (`Iestades_registracijas_numurs`), with a category but no occupation code; the name could be taken from the
+  register's `regcode` (not tested).
+- The State Chancellery's table, frozen since 2026-07-18, is in effect a small set of past state-sector adverts
+  (974 rows) with the institution's registration number, title, category, description and place.
+- No search of research repositories was made; a search aimed at cv.lv returned only commercial sellers of
+  historical postings (the EU-wide file's topic 11) and third-party scrapers.
+
+## Paid products
+
+Added 2026-11-28 in a later pass; not covered by the first check of this file.
+
+| Product and seller | What it gives | Price as published (with date) | Who can buy | Price or product page |
+|---|---|---|---|---|
+| "Datu atlase" (data selection), Uzņēmumu reģistrs | "Uzņēmumu reģistra rīcībā esošo tiesību subjektu un juridisko faktu reģistrācijas procesā radīto datu atlase, izmantojot īpašas atlases metodes un kritērijus (t. sk. datu noformēšana un apstrāde)" - a made-to-order selection from the register's data | "3 stundas 50,70" and "Par katru nākamo stundu ... 1 stunda 17,00", "Cena euro bez PVN"; "Minimālais informācijas sagatavošanas laiks ir trīs stundas". Cabinet Regulation No. 23 of 7 January 2020, annex; the consolidated text was marked "Spēkā esošs" on 2026-11-28 | Anyone, on request; paid in advance | https://likumi.lv/ta/id/311890 |
+| Statement from the registers ("Izziņas izdruka ... vai nosūtīšana pa pastu vai elektroniski"), Uzņēmumu reģistrs | Current and historical entries of one legal entity or person | "1 tiesību subjekts/1 persona 9,00" euro. Same regulation | Anyone | Same page |
+| Lursoft IT databases (SIA Lursoft IT) | Company data of Latvia (and of Estonia and Lithuania): basic data, officers, annual-report indicators, encumbrances; monitoring ("Klientu portfelis"); a "1188 catalogue"; data selections and API by arrangement | "Diennakts abonements" "9 .90 EUR"; "Mazais biznesa komplekts no 21 .00 EUR *mēnesī līdz 3 lietotājiem"; "Profesionāļu komplekts no 35 .00 EUR *mēnesī līdz 5 lietotājiem"; "AML komplekts no 24 .00 EUR"; "Klientu portfelis ... Pakalpojuma cena no 15 EUR*/mēnesī par 100 objektiem". No price for data selections or the API on the page. Page read 2026-11-28 | By subscription or contract. The page's footer: "Lietotājam aizliegts izmantot jebkādas automatizētas sistēmas vai robotus piekļuvei sistēmai bez rakstiskas saskaņošanas ar Lursoft IT." | https://www.lursoft.lv/lv/abonesana |
+
+Checked and nothing sold: (2) NVA sells no feed; its open datasets are CC0 (this file). (3) cv.lv: one web
+search found no official data, feed or API product for reading adverts; the host was not requested again.
+Third-party scrapers of cv.lv, cvmarket.lv, visidarbi.lv and the NVA portal are sold on apify.com (search
+results; not offers of the sources). Whether Lursoft's data include companies' websites or e-mail addresses is
+not on the page read. Cross-border data vendors are in the EU-wide file.
+
+Gaps of this pass: the content of the register's `area-of-activity` dataset; the register's row count; whether
+NVA's employer numbers match the register's `regcode`; recruitment systems used by Latvian employers; a
+directory with members' websites; Lursoft's prices for data selections and API, and what the asterisk on its
+prices stands for; the date of the consolidated version of Regulation No. 23.

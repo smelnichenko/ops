@@ -14,7 +14,7 @@ www.cliclavoroveneto.it, info.subito.it and dati.regione.sicilia.it. No request 
 what depends on it is UNVERIFIED (blocked). No employer's board and no vendor data endpoint was requested.
 Request log: `evidence/request-logs/southwest-europe-check.tsv`.
 
-The research file has the section "Through the employers"; it is checked below (claims 31-46).
+The research file has the section "Through the employers"; it is checked below (claims 31-48).
 
 ## Corrections and unverified claims (apply these first)
 
@@ -37,7 +37,7 @@ The research file has the section "Through the employers"; it is checked below (
   https://info.subito.it/policies/condizioni-generali.htm ("Condizioni Generali del Servizio", "Ultimo
   aggiornamento: 22 Settembre 2026"), end of section 5: "Resta infine inteso che ogni eventuale utilizzo di
   robot, spider, scraper e/o ulteriori strumenti automatici per accedere al sito e/o per estrapolare i relativi
-  dati, contenuti, informazioni è espressamente vietato." Section 10: "Subito.it S.r.l. vieta l'utilizzo da
+  dati, contenuti, informazioni è espressamente vietato." Section 10: "Subito.it S.r.l. vieta l’utilizzo da
   parte di software/applicazioni/siti cd. aggregatori e/o terzi, non espressamente e previamente autorizzati, di
   qualunque contenuto afferente al Servizio." The verdict "no" stands - on that clause, not on the comment in
   robots.txt. The research had guessed another address (404).
