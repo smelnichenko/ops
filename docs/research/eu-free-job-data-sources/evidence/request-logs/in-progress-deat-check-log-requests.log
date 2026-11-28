@@ -1,0 +1,256 @@
+REQ	2026-11-28T18:05:23Z	www.arbeitsagentur.de	ba_terms.html	https://www.arbeitsagentur.de/nutzungsbedingungen
+RES	2026-11-28T18:05:23Z	www.arbeitsagentur.de	ba_terms.html	curl_exit=0	200	text/html; charset=utf-8	165259	
+REQ	2026-11-28T18:05:58Z	www.arbeitsagentur.de	ba_robots.txt	https://www.arbeitsagentur.de/robots.txt
+RES	2026-11-28T18:05:58Z	www.arbeitsagentur.de	ba_robots.txt	curl_exit=0	200	text/plain	208	
+REQ	2026-11-28T18:06:00Z	www.service.bund.de	bund_robots.txt	https://www.service.bund.de/robots.txt
+RES	2026-11-28T18:06:01Z	www.service.bund.de	bund_robots.txt	curl_exit=0	200	text/plain; charset=utf-8	281	
+REQ	2026-11-28T18:06:02Z	www.stepstone.de	stepde_terms.html	https://www.stepstone.de/ueber-stepstone/rechtliche-hinweise/nutzungsbedingungen-2021-08-05/
+RES	2026-11-28T18:06:02Z	www.stepstone.de	stepde_terms.html	curl_exit=0	301	text/html; charset=UTF-8	0	https://www.stepstone.de/e-recruiting/rechtliches/nutzungsbedingungen-bewerber/
+REQ	2026-11-28T18:06:08Z	www.stepstone.de	stepde_terms2.html	https://www.stepstone.de/e-recruiting/rechtliches/nutzungsbedingungen-bewerber/
+RES	2026-11-28T18:06:09Z	www.stepstone.de	stepde_terms2.html	curl_exit=0	200	text/html; charset=UTF-8	108619	
+REQ	2026-11-28T18:06:25Z	www.stepstone.de	stepde_terms.pdf	https://www.stepstone.de/wp-content/uploads/2025/11/Nutzungsbedingungen_Stepstone_06.11.2025.pdf
+RES	2026-11-28T18:06:26Z	www.stepstone.de	stepde_terms.pdf	curl_exit=63	200	application/pdf	2000000	
+REQ	2026-11-28T18:07:02Z	www.service.bund.de	bund_feed.xml	https://www.service.bund.de/Content/Globals/Functions/RSSFeed/RSSGenerator_Stellen.xml
+RES	2026-11-28T18:07:02Z	www.service.bund.de	bund_feed.xml	curl_exit=0	200	text/xml;charset=utf-8	342242	
+REQ	2026-11-28T18:07:03Z	themen.kleinanzeigen.de	klein_terms.html	https://themen.kleinanzeigen.de/nutzungsbedingungen/
+RES	2026-11-28T18:07:05Z	themen.kleinanzeigen.de	klein_terms.html	curl_exit=0	200	text/html; charset=utf-8	80826	
+REQ	2026-11-28T18:07:06Z	www.kleinanzeigen.de	klein_robots.txt	https://www.kleinanzeigen.de/robots.txt
+RES	2026-11-28T18:07:06Z	www.kleinanzeigen.de	klein_robots.txt	curl_exit=0	200	text/plain;charset=utf-8	11256	
+REQ	2026-11-28T18:07:07Z	www.xing.com	xing_robots.txt	https://www.xing.com/robots.txt
+RES	2026-11-28T18:07:07Z	www.xing.com	xing_robots.txt	curl_exit=0	200	text/plain	5576	
+REQ	2026-11-28T18:07:41Z	www.xing.com	xing_terms.html	https://www.xing.com/terms
+RES	2026-11-28T18:07:42Z	www.xing.com	xing_terms.html	curl_exit=0	200	text/html	48797	
+REQ	2026-11-28T18:08:00Z	www.service.bund.de	bund_imprint.html	https://www.service.bund.de/Content/DE/Service/Impressum/impressum_node.html
+RES	2026-11-28T18:08:00Z	www.service.bund.de	bund_imprint.html	curl_exit=0	200	text/html;charset=utf-8	21341	
+REQ	2026-11-28T18:08:01Z	de.indeed.com	indeed_legal.html	https://de.indeed.com/legal
+RES	2026-11-28T18:08:01Z	de.indeed.com	indeed_legal.html	curl_exit=0	200	text/html;charset=utf-8	661388	
+REQ	2026-11-28T18:08:13Z	www.linkedin.com	linkedin_ua.html	https://www.linkedin.com/legal/user-agreement
+RES	2026-11-28T18:08:13Z	www.linkedin.com	linkedin_ua.html	curl_exit=0	200	text/html; charset=utf-8	184070	
+REQ	2026-11-28T18:08:14Z	interamt.de	interamt_robots.txt	https://interamt.de/robots.txt
+RES	2026-11-28T18:08:15Z	interamt.de	interamt_robots.txt	curl_exit=0	200	text/plain	283	
+REQ	2026-11-28T18:08:16Z	api.karriere.nrw	nrw_search.json	https://api.karriere.nrw/v1.0/opennrw/suche
+RES	2026-11-28T18:08:16Z	api.karriere.nrw	nrw_search.json	curl_exit=0	200	application/json	4698	
+REQ	2026-11-28T18:08:25Z	api.karriere.nrw	nrw_detail.json	https://api.karriere.nrw/v1.0/opennrw/stellenausschreibungen/25a91f5d-1bd9-4813-996c-457b1b7640cd
+RES	2026-11-28T18:08:25Z	api.karriere.nrw	nrw_detail.json	curl_exit=0	301	text/html; charset=utf-8	0	https://api.karriere.nrw/v1.0/opennrw/stellenausschreibungen/25a91f5d-1bd9-4813-996c-457b1b7640cd/
+REQ	2026-11-28T18:08:26Z	karriere.nrw	nrw_doc.pdf	https://karriere.nrw/karriere.nrw-opendata-api.pdf
+RES	2026-11-28T18:08:26Z	karriere.nrw	nrw_doc.pdf	curl_exit=0	200	application/pdf	143438	
+REQ	2026-11-28T18:08:34Z	api.karriere.nrw	nrw_detail2.json	https://api.karriere.nrw/v1.0/opennrw/stellenausschreibungen/25a91f5d-1bd9-4813-996c-457b1b7640cd/
+RES	2026-11-28T18:08:34Z	api.karriere.nrw	nrw_detail2.json	curl_exit=0	200	application/json	7178	
+REQ	2026-11-28T18:08:42Z	ckan.open.nrw.de	opennrw_ds.json	https://ckan.open.nrw.de/api/3/action/package_show?id=0aa5b729-bddd-4dc8-a4dc-e19622bf19ad
+RES	2026-11-28T18:08:43Z	ckan.open.nrw.de	opennrw_ds.json	curl_exit=0	200	application/json;charset=utf-8	6494	
+REQ	2026-11-28T18:08:55Z	ckan.govdata.de	gov1.json	https://ckan.govdata.de/api/3/action/package_search?q=Stellenangebote&rows=20
+RES	2026-11-28T18:08:56Z	ckan.govdata.de	gov1.json	curl_exit=0	200	application/json;charset=utf-8	20446	
+REQ	2026-11-28T18:08:58Z	ckan.govdata.de	gov2.json	https://ckan.govdata.de/api/3/action/package_search?q=Stellenausschreibungen&rows=20
+RES	2026-11-28T18:08:58Z	ckan.govdata.de	gov2.json	curl_exit=0	200	application/json;charset=utf-8	16405	
+REQ	2026-11-28T18:09:00Z	ckan.govdata.de	gov3.json	https://ckan.govdata.de/api/3/action/package_search?q=Stellenanzeigen&rows=20
+RES	2026-11-28T18:09:00Z	ckan.govdata.de	gov3.json	curl_exit=0	200	application/json;charset=utf-8	6978	
+REQ	2026-11-28T18:09:08Z	ckan.govdata.de	gov4.json	https://ckan.govdata.de/api/3/action/package_search?q=Stellenb%C3%B6rse&rows=20
+RES	2026-11-28T18:09:08Z	ckan.govdata.de	gov4.json	curl_exit=0	200	application/json;charset=utf-8	215	
+REQ	2026-11-28T18:09:10Z	ckan.govdata.de	gov5.json	https://ckan.govdata.de/api/3/action/package_search?q=title:Stellen*&rows=40
+RES	2026-11-28T18:09:10Z	ckan.govdata.de	gov5.json	curl_exit=0	200	application/json;charset=utf-8	270689	
+REQ	2026-11-28T18:09:12Z	ckan.govdata.de	gov6.json	https://ckan.govdata.de/api/3/action/package_search?q=Gewerberegister&rows=20
+RES	2026-11-28T18:09:12Z	ckan.govdata.de	gov6.json	curl_exit=0	200	application/json;charset=utf-8	21647	
+REQ	2026-11-28T18:09:20Z	ckan.govdata.de	gov7.json	https://ckan.govdata.de/api/3/action/package_search?q=Jobb%C3%B6rse%20OR%20Stellenmarkt%20OR%20Jobportal%20OR%20Karriereportal%20OR%20Stellenportal%20OR%20Jobangebote&rows=30
+RES	2026-11-28T18:09:20Z	ckan.govdata.de	gov7.json	curl_exit=0	200	application/json;charset=utf-8	215	
+REQ	2026-11-28T18:09:22Z	ckan.govdata.de	gov8.json	https://ckan.govdata.de/api/3/action/package_search?q=Stellenausschreibung%20OR%20Stellenanzeige%20OR%20Stellenangebot%20OR%20Jobs%20OR%20Vakanzen&rows=40
+RES	2026-11-28T18:09:22Z	ckan.govdata.de	gov8.json	curl_exit=0	200	application/json;charset=utf-8	215	
+REQ	2026-11-28T18:09:29Z	ckan.govdata.de	gov9.json	https://ckan.govdata.de/api/3/action/package_search?q=Jobb%C3%B6rse&rows=30
+RES	2026-11-28T18:09:29Z	ckan.govdata.de	gov9.json	curl_exit=0	200	application/json;charset=utf-8	6030	
+REQ	2026-11-28T18:09:31Z	ckan.govdata.de	gov10.json	https://ckan.govdata.de/api/3/action/package_search?q=Jobs&rows=40
+RES	2026-11-28T18:09:32Z	ckan.govdata.de	gov10.json	curl_exit=0	200	application/json;charset=utf-8	497307	
+REQ	2026-11-28T18:09:53Z	data.europa.eu	deu1.json	https://data.europa.eu/api/hub/search/search?q=Stellenangebote&filter=dataset&facets=%7B%22country%22%3A%5B%22de%22%5D%7D&limit=10
+RES	2026-11-28T18:09:54Z	data.europa.eu	deu1.json	curl_exit=0	200	application/json	58663	
+REQ	2026-11-28T18:10:01Z	data.europa.eu	deu2.json	https://data.europa.eu/api/hub/search/search?q=&filter=dataset&facets=%7B%22country%22%3A%5B%22de%22%5D%2C%22is_hvd%22%3A%5B%22true%22%5D%7D&limit=1
+RES	2026-11-28T18:10:01Z	data.europa.eu	deu2.json	curl_exit=0	200	application/json	106292	
+REQ	2026-11-28T18:10:09Z	data.europa.eu	deu3.json	https://data.europa.eu/api/hub/search/search?q=&filter=dataset&facets=%7B%22country%22%3A%5B%22de%22%5D%2C%22hvdCategory%22%3A%5B%22c_a9135398%22%5D%7D&limit=20
+RES	2026-11-28T18:10:09Z	data.europa.eu	deu3.json	curl_exit=0	200	application/json	150432	
+REQ	2026-11-28T18:10:16Z	data.europa.eu	deu4.json	https://data.europa.eu/api/hub/search/search?q=Stellenanzeigen&filter=dataset&limit=25
+RES	2026-11-28T18:10:17Z	data.europa.eu	deu4.json	curl_exit=0	200	application/json	852946	
+REQ	2026-11-28T18:10:24Z	www.stellenmarkt.de	sm_rss.html	https://www.stellenmarkt.de/rss.php
+RES	2026-11-28T18:10:25Z	www.stellenmarkt.de	sm_rss.html	curl_exit=0	200	text/html; charset=UTF-8	24430	
+REQ	2026-11-28T18:10:31Z	www.stellenmarkt.de	sm_feed6.xml	https://www.stellenmarkt.de/rss/smrssbf6.xml
+RES	2026-11-28T18:10:31Z	www.stellenmarkt.de	sm_feed6.xml	curl_exit=0	200	application/xml; charset=utf-8	6387	
+REQ	2026-11-28T18:10:33Z	www.stellenmarkt.de	sm_agb.html	https://www.stellenmarkt.de/agb.php
+RES	2026-11-28T18:10:34Z	www.stellenmarkt.de	sm_agb.html	curl_exit=0	200	text/html; charset=UTF-8	37403	
+REQ	2026-11-28T18:10:44Z	www.handelsregister.de	hr_welcome.html	https://www.handelsregister.de/rp_web/welcome.xhtml
+RES	2026-11-28T18:10:44Z	www.handelsregister.de	hr_welcome.html	curl_exit=0	200	text/html;charset=UTF-8	50253	
+REQ	2026-11-28T18:11:15Z	www.unternehmensregister.de	ureg_de.html	https://www.unternehmensregister.de/de
+RES	2026-11-28T18:11:15Z	www.unternehmensregister.de	ureg_de.html	curl_exit=0	200	text/html; charset=utf-8	574168	
+REQ	2026-11-28T18:11:17Z	www.unternehmensregister.de	ureg_terms.pdf	https://www.unternehmensregister.de/i18n-doc/D061_UReg_nutz_0118_de.pdf
+RES	2026-11-28T18:11:18Z	www.unternehmensregister.de	ureg_terms.pdf	curl_exit=0	200	application/pdf	216373	
+REQ	2026-11-28T18:11:24Z	e-justice.europa.eu	ej_de.html	https://e-justice.europa.eu/topics/registers-business-insolvency-land/business-registers-eu-countries/de_de
+RES	2026-11-28T18:11:24Z	e-justice.europa.eu	ej_de.html	curl_exit=0	200	text/html; charset=utf-8	74020	
+REQ	2026-11-28T18:11:31Z	offeneregister.de	offreg.html	https://offeneregister.de/
+RES	2026-11-28T18:11:31Z	offeneregister.de	offreg.html	curl_exit=0	200	text/html; charset=utf-8	24674	
+REQ	2026-11-28T18:11:39Z	api.gleif.org	gleif.json	https://api.gleif.org/api/v1/lei-records?filter%5Bentity.legalAddress.country%5D=DE&filter%5Bentity.status%5D=ACTIVE&page%5Bsize%5D=1
+RES	2026-11-28T18:11:39Z	api.gleif.org	gleif.json	curl_exit=0	200	application/vnd.api+json	2991	
+REQ	2026-11-28T18:11:47Z	www.ihk.de	ihk_koeln.html	https://www.ihk.de/koeln/hauptnavigation/recht-steuern/recht/gefahr-missbrauch-registerdaten-5644100
+RES	2026-11-28T18:11:48Z	www.ihk.de	ihk_koeln.html	curl_exit=0	301		0	https://www.ihk.de/koeln/hauptnavigation/recht-steuern/gefahr-missbrauch-registerdaten-5644100
+REQ	2026-11-28T18:11:50Z	www.ihk.de	ihk_berlin.html	https://www.ihk.de/berlin/ueber-uns/unternehmensdatenbank-2257214
+RES	2026-11-28T18:11:51Z	www.ihk.de	ihk_berlin.html	curl_exit=0	200	text/html;charset=UTF-8	35369	
+REQ	2026-11-28T18:11:52Z	www.bitkom.org	bitkom.html	https://www.bitkom.org/Bitkom/Mitgliedschaft/Mitgliederliste
+RES	2026-11-28T18:11:52Z	www.bitkom.org	bitkom.html	curl_exit=0	200	text/html; charset=utf-8	101520	
+REQ	2026-11-28T18:12:00Z	www.ihk.de	ihk_koeln2.html	https://www.ihk.de/koeln/hauptnavigation/recht-steuern/gefahr-missbrauch-registerdaten-5644100
+RES	2026-11-28T18:12:00Z	www.ihk.de	ihk_koeln2.html	curl_exit=0	200	text/html;charset=UTF-8	32615	
+REQ	2026-11-28T18:12:01Z	raw.githubusercontent.com	gh_jobsuche.md	https://raw.githubusercontent.com/bundesAPI/jobsuche-api/main/README.md
+RES	2026-11-28T18:12:02Z	raw.githubusercontent.com	gh_jobsuche.md	curl_exit=0	200	text/plain; charset=utf-8	5503	
+REQ	2026-11-28T18:12:03Z	raw.githubusercontent.com	gh_hr.md	https://raw.githubusercontent.com/bundesAPI/handelsregister/main/README.md
+RES	2026-11-28T18:12:03Z	raw.githubusercontent.com	gh_hr.md	curl_exit=0	200	text/plain; charset=utf-8	8323	
+REQ	2026-11-28T18:12:10Z	netzpolitik.org	netzpolitik.html	https://netzpolitik.org/2021/jobsuche-arbeitsagentur-will-offene-schnittstelle-schliessen/
+RES	2026-11-28T18:12:10Z	netzpolitik.org	netzpolitik.html	curl_exit=0	404	text/html; charset=UTF-8	106218	
+REQ	2026-11-28T18:12:27Z	netzpolitik.org	netzpolitik2.html	https://netzpolitik.org/2021/open-data-arbeitsagentur-kaempft-gegen-offene-schnittstelle/
+RES	2026-11-28T18:12:28Z	netzpolitik.org	netzpolitik2.html	curl_exit=0	200	text/html; charset=UTF-8	147219	
+REQ	2026-11-28T18:12:29Z	www.haufe.de	haufe.html	https://www.haufe.de/personal/hr-management/hr-software-die-besten-bewerbermanagement-systeme_80_471524.html
+RES	2026-11-28T18:12:29Z	www.haufe.de	haufe.html	curl_exit=0	200	text/html;charset=UTF-8	194334	
+REQ	2026-11-28T18:12:36Z	developer.personio.de	personio_doc.html	https://developer.personio.de/docs/retrieving-open-job-positions
+RES	2026-11-28T18:12:37Z	developer.personio.de	personio_doc.html	curl_exit=0	200	text/html; charset=utf-8	175942	
+REQ	2026-11-28T18:12:38Z	erwin.atlassian.net	erec_feed.html	https://erwin.atlassian.net/wiki/spaces/ERECRUITER/pages/262570/Job+Feed
+RES	2026-11-28T18:12:39Z	erwin.atlassian.net	erec_feed.html	curl_exit=0	200	text/html; charset="utf-8"	1661828	
+REQ	2026-11-28T18:12:55Z	dev.softgarden.de	softgarden.html	https://dev.softgarden.de/frontend-v3/authentifizierung/
+RES	2026-11-28T18:12:56Z	dev.softgarden.de	softgarden.html	curl_exit=0	200	text/html; charset=UTF-8	29919	
+REQ	2026-11-28T18:12:57Z	static.dvinci-easy.com	dvinci.html	https://static.dvinci-easy.com/files/d.vinci%20rest-api.html
+RES	2026-11-28T18:12:57Z	static.dvinci-easy.com	dvinci.html	curl_exit=0	200	text/html	722511	
+REQ	2026-11-28T18:13:02Z	help.join.com	join.html	https://help.join.com/integrations-and-api/api-documentation
+RES	2026-11-28T18:13:02Z	help.join.com	join.html	curl_exit=0	200	text/html; charset=utf-8	698444	
+REQ	2026-11-28T18:13:08Z	iab.de	iab.html	https://iab.de/publikationen/publikation/?id=14624794
+RES	2026-11-28T18:13:09Z	iab.de	iab.html	curl_exit=0	200	text/html; charset=UTF-8	104849	
+REQ	2026-11-28T18:13:10Z	huggingface.co	hf_card.md	https://huggingface.co/datasets/reapxdev/arbeitsagentur-scraper/raw/main/README.md
+RES	2026-11-28T18:13:10Z	huggingface.co	hf_card.md	curl_exit=0	200	text/plain; charset=utf-8	3939	
+REQ	2026-11-28T18:13:18Z	huggingface.co	hf_search1.json	https://huggingface.co/api/datasets?search=stellenanzeigen&limit=40&full=false
+RES	2026-11-28T18:13:19Z	huggingface.co	hf_search1.json	curl_exit=0	200	application/json; charset=utf-8	2	
+REQ	2026-11-28T18:13:20Z	data.ub.uni-muenchen.de	lmu110.html	https://data.ub.uni-muenchen.de/110/
+RES	2026-11-28T18:13:20Z	data.ub.uni-muenchen.de	lmu110.html	curl_exit=0	200	text/html; charset=utf-8	24596	
+REQ	2026-11-28T18:13:29Z	zenodo.org	zen1.json	https://zenodo.org/api/records?q=Stellenanzeigen&size=25
+RES	2026-11-28T18:13:30Z	zenodo.org	zen1.json	curl_exit=0	200	application/json	56888	
+REQ	2026-11-28T18:13:51Z	www.arbeitsagentur.de	ba_hrbaxml.html	https://www.arbeitsagentur.de/unternehmen/arbeitskraefte/hr-ba-xml-schnittstelle
+RES	2026-11-28T18:13:51Z	www.arbeitsagentur.de	ba_hrbaxml.html	curl_exit=0	200	text/html; charset=utf-8	96955	
+REQ	2026-11-28T18:14:04Z	interamt.de	interamt_app.html	https://interamt.de/koop/app/
+RES	2026-11-28T18:14:04Z	interamt.de	interamt_app.html	curl_exit=0	302		0	https://interamt.de/koop/app/?wicket-crypt=YcrUNJVMROw
+REQ	2026-11-28T18:14:10Z	interamt.de	interamt_app2.html	https://interamt.de/koop/app/?wicket-crypt=YcrUNJVMROw
+RES	2026-11-28T18:14:11Z	interamt.de	interamt_app2.html	curl_exit=0	200	text/html;charset=UTF-8	81175	
+REQ	2026-11-28T18:14:34Z	daten.offeneregister.de	offreg_head.txt	https://daten.offeneregister.de/de_companies_ocdata.jsonl.bz2
+RES	2026-11-28T18:14:34Z	daten.offeneregister.de	offreg_head.txt	curl_exit=63	200	application/octet-stream	0	
+REQ	2026-11-28T18:15:14Z	www.gleif.org	gleif_terms.html	https://www.gleif.org/en/meta/lei-data-terms-of-use/
+RES	2026-11-28T18:15:15Z	www.gleif.org	gleif_terms.html	curl_exit=0	200	text/html; charset=UTF-8	197170	
+REQ	2026-11-28T18:18:26Z	docs.openregister.de	openregister_pricing.md	https://docs.openregister.de/pricing.md
+RES	2026-11-28T18:18:26Z	docs.openregister.de	openregister_pricing.md	curl_exit=0	200	text/markdown; charset=utf-8	5957	
+REQ	2026-11-28T18:18:27Z	www.northdata.de	northdata_data.html	https://www.northdata.de/_data
+RES	2026-11-28T18:18:28Z	www.northdata.de	northdata_data.html	curl_exit=0	200	text/html;charset=utf-8	152718	
+REQ	2026-11-28T18:18:39Z	handelsregister.ai	hrai.html	https://handelsregister.ai/
+RES	2026-11-28T18:18:39Z	handelsregister.ai	hrai.html	curl_exit=0	200	text/html; charset=utf-8	961111	
+REQ	2026-11-28T18:18:49Z	www.implisense.com	implisense_pricing.html	https://www.implisense.com/en/pricing
+RES	2026-11-28T18:18:49Z	www.implisense.com	implisense_pricing.html	curl_exit=0	301	text/html	162	https://implisense.com/en/pricing
+REQ	2026-11-28T18:18:55Z	implisense.com	implisense_pricing2.html	https://implisense.com/en/pricing
+RES	2026-11-28T18:18:56Z	implisense.com	implisense_pricing2.html	curl_exit=0	200	text/html	115280	
+REQ	2026-11-28T18:19:03Z	www.companydata.com	companydata.html	https://www.companydata.com/
+RES	2026-11-28T18:19:03Z	www.companydata.com	companydata.html	curl_exit=0	301	text/plain	15	https://companydata.com/
+REQ	2026-11-28T18:19:05Z	aws.amazon.com	techmap_de.html	https://aws.amazon.com/marketplace/pp/prodview-kydoizwmgnrtm
+RES	2026-11-28T18:19:06Z	aws.amazon.com	techmap_de.html	curl_exit=0	200	text/html;charset=UTF-8	304251	
+REQ	2026-11-28T18:19:23Z	companydata.com	companydata2.html	https://companydata.com/
+RES	2026-11-28T18:19:23Z	companydata.com	companydata2.html	curl_exit=0	200	text/html; charset=utf-8	317548	
+REQ	2026-11-28T18:19:24Z	lightcast.io	lightcast_pricing.html	https://lightcast.io/pricing
+RES	2026-11-28T18:19:24Z	lightcast.io	lightcast_pricing.html	curl_exit=0	308	text/plain	15	https://lightcast.io/solutions/pricing
+REQ	2026-11-28T18:19:30Z	companydata.com	companydata_pricing.html	https://companydata.com/pricing/
+RES	2026-11-28T18:19:31Z	companydata.com	companydata_pricing.html	curl_exit=0	200	text/html; charset=utf-8	129563	
+REQ	2026-11-28T18:19:32Z	lightcast.io	lightcast_pricing2.html	https://lightcast.io/solutions/pricing
+RES	2026-11-28T18:19:32Z	lightcast.io	lightcast_pricing2.html	curl_exit=0	200	text/html; charset=utf-8	249231	
+REQ	2026-11-28T18:19:38Z	theirstack.com	theirstack_pricing.html	https://theirstack.com/en/pricing
+RES	2026-11-28T18:19:38Z	theirstack.com	theirstack_pricing.html	curl_exit=0	200	text/html; charset=utf-8	210032	
+REQ	2026-11-28T18:19:45Z	apify.com	apify_reapx.html	https://apify.com/reapx/arbeitsagentur-scraper
+RES	2026-11-28T18:19:46Z	apify.com	apify_reapx.html	curl_exit=0	404	text/html; charset=utf-8	183291	
+REQ	2026-11-28T18:19:47Z	www.bundesanzeiger.de	banz_preisliste.pdf	https://www.bundesanzeiger.de/pub/D051Preisliste.pdf
+RES	2026-11-28T18:19:47Z	www.bundesanzeiger.de	banz_preisliste.pdf	curl_exit=0	200	application/pdf;charset=utf-8	148040	
+REQ	2026-11-28T18:20:19Z	openregister.de	openregister_pricing.html	https://openregister.de/pricing
+RES	2026-11-28T18:20:19Z	openregister.de	openregister_pricing.html	curl_exit=0	403	text/html; charset=UTF-8	5352	
+REQ	2026-11-28T18:26:11Z	www.ams.at	ams_help.html	https://www.ams.at/arbeitsuchende/arbeitslos-was-tun/jobsuche-online-und-mobil/ams-jobsuche-hilfe
+RES	2026-11-28T18:26:12Z	www.ams.at	ams_help.html	curl_exit=0	200	text/html;charset=utf-8	95393	
+REQ	2026-11-28T18:26:21Z	www.ams.at	ams_hrapi.html	https://www.ams.at/unternehmen/service-zur-personalsuche/ams-hr-api
+RES	2026-11-28T18:26:21Z	www.ams.at	ams_hrapi.html	curl_exit=0	200	text/html;charset=utf-8	53005	
+REQ	2026-11-28T18:26:22Z	jobs.ams.at	ams_robots.txt	https://jobs.ams.at/robots.txt
+RES	2026-11-28T18:26:23Z	jobs.ams.at	ams_robots.txt	curl_exit=0	200	text/plain	116	
+REQ	2026-11-28T18:26:34Z	www.jobboerse.gv.at	jb_robots.txt	https://www.jobboerse.gv.at/robots.txt
+RES	2026-11-28T18:26:34Z	www.jobboerse.gv.at	jb_robots.txt	curl_exit=0	200	text/plain	314	
+REQ	2026-11-28T18:26:36Z	www.jobboerse.gv.at	jb_home.html	https://www.jobboerse.gv.at/
+RES	2026-11-28T18:26:37Z	www.jobboerse.gv.at	jb_home.html	curl_exit=0	200	text/html; charset=UTF-8	116573	
+REQ	2026-11-28T18:26:49Z	www.jobboerse.gv.at	jb_impressum.html	https://www.jobboerse.gv.at/impressum/
+RES	2026-11-28T18:26:50Z	www.jobboerse.gv.at	jb_impressum.html	curl_exit=0	200	text/html; charset=UTF-8	63834	
+REQ	2026-11-28T18:26:57Z	bund.jobboerse.gv.at	jbbund_robots.txt	https://bund.jobboerse.gv.at/robots.txt
+RES	2026-11-28T18:26:57Z	bund.jobboerse.gv.at	jbbund_robots.txt	curl_exit=0	200	text/plain; charset=utf-8	41	
+REQ	2026-11-28T18:27:06Z	bund.jobboerse.gv.at	jbbund_jobs.html	https://bund.jobboerse.gv.at/sap/bc/jobs/
+RES	2026-11-28T18:27:06Z	bund.jobboerse.gv.at	jbbund_jobs.html	curl_exit=0	200	text/html; charset=UTF-8	940	
+REQ	2026-11-28T18:27:17Z	jobs.linz.at	linz_feed.xml	https://jobs.linz.at/Syndication/Xml?referrer=Homepage
+RES	2026-11-28T18:27:19Z	jobs.linz.at	linz_feed.xml	curl_exit=0	200	text/xml; charset=utf-8	262413	
+REQ	2026-11-28T18:27:21Z	www.brz-jobs.at	brz_feed.xml	https://www.brz-jobs.at/Syndication/Xml?referrer=BRZ%20Portal
+RES	2026-11-28T18:27:23Z	www.brz-jobs.at	brz_feed.xml	curl_exit=0	200	text/xml; charset=utf-8	523502	
+REQ	2026-11-28T18:27:36Z	www.karriere.at	karriere_terms.html	https://www.karriere.at/nutzungsbedingungen
+RES	2026-11-28T18:27:36Z	www.karriere.at	karriere_terms.html	curl_exit=0	200	text/html; charset=UTF-8	128666	
+REQ	2026-11-28T18:27:38Z	www.karriere.at	karriere_robots.txt	https://www.karriere.at/robots.txt
+RES	2026-11-28T18:27:38Z	www.karriere.at	karriere_robots.txt	curl_exit=0	200	text/plain; charset=utf-8	1043	
+REQ	2026-11-28T18:27:49Z	www.willhaben.at	wh_terms.html	https://www.willhaben.at/iad/nutzungsbedingungen
+RES	2026-11-28T18:27:49Z	www.willhaben.at	wh_terms.html	curl_exit=0	200	text/html; charset=utf-8	158980	
+REQ	2026-11-28T18:27:51Z	www.willhaben.at	wh_robots.txt	https://www.willhaben.at/robots.txt
+RES	2026-11-28T18:27:51Z	www.willhaben.at	wh_robots.txt	curl_exit=0	200	text/plain; charset=UTF-8	3926	
+REQ	2026-11-28T18:27:59Z	www.stepstone.at	ssat_terms.html	https://www.stepstone.at/ueber-stepstone/rechtliche-hinweise/nutzungsbedingungen/
+RES	2026-11-28T18:28:00Z	www.stepstone.at	ssat_terms.html	curl_exit=0	200	text/html; charset=UTF-8	122825	
+REQ	2026-11-28T18:28:02Z	www.stepstone.at	ssat_robots.txt	https://www.stepstone.at/robots.txt
+RES	2026-11-28T18:28:02Z	www.stepstone.at	ssat_robots.txt	curl_exit=0	200	text/plain; charset=utf-8	2242	
+REQ	2026-11-28T18:28:17Z	www.data.gv.at	dgv1.json	https://www.data.gv.at/api/hub/search/search?q=Stellenausschreibungen&filter=dataset&limit=30
+RES	2026-11-28T18:28:17Z	www.data.gv.at	dgv1.json	curl_exit=0	200	application/json	51208	
+REQ	2026-11-28T18:28:30Z	www.data.gv.at	dgv2.json	https://www.data.gv.at/api/hub/search/search?q=Stellenangebote&filter=dataset&limit=30
+RES	2026-11-28T18:28:30Z	www.data.gv.at	dgv2.json	curl_exit=0	200	application/json	44013	
+REQ	2026-11-28T18:28:32Z	www.data.gv.at	dgv3.json	https://www.data.gv.at/api/hub/search/search?q=Firmenbuch&filter=dataset&limit=30
+RES	2026-11-28T18:28:33Z	www.data.gv.at	dgv3.json	curl_exit=0	200	application/json	78812	
+REQ	2026-11-28T18:28:35Z	www.data.gv.at	dgv4.json	https://www.data.gv.at/api/hub/search/search?q=Stelleninserate&filter=dataset&limit=30
+RES	2026-11-28T18:28:35Z	www.data.gv.at	dgv4.json	curl_exit=0	200	application/json	1427	
+REQ	2026-11-28T18:28:48Z	www.data.gv.at	dgv5.json	https://www.data.gv.at/api/hub/search/search?q=offene%20Stellen&filter=dataset&limit=40
+RES	2026-11-28T18:28:49Z	www.data.gv.at	dgv5.json	curl_exit=0	200	application/json	393020	
+REQ	2026-11-28T18:28:51Z	www.data.gv.at	dgv6.json	https://www.data.gv.at/api/hub/search/search?q=Jobs&filter=dataset&limit=40
+RES	2026-11-28T18:28:52Z	www.data.gv.at	dgv6.json	curl_exit=0	200	application/json	100085	
+REQ	2026-11-28T18:28:54Z	www.data.gv.at	dgv7.json	https://www.data.gv.at/api/hub/search/search?q=Stellenausschreibung&filter=dataset&limit=40
+RES	2026-11-28T18:28:54Z	www.data.gv.at	dgv7.json	curl_exit=0	200	application/json	51208	
+REQ	2026-11-28T18:29:15Z	data.europa.eu	deu5.json	https://data.europa.eu/api/hub/search/search?q=Stellenausschreibungen&filter=dataset&facets=%7B%22country%22%3A%5B%22at%22%5D%7D&limit=30
+RES	2026-11-28T18:29:15Z	data.europa.eu	deu5.json	curl_exit=0	200	application/json	189114	
+REQ	2026-11-28T18:29:17Z	data.europa.eu	deu6.json	https://data.europa.eu/api/hub/search/search?q=Stellenangebote&filter=dataset&facets=%7B%22country%22%3A%5B%22at%22%5D%7D&limit=30
+RES	2026-11-28T18:29:18Z	data.europa.eu	deu6.json	curl_exit=0	200	application/json	126939	
+REQ	2026-11-28T18:29:20Z	data.europa.eu	deu7.json	https://data.europa.eu/api/hub/search/search?q=&filter=dataset&facets=%7B%22country%22%3A%5B%22at%22%5D%2C%22hvdCategory%22%3A%5B%22c_a9135398%22%5D%7D&limit=60
+RES	2026-11-28T18:29:20Z	data.europa.eu	deu7.json	curl_exit=0	200	application/json	751535	
+REQ	2026-11-28T18:29:29Z	data.europa.eu	deu8.json	https://data.europa.eu/api/hub/search/search?q=Jobs&filter=dataset&facets=%7B%22country%22%3A%5B%22at%22%5D%7D&limit=40
+RES	2026-11-28T18:29:30Z	data.europa.eu	deu8.json	curl_exit=0	200	application/json	945752	
+REQ	2026-11-28T18:29:31Z	justizonline.gv.at	jo_iwg.html	https://justizonline.gv.at/jop/web/iwg
+RES	2026-11-28T18:29:33Z	justizonline.gv.at	jo_iwg.html	curl_exit=0	200	text/html	4395	
+REQ	2026-11-28T18:29:43Z	justizonline.gv.at	jo_de.json	https://justizonline.gv.at/jop/web/assets/i18n/de.json
+RES	2026-11-28T18:29:43Z	justizonline.gv.at	jo_de.json	curl_exit=0	200	application/json	203197	
+REQ	2026-11-28T18:30:10Z	justizonline.gv.at	jo_hvd.zip	https://justizonline.gv.at/jop/web/assets/iwg/WebService-HVD.zip
+RES	2026-11-28T18:30:10Z	justizonline.gv.at	jo_hvd.zip	curl_exit=0	200	application/zip	313664	
+REQ	2026-11-28T18:30:32Z	justizonline.gv.at	jo_wsdl.xml	https://justizonline.gv.at/jop/api/at.gv.justiz.fbw/ws/fbw.wsdl
+RES	2026-11-28T18:30:32Z	justizonline.gv.at	jo_wsdl.xml	curl_exit=0	401	application/json	49	
+REQ	2026-11-28T18:30:38Z	data.statistik.gv.at	stat_meta.json	https://data.statistik.gv.at/web/meta.jsp?dataset=OGDEXT_HVD_FBNR_OENACE_1
+RES	2026-11-28T18:30:38Z	data.statistik.gv.at	stat_meta.json	curl_exit=0	200	text/html;charset=UTF-8	11970	
+REQ	2026-11-28T18:30:49Z	data.statistik.gv.at	stat_fb.csv	https://data.statistik.gv.at/data/OGDEXT_HVD_FBNR_OENACE_1.csv
+RES	2026-11-28T18:30:51Z	data.statistik.gv.at	stat_fb.csv	curl_exit=63	200	text/csv;charset=UTF-8	2000000	
+REQ	2026-11-28T18:31:20Z	www.justiz.gv.at	justiz_fb.html	https://www.justiz.gv.at/service/datenbanken/firmenbuch.36f.de.html
+RES	2026-11-28T18:31:21Z	www.justiz.gv.at	justiz_fb.html	curl_exit=0	200	text/html;charset=UTF-8	33427	
+REQ	2026-11-28T18:31:29Z	www.justiz.gv.at	justiz_fbabfrage.html	https://www.justiz.gv.at/service/datenbanken/firmenbuch/firmenbuchabfrage.2c9484852308c2a601240b693e1c0860.de.html
+RES	2026-11-28T18:31:29Z	www.justiz.gv.at	justiz_fbabfrage.html	curl_exit=0	200	text/html;charset=UTF-8	35968	
+REQ	2026-11-28T18:31:32Z	www.justiz.gv.at	justiz_vst.html	https://www.justiz.gv.at/service/datenbanken/verrechnungsstellen.795.de.html
+RES	2026-11-28T18:31:32Z	www.justiz.gv.at	justiz_vst.html	curl_exit=0	200	text/html;charset=UTF-8	49828	
+REQ	2026-11-28T18:31:47Z	e-justice.europa.eu	ej_at.html	https://e-justice.europa.eu/topics/registers-business-insolvency-land/business-registers-eu-countries/at_de
+RES	2026-11-28T18:31:47Z	e-justice.europa.eu	ej_at.html	curl_exit=0	200	text/html; charset=utf-8	78527	
+REQ	2026-11-28T18:31:48Z	www.bmwet.gv.at	gisa.html	https://www.bmwet.gv.at/Themen/Unternehmen/GISA_Gewerbeinformationssystem/GISA_Schnittstelle.html
+RES	2026-11-28T18:31:50Z	www.bmwet.gv.at	gisa.html	curl_exit=0	200	text/html;charset=UTF-8	199553	
+REQ	2026-11-28T18:31:57Z	www.bmwet.gv.at	bmwet_startups.html	https://www.bmwet.gv.at/Themen/Wirtschaftsstandort-Oesterreich/Startups.html
+RES	2026-11-28T18:31:59Z	www.bmwet.gv.at	bmwet_startups.html	curl_exit=0	200	text/html;charset=UTF-8	187310	
+REQ	2026-11-28T18:32:00Z	firmen.wko.at	wko_firmen_robots.txt	https://firmen.wko.at/robots.txt
+RES	2026-11-28T18:32:01Z	firmen.wko.at	wko_firmen_robots.txt	curl_exit=0	200	text/plain	1601	
+REQ	2026-11-28T18:32:08Z	www.wko.at	wko_faq.html	https://www.wko.at/service/faq-firmen-a-z
+RES	2026-11-28T18:32:08Z	www.wko.at	wko_faq.html	curl_exit=0	200	text/html; charset=utf-8	162514	
+REQ	2026-11-28T18:32:16Z	firmen.wko.at	wko_firmen_terms.html	https://firmen.wko.at/nutzungsbedingungen.aspx?inserattypid=1
+RES	2026-11-28T18:32:16Z	firmen.wko.at	wko_firmen_terms.html	curl_exit=0	200	text/html; charset=utf-8	29415	
+REQ	2026-11-28T18:32:27Z	zenodo.org	zen2.json	https://zenodo.org/api/records?q=Stelleninserate&size=25
+RES	2026-11-28T18:32:27Z	zenodo.org	zen2.json	curl_exit=0	200	application/json	118669	
+REQ	2026-11-28T18:32:29Z	zenodo.org	zen3.json	https://zenodo.org/api/records/14943168
+RES	2026-11-28T18:32:30Z	zenodo.org	zen3.json	curl_exit=0	200	application/json	8542	
+REQ	2026-11-28T18:32:38Z	huggingface.co	hf_search2.json	https://huggingface.co/api/datasets?search=austria&limit=200&full=false
+RES	2026-11-28T18:32:38Z	huggingface.co	hf_search2.json	curl_exit=0	200	application/json; charset=utf-8	58888	
+REQ	2026-11-28T18:32:39Z	aws.amazon.com	techmap_at.html	https://aws.amazon.com/marketplace/pp/prodview-ghy6jskvs35oq
+RES	2026-11-28T18:32:40Z	aws.amazon.com	techmap_at.html	curl_exit=0	200	text/html;charset=UTF-8	304251	
