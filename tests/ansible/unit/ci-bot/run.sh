@@ -16,14 +16,18 @@
 #     a first install takes them from .env (the Vagrant copy's placeholders), a sealed Vault refuses.
 # Needs hvac (the hashi_vault modules): the CI image has it; where it is missing this says SKIPPED.
 set -u
-H=$(cd "$(dirname "$0")" && pwd)
+# its cases in four parts, a harness each (ci-bot-2, -3 and -4 run this with CI_BOT_PART): ~45 playbook runs in a
+# row were the unit step's critical path
+PART=${CI_BOT_PART:-1}
+NAME=ci-bot; [ "$PART" = 1 ] || NAME=ci-bot-$PART
+H=$(cd "$(dirname "$0")/../ci-bot" && pwd)
 ROOT=$(cd "$H/../../../.." && pwd)
 AP=$(command -v ansible-playbook 2>/dev/null \
   || { [ -x "$ROOT/deploy/ansible/venv/bin/ansible-playbook" ] && echo "$ROOT/deploy/ansible/venv/bin/ansible-playbook"; })
-[ -x "${AP:-}" ] || { echo "ci-bot: no ansible-playbook found (PATH, repo venv)"; exit 2; }
+[ -x "${AP:-}" ] || { echo "$NAME: no ansible-playbook found (PATH, repo venv)"; exit 2; }
 PY="$(dirname "$AP")/python3"; [ -x "$PY" ] || PY=python3
 if ! "$PY" -c 'import hvac' 2> /dev/null; then
-  echo "ci-bot: SKIPPED here: no hvac beside $AP - the CI image runs it"
+  echo "$NAME: SKIPPED here: no hvac beside $AP - the CI image runs it"
   exit 0
 fi
 unset ANSIBLE_CONFIG
@@ -33,7 +37,7 @@ cd "$ROOT" || exit 1
 # its own limit, 30 min: 15 killed it silently in CI on a busy ten (2026-10-27, pipelines 887-888: the step 1137 s, its
 # 4 CPUs shared with a 20-core load) - locally ~5 min; Woodpecker's own limit is 60. Reached, it says so
 LIMIT=${CI_BOT_LIMIT_S:-1800}
-PYTHONDONTWRITEBYTECODE=1 timeout "$LIMIT" "$PY" -B "$H/drive.py" "$AP" "$W"
+PYTHONDONTWRITEBYTECODE=1 timeout "$LIMIT" "$PY" -B "$H/drive.py" "$AP" "$W" "$PART" "$NAME"
 rc=$?
-[ "$rc" != 124 ] || echo "ci-bot: TIMED OUT after $LIMIT s (its own limit) - FAILED"
+[ "$rc" != 124 ] || echo "$NAME: TIMED OUT after $LIMIT s (its own limit) - FAILED"
 exit "$rc"

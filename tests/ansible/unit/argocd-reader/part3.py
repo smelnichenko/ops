@@ -1,6 +1,84 @@
 # A part of argocd-reader's cases: run by drive.py (exec'd in its globals - its fakes, fixtures and helpers), one part a
 # harness (argocd-reader, -2, -3, -4), so the suite runs the four side by side - one was ~70 playbook runs in a row,
 # the unit step's whole critical path (~15 min of its 15 in CI, 2026-11-28). Each part resets the fakes it reads.
+# the refusals, from the state they read: production's first run and a rerun, made again (part 1 was still the
+# suite's longest harness)
+reset()
+rc, out = run()
+check("refusals' setup: the first run passes", (rc, tail(out) if rc else ""), (0, ""))
+time.sleep(1.1)
+rc, out = run()
+s2, v2 = fstate(), kv()
+check("refusals' setup: the rerun passes", (rc, tail(out) if rc else ""), (0, ""))
+
+# ── refused, nothing minted, Vault not written ───────────────────────────────────────────────────────────────────
+for label, edit, said in (
+        ("a team of that name with someone else in it (sm in argocd-read)",
+         lambda st: next(t for t in st["teams"].values() if t["name"] == "argocd-read")["members"].append("sm"),
+         "REFUSED: team schnappy/argocd-read holds sm"),
+        ("the reader put in Owners by hand (push and admin everywhere)",
+         lambda st: st["teams"]["1"]["members"].append(BOT), "REFUSED: argocd-reader pushes to"),
+        ("the reader put in a team writing infra's code (push, no admin)",
+         lambda st: st["teams"].update({"7": {"id": 7, "name": "writers", "description": "", "permission": "write",
+                                              "units_map": {"repo.code": "write"}, "includes_all_repositories": False,
+                                              "can_create_org_repo": False, "members": [BOT], "repos": ["infra"]}}),
+         "REFUSED: argocd-reader pushes to schnappy/infra, administers nothing"),
+        ("the reader switched off (inactive)", lambda st: st["users"][BOT].update(active=False),
+         "REFUSED: argocd-reader is switched off"),
+        ("Forgejo answering the reader administers infra, pushing nothing (the admin clause alone)",
+         lambda st: forgejo("POST", "/_fail", {"method": "GET", "path": "/repos/schnappy/infra$",
+                                               "permissions": {"admin": True, "push": False}}),
+         "REFUSED: argocd-reader pushes to nothing, administers schnappy/infra"),
+        ("the reader made admin, Forgejo not making it a user again", None, "REFUSED: argocd-reader is argocd-reader, admin True")):
+    st2 = copy.deepcopy(s2["state"])
+    if edit and "administers infra" not in label:
+        edit(st2)
+    elif not edit:
+        st2["users"][BOT]["is_admin"] = True
+    reset(st2, {PATH_V: dv(v2)})
+    if edit and "administers infra" in label:
+        edit(st2)  # a fault, posted after the reset
+    if not edit:
+        forgejo("POST", "/_fail", {"method": "PATCH", "path": "/admin/users/argocd-reader$", "ignore": ["admin"]})
+    rc, out = run()
+    check(f"refused: {label} - said; no token minted, Vault not written",
+          (rc != 0, said in flat(out), mints(fstate()), kv()["writes"]), (True, True, [], []))
+# infra naming another org's repository on the host - an infra of its own (this case read part 1's derivation fixture
+# before the parts ran apart)
+d = os.path.join(W, "infra-other-org")
+infra_fixture(d, {"o.yaml": [{"apiVersion": "argoproj.io/v1alpha1", "kind": "Application", "metadata": {"name": "o"},
+                              "spec": {"source": {"repoURL": "https://git.pmon.dev/other/x.git"}}}]})
+write_vars(d)
+reset(copy.deepcopy(s2["state"]), {PATH_V: dv(v2)})
+rc, out = run()
+check("refused: infra names a repository of another org on the host - the derivation fails the run, nothing minted",
+      (rc != 0, "not a repository of schnappy" in flat(out), mints(fstate())), (True, True, []))
+write_vars()
+committed(pulls=("chat",))
+reset(copy.deepcopy(s2["state"]), {PATH_V: dv(v2)})
+rc, out = run()
+check("refused: infra's main derives a repository the committed list lacks (monitor) - said, the commit named, "
+      "nothing minted",
+      (rc != 0, f"REFUSED: infra main {INFRA_COMMIT} has Argo CD read" in flat(out), mints(fstate())), (True, True, []))
+for label, code in (("lacks a repository Applications clone (platform)", ("infra",)),
+                    ("names one no Application clones (admin)", ("admin", "infra", "platform"))):
+    committed(code=code)
+    reset(copy.deepcopy(s2["state"]), {PATH_V: dv(v2)})
+    rc, out = run()
+    check(f"refused: the committed list {label} - said, nothing minted, Vault not written",
+          (rc != 0, f"REFUSED: infra main {INFRA_COMMIT} has Argo CD read" in flat(out), mints(fstate()),
+           kv()["writes"]), (True, True, [], []))
+committed()
+# a working tree edit (uncommitted: another org's repoURL) is no part of main - never read
+open(os.path.join(INFRA, "clusters", "production", "argocd", "apps", "wip.yaml"), "w").write(
+    "apiVersion: argoproj.io/v1alpha1\nkind: Application\nmetadata: {name: w}\n"
+    "spec: {source: {repoURL: 'https://git.pmon.dev/other/x.git'}}\n")
+reset(copy.deepcopy(s2["state"]), {PATH_V: dv(v2)})
+rc, out = run()
+os.remove(os.path.join(INFRA, "clusters", "production", "argocd", "apps", "wip.yaml"))
+check("a working-tree edit of infra (uncommitted) is never read - main is: the run passes", (rc, tail(out) if rc else ""),
+      (0, ""))
+
 seed = yaml.safe_load(open(SEED))[0]
 flat_tasks = []
 
