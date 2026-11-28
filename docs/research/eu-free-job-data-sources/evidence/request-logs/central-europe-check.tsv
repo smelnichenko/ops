@@ -57,3 +57,17 @@
 2026-11-28T18:55:59Z	GET	traffit.com	https://traffit.com/	pl-traffit-home	200	text/html; charset=utf-8	214404		rc=0		
 2026-11-28T18:56:01Z	GET	www.olx.pl	https://www.olx.pl/regulamin/	pl-olx-regulamin	404	text/html; charset=utf-8	162358		rc=0		
 2026-11-28T18:56:03Z	HEAD	api.stat.gov.pl	https://api.stat.gov.pl/Content/files/regon/GUS-Regon-UslugaBIRver1.2-dokumentacjaVer1.4.zip	pl-regon-zip-head	200	application/x-zip-compressed	0		rc=63	curl: (63) Maximum file size exceeded 	-I
+2026-11-28T19:00:12Z	GET	data.mpsv.cz	https://data.mpsv.cz/web/data/podminky-uziti	cz-mpsv-terms	200	text/html;charset=UTF-8	56628		rc=0		
+2026-11-28T19:00:22Z	GET	data.mpsv.cz	https://data.mpsv.cz/web/data/volna-mista-za-celou-cr	cz-mpsv-vm	200	text/html;charset=UTF-8	94803		rc=0		
+2026-11-28T19:00:35Z	GET	data.mpsv.cz	https://data.mpsv.cz/od/soubory/volna-mista/volna-mista.schema.json	cz-mpsv-schema	200	application/json	35068		rc=0		
+2026-11-28T19:00:47Z	GET	data.mpsv.cz	https://data.mpsv.cz/od/soubory/volna-mista/volna-mista.json	cz-mpsv-json	206	application/json	12000		rc=0		-r 0-11999
+2026-11-28T19:01:02Z	GET	data.mpsv.cz	https://data.mpsv.cz/web/data/prirustky-volnych-mist-za-celou-cr	cz-mpsv-prir	200	text/html;charset=UTF-8	95858		rc=0		
+2026-11-28T19:01:04Z	GET	data.mpsv.cz	https://data.mpsv.cz/od/soubory/volna-mista-prirustek/	cz-mpsv-prir-dir	200	text/html;charset=ISO-8859-1	236715		rc=0		
+2026-11-28T19:01:21Z	GET	data.mpsv.cz	https://data.mpsv.cz/od/soubory/volna-mista-prirustek/volna-mista-prirustek.schema.json	cz-mpsv-prir-schema	200	application/json	35582		rc=0		
+2026-11-28T19:01:23Z	GET	data.mpsv.cz	https://data.mpsv.cz/od/soubory/volna-mista-prirustek/volna-mista-prirustek-2024-10-31.json.gz	cz-mpsv-prir-first	200	application/x-gzip	32646		rc=0		
+2026-11-28T19:01:37Z	GET	data.mpsv.cz	https://data.mpsv.cz/od/soubory/volna-mista-prirustek/volna-mista-prirustek-2026-11-27.json.gz	cz-mpsv-prir-last	200	application/x-gzip	360408		rc=0		
+2026-11-28T19:01:47Z	GET	mf.gov.cz	https://mf.gov.cz/cs/ministerstvo/informacni-systemy/ares	cz-mf-ares	200	text/html; charset=utf-8	199774		rc=0		
+2026-11-28T19:02:00Z	GET	mf.gov.cz	https://mf.gov.cz/assets/attachments/2023-08-01_AresRestApi-verejne_v08.zip	cz-mf-spec.zip	200	application/x-zip-compressed	22210		rc=0		
+2026-11-28T19:02:29Z	GET	ares.gov.cz	https://ares.gov.cz/ekonomicke-subjekty-v-be/rest/ekonomicke-subjekty/26441381	cz-ares-subj	200	application/json	4708		rc=0		
+2026-11-28T19:02:32Z	GET	ares.gov.cz	https://ares.gov.cz/ekonomicke-subjekty-v-be/rest/ekonomicke-subjekty-ros/26441381	cz-ares-ros	200	application/json	3283		rc=0		
+2026-11-28T19:02:34Z	GET	ares.gov.cz	https://ares.gov.cz/ekonomicke-subjekty-v-be/rest/ekonomicke-subjekty-res/26441381	cz-ares-res	200	application/json	1151		rc=0		

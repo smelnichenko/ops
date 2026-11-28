@@ -26,7 +26,7 @@ topic 5 (applicant-tracking vendors) and topic 12 (paid company data), both chec
 verdict lines; the table "For a personal job search and applications" gives the verdict for every source.
 Claim numbers are `<topic>.<n>`.
 
-Topics checked so far: Topic 1 - EURES; Topic 2 - EU legal framework; Topic 3 - Official statistics; Topic 4 - Job aggregators with an API or feed; Topic 5 - Applicant-tracking vendors with publicly readable job boards; Topic 6 - Remote-job feeds and APIs.
+Topics checked so far: Topic 1 - EURES; Topic 2 - EU legal framework; Topic 3 - Official statistics; Topic 4 - Job aggregators with an API or feed; Topic 5 - Applicant-tracking vendors with publicly readable job boards; Topic 6 - Remote-job feeds and APIs; Topic 7 - Sector portals with EU-wide reach; Topic 8 - Open datasets of job postings.
 
 ## Corrections and unverified claims (apply these first)
 
@@ -121,6 +121,30 @@ Topics checked so far: Topic 1 - EURES; Topic 2 - EU legal framework; Topic 3 - 
   (6.10): Landing.jobs, Wellfound, Arc.dev - clauses quoted in the table and in `prohibited/00-EU-wide.md`.
 - Note (6.6): Remotive's two rate sentences ("max. 4 times a day", "more than 2x per minute") are in the GitHub
   README only, not on remotive.com's API page.
+
+**Topic 7 - Sector portals with EU-wide reach**
+
+- CORRECTED (7.6): jobs.ac.uk's feeds pages are gone. Both https://www.jobs.ac.uk/feeds and
+  https://www.jobs.ac.uk/feeds/subject-areas/computer-sciences answer 404 today (the second address is the one
+  search results still list as "Jobs by Subject Area - RSS Feeds"). No RSS feed of jobs.ac.uk was seen; drop it
+  unless a feed address is found.
+- UNVERIFIED (7.4, part): the sentence that vacancies on EU Careers "are the sole responsibility of the EU
+  institutions, bodies and agencies concerned" is not on the jobs page (the research has it from a search result).
+- UNVERIFIED (7.3, part): EURAXESS's own terms page and robots.txt were not read; only the footer's link to the
+  Commission's legal notice was seen.
+
+**Topic 8 - Open datasets of job postings**
+
+- UNVERIFIED (8.7): the caveat quoted from Web Data Commons, "The CommonCrawl covers only a ...", is not on the
+  two pages read today (series page, 2024-12 subset statistics).
+- UNVERIFIED (8.8): Common Crawl's monthly WARC crawls in a public bucket - the research gives this from memory;
+  only its terms of use were read today (they are quoted in the table).
+- UNVERIFIED (8.13): whether Eurostat's competition dataset can be downloaded, and under what licence - the
+  results page read today offers neither a file nor a licence; "some 24 languages" is not on it either.
+- UNVERIFIED (8.6, part): "10 % of the entities" on EU country-code hosts was not recomputed (by quads the same
+  498 hosts carry 8.8 %).
+- Archive found beyond the research (see the last section): a CC BY 4.0 dataset of 44,494 adverts with employer
+  names from five EU states on Zenodo.
 
 ## Claims
 
@@ -243,6 +267,37 @@ Topics checked so far: Topic 1 - EURES; Topic 2 - EU legal framework; Topic 3 - 
 | 6.10 | Landing.jobs, Welcome to the Jungle / Otta, Wellfound, Arc.dev: terms forbid automated reading (production system's notes) | CONFIRMED | Read today, one request each. https://landing.jobs/tos (200, 118 kB, "last updated on 13 November 2026"): "(vii) Use, support or develop software, devices, scripts, robots or any other means or processes to access, monitor, scrape or copy the Platform, including profiles, contacts or other data". https://wellfound.com/terms (200, 226 kB): "copy, disclose or distribute Content except as expressly permitted by the Terms (including through the use of automated or non-automated harvesting, collection or “scraping”)" and "use any automated system (including a spider, robot, or offline reader) to access the Site or Services in a manner that takes more bandwidth or produces greater load ... than a human can reasonably produce". https://arc.dev/terms (200, 168 kB, "last modified on August 31, 2026"): "(k) deep-link, use software, devices, scripts, robots, or other means to access, scrape, crawl, or spider the Platform, or repeatedly access it for monitoring purposes". Welcome to the Jungle: not requested here - confirmed by the France check (row in `prohibited/FR-France.md`) | |
 | 6.11 | EU Remote Jobs: feed and WordPress REST answer 401; No Fluff Jobs and JustJoin.it: robots.txt disallows `/api/`; 4dayweek.io: RSS of 50 jobs without a place field; Remote.co: no connection; europeremotely.com: parked | UNVERIFIED | Not requested. No Fluff Jobs and JustJoin.it have rows in `prohibited/PL-Poland.md` | As the production system recorded on 2026-11-10 |
 
+### Topic 7 - Sector portals with EU-wide reach
+
+| # | Claim | Verdict | Evidence (URL, status, what was seen) | Corrected statement |
+|---|---|---|---|---|
+| 7.1 | EURAXESS: web search at https://euraxess.ec.europa.eu/jobs/search; no RSS, API or export link on the search page | NOT DISPROVED | 200, text/html, 178 kB (last modified 28 November 2026 15:02): the HTML holds no "rss", "feed", "export", ".json", ".xml" or "/api/"; the only `rel="alternate"` link is the language variant | |
+| 7.2 | EURAXESS: 6,947 offers on 28 November 2026; offers "Posted on: 28 November 2026" on the first page; sources such as "Talentech", "myScience", "Delft University of Technology via AcademicTransfer"; two `application/ld+json` blocks | CONFIRMED | Same page: "Search results (6947) Showing results 1 to 10"; the three sources and the date as quoted; two `application/ld+json` blocks (not examined) | |
+| 7.3 | EURAXESS: the footer links the Commission's legal notice (CC BY 4.0 for content owned by the EU; the offers are the institutions' own) | CONFIRMED | The page links `https://commission.europa.eu/legal-notice_en`; that notice's wording: 3.9 | |
+| 7.4 | EU Careers: RSS feed `https://eu-careers.europa.eu/node/244/rss_en`, 30 items; per item reference as title, link, short description, `pubDate`, categories (institution with the corporate-body authority as domain, job field, city, contract type); "(c) European Union, 1995-2026"; 132 open vacancies; newest item 27 November 2026 19:00 | CONFIRMED | https://eu-careers.europa.eu/jobs_en -> 200, 112 kB: "Jobs (132) RSS Showing results 1 to 20". The feed -> 200, application/rss+xml, 40 kB: 30 items; "<copyright>© European Union, 1995-2026"; first item "TRADE/COM/2026/2405", `pubDate` "Fri, 27 Nov 2026 19:00:28 +0100", categories with domains `http://publications.europa.eu/resource/authority/corporate-body`, "Job field", "City", "Contract type" and also "Grade" | |
+| 7.5 | Europass "Find jobs": "Search results are provided by EURES - the European Job Mobility Portal"; no API, feed or download of jobs; its developer pages concern CVs and credentials | CONFIRMED | https://europass.europa.eu/en/find-jobs -> 200, 315 kB: the sentence; the menu's "Information for Developers" lists "Employment and recruitment", "Qualification Dataset Register (QDR)", "Interoperability with Europass" (not opened); nothing on the page offers vacancy data | |
+| 7.6 | jobs.ac.uk: RSS feeds per subject area and per location, listed at https://www.jobs.ac.uk/feeds (search-result text; the page answered 404 to the fetch tool) | CORRECTED | https://www.jobs.ac.uk/feeds -> 404 (37.8 kB page, server Vercel, last modified 28 November 2026); https://www.jobs.ac.uk/feeds/subject-areas/computer-sciences -> 404, the same page. No third request | The feeds pages no longer exist at those addresses; no feed seen today |
+| 7.7 | AcademicTransfer, Academic Positions, Times Higher Education Unijobs, Nature Careers: no public feed or API found | NOT DISPROVED | One web search today named none for these four (it listed jobs.ac.uk's old feed pages, Interfolio's board API and Oxford's vacancy dataset). EURAXESS carried AcademicTransfer offers today (7.2) | |
+
+### Topic 8 - Open datasets of job postings
+
+| # | Claim | Verdict | Evidence (URL, status, what was seen) | Corrected statement |
+|---|---|---|---|---|
+| 8.1 | Web Data Commons (University of Mannheim) publishes the schema.org JobPosting subset of the Common Crawl at `https://data.dws.informatik.uni-mannheim.de/structureddata/2024-12/quads/classspecific/JobPosting/`: 14 N-Quads part files, a sample file, `JobPosting_lookup.csv`, `JobPosting_domain_stats.csv`; bulk files, no key, free | CONFIRMED | The directory -> 200, 2 kB listing: `part_0.gz` ... `part_13.gz` (64 MB to 588 MB each), `JobPosting_sample.txt` 228K, `JobPosting_lookup.csv` 2M, `JobPosting_domain_stats.csv` 13M, all dated 22-Oct-2025; no login asked | |
+| 8.2 | It holds every JobPosting entity found in the crawl with whatever each site marked up (title, description, datePosted, validThrough, hiringOrganization, jobLocation, employmentType, baseSalary, identifier); the domain statistics give per site the entities and how often each property is filled | CONFIRMED | The sample file (200, 233 kB, 1,000 quads from 31 pages): `hiringOrganization` on all 31 pages with the organisation's `name` (e.g. "K3-Team Pty Ltd") and on 3 its `sameAs` website; `title`, `description`, `datePosted` on 30; `occupationalCategory` on 22, `industry` 26, `skills` 1; no tax or registration number. Domain statistics (first 400 kB): columns "Domain / #Quads of Subset / #Entities of class / Properties and Density"; 1,815 of 1,888 hosts list `hiringOrganization` | |
+| 8.3 | Licence: "We publish the corpora for research purposes only." | CONFIRMED | https://webdatacommons.org/structureddata/schemaorg/ -> 200, 23 kB (last modified 16 October 2025): the sentence, after the table of releases; no other licence or terms wording on the page | |
+| 8.4 | Release 2024-12, JobPosting: 175,205,867 quads, 3,606,092 URLs, 63,320 hosts, 4,068,348 JobPosting entities, 4.86 GB; yearly releases 2013-11 to 2024-12; 12.3 million domains in the whole release | CONFIRMED | https://webdatacommons.org/structureddata/2024-12/stats/schema_org_subsets.html -> 200, 68 kB: "JobPosting Quads: 175,205,867 URLs: 3,606,092 Hosts: 63,320 ... http://schema.org/Organization (4,451,973) http://schema.org/JobPosting (4,068,348) ... 4.86 GB (14)". Series page: releases 2024-12, 2023-12, 2022-12, 2021-12, 2020-12, 2019-12, 2018-12, 2017-12, 2016-10, 2015-11, 2014-12, 2013-11; 2024-12 "12,272,796" PLDs | |
+| 8.5 | Vintage: yearly; the newest release is December 2024 (files dated 22 October 2025); no 2025 release listed | CONFIRMED | Series page (last modified 16 October 2025): newest row 2024-12. Directory: files dated 22-Oct-2025 | |
+| 8.6 | `JobPosting_domain_stats.csv` is 13,199,327 bytes; its first 400 kB hold 1,888 site rows, 498 of them (26 %) on an EU country-code domain or `.eu`, carrying 10 % of the entities: `.de` 256, `.nl` 65, `.fr` 40, `.se` 29, `.at` 17, `.be` 16, `.eu` 13, `.it` 10, `.pl` 9; `.ee`, `.lv`, `.lt` 1 each; `.cy`, `.mt`, `.si` none | CONFIRMED | Range request for bytes 0-399999 -> 206, "Content-Range: bytes 0-399999/13199327": 1,888 complete rows; 498 EU hosts (26.4 %), the same counts per domain (also `.ro` 5, `.gr` 5, `.fi` 5, `.es` 5, `.cz` 4, `.hu` 4, `.ie` 3); none on `.cy`, `.mt`, `.si`. The 10 % share of entities was not recomputed | |
+| 8.7 | Caveat in the publisher's words: "The CommonCrawl covers only a" part of the web | UNVERIFIED | Not on the two pages read | |
+| 8.8 | Common Crawl: monthly web crawls (WARC) in a public bucket, free to download (from memory) | UNVERIFIED | Only https://commoncrawl.org/terms-of-use was read (200, 48 kB, "LAST UPDATED: March 7, 2024"): the service is "for anyone to access a comprehensive crawl of the Internet for the purpose of enabling a new wave of innovation, education and research"; "CC grants you a limited, non-assignable, non-transferable, non-sublicensable, non-exclusive, limited license to access and use the Service"; the crawled content "may be subject to separate terms of use or terms of service from the owners of such Crawled Content" | |
+| 8.9 | data.europa.eu: the phrase "job vacancies" matches 64 datasets: FR 13, DK 6, ES 5, (UK 5), NL 4, PT 4, SK 4, LU 3, SI 3, BE 2, CZ 2, HR 2, IE 2, EU-level 2, BG 1, EE 1, FI 1, IT 1, SE 1, (MD 1, NO 1); mostly statistics, a few single-employer lists; licences CC BY 4.0, Licence Ouverte, INE's notice, CC0 | CONFIRMED | `https://data.europa.eu/api/hub/search/search?q=%22job%20vacancies%22&filter=dataset&limit=10` -> 200, application/json, 422,430 bytes: `count` 64; country facet exactly as listed; first results "Job vacancies" (SK), "EHQ16 - Job Vacancies" and "EHQ59 - Job Vacancies" (IE), "Job vacancies by occupation" (HR), "Open job vacancies by Infrabel" (BE), "Job vacancies at ÚMČ Praha 8" (CZ), "Skills required in ADEM job vacancies" (LU, cc-zero), "Job vacancies by region and unit" (DK, CC BY 4.0); licence facet led by CC BY 4.0, Licence Ouverte, INE, CC0 | |
+| 8.10 | No EU-wide vacancy listing dataset exists on the portal; no EURES dataset | NOT DISPROVED | `q=EURES` (first 25 of a fuzzy match read): no dataset of ELA or the Commission with EURES vacancies (see 1.2) | |
+| 8.11 | Indeed Hiring Lab Job Postings Index: aggregates only; country folders AU, CA, DE, EA, ES, FR, GB, IE, IT, NL, US; CSV; CC BY 4.0; "The frequency of the data is daily and it is refreshed each week." | CONFIRMED | https://github.com/hiring-lab/job_postings_tracker -> 200, 274 kB: folders exactly those eleven; "CC-BY-4.0 license"; "data generated by Indeed Hiring Lab are available under the Creative Commons Attribution 4.0 International License". README (raw, 200, 11 kB): the refresh sentence; "percentage change in seasonally-adjusted job postings since February 1, 2020" | |
+| 8.12 | Eurostat's competition dataset: about 112,000 online job advertisements for a de-duplication challenge (third party) | CONFIRMED | https://cros.ec.europa.eu/book-page/results-web-intelligence-online-job-advertisement-oja-deduplication-challenge -> 200, 90 kB: "The competition dataset contained 112 000 online job advertisements, retrieved from around 400 websites active in the European Union"; it is "a synthetic multilingual dataset" (duplicates created by the organisers); "The source of the original dataset is the European Web Intelligence Hub, where around 200 million online job advertisements have been collected and classified since July 2018." | |
+| 8.13 | Whether the competition datasets are openly downloadable, and under what licence, is not confirmed | UNVERIFIED | The results page links the winners' code on GitHub and offers no data file and no licence | |
+| 8.14 | No openly licensed, current, EU-wide corpus of full adverts was found | NOT DISPROVED | Two web searches today found none that is current and EU-wide. They did find a dated, five-country one under CC BY 4.0 (below) | |
+
 ## For a personal job search and applications
 
 | Source | Usable for own job search | Why (the deciding clause if "no") |
@@ -290,6 +345,17 @@ Topics checked so far: Topic 1 - EURES; Topic 2 - EU legal framework; Topic 3 - 
 | Welcome to the Jungle / Otta | no | "use any software, device, script, robot [...] to web "scrape" or otherwise copy or download our Website, Content or Services" (read by the France check) |
 | EU Remote Jobs, 4dayweek.io, Remote.co, europeremotely.com | unclear | Not requested; by the production system's notes closed (401), without a place field, unreachable, parked |
 | No Fluff Jobs, JustJoin.it | unclear | Not requested here; robots.txt closes `/api/` (and No Fluff Jobs' advert pages) to every agent - rows in the Poland file |
+| EURAXESS | unclear | Web pages only; no clause on automated reading was read (its own terms and robots.txt unread); the offers belong to the institutions ("you may need to seek permission directly from the rightholders") |
+| EU Careers (EPSO) - RSS feed | yes | The publisher's own feed, no key, "© European Union", reuse with credit under the Commission's notice; the newest 30 of 132 vacancies |
+| Europass "Find jobs" | unclear | Shows EURES results only ("Search results are provided by EURES"); same open question as EURES, nothing of its own |
+| jobs.ac.uk | unclear | Its feeds pages answer 404 today; terms not read |
+| AcademicTransfer, Academic Positions, THE Unijobs, Nature Careers | unclear | Not examined; no feed found by one search |
+| Web Data Commons - JobPosting subset (archive, yearly snapshots 2013-2024) | unclear | Free bulk files, no key; adverts name the employer (`hiringOrganization` name on nearly every host, sometimes its website), with title, text, date and often `occupationalCategory`; newest snapshot December 2024, 4.07 million adverts from 63,320 hosts. The one condition: "We publish the corpora for research purposes only." - whether one's own job search is "research" is not said |
+| Common Crawl (raw crawl; the same markup can be extracted from newer crawls) | yes | Terms of use: established "for anyone to access a comprehensive crawl of the Internet"; a limited licence to use it; each page stays under its owner's own terms. Needs one's own extraction |
+| data.europa.eu - datasets about job vacancies | yes | Open licences per dataset; 64 records, mostly statistics, a few lists of one employer's vacancies; nothing EU-wide |
+| Indeed Hiring Lab Job Postings Index | no | Counts only, no adverts (CC BY 4.0) |
+| Eurostat competition dataset (112,000 adverts, synthetic duplicates) | unclear | No download and no licence on Eurostat's page |
+| Zenodo "Job Ads in Retail and E-commerce sectors for INAIR project countries" (archive, March-May 2024) | yes | CC BY 4.0, open files: 44,494 adverts from Cyprus, Germany, Italy, Poland, Romania with employer name (`jobCompanyName`), title and full text; retail and e-commerce only; no occupation code |
 
 ## Found beyond the research
 
@@ -315,3 +381,21 @@ Topics checked so far: Topic 1 - EURES; Topic 2 - EU legal framework; Topic 3 - 
   the intended uses of its public API.
 - Working Nomads' terms describe a paid "Premium Subscription" giving "access to exclusive job listings" - the
   free JSON may not hold every listing.
+- EU Careers' feed also carries the grade of each post (category domain "Grade"), which the research lists only
+  for the web page.
+- Academic boards: a web search points to Interfolio's "public job listing board" API (a US faculty-search
+  vendor) and the University of Oxford's vacancy dataset - neither opened, neither EU.
+- **An open archive the research missed**: Zenodo record 11636825, "Job Ads in Retail and E-commerce sectors for
+  INAIR project countries" (Michał Paliński, published 2024-06-13, licence `cc-by-4.0`, access open;
+  `https://zenodo.org/api/records/11636825` -> 200). Five CSV files named after their origin: `ejobsro.csv`
+  (11.3 MB), `xingde.csv` (8.7 MB), `pracujpl.csv` (15.6 MB), `cyprusworkcom.csv` (0.43 MB), `adzunait.csv`
+  (14.1 MB); "collected three times during the period from March to May 2024, resulting in a total of 44,494 job
+  offers". Columns of the smallest file (first 6 kB read): `jobTitle`, `jobDescAll`, `jobCompanyName`,
+  `jobCandidate`, `txt`, `is_english`, `trans` - the employer is named; no registration number, no occupation
+  code. The depositor's licence does not change the terms of the boards the adverts were collected from.
+- **Size and years of Eurostat's own archive** (not open, see 3.3): "around 200 million online job
+  advertisements have been collected and classified since July 2018" (Eurostat's challenge page).
+- Leads not opened: a Kaggle dataset "Job Postings in Europe" (search result; licence unknown); the Hugging Face
+  dataset Jobicy links from its API page (6.x); an Italian test file "Job offers Eures" on data.europa.eu (1.2).
+- Web Data Commons: the release table gives the whole 2024-12 release as 12,272,796 pay-level domains and
+  1,703 GB; `http://schema.org/Organization` entities in the JobPosting subset number 4,451,973.

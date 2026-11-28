@@ -66,3 +66,14 @@ time_utc	host	url	id	status	content_type	bytes	redirect_to	curl	note
 2026-11-28T18:59:10Z	europass.europa.eu	https://europass.europa.eu/en/find-jobs	europass	200	text/html; charset=UTF-8	314818		curl_rc=0	
 2026-11-28T18:59:10Z	www.jobs.ac.uk	https://www.jobs.ac.uk/feeds	jobsac	404	text/html; charset=utf-8	37780		curl_rc=0	
 2026-11-28T18:59:27Z	www.jobs.ac.uk	https://www.jobs.ac.uk/feeds/subject-areas/computer-sciences	jobsac2	404	text/html; charset=utf-8	37780		curl_rc=0	
+2026-11-28T19:00:05Z	webdatacommons.org	https://webdatacommons.org/structureddata/schemaorg/	wdc_series	200	text/html	23022		curl_rc=0	
+2026-11-28T19:00:12Z	webdatacommons.org	https://webdatacommons.org/structureddata/2024-12/stats/schema_org_subsets.html	wdc_stats	200	text/html	68435		curl_rc=0	
+2026-11-28T19:00:21Z	data.dws.informatik.uni-mannheim.de	https://data.dws.informatik.uni-mannheim.de/structureddata/2024-12/quads/classspecific/JobPosting/	wdc_dir	200	text/html	2039		curl_rc=0	
+2026-11-28T19:00:29Z	data.dws.informatik.uni-mannheim.de	https://data.dws.informatik.uni-mannheim.de/structureddata/2024-12/quads/classspecific/JobPosting/JobPosting_sample.txt	wdc_sample	200	text/plain	233219		curl_rc=0	
+2026-11-28T19:00:41Z	data.dws.informatik.uni-mannheim.de	https://data.dws.informatik.uni-mannheim.de/structureddata/2024-12/quads/classspecific/JobPosting/JobPosting_domain_stats.csv	wdc_dom	206	application/octet-stream	400000		curl_rc=0	
+2026-11-28T19:00:53Z	commoncrawl.org	https://commoncrawl.org/terms-of-use	cc_terms	200	text/html; charset=utf-8	47805		curl_rc=0	
+2026-11-28T19:00:53Z	raw.githubusercontent.com	https://raw.githubusercontent.com/hiring-lab/job_postings_tracker/master/README.md	hl_readme	200	text/plain; charset=utf-8	11124		curl_rc=0	
+2026-11-28T19:01:02Z	github.com	https://github.com/hiring-lab/job_postings_tracker	hl_repo	200	text/html; charset=utf-8	274082		curl_rc=0	
+2026-11-28T19:01:22Z	zenodo.org	https://zenodo.org/api/records/11636825	zen_rec	200	application/json	6039		curl_rc=0	
+2026-11-28T19:01:31Z	cros.ec.europa.eu	https://cros.ec.europa.eu/book-page/results-web-intelligence-online-job-advertisement-oja-deduplication-challenge	cros_dedup	200	text/html; charset=UTF-8	90160		curl_rc=0	
+2026-11-28T19:01:41Z	zenodo.org	https://zenodo.org/records/11636825/files/cyprusworkcom.csv?download=1	zen_csv	206	text/plain; charset=utf-8	6000		curl_rc=0	
