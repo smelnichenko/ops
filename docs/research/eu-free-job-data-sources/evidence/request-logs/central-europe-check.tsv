@@ -71,3 +71,25 @@
 2026-11-28T19:02:29Z	GET	ares.gov.cz	https://ares.gov.cz/ekonomicke-subjekty-v-be/rest/ekonomicke-subjekty/26441381	cz-ares-subj	200	application/json	4708		rc=0		
 2026-11-28T19:02:32Z	GET	ares.gov.cz	https://ares.gov.cz/ekonomicke-subjekty-v-be/rest/ekonomicke-subjekty-ros/26441381	cz-ares-ros	200	application/json	3283		rc=0		
 2026-11-28T19:02:34Z	GET	ares.gov.cz	https://ares.gov.cz/ekonomicke-subjekty-v-be/rest/ekonomicke-subjekty-res/26441381	cz-ares-res	200	application/json	1151		rc=0		
+2026-11-28T19:02:45Z	POST	ares.gov.cz	https://ares.gov.cz/ekonomicke-subjekty-v-be/rest/ekonomicke-subjekty/vyhledat	cz-ares-search	400	application/json	222		rc=0		-X POST -H Content-Type: application/json -H Accept: application/json -d {"czNace":["62"],"start":0,"pocet":2}
+2026-11-28T19:02:56Z	POST	ares.gov.cz	https://ares.gov.cz/ekonomicke-subjekty-v-be/rest/ekonomicke-subjekty/vyhledat	cz-ares-search2	200	application/json	4749		rc=0		-X POST -H Content-Type: application/json -H Accept: application/json -d {"obchodniJmeno":"Alma Career","czNace":["62"],"start":0,"pocet":3}
+2026-11-28T19:03:07Z	GET	dataor.justice.cz	https://dataor.justice.cz/api/3/action/package_list	cz-dataor-list	200	application/json;charset=UTF-8	276667		rc=0		
+2026-11-28T19:03:10Z	GET	dataor.justice.cz	https://dataor.justice.cz/api/3/action/package_show?id=sro-actual-praha-2026	cz-dataor-show	200	application/json;charset=UTF-8	3630		rc=0		
+2026-11-28T19:03:19Z	GET	dataor.justice.cz	https://dataor.justice.cz/api/file/sro-actual-praha-2026.csv	cz-dataor-csv	200	text/csv	0		rc=63	curl: (63) Maximum file size exceeded 	-r 0-3999
+2026-11-28T19:03:40Z	GET	dataor.justice.cz	https://dataor.justice.cz/api/file/sro-actual-praha-2026.csv	cz-dataor-csv2	200	text/csv	20000		rc=23	curl: (23) Failure writing output to destination, passed 4447 returned 301 	-r 0-19998, transfer cut at 20000 bytes by head -c (no --max-filesize: the file is known to be over the cap)
+2026-11-28T19:03:54Z	GET	csu.gov.cz	https://csu.gov.cz/registr-ekonomickych-subjektu-otevrena-data-dokumentace	cz-csu-res	200	text/html; charset=utf-8	74534		rc=0		
+2026-11-28T19:04:06Z	GET	csu.gov.cz	https://csu.gov.cz/podminky_pro_vyuzivani_a_dalsi_zverejnovani_statistickych_udaju_csu	cz-csu-terms	200	text/html; charset=utf-8	64368		rc=0		
+2026-11-28T19:04:08Z	GET	csu.gov.cz	https://csu.gov.cz/cenik-informacnich-sluzeb-a-produktu-bwut?skupina=34	cz-csu-cenik	200	text/html; charset=utf-8	79353		rc=0		
+2026-11-28T19:04:10Z	GET	opendata.csu.gov.cz	https://opendata.csu.gov.cz/soubory/od/od_org03/res_data.csv	cz-csu-res-csv	206	text/csv;charset=utf-8	2000		rc=0		-r 0-1999
+2026-11-28T19:04:22Z	GET	www.jobs.cz	https://www.jobs.cz/robots.txt	cz-jobs-robots	200	text/plain	349		rc=0		
+2026-11-28T19:04:24Z	GET	www.prace.cz	https://www.prace.cz/robots.txt	cz-prace-robots	200	text/plain	255		rc=0		
+2026-11-28T19:04:26Z	GET	www.jobs.cz	https://www.jobs.cz/poradna/podminky-uziti/	cz-jobs-terms	200	text/html; charset=UTF-8	94477		rc=0		
+2026-11-28T19:04:39Z	GET	www.lmc.eu	https://www.lmc.eu/cs/podminky-pouzivani-sluzeb	cz-lmc-1	307	text/plain	15	https://www.almacareer.com/legal/cz/podminky-pouzivani	rc=0		
+2026-11-28T19:04:42Z	GET	www.almacareer.com	https://www.almacareer.com/legal/cz/podminky-pouzivani	cz-alma-1	308	text/plain	15	https://www.almacareer.legal/user/czechia/documents/podminky-pouzivani-elektronickych-systemu-alma-career-pro-uzivatele-ces	rc=0		
+2026-11-28T19:04:44Z	GET	www.almacareer.legal	https://www.almacareer.legal/user/czechia/documents/podminky-pouzivani-elektronickych-systemu-alma-career-pro-uzivatele-ces	cz-almalegal-1	200	text/html; charset=utf-8	5029		rc=0		
+2026-11-28T19:05:01Z	GET	www.almacareer.legal	https://www.almacareer.legal/assets/main-CZf_EeMl.js	cz-almalegal-js	200	application/javascript; charset=utf-8	32498		rc=0		
+2026-11-28T19:05:12Z	GET	www.startupjobs.cz	https://www.startupjobs.cz/robots.txt	cz-sj-robots	200	text/plain; charset=utf-8	143		rc=0		
+2026-11-28T19:05:14Z	GET	feedback.startupjobs.cz	https://feedback.startupjobs.cz/legal/vop-b2c-en.pdf	cz-sj-terms.pdf	200	application/pdf	84592		rc=0		
+2026-11-28T19:05:29Z	GET	feedback.startupjobs.cz	https://feedback.startupjobs.cz/legal/vop-b2c-en.pdf	cz-sj-terms2.pdf	200	application/pdf	84592		rc=0		
+2026-11-28T19:05:31Z	GET	portal.isoss.cz	https://portal.isoss.cz/robots.txt	cz-isoss-old	000		0		rc=6	curl: (6) Could not resolve host: portal.isoss.cz 	
+2026-11-28T19:05:43Z	GET	docs.recruitis.io	https://docs.recruitis.io/api/	cz-recruitis-docs	200	text/html	660		rc=0		

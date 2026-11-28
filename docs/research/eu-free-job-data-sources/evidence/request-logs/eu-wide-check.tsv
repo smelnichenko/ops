@@ -77,3 +77,24 @@ time_utc	host	url	id	status	content_type	bytes	redirect_to	curl	note
 2026-11-28T19:01:22Z	zenodo.org	https://zenodo.org/api/records/11636825	zen_rec	200	application/json	6039		curl_rc=0	
 2026-11-28T19:01:31Z	cros.ec.europa.eu	https://cros.ec.europa.eu/book-page/results-web-intelligence-online-job-advertisement-oja-deduplication-challenge	cros_dedup	200	text/html; charset=UTF-8	90160		curl_rc=0	
 2026-11-28T19:01:41Z	zenodo.org	https://zenodo.org/records/11636825/files/cyprusworkcom.csv?download=1	zen_csv	206	text/plain; charset=utf-8	6000		curl_rc=0	
+2026-11-28T19:02:49Z	developers.google.com	https://developers.google.com/search/docs/appearance/structured-data/job-posting	g_jobposting	200	text/html; charset=utf-8	281267		curl_rc=0	
+2026-11-28T19:03:13Z	cros.ec.europa.eu	https://cros.ec.europa.eu/system/files/2025-02/WIH%20Report%20-%20OJA%20Landscaping%20Implementation.pdf	wih_pdf	200	application/pdf	1238347		curl_rc=0	
+2026-11-28T19:03:28Z	raw.githubusercontent.com	https://raw.githubusercontent.com/public-apis/public-apis/master/README.md	papis	200	text/plain; charset=utf-8	385173		curl_rc=0	
+2026-11-28T19:04:23Z	theirstack.com	https://theirstack.com/en/pricing	theirstack	200	text/html; charset=utf-8	210032		curl_rc=0	
+2026-11-28T19:04:32Z	theirstack.com	https://theirstack.com/en/docs/legal/terms-and-conditions	theirstack_terms	200	text/html; charset=utf-8	471520		curl_rc=0	
+2026-11-28T19:04:32Z	jobdatafeeds.com	https://jobdatafeeds.com/pricing	techmap	200	text/html; charset=utf-8	97666		curl_rc=0	
+2026-11-28T19:04:39Z	fantastic.jobs	https://fantastic.jobs/api	fantastic	200	text/html; charset=utf-8	391243		curl_rc=0	
+2026-11-28T19:04:39Z	coresignal.com	https://coresignal.com/pricing/	coresignal	200	text/html; charset=utf-8	340981		curl_rc=0	
+2026-11-28T19:04:50Z	coresignal.com	https://coresignal.com/solutions/jobs-data-api/	coresignal_jobs	200	text/html; charset=utf-8	204309		curl_rc=0	
+2026-11-28T19:04:51Z	mantiks.io	https://mantiks.io/pricing	mantiks	200	text/html	356528		curl_rc=0	
+2026-11-28T19:04:51Z	mantiks.io	https://mantiks.io/job-postings-dataset	mantiks_ds	200	text/html	484555		curl_rc=0	
+2026-11-28T19:05:00Z	mantiks.io	https://mantiks.io/terms-of-use	mantiks_terms	200	text/html	343253		curl_rc=0	
+2026-11-28T19:05:01Z	www.openwebninja.com	https://www.openwebninja.com/api/jsearch	jsearch	200	text/html; charset=utf-8	225142		curl_rc=0	
+2026-11-28T19:05:01Z	serpapi.com	https://serpapi.com/pricing	serpapi	200	text/html; charset=utf-8	220874		curl_rc=0	
+2026-11-28T19:05:07Z	predictleads.com	https://predictleads.com/pricing	predictleads	200	text/html; charset=utf-8	142862		curl_rc=0	
+2026-11-28T19:05:08Z	brightdata.com	https://brightdata.com/products/datasets/jobs	brightdata	200	text/html; charset=UTF-8	372845		curl_rc=0	
+2026-11-28T19:05:14Z	apify.com	https://apify.com/pricing	apify_pricing	200	text/html; charset=utf-8	476928		curl_rc=0	
+2026-11-28T19:05:14Z	apify.com	https://apify.com/fantastic-jobs/career-site-job-listing-api	apify_fj	200	text/html; charset=utf-8	541844		curl_rc=0	
+2026-11-28T19:05:15Z	apify.com	https://apify.com/kadi_bence/eures-jobs-scraper	apify_eures	200	text/html; charset=utf-8	608656		curl_rc=0	
+2026-11-28T19:05:26Z	www.jobspikr.com	https://www.jobspikr.com/jobspikr-data-pricing/	jobspikr	200	text/html; charset=UTF-8	1624774		curl_rc=0	
+2026-11-28T19:05:40Z	www.jobspikr.com	https://www.jobspikr.com/wp-content/uploads/2023/07/1-300x150.png	jp_img1	200	image/png	4562		curl_rc=0	

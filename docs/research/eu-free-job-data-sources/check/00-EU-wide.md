@@ -26,7 +26,7 @@ topic 5 (applicant-tracking vendors) and topic 12 (paid company data), both chec
 verdict lines; the table "For a personal job search and applications" gives the verdict for every source.
 Claim numbers are `<topic>.<n>`.
 
-Topics checked so far: Topic 1 - EURES; Topic 2 - EU legal framework; Topic 3 - Official statistics; Topic 4 - Job aggregators with an API or feed; Topic 5 - Applicant-tracking vendors with publicly readable job boards; Topic 6 - Remote-job feeds and APIs; Topic 7 - Sector portals with EU-wide reach; Topic 8 - Open datasets of job postings.
+Topics checked so far: Topic 1 - EURES; Topic 2 - EU legal framework; Topic 3 - Official statistics; Topic 4 - Job aggregators with an API or feed; Topic 5 - Applicant-tracking vendors with publicly readable job boards; Topic 6 - Remote-job feeds and APIs; Topic 7 - Sector portals with EU-wide reach; Topic 8 - Open datasets of job postings; Topic 9 - The schema.org JobPosting route; Topic 10 - Maintained public comparisons.
 
 ## Corrections and unverified claims (apply these first)
 
@@ -145,6 +145,15 @@ Topics checked so far: Topic 1 - EURES; Topic 2 - EU legal framework; Topic 3 - 
   498 hosts carry 8.8 %).
 - Archive found beyond the research (see the last section): a CC BY 4.0 dataset of 44,494 adverts with employer
   names from five EU states on Zenodo.
+
+**Topic 9 - The schema.org JobPosting route**
+
+- Nothing to correct. Bing's programme was not researched and was not checked (bing.com is not to be requested).
+
+**Topic 10 - Maintained public comparisons**
+
+- UNVERIFIED (10.5, part): the public-apis project's last commit date (2026-11-27) and its licence (MIT) - not
+  looked up. Its README is 385 kB, not 122 kB.
 
 ## Claims
 
@@ -298,6 +307,28 @@ Topics checked so far: Topic 1 - EURES; Topic 2 - EU legal framework; Topic 3 - 
 | 8.13 | Whether the competition datasets are openly downloadable, and under what licence, is not confirmed | UNVERIFIED | The results page links the winners' code on GitHub and offers no data file and no licence | |
 | 8.14 | No openly licensed, current, EU-wide corpus of full adverts was found | NOT DISPROVED | Two web searches today found none that is current and EU-wide. They did find a dated, five-country one under CC BY 4.0 (below) | |
 
+### Topic 9 - The schema.org JobPosting route
+
+| # | Claim | Verdict | Evidence (URL, status, what was seen) | Corrected statement |
+|---|---|---|---|---|
+| 9.1 | Google requires `datePosted`, `description`, `hiringOrganization`, `jobLocation`, `title`; recommends `applicantLocationRequirements`, `baseSalary`, `directApply`, `employmentType`, `identifier`, `jobLocationType`, `validThrough`; "Use the Indexing API to notify Google of a new URL to crawl ..."; content policies forbid "Job postings on behalf of an organization or company without authorization" | CONFIRMED | https://developers.google.com/search/docs/appearance/structured-data/job-posting -> 200, 281 kB, "Last updated 2026-09-08 UTC": the "Required properties" block names those five (and `applicantLocationRequirements` for remote jobs), the "Recommended properties" block the seven; a beta block adds `educationRequirements`, `experienceRequirements`, `experienceInPlaceOfEducation`; both quoted sentences | |
+| 9.2 | The job experience "is currently available in the following regions"; under Europe 14 countries, ten of them EU: Austria, Belgium, Denmark, France, Germany, Greece, Italy, Netherlands, Portugal, Spain (plus Belarus, Russia, Switzerland, United Kingdom) | CONFIRMED | Same page: "The experience is currently available in the following regions." "Europe: Available in the following countries: Austria Belarus Belgium Denmark France Germany Greece Italy Netherlands Portugal Russia Spain Switzerland United Kingdom" | |
+| 9.3 | The page describes how to get postings into Google and mentions no API or other way to read the indexed postings | NOT DISPROVED | Nothing on the page offers a reading interface; it speaks of the Indexing API (for site owners to notify Google) only | |
+| 9.4 | Web Data Commons 2024-12: JobPosting markup on 63,320 hosts (3.6 million URLs); EU country-code shares in the first 1,888 rows of the domain statistics | CONFIRMED | See 8.4 and 8.6 | |
+| 9.5 | The production system's sources file: cvpro.ee, cvkeskus.ee, Teamtailor boards, and the Phenom and Eightfold career sites embed a `JobPosting` block per advert | CONFIRMED | `docs/sources.md` as read today says so for each ("a new posting's JobPosting ld+json", Teamtailor's `_jobposting`, "a new job's JobPosting"). No site was requested | |
+| 9.6 | The markup grants no right to fetch or reuse; each site's robots.txt and terms decide; feed owners forbid passing jobs on "through feeds or JobPosting structured data" (Himalayas) or to "Google Jobs" (Remotive, Himalayas) | CONFIRMED | Himalayas' and Remotive's sentences as read today (6.1, 6.6); the rest is the research's reasoning, sound on what was read | |
+
+### Topic 10 - Maintained public comparisons
+
+| # | Claim | Verdict | Evidence (URL, status, what was seen) | Corrected statement |
+|---|---|---|---|---|
+| 10.1 | WIH-OJA landscaping report: "Deliverable D3.2 - Final overall OJA landscaping report", version 2, 2022-06-21, author Francesco Trentini, by Universita degli Studi di Milano-Bicocca, Burning Glass Europe and GOPA; PDF of February 2025, 39 pages; "Reproduction is authorised provided the source is acknowledged." | CONFIRMED | https://cros.ec.europa.eu/system/files/2025-02/WIH%20Report%20-%20OJA%20Landscaping%20Implementation.pdf -> 200, application/pdf, 1,238,347 bytes, 39 pages, created 14 February 2025: "Deliverable D3.2 – Final overall OJA landscaping report", "Authors: Francesco Trentini", "Version: 2", "Date of Release: 2022-06-21", "Universitá Degli Studi di Milano-Bicocca, Burning Glass Europe S.R.L. and GOPA Luxembourg SARL", and the reproduction sentence | |
+| 10.2 | "During the 2021 landscaping 505 new potential sources have been identified ... Overall, the sum of potential and new sources amounts to 1027 sources."; "all European and EFTA countries have one national public employment service online job-portal" | CONFIRMED | Section 3.1: "505 new potential sources have been identified, 397 in EU27+UK countries, a 74% increase over the 2017 landscaping ... Overall, the sum of potential and new sources amounts to 1027 sources."; "As a general rule, all European and EFTA countries have one national public employment service online job-portal." | |
+| 10.3 | Table 8 counts job portals per country, private and public (the "WIH 2021 portals" column of the coverage table) | CONFIRMED | "Table 8 Composition of job-portals; private for-profit portals and PES or public portals": all 27 EU rows equal the coverage table (AT 13 + 1, BE 60 + 4, BG 29 + 1, CY 8 + 1, CZ 27 + 1, DE 67 + 1, DK 17 + 2, EE 15 + 1, EL 25 + 3, ES 39 + 8, FI 24 + 1, FR 47 + 4, HR 15 + 1, HU 52 + 3, IE 34 + 2, IT 34 + 1, LT 27 + 2, LU 24 + 4, LV 27 + 1, MT 12 + 1, NL 57 + 4, PL 37 + 2, PT 27 + 2, RO 39 + 2, SE 34 + 1, SI 20 + 2, SK 23 + 1); total 963 + 64 = 1027 | |
+| 10.4 | The report counts portals rather than naming their APIs or terms; the register of sources itself is not in it | NOT DISPROVED | The text speaks of "the register of sources that are most promising" without printing it; no table of names or addresses was found in the 39 pages by search | |
+| 10.5 | public-apis list, "Jobs" section: 48 APIs with an "Auth" column - Adzuna `apiKey`, Arbeitnow No, Arbeitsamt `OAuth`, Careerjet `apiKey`, DevITjobs UK No, Findwork `apiKey`, Jooble `apiKey`, Reed `apiKey`, RemoteOK No, Techmap `apiKey`, The Muse `apiKey`, WhatJobs `apiKey`, Working Student Jobs No; small new aggregators (freehire, YubHub, JobsPipe, Jobven) | CONFIRMED | https://raw.githubusercontent.com/public-apis/public-apis/master/README.md -> 200, 385,173 bytes: 48 rows under "### Jobs"; every Auth value as listed; freehire No, YubHub No, JobsPipe `apiKey`, Jobven `apiKey`. Neither Himalayas, Jobicy, Remotive nor EURES is in the list | |
+| 10.6 | No maintained public table of "public employment service X: API yes/no, licence" for the 27 states was found | NOT DISPROVED | Not searched again beyond today's searches for topics 1 and 8, which showed none | |
+
 ## For a personal job search and applications
 
 | Source | Usable for own job search | Why (the deciding clause if "no") |
@@ -356,6 +387,9 @@ Topics checked so far: Topic 1 - EURES; Topic 2 - EU legal framework; Topic 3 - 
 | Indeed Hiring Lab Job Postings Index | no | Counts only, no adverts (CC BY 4.0) |
 | Eurostat competition dataset (112,000 adverts, synthetic duplicates) | unclear | No download and no licence on Eurostat's page |
 | Zenodo "Job Ads in Retail and E-commerce sectors for INAIR project countries" (archive, March-May 2024) | yes | CC BY 4.0, open files: 44,494 adverts from Cyprus, Germany, Italy, Poland, Romania with employer name (`jobCompanyName`), title and full text; retail and e-commerce only; no occupation code |
+| Google's job search (the JobPosting programme) | no | Not readable: the page tells sites how to get postings in and offers readers no interface. Third parties sell collectors over it (JSearch, SerpApi - paid) |
+| JobPosting markup on employers' and boards' own pages | unclear | A page that carries it is easy to parse, but whether a program may fetch the page is decided by each site's own terms and robots.txt, site by site |
+| WIH-OJA landscaping report; public-apis list | no | Not sources of adverts: a 2021 count of portals per country, and a community list of APIs with their key requirement |
 
 ## Found beyond the research
 
