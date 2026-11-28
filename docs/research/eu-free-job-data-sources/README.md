@@ -40,11 +40,11 @@ Done:
   unchecked countries are marked "first pass".
 
 Stopped mid-way (both were stopped by hand, not by an error):
-1. The check of Southeast Europe (GR, CY, HR, RO, BG): no country file had been written. Its
-   five `prohibited/` files are still the first-pass ones.
-2. The EU-wide report writer: whatever it had written of `included/`, `pending/`, `paid/`,
-   `archives/` and `report/` for `00-EU-wide` is in the folder; treat those files as unfinished
-   until the writer has been resumed and its scripts exit 0.
+1. The check of Southeast Europe (GR, CY, HR, RO, BG): Greece's check file was written at 22:03,
+   the minute it was stopped - read its end before trusting it as complete; Cyprus, Croatia,
+   Romania and Bulgaria have no check file. Look at the "Status" line of each `prohibited/` file
+   to see whether it is still first pass.
+2. The EU-wide report writer: it had written no file yet.
 
 Still to do, in order:
 1. Check Southeast Europe (resume the stopped pass).
