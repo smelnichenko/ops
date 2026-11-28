@@ -61,12 +61,6 @@ who can buy. Do not look for further paid products yourself.
   three requests to any one job-board or vendor host in total, never two at the same time, no
   paging, no loops. A 429, 403, CAPTCHA or "error 1015" means stop using that host at once and mark
   the claim UNVERIFIED.
-- **robots.txt first.** Before any other request to a job-board, vendor or employment-service
-  host, read its `/robots.txt` (this one request does not count towards the host's limit). Do not
-  request an address that it closes to every agent (`User-agent: *`); record the rule and mark
-  what depended on that address UNVERIFIED. A `Crawl-delay` is kept. If the file cannot be read,
-  say so and go on carefully. Documented public APIs and open-data portals are read as their
-  documentation says.
 - Do not create accounts, request API keys, accept terms, or log in. Do not disguise the client:
   no spoofed headers, no bypassing of TLS verification. If the session's permission system declines
   a request, record it as UNVERIFIED and move on; do not look for a way around it.

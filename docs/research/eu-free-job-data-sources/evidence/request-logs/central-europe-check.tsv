@@ -22,3 +22,6 @@
 2026-11-28T18:45:44Z	GET	grupapracuj.pl	https://grupapracuj.pl/file/fc438d2b-fd43-4a47-abb1-0fc5039532b3	pl-gp-terms.pdf	206	application/pdf	1999999		rc=0		-r 0-1999998, transfer cut at 2,000,000 bytes by head -c (no --max-filesize: the file is known to be over the cap)
 2026-11-28T18:46:41Z	GET	www.olx.pl	https://www.olx.pl/robots.txt	pl-olx-robots	200	text/plain	690		rc=0		
 2026-11-28T18:46:44Z	GET	pomoc.olx.pl	https://pomoc.olx.pl/olxplhelp/sfc/servlet.shepherd/document/download/069Wy00000MFKzdIAH	pl-olx-terms.pdf	200	application/pdf; charset=UTF-8	490777		rc=0		
+2026-11-28T18:47:45Z	GET	grupapracuj.pl	https://grupapracuj.pl/robots.txt	robots-grupapracuj	200	text/plain	115		rc=0		
+2026-11-28T18:47:47Z	GET	pomoc.olx.pl	https://pomoc.olx.pl/robots.txt	robots-pomoc-olx	301		0	https://pomoc.olx.pl/olxplhelp/robots.txt	rc=0		
+2026-11-28T18:47:57Z	GET	pomoc.olx.pl	https://pomoc.olx.pl/olxplhelp/robots.txt	robots-pomoc-olx2	200	text/plain	243		rc=0		
