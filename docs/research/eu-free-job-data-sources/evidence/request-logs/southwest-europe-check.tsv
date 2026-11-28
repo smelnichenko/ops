@@ -47,3 +47,9 @@
 2026-11-28T19:25:37Z	GET	administracion.gob.es	https://administracion.gob.es/avisolegal	es-admin-avisolegal	200	text/html;charset=utf-8	82152		rc=0		
 2026-11-28T19:25:59Z	GET	www.boe.es	https://www.boe.es/datosabiertos/api/api.php	es-boe-api-doc	200	text/html; charset=UTF-8	98673		rc=0		
 2026-11-28T19:26:08Z	GET	www.boe.es	https://www.boe.es/datosabiertos/api/borme/sumario/20261127	es-borme-sumario	200	application/json	91714		rc=0		-H Accept: application/json
+2026-11-28T19:26:16Z	GET	www.boe.es	https://www.boe.es/informacion/aviso_legal/index.php	es-boe-aviso-legal	200	text/html; charset=UTF-8	36293		rc=0		
+2026-11-28T19:26:17Z	GET	www.boe.es	https://www.boe.es/datosabiertos/faq/borme.php	es-boe-faq-borme	200	text/html; charset=UTF-8	16545		rc=0		
+2026-11-28T19:26:30Z	GET	www.boe.es	https://www.boe.es/diario_borme/xml.php?id=BORME-A-2026-228-01	es-borme-a-xml	200	application/xml; charset=utf-8	11119		rc=0		
+2026-11-28T19:26:44Z	GET	www.tecnoempleo.com	https://www.tecnoempleo.com/robots.txt	es-tecnoempleo-robots	200	text/plain	953		rc=0		
+2026-11-28T19:26:55Z	GET	www.tecnoempleo.com	https://www.tecnoempleo.com/politicaymarco.php	es-tecnoempleo-legal	200	text/html; charset=UTF-8	59707		rc=0		
+2026-11-28T19:27:02Z	GET	www.tecnoempleo.com	https://www.tecnoempleo.com/	es-tecnoempleo-home	200	text/html; charset=UTF-8	72872		rc=0		
