@@ -39,6 +39,8 @@ The research file has the section "Through the employers"; it is checked below (
   the research took from the EU portal: `dct:issued "2026-11-24T12:39:40.760890"`. The same record gives the
   update cycle as irregular (`frequency/IRREG`) while the page says "Denne", and a structured rights statement
   the page does not show (claim 2).
+- CORRECTED (claim 9): No Fluff Jobs' Slovak edition - the adverts' pages are not closed by robots.txt (see the
+  Poland check, claim 17); the verdict "no" becomes "unclear".
 - CORRECTED (claim 16): the ITAS page links 41 member pages in the HTML received, not 43.
 - UNVERIFIED (blocked): the Statistical Office's price list of services (slovak.statistics.sk answered the
   researcher with 403) - no request made.

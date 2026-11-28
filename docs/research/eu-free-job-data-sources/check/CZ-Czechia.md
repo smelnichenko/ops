@@ -43,9 +43,6 @@ The research file has the section "Through the employers"; it is checked below (
   Čestní členové"), with links to the members' own sites. The research's "none confirmed with websites" falls.
 - CORRECTED (claim 14): No Fluff Jobs' Czech edition - the adverts' pages are not closed by robots.txt (see the
   Poland check, claim 17); the verdict "no" becomes "unclear".
-- CORRECTED (claim 11): Jobs.cz's robots.txt also closes, for every agent, `/nabidky-podle-cv/` and two
-  addresses with a query (`/prihlasit-se/?ref=`, `/kontakt/?reportJobAdId=`); the research names them only as
-  "two query addresses".
 - UNVERIFIED (blocked): the ISoSS civil-service portal - no request made to portal.isoss.gov.cz; that the old
   name portal.isoss.cz does not resolve was seen again (curl error 6).
 - UNVERIFIED: Alma Career's general terms (for Jobs.cz and Prace.cz). The legal site returns a script page of

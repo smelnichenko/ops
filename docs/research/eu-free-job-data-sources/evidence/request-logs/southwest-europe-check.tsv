@@ -35,3 +35,15 @@
 2026-11-28T19:23:36Z	GET	www.comunidad.madrid	https://www.comunidad.madrid/atencion-ciudadano/aviso-legal-privacidad	es-madrid-legal2	200	text/html; charset=UTF-8	112416		rc=0		
 2026-11-28T19:23:47Z	GET	datos.comunidad.madrid	https://datos.comunidad.madrid/api/action/package_search?q=ofertas%20empleo&rows=10	es-madrid-ckan	200	application/json;charset=utf-8	9531		rc=0		
 2026-11-28T19:23:55Z	GET	opendata.aragon.es	https://opendata.aragon.es/aod/api/3/action/package_search?q=ofertas%20empleo&rows=10	es-aragon-ckan	200	application/json;charset=utf-8	28108		rc=0		
+2026-11-28T19:24:07Z	GET	opendata.aragon.es	https://opendata.aragon.es/GA_OD_Core/download?resource_id=308&formato=json	es-aragon-308	200	application/json	927687		rc=0		
+2026-11-28T19:24:22Z	GET	opendata.aragon.es	https://opendata.aragon.es/GA_OD_Core/preview?view_id=306&_pageSize=3&_page=1	es-aragon-306-preview	200	application/json	2405		rc=0		
+2026-11-28T19:24:33Z	GET	opendata.aragon.es	https://opendata.aragon.es/GA_OD_Core/preview?view_id=306&_pageSize=3&_page=1&_sort=fecha_publicacion%20asc	es-aragon-306-oldest	200	application/json	2405		rc=0		
+2026-11-28T19:24:54Z	GET	opendata.aragon.es	https://opendata.aragon.es/GA_OD_Core/preview?view_id=306&_pageSize=1&_page=20000	es-aragon-306-row20000	200	application/json	858		rc=0		
+2026-11-28T19:25:02Z	GET	opendata.aragon.es	https://opendata.aragon.es/GA_OD_Core/preview?view_id=306&_pageSize=1&_page=40000	es-aragon-306-row40000	200	application/json	952		rc=0		
+2026-11-28T19:25:10Z	GET	opendata.aragon.es	https://opendata.aragon.es/GA_OD_Core/preview?view_id=306&_pageSize=1&_page=100000	es-aragon-306-row100000	200	application/json	1017		rc=0		
+2026-11-28T19:25:18Z	GET	opendata.aragon.es	https://opendata.aragon.es/GA_OD_Core/preview?view_id=306&_pageSize=1&_page=250000	es-aragon-306-row250000	200	application/json	2		rc=0		
+2026-11-28T19:25:28Z	GET	administracion.gob.es	https://administracion.gob.es/empleopublico/ofertas-empleo-publico/empleo/rss-empleopublico	es-admin-rss-page	200	text/html;charset=utf-8	92263		rc=0		
+2026-11-28T19:25:36Z	GET	administracion.gob.es	https://administracion.gob.es/robots.txt	es-admin-robots	200	text/plain;charset=iso-8859-1	1001		rc=0		
+2026-11-28T19:25:37Z	GET	administracion.gob.es	https://administracion.gob.es/avisolegal	es-admin-avisolegal	200	text/html;charset=utf-8	82152		rc=0		
+2026-11-28T19:25:59Z	GET	www.boe.es	https://www.boe.es/datosabiertos/api/api.php	es-boe-api-doc	200	text/html; charset=UTF-8	98673		rc=0		
+2026-11-28T19:26:08Z	GET	www.boe.es	https://www.boe.es/datosabiertos/api/borme/sumario/20261127	es-borme-sumario	200	application/json	91714		rc=0		-H Accept: application/json

@@ -36,8 +36,11 @@ The research file has the section "Through the employers"; it is checked below (
   menu, before "Copyright © 2003 - 2026 Praca.pl Sp. z o.o."), not a part of the terms. The terms PDF is 31
   pages; of its first 2 MB only the cover page's text can be read. Verdict for a personal job search: "unclear",
   not "no" - the notice is not a ban on bots or automated queries, and the terms proper are unread.
-- CORRECTED (claim 30): PIIT's member list exists, at https://piit.org.pl/czlonkowie (200, 80,658 bytes; the
+- CORRECTED (claim 32): PIIT's member list exists, at https://piit.org.pl/czlonkowie (200, 80,658 bytes; the
   menu's "Nasi członkowie"): company names in alphabetical order, no links to the members' sites.
+- CORRECTED (claim 12b): the national portal holds two more vacancy records than the three the research lists:
+  one city's recruitments (Olsztyn, record 858) and a one-month archive of adverts from commercial boards
+  (record 3288, January 2021, CC BY 4.0, 202 MB; no employer column) - see "Found beyond the research".
 - CORRECTED (claims 17, 18): the production system's source list (`masi/docs/sources.md`, read today) names
   neither nofluffjobs.com nor justjoin.it; the research calls both "read by the production system".
 - CORRECTED (claim 4): the WSDL's service element is named `CbopOfertaPortTypeSOAPV1ImplService` (the research
