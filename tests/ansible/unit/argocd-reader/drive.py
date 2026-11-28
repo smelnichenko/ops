@@ -21,7 +21,7 @@ import yaml
 
 AP, W = sys.argv[1], sys.argv[2]
 # the part this process runs (part<N>.py - a harness each: argocd-reader runs 1, argocd-reader-2 runs 2, ...), all for none
-PARTS, NAME = (sys.argv[3].split(",") if len(sys.argv) > 3 else ["1", "2", "3"]), (sys.argv[4] if len(sys.argv) > 4 else "argocd-reader")
+PARTS, NAME = (sys.argv[3].split(",") if len(sys.argv) > 3 else ["1", "2", "3", "4"]), (sys.argv[4] if len(sys.argv) > 4 else "argocd-reader")
 ROOT = os.getcwd()
 H = os.path.join(ROOT, "tests/ansible/unit/argocd-reader")
 FAKES = os.path.join(ROOT, "tests/ansible/unit/ci-bot")

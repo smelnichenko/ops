@@ -15,8 +15,8 @@
 #   - seed-vault-secrets.yml's own argocd/forgejo-readonly tasks: Vault's kept over .env's old admin token.
 # Needs hvac (the hashi_vault modules): the CI image has it; where it is missing this says SKIPPED.
 set -u
-# its cases in three parts, a harness each (argocd-reader-2 and -3 run this with ARGOCD_READER_PART): ~70 playbook runs in
-# a row were the unit step's critical path, side by side a third of it
+# its cases in four parts, a harness each (argocd-reader-2, -3 and -4 run this with ARGOCD_READER_PART): ~70 playbook
+# runs in a row were the unit step's critical path; side by side, the longest part is about a third of them
 PART=${ARGOCD_READER_PART:-1}
 NAME=argocd-reader; [ "$PART" = 1 ] || NAME=argocd-reader-$PART
 H=$(cd "$(dirname "$0")/../argocd-reader" && pwd)

@@ -1,6 +1,6 @@
 # argocd-reader's closing checks, run after each part: run by drive.py (exec'd in its globals - its fakes, fixtures and helpers), one part a
-# harness (argocd-reader, -2, -3), so the suite runs the three side by side - one was ~70 playbook runs in a row, the
-# unit step's whole critical path (~15 min of its 15 in CI, 2026-11-28). Each part resets the fakes it reads.
+# harness (argocd-reader, -2, -3, -4), so the suite runs the four side by side - one was ~70 playbook runs in a row,
+# the unit step's whole critical path (~15 min of its 15 in CI, 2026-11-28). Each part resets the fakes it reads.
 # (a secret on a command line: the static secrets-off-argv harness reads these playbooks; a /proc watcher here took a
 # CPU of the suite's for the whole run - operator 2026-11-28: none that costs the build time)
 fence = open(os.path.join(W, "fence.log")).read().splitlines() if os.path.exists(os.path.join(W, "fence.log")) else []

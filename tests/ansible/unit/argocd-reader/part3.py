@@ -1,6 +1,6 @@
 # A part of argocd-reader's cases: run by drive.py (exec'd in its globals - its fakes, fixtures and helpers), one part a
-# harness (argocd-reader, -2, -3), so the suite runs the three side by side - one was ~70 playbook runs in a row, the
-# unit step's whole critical path (~15 min of its 15 in CI, 2026-11-28). Each part resets the fakes it reads.
+# harness (argocd-reader, -2, -3, -4), so the suite runs the four side by side - one was ~70 playbook runs in a row,
+# the unit step's whole critical path (~15 min of its 15 in CI, 2026-11-28). Each part resets the fakes it reads.
 seed = yaml.safe_load(open(SEED))[0]
 flat_tasks = []
 
