@@ -1,0 +1,135 @@
+2026-11-28T20:32:16+02:00	GET	datos.gob.es	https://datos.gob.es/es/solicitud-de-datos/ofertas-de-empleo-del-portal-unico-de-empleo-empleate-sepe-en-formato-reutilizable	es-datos-req-empleate	200	text/html; charset=UTF-8	95775		rc=0	
+2026-11-28T20:32:19+02:00	GET	www.empleate.gob.es	https://www.empleate.gob.es/robots.txt	es-empleate-robots	000		0		rc=60	curl: (60) SSL certificate problem: unable to get local issuer certificate More details here: https://curl.se/docs/sslcerts.html  curl failed to verify the legitimacy of the server and therefore could not establish a secure connection to it. To learn more about this situation and how to fix it, please visit the webpage mentioned above. 
+2026-11-28T20:32:22+02:00	GET	www.sepe.es	https://www.sepe.es/HomeSepe/encontrar-trabajo/ofertas-empleo.html	es-sepe-ofertas	200	text/html;charset=UTF-8	263715		rc=0	
+2026-11-28T20:32:25+02:00	HEAD	feinaactiva.gencat.cat	https://feinaactiva.gencat.cat/api/offers/offers-xml	es-feina-xml-head	200	application/xml;charset=UTF-8	0		rc=63	curl: (63) Maximum file size exceeded 
+2026-11-28T20:32:32+02:00	GET	euskadi.eus	https://euskadi.eus/contenidos/ds_eventos/ofertas_empleo_lanbide/es_calendar/adjuntos/ofertas-lanbide-json.pdf	es-lanbide-json-pdf	301	text/html; charset=iso-8859-1	322	https://www.euskadi.eus/contenidos/ds_eventos/ofertas_empleo_lanbide/es_calendar/adjuntos/ofertas-lanbide-json.pdf	rc=0	
+2026-11-28T20:33:00+02:00	GET	datos.gob.es	https://datos.gob.es/es/catalogo/a09002970-portal-feina-activa-ofertas-de-empleo	es-datos-feina	200	text/html; charset=utf-8	103145		rc=0	
+2026-11-28T20:33:03+02:00	GET	feinaactiva.gencat.cat	https://feinaactiva.gencat.cat/api/offers/offers-xml	es-feina-xml-range	200	application/xml;charset=UTF-8	0		rc=63	curl: (63) Maximum file size exceeded 
+2026-11-28T20:33:09+02:00	GET	www.euskadi.eus	https://www.euskadi.eus/contenidos/ds_eventos/ofertas_empleo_lanbide/es_calendar/adjuntos/ofertas-lanbide-json.pdf	es-lanbide-json-pdf2	200	application/pdf	568668		rc=0	
+2026-11-28T20:33:12+02:00	GET	analisi.transparenciacatalunya.cat	https://analisi.transparenciacatalunya.cat/api/views/32kr-h32h.json	es-socrata-feina-meta	200	application/json; charset=utf-8	4082		rc=0	
+2026-11-28T20:33:27+02:00	GET	apps.lanbide.euskadi.net	https://apps.lanbide.euskadi.net/apps/OF_OFERTAS_ODE_JSON	es-lanbide-json	000		0		rc=28	curl: (28) Connection timed out after 30002 milliseconds 
+2026-11-28T20:34:11+02:00	GET	datos.gob.es	https://datos.gob.es/apidata/catalog/dataset/title/ofertas%20de%20empleo?_format=json&_pageSize=50	es-datos-api-ofertas	200	application/json	120299		rc=0	
+2026-11-28T20:34:15+02:00	GET	administraciodigital.gencat.cat	https://administraciodigital.gencat.cat/ca/dades/dades-obertes/informacio-practica/llicencies/	es-gencat-llicencies	301	text/html;charset=UTF-8	1	https://web.gencat.cat/ca/generalitat/dades-indicadors/dades-obertes/llicencies	rc=0	
+2026-11-28T20:34:17+02:00	GET	analisis.datosabiertos.jcyl.es	https://analisis.datosabiertos.jcyl.es/api/explore/v2.1/catalog/datasets?where=search(%22ofertas%20de%20empleo%22)&limit=20	es-jcyl-ods-search	200	application/json; charset=utf-8	6407		rc=0	
+2026-11-28T20:34:46+02:00	GET	datosabiertos.jcyl.es	https://datosabiertos.jcyl.es/web/jcyl/risp/es/empleo/ofertas-empleo/1284354353012.json	es-jcyl-ofertas-json	302	application/json;charset=UTF-8	0	https://analisis.datosabiertos.jcyl.es/api/explore/v2.1/catalog/datasets/ofertas-de-empleo/exports/json/?lang=es&timezone=Europe%2FMadrid	rc=0	
+2026-11-28T20:34:48+02:00	GET	abertos.xunta.gal	https://abertos.xunta.gal/catalogo/economia-empresa-emprego/-/dataset/0042/ofertas-emprego/001/descarga-directa-ficheiro.rss	es-xunta-ofertas-rss	302	text/html; charset=UTF-8	0	https://emprego.xunta.gal/portal/ws_difusion_rss.php	rc=0	
+2026-11-28T20:34:51+02:00	GET	sefapps.carm.es	https://sefapps.carm.es/sefApps/rest/ofertas/ofertas	es-murcia-ofertas-json	200	application/json	485534		rc=0	
+2026-11-28T20:34:54+02:00	GET	web.gencat.cat	https://web.gencat.cat/ca/generalitat/dades-indicadors/dades-obertes/llicencies	es-gencat-llicencies2	200	text/html;charset=utf-8	155312		rc=0	
+2026-11-28T20:35:18+02:00	GET	analisis.datosabiertos.jcyl.es	https://analisis.datosabiertos.jcyl.es/api/explore/v2.1/catalog/datasets/ofertas-de-empleo/records?limit=2&order_by=fecha_publicacion%20desc	es-jcyl-ods-records	200	application/json; charset=utf-8	2999		rc=0	
+2026-11-28T20:35:20+02:00	GET	emprego.xunta.gal	https://emprego.xunta.gal/portal/ws_difusion_rss.php	es-xunta-rss2	404	text/html; charset=UTF-8	26355		rc=0	
+2026-11-28T20:35:23+02:00	GET	datos.comunidad.madrid	https://datos.comunidad.madrid/catalogo/api/3/action/package_search?q=ofertas%20empleo&rows=10	es-madrid-ckan	307	text/html	196	https://datos.comunidad.madrid/api/action/package_search?q=ofertas%20empleo&rows=10	rc=0	
+2026-11-28T20:35:25+02:00	GET	opendata.aragon.es	https://opendata.aragon.es/ckan/api/3/action/package_search?q=ofertas%20empleo&rows=10	es-aragon-ckan	301	text/html; charset=iso-8859-1	299	https://opendata.aragon.es/aod/api/3/action/package_search?q=ofertas%2520empleo&rows=10	rc=0	
+2026-11-28T20:35:28+02:00	GET	datos.juntadeandalucia.es	https://datos.juntadeandalucia.es/api/v0/job-offering-public-sector/openapi.json	es-andalucia-openapi	200	application/json	10815		rc=0	
+2026-11-28T20:35:38+02:00	GET	datos.comunidad.madrid	https://datos.comunidad.madrid/api/action/package_search?q=ofertas%20empleo&rows=10	es-madrid-ckan2	200	application/json;charset=utf-8	9531		rc=0	
+2026-11-28T20:35:40+02:00	GET	opendata.aragon.es	https://opendata.aragon.es/aod/api/3/action/package_search?q=ofertas%20empleo&rows=10	es-aragon-ckan2	200	application/json;charset=utf-8	28108		rc=0	
+2026-11-28T20:36:10+02:00	GET	administracion.gob.es	https://administracion.gob.es/empleopublico/ofertas-empleo-publico/empleo/rss-empleopublico	es-admin-rss-page	200	text/html;charset=utf-8	92267		rc=0	
+2026-11-28T20:36:12+02:00	GET	opendata.aragon.es	https://opendata.aragon.es/GA_OD_Core/download?resource_id=308&formato=json	es-aragon-boe-308	200	application/json	927687		rc=0	
+2026-11-28T20:36:16+02:00	GET	developer.infojobs.net	https://developer.infojobs.net/	es-infojobs-dev-home	200	text/html;charset=windows-1252	13914		rc=0	
+2026-11-28T20:36:18+02:00	GET	www.tecnoempleo.com	https://www.tecnoempleo.com/robots.txt	es-tecnoempleo-robots	200	text/plain	953		rc=0	
+2026-11-28T20:36:21+02:00	GET	www.infojobs.net	https://www.infojobs.net/robots.txt	es-infojobs-robots	200	text/plain; charset=windows-1252	3893		rc=0	
+2026-11-28T20:36:23+02:00	GET	www.boe.es	https://www.boe.es/datosabiertos/api/api.php	es-boe-api-doc	200	text/html; charset=UTF-8	98671		rc=0	
+2026-11-28T20:37:28+02:00	GET	developer.infojobs.net	https://developer.infojobs.net/legal/legal/terms-of-use.xhtml	es-infojobs-dev-terms	200	text/html;charset=windows-1252	24032		rc=0	
+2026-11-28T20:37:30+02:00	GET	developer.infojobs.net	https://developer.infojobs.net/documentation/operation-list/index.xhtml	es-infojobs-dev-ops	200	text/html;charset=windows-1252	39675		rc=0	
+2026-11-28T20:37:32+02:00	GET	www.boe.es	https://www.boe.es/datosabiertos/api/borme/sumario/20261127	es-borme-sumario	200	application/json	91714		rc=0	
+2026-11-28T20:37:35+02:00	GET	www.boe.es	https://www.boe.es/informacion/aviso_legal/index.php	es-boe-aviso-legal	200	text/html; charset=UTF-8	36293		rc=0	
+2026-11-28T20:37:37+02:00	GET	opendata.registradores.org	https://opendata.registradores.org/	es-registradores-opendata	200	text/html; charset=UTF-8	269		rc=0	
+2026-11-28T20:37:39+02:00	GET	sede.registradores.org	https://sede.registradores.org/site/mercantil	es-registradores-sede-mercantil	302		0	https://sede.registradores.org/	rc=0	
+2026-11-28T20:37:42+02:00	GET	es.indeed.com	https://es.indeed.com/legal	es-indeed-legal	200	text/html;charset=utf-8	635498		rc=0	
+2026-11-28T20:37:44+02:00	GET	www.einforma.com	https://www.einforma.com/tarifas	es-einforma-tarifas	200	text/html; charset=utf-8	256179		rc=0	
+2026-11-28T20:39:06+02:00	GET	datos.gob.es	https://datos.gob.es/es/catalogo/a16003011-ofertas-de-empleo-de-lanbide1	es-datos-lanbide	200	text/html; charset=utf-8	115922		rc=0	
+2026-11-28T20:39:08+02:00	GET	datos.gob.es	https://datos.gob.es/es/catalogo/a14002961-ofertas-de-empleo-activas-en-la-region-de-murcia	es-datos-murcia	200	text/html; charset=utf-8	102196		rc=0	
+2026-11-28T20:39:11+02:00	GET	sede.sepe.gob.es	https://sede.sepe.gob.es/portalSede/datos-abiertos.html	es-sepe-sede-datos	200	text/html;charset=UTF-8	1883		rc=0	
+2026-11-28T20:39:13+02:00	GET	oficinavirtualempleo.comunidad.madrid	https://oficinavirtualempleo.comunidad.madrid/AreaPublica/Ofertas/	es-madrid-ofertas	200	text/html; charset=utf-8	903972		rc=0	
+2026-11-28T20:39:16+02:00	GET	abertos.xunta.gal	https://abertos.xunta.gal/catalogo/economia-empresa-emprego/-/dataset/0042/ofertas-emprego	es-xunta-dataset	200	text/html; charset=UTF-8	191105		rc=0	
+2026-11-28T20:40:04+02:00	GET	www.infojobs.net	https://www.infojobs.net/	es-infojobs-home	405	text/html	31801		rc=0	
+2026-11-28T20:40:07+02:00	GET	www.tecnoempleo.com	https://www.tecnoempleo.com/	es-tecnoempleo-home	200	text/html; charset=UTF-8	72938		rc=0	
+2026-11-28T20:40:09+02:00	GET	www.infoempleo.com	https://www.infoempleo.com/robots.txt	es-infoempleo-robots	200	text/plain	2861		rc=0	
+2026-11-28T20:40:11+02:00	GET	datosabiertos.regiondemurcia.es	https://datosabiertos.regiondemurcia.es/avisolegal	es-murcia-avisolegal	200	text/html;charset=ISO-8859-1	20843		rc=0	
+2026-11-28T20:40:14+02:00	GET	datos.gob.es	https://datos.gob.es/es/solicitud-de-datos/datos-mercantiles-informacion-basica-de-empresas	es-datos-req-mercantil	200	text/html; charset=UTF-8	94617		rc=0	
+2026-11-28T20:40:43+02:00	GET	www.tecnoempleo.com	https://www.tecnoempleo.com/politicaymarco.php	es-tecnoempleo-legal	200	text/html; charset=UTF-8	59707		rc=0	
+2026-11-28T20:40:45+02:00	GET	data.europa.eu	https://data.europa.eu/api/hub/search/search?q=&filter=dataset&limit=40&facets=%7B%22country%22%3A%5B%22es%22%2C%22pt%22%2C%22it%22%2C%22mt%22%5D%2C%22hvdCategory%22%3A%5B%22http%3A%2F%2Fdata.europa.eu%2Fbna%2Fc_a9135398%22%5D%7D	deu-hvd-companies	200	application/json	1416		rc=0	
+2026-11-28T20:41:05+02:00	GET	data.europa.eu	https://data.europa.eu/api/hub/search/search?q=&filter=dataset&limit=1&facets=%7B%22country%22%3A%5B%22es%22%2C%22pt%22%2C%22it%22%2C%22mt%22%5D%2C%22is_hvd%22%3A%5B%22true%22%5D%7D	deu-hvd-facets	200	application/json	113618		rc=0	
+2026-11-28T20:41:25+02:00	GET	data.europa.eu	https://data.europa.eu/api/hub/search/search?q=&filter=dataset&limit=30&facets=%7B%22country%22%3A%5B%22es%22%2C%22pt%22%2C%22it%22%2C%22mt%22%5D%2C%22hvdCategory%22%3A%5B%22c_a9135398%22%5D%7D	deu-hvd-companies2	200	application/json	1317704		rc=0	
+2026-11-28T20:41:43+02:00	GET	datosabiertos.navarra.es	https://datosabiertos.navarra.es/api/3/action/datastore_search?resource_id=04e3f76f-102e-4fcb-b1d1-f8feedcc1d15&limit=2	es-navarra-dena	000		0		rc=28	curl: (28) Connection timed out after 30001 milliseconds 
+2026-11-28T20:42:15+02:00	GET	www.bizneo.com	https://www.bizneo.com/en/recruiting-software-applicant-tracking-system	es-bizneo-ats	302	text/html; charset=utf-8	313	https://www.bizneo.com/en/recruiting-software-applicant-tracking-system/	rc=0	
+2026-11-28T20:42:18+02:00	GET	help.factorialhr.com	https://help.factorialhr.com/en_US/multiportal-integration	es-factorial-multiportal	200	text/html; charset=utf-8	324420		rc=0	
+2026-11-28T20:42:21+02:00	GET	ametic.es	https://ametic.es/asociados/	es-ametic-asociados	301	text/html; charset=UTF-8	0	https://ametic.es/	rc=0	
+2026-11-28T20:42:25+02:00	GET	www.infoempleo.com	https://www.infoempleo.com/aviso-legal/	es-infoempleo-legal	404	text/html; charset=utf-8	37769		rc=0	
+2026-11-28T20:42:27+02:00	HEAD	opendata.aragon.es	https://opendata.aragon.es/GA_OD_Core/download?resource_id=306&formato=csv	es-aragon-hist-head	200	text/csv	0		rc=0	
+2026-11-28T20:42:37+02:00	GET	www.bizneo.com	https://www.bizneo.com/en/recruiting-software-applicant-tracking-system/	es-bizneo-ats2	200	text/html	434833		rc=0	
+2026-11-28T20:48:43+02:00	GET	www.sepe.es	https://www.sepe.es/robots.txt	robots-www.sepe.es	200	text/plain	2944		rc=0	
+2026-11-28T20:48:46+02:00	GET	sede.sepe.gob.es	https://sede.sepe.gob.es/robots.txt	robots-sede.sepe.gob.es	200	text/plain	1168		rc=0	
+2026-11-28T20:48:48+02:00	GET	oficinavirtualempleo.comunidad.madrid	https://oficinavirtualempleo.comunidad.madrid/robots.txt	robots-oficinavirtualempleo.comunidad.madrid	404	text/plain; charset=utf-8	9		rc=0	
+2026-11-28T20:48:50+02:00	GET	administracion.gob.es	https://administracion.gob.es/robots.txt	robots-administracion.gob.es	200	text/plain;charset=iso-8859-1	1001		rc=0	
+2026-11-28T20:48:52+02:00	GET	developer.infojobs.net	https://developer.infojobs.net/robots.txt	robots-developer.infojobs.net	404	text/html;charset=windows-1252	2417		rc=0	
+2026-11-28T20:48:55+02:00	GET	www.bizneo.com	https://www.bizneo.com/robots.txt	robots-www.bizneo.com	200	text/plain	983		rc=0	
+2026-11-28T20:48:57+02:00	GET	help.factorialhr.com	https://help.factorialhr.com/robots.txt	robots-help.factorialhr.com	200	text/plain; charset=utf-8	0		rc=0	
+2026-11-28T20:48:59+02:00	GET	www.einforma.com	https://www.einforma.com/robots.txt	robots-www.einforma.com	200	text/plain; charset=utf-8	5016		rc=0	
+2026-11-28T20:49:02+02:00	GET	feinaactiva.gencat.cat	https://feinaactiva.gencat.cat/robots.txt	robots-feinaactiva.gencat.cat	200	text/plain; charset=utf-8	83		rc=0	
+2026-11-28T20:49:04+02:00	GET	sefapps.carm.es	https://sefapps.carm.es/robots.txt	robots-sefapps.carm.es	404	text/html; charset=iso-8859-1	236		rc=0	
+2026-11-28T20:49:06+02:00	GET	emprego.xunta.gal	https://emprego.xunta.gal/robots.txt	robots-emprego.xunta.gal	200	text/plain; charset=UTF-8	2027		rc=0	
+2026-11-28T20:50:27+02:00	GET	dados.gov.pt	https://dados.gov.pt/api/1/datasets/?q=ofertas%20de%20emprego&page_size=20	pt-dados-search	200	application/json	5894		rc=0	
+2026-11-28T20:50:30+02:00	GET	iefponline.iefp.pt	https://iefponline.iefp.pt/robots.txt	pt-iefponline-robots	404	text/html;charset=utf-8	104		rc=0	
+2026-11-28T20:50:33+02:00	GET	www.bep.gov.pt	https://www.bep.gov.pt/robots.txt	pt-bep-robots	404	text/html	1245		rc=0	
+2026-11-28T20:50:36+02:00	GET	www.itjobs.pt	https://www.itjobs.pt/api	pt-itjobs-api	200	text/html; charset=utf-8	25433		rc=0	
+2026-11-28T20:50:38+02:00	GET	www.net-empregos.com	https://www.net-empregos.com/robots.txt	pt-netempregos-robots	000		0		rc=56	curl: (56) Recv failure: Connection reset by peer 
+2026-11-28T20:50:40+02:00	GET	emprego.sapo.pt	https://emprego.sapo.pt/robots.txt	pt-sapo-robots	200	text/plain; charset=utf-8	791		rc=0	
+2026-11-28T20:50:43+02:00	GET	landing.jobs	https://landing.jobs/tos	pt-landing-tos	200	text/html; charset=utf-8	117564		rc=0	
+2026-11-28T20:51:03+02:00	GET	www.itjobs.pt	https://www.itjobs.pt/termos_condicoes	pt-itjobs-terms	200	text/html; charset=utf-8	39484		rc=0	
+2026-11-28T20:51:05+02:00	GET	www.itjobs.pt	https://www.itjobs.pt/mcp	pt-itjobs-mcp	200	text/html; charset=utf-8	26144		rc=0	
+2026-11-28T20:51:07+02:00	GET	emprego.sapo.pt	https://emprego.sapo.pt/terms	pt-sapo-terms	200	text/html; charset=utf-8	268542		rc=0	
+2026-11-28T20:51:49+02:00	GET	ajuda.sapo.pt	https://ajuda.sapo.pt/condicoes-de-utilizacao-emprego-53404	pt-sapo-conditions	301	text/html; charset=UTF-8	0	https://ajuda.sapo.pt/condicoes-de-utilizacao-emprego-53404/	rc=0	
+2026-11-28T20:51:52+02:00	GET	iefponline.iefp.pt	https://iefponline.iefp.pt/	pt-iefponline-home	302	text/html;charset=ISO-8859-1	0	https://iefponline.iefp.pt/IEFP/index2.jsp	rc=0	
+2026-11-28T20:51:54+02:00	GET	www.bep.gov.pt	https://www.bep.gov.pt/	pt-bep-home	302	text/html; charset=utf-8	213	https://www.sgu.gov.pt/v3/loginAux.aspx?retorno=aHR0cDovL3d3dy5iZXAuZ292LnB0L2RlZmF1bHQuYXNweA==	rc=0	
+2026-11-28T20:51:56+02:00	GET	www.gov.pt	https://www.gov.pt/servicos/consultar-a-certidao-permanente-de-registo-comercial	pt-govpt-certidao	200	text/html; charset=utf-8	53797		rc=0	
+2026-11-28T20:51:59+02:00	GET	e-justice.europa.eu	https://e-justice.europa.eu/topics/registers-business-insolvency-land/business-registers-eu-countries/pt_pt	pt-ejustice-register	200	text/html; charset=utf-8	73395		rc=0	
+2026-11-28T20:52:01+02:00	GET	www.einforma.pt	https://www.einforma.pt/ficheiros-dados-publicos	pt-einforma-ficheiros	200	text/html;charset=ISO-8859-1	64034		rc=0	
+2026-11-28T20:52:27+02:00	GET	ajuda.sapo.pt	https://ajuda.sapo.pt/condicoes-de-utilizacao-emprego-53404/	pt-sapo-conditions2	200	text/html; charset=UTF-8	166401		rc=0	
+2026-11-28T20:52:29+02:00	GET	iefponline.iefp.pt	https://iefponline.iefp.pt/IEFP/index2.jsp	pt-iefponline-index	200	text/html;charset=UTF-8	117185		rc=0	
+2026-11-28T20:52:32+02:00	GET	www.bep.gov.pt	https://www.bep.gov.pt/pages/oferta/Oferta_Pesquisa_basica.aspx	pt-bep-pesquisa	302	text/html; charset=utf-8	249	https://www.sgu.gov.pt/v3/loginAux.aspx?retorno=aHR0cDovL3d3dy5iZXAuZ292LnB0L3BhZ2VzL29mZXJ0YS9PZmVydGFfUGVzcXVpc2FfYmFzaWNhLmFzcHg=	rc=0	
+2026-11-28T20:53:14+02:00	GET	www.gov.pt	https://www.gov.pt/servicos/pedir-a-certidao-permanente-do-registo-comercial	pt-govpt-pedir-certidao	200	text/html; charset=utf-8	50808		rc=0	
+2026-11-28T20:53:16+02:00	GET	publicacoes.mj.pt	https://publicacoes.mj.pt/	pt-publicacoes-home	200	text/html; charset=utf-8	26156		rc=0	
+2026-11-28T20:53:19+02:00	GET	www.sicae.pt	https://www.sicae.pt/	pt-sicae-home	000		0		rc=7	curl: (7) Failed to connect to www.sicae.pt port 443 after 503 ms: Could not connect to server 
+2026-11-28T20:55:51+02:00	GET	www.dati.gov.it	https://www.dati.gov.it/opendata/api/3/action/package_search?q=%22offerte+di+lavoro%22&rows=40	it-dati-search	200	application/json;charset=utf-8	21402		rc=0	
+2026-11-28T20:55:53+02:00	GET	siisl.lavoro.gov.it	https://siisl.lavoro.gov.it/robots.txt	it-siisl-robots	404		0		rc=0	
+2026-11-28T20:55:56+02:00	GET	www.cliclavoro.gov.it	https://www.cliclavoro.gov.it/robots.txt	it-cliclavoro-robots	200	text/plain; charset=utf-8	4703		rc=0	
+2026-11-28T20:55:58+02:00	GET	www.inpa.gov.it	https://www.inpa.gov.it/robots.txt	it-inpa-robots	200	text/plain; charset=UTF-8	202		rc=0	
+2026-11-28T20:56:01+02:00	GET	www.infojobs.it	https://www.infojobs.it/robots.txt	it-infojobs-robots	200	text/html	3948		rc=0	
+2026-11-28T20:56:03+02:00	GET	www.subito.it	https://www.subito.it/robots.txt	it-subito-robots	200	text/plain	590		rc=0	
+2026-11-28T20:56:40+02:00	GET	www.dati.gov.it	https://www.dati.gov.it/opendata/api/3/action/package_search?q=title:(offerte+AND+lavoro)+OR+title:(annunci+AND+lavoro)+OR+title:(posti+AND+vacanti)+OR+title:(richieste+AND+personale)&rows=40	it-dati-search2	200	application/json;charset=utf-8	40853		rc=0	
+2026-11-28T20:56:42+02:00	GET	www.dati.gov.it	https://www.dati.gov.it/opendata/api/3/action/package_search?q=title:(bandi+AND+concorso)+OR+title:(concorsi+AND+pubblici)&rows=15	it-dati-search3	200	application/json;charset=utf-8	71025		rc=0	
+2026-11-28T20:56:45+02:00	GET	dati.regione.sicilia.it	https://dati.regione.sicilia.it/download/dataset/offerte-lavoro/filesystem/offerte-lavoro_csv.csv	it-sicilia-csv	206	text/csv	3141		rc=0	
+2026-11-28T20:57:01+02:00	GET	siisl.lavoro.gov.it	https://siisl.lavoro.gov.it/	it-siisl-home	200	text/html; charset=utf-8	12990		rc=0	
+2026-11-28T20:57:03+02:00	GET	www.cliclavoro.gov.it	https://www.cliclavoro.gov.it/	it-cliclavoro-home	200	text/html; charset=UTF-8	55942		rc=0	
+2026-11-28T20:57:05+02:00	GET	www.inpa.gov.it	https://www.inpa.gov.it/	it-inpa-home	200	text/html; charset=UTF-8	149296		rc=0	
+2026-11-28T20:57:08+02:00	GET	www.infojobs.it	https://www.infojobs.it/robots.txt	it-infojobs-robots2	200	text/html	3948		rc=0	
+2026-11-28T20:57:55+02:00	GET	www.lavoro.gov.it	https://www.lavoro.gov.it/notizie/pagine/piattaforma-siisl-aperta-cittadini-e-imprese	it-lavoro-siisl	200	text/html; charset=UTF-8	74836		rc=0	
+2026-11-28T20:57:58+02:00	GET	www.inpa.gov.it	https://www.inpa.gov.it/bandi-e-avvisi/?text=&categoriaId=&regioneId=&status=&settoreId=&periodo=&ral=&ente=&page_num=0	it-inpa-bandi	200	text/html; charset=UTF-8	98490		rc=0	
+2026-11-28T20:58:01+02:00	GET	info.subito.it	https://info.subito.it/policies/condizioni.htm	it-subito-condizioni	404	text/html; charset=UTF-8	21857		rc=0	
+2026-11-28T20:58:04+02:00	GET	inrecruiting.freshdesk.com	https://inrecruiting.freshdesk.com/support/solutions/articles/14000159312--2025-07-release-note	it-inrecruiting-release	200	text/html; charset=utf-8	172956		rc=0	
+2026-11-28T20:58:06+02:00	GET	www.registroimprese.it	https://www.registroimprese.it/	it-ri-home	200	text/html;charset=UTF-8	256354		rc=0	
+2026-11-28T20:58:09+02:00	GET	startup.registroimprese.it	https://startup.registroimprese.it/isin/home	it-startup-ri	200	text/html	58471		rc=0	
+2026-11-28T20:58:40+02:00	GET	www.registroimprese.it	https://www.registroimprese.it/elenchi-di-imprese	it-ri-elenchi	200	text/html;charset=UTF-8	153864		rc=0	
+2026-11-28T20:59:09+02:00	GET	www.bakeca.it	https://www.bakeca.it/robots.txt	it-bakeca-robots	200	text/plain; charset=utf-8	1089		rc=0	
+2026-11-28T20:59:12+02:00	GET	www.cliclavoroveneto.it	https://www.cliclavoroveneto.it/robots.txt	it-clicveneto-robots	200	text/plain;charset=utf-8	89		rc=0	
+2026-11-28T20:59:14+02:00	GET	regione.lazio.it	https://regione.lazio.it/cittadini/lavoro/offerte-lavoro	it-lazio-offerte	200	text/html; charset=utf-8	353122		rc=0	
+2026-11-28T20:59:37+02:00	GET	atoka.io	https://atoka.io/it/atoka-api/	it-atoka-api	302	text/html; charset=utf-8	0	https://atoka.io/pages/it/atoka-api/	rc=0	
+2026-11-28T20:59:45+02:00	GET	atoka.io	https://atoka.io/pages/it/atoka-api/	it-atoka-api2	200	text/html	62698		rc=0	
+2026-11-28T21:02:26+02:00	GET	jobsplus.gov.mt	https://jobsplus.gov.mt/robots.txt	mt-jobsplus-robots	200	text/plain	71		rc=0	
+2026-11-28T21:02:28+02:00	GET	jobsplus.gov.mt	https://jobsplus.gov.mt/terms-of-use	mt-jobsplus-terms	200	text/html; charset=utf-8	53558		rc=0	
+2026-11-28T21:02:31+02:00	GET	recruitment.gov.mt	https://recruitment.gov.mt/robots.txt	mt-recruitment-robots	403	text/html; charset=UTF-8	4540		rc=0	
+2026-11-28T21:02:33+02:00	GET	portal.data.gov.mt	https://portal.data.gov.mt/api/3/action/package_search?q=vacancies+OR+vacancy+OR+jobs&rows=20	mt-data-search	403	text/html; charset=UTF-8	5654		rc=0	
+2026-11-28T21:02:35+02:00	GET	openapi.baros.mbr.mt	https://openapi.baros.mbr.mt/swaggerui	mt-mbr-swagger	200	text/html; charset=utf-8	2094		rc=0	
+2026-11-28T21:02:38+02:00	GET	mbr.mt	https://mbr.mt/wp-content/uploads/2026/03/API-Onboarding.pdf	mt-mbr-onboarding	301		0	https://www.mbr.mt/wp-content/uploads/2026/03/API-Onboarding.pdf	rc=0	
+2026-11-28T21:02:40+02:00	GET	support.talexio.com	https://support.talexio.com/hc/en-us/articles/38344908704146-ATS-API-Documenataion	mt-talexio-api	403	text/html; charset=UTF-8	5603		rc=0	
+2026-11-28T21:02:42+02:00	GET	www.keepmeposted.com.mt	https://www.keepmeposted.com.mt/robots.txt	mt-kmp-robots	301	text/html; charset=UTF-8	167	https://keepmeposted.com.mt/robots.txt	rc=0	
+2026-11-28T21:02:44+02:00	GET	jobsinmalta.com	https://jobsinmalta.com/robots.txt	mt-jim-robots	200	text/plain	68		rc=0	
+2026-11-28T21:03:17+02:00	GET	openapi.baros.mbr.mt	https://openapi.baros.mbr.mt/api/v1/openapi	mt-mbr-openapi	200	application/json; charset=utf-8	7579		rc=0	
+2026-11-28T21:03:19+02:00	GET	www.mbr.mt	https://www.mbr.mt/wp-content/uploads/2026/03/API-Onboarding.pdf	mt-mbr-onboarding2	404	text/html; charset=UTF-8	2046		rc=0	
+2026-11-28T21:03:21+02:00	GET	keepmeposted.com.mt	https://keepmeposted.com.mt/robots.txt	mt-kmp-robots2	200	text/plain; charset=UTF-8	247		rc=0	
+2026-11-28T21:03:24+02:00	GET	jobsinmalta.com	https://jobsinmalta.com/	mt-jim-home	200	text/html; charset=UTF-8	65595		rc=0	
+2026-11-28T21:03:54+02:00	GET	openapi.baros.mbr.mt	https://openapi.baros.mbr.mt/api/v1/companies?limit=2	mt-mbr-companies	200	application/json; charset=utf-8	818		rc=0	
+2026-11-28T21:03:56+02:00	GET	jobsinmalta.com	https://jobsinmalta.com/jobs.rss	mt-jim-rss	200	application/xml; charset=UTF-8	44096		rc=0	
+2026-11-28T21:03:59+02:00	GET	keepmeposted.com.mt	https://keepmeposted.com.mt/	mt-kmp-home	200	text/html; charset=utf-8	57530		rc=0	
+2026-11-28T21:04:29+02:00	GET	www.mbr.mt	https://www.mbr.mt/post/mbr-s-launch-of-the-api-packages-for-subject-persons	mt-mbr-post	200	text/html; charset=UTF-8	1142898		rc=0	
+2026-11-28T21:04:55+02:00	GET	data.europa.eu	https://data.europa.eu/api/hub/search/datasets/4b07f8fa-1df6-4aa4-be73-7d68cef3938f	mt-deu-mbr	200	application/json	27963		rc=0	

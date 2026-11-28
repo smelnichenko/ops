@@ -98,3 +98,17 @@ time_utc	host	url	id	status	content_type	bytes	redirect_to	curl	note
 2026-11-28T19:05:15Z	apify.com	https://apify.com/kadi_bence/eures-jobs-scraper	apify_eures	200	text/html; charset=utf-8	608656		curl_rc=0	
 2026-11-28T19:05:26Z	www.jobspikr.com	https://www.jobspikr.com/jobspikr-data-pricing/	jobspikr	200	text/html; charset=UTF-8	1624774		curl_rc=0	
 2026-11-28T19:05:40Z	www.jobspikr.com	https://www.jobspikr.com/wp-content/uploads/2023/07/1-300x150.png	jp_img1	200	image/png	4562		curl_rc=0	
+2026-11-28T19:05:47Z	www.jobspikr.com	https://www.jobspikr.com/wp-content/uploads/2023/07/JP-Data-Starter-Plan-Monthly.png	jp_img2	200	image/png	13841		curl_rc=0	
+2026-11-28T19:05:59Z	www.textkernel.com	https://www.textkernel.com/products-solutions/labour-market-insights/market-iq/	textkernel	200	text/html; charset=UTF-8	215137		curl_rc=0	
+2026-11-28T19:05:59Z	lightcast.io	https://lightcast.io/our-data/api/menu	lightcast	200	text/html; charset=utf-8	304977		curl_rc=0	
+2026-11-28T19:06:00Z	www.advertsdata.com	https://www.advertsdata.com/faq/	advertsdata	200	text/html; charset=UTF-8	292118		curl_rc=0	
+2026-11-28T19:06:10Z	lightcast.io	https://lightcast.io/solutions/pricing	lightcast_pricing	200	text/html; charset=utf-8	249231		curl_rc=0	
+2026-11-28T19:06:10Z	opencorporates.com	https://opencorporates.com/pricing/	opencorporates	200	text/html	149065		curl_rc=0	
+2026-11-28T19:06:18Z	www.northdata.com	https://www.northdata.com/_premium	northdata_premium	200	text/html;charset=utf-8	214432		curl_rc=0	
+2026-11-28T19:06:19Z	www.northdata.com	https://www.northdata.com/_data	northdata_data	200	text/html;charset=utf-8	151447		curl_rc=0	
+2026-11-28T19:06:28Z	www.peopledatalabs.com	https://www.peopledatalabs.com/pricing/company	pdl	200	text/html; charset=utf-8	126601		curl_rc=0	
+2026-11-28T19:06:28Z	www.thecompaniesapi.com	https://www.thecompaniesapi.com/pricing	companiesapi	200	text/html;charset=utf-8	410718		curl_rc=0	
+2026-11-28T19:06:37Z	dealroom.co	https://dealroom.co/pricing/	dealroom	200	text/html; charset=utf-8	63923		curl_rc=0	
+2026-11-28T19:06:37Z	www.creditsafe.com	https://www.creditsafe.com/gb/en/enterprise/integrations/company-data-api.html	creditsafe	200	text/html;charset=utf-8	114763		curl_rc=0	
+2026-11-28T19:06:37Z	www.dnb.com	https://www.dnb.com/en-us/products/dnb-hoovers.html	dnb	200	text/html; charset=UTF-8	122746		curl_rc=0	
+2026-11-28T19:06:44Z	dealroom.co	https://dealroom.co/pricing/	dealroom2	200	text/html; charset=utf-8	63923		curl_rc=0	

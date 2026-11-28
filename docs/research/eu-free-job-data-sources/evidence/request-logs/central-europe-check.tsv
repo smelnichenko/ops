@@ -93,3 +93,9 @@
 2026-11-28T19:05:29Z	GET	feedback.startupjobs.cz	https://feedback.startupjobs.cz/legal/vop-b2c-en.pdf	cz-sj-terms2.pdf	200	application/pdf	84592		rc=0		
 2026-11-28T19:05:31Z	GET	portal.isoss.cz	https://portal.isoss.cz/robots.txt	cz-isoss-old	000		0		rc=6	curl: (6) Could not resolve host: portal.isoss.cz 	
 2026-11-28T19:05:43Z	GET	docs.recruitis.io	https://docs.recruitis.io/api/	cz-recruitis-docs	200	text/html	660		rc=0		
+2026-11-28T19:05:56Z	GET	docs.recruitis.io	https://docs.recruitis.io/api/docs/openapi/openapi.yaml	cz-recruitis-spec	200	application/octet-stream	457828		rc=0		
+2026-11-28T19:06:05Z	GET	ictu.cz	https://ictu.cz/clenove/	cz-ictu	404	application/json	129		rc=0		
+2026-11-28T19:06:08Z	GET	ictu.cz	https://ictu.cz/	cz-ictu-home	200	text/html;charset=utf-8	283801		rc=0		
+2026-11-28T19:06:11Z	GET	www.merk.cz	https://www.merk.cz/api-strojovy-pristup/	cz-merk-api	200	text/html	97146		rc=0		
+2026-11-28T19:06:21Z	GET	ictu.cz	https://ictu.cz/clenove-ictu	cz-ictu-members	200	text/html;charset=utf-8	209109		rc=0		
+2026-11-28T19:06:23Z	GET	data.europa.eu	https://data.europa.eu/api/hub/search/search?q=voln%C3%A1%20pracovn%C3%AD%20m%C3%ADsta&filter=dataset&limit=14&facets=%7B%22country%22%3A%5B%22cz%22%5D%7D	deu-cz-vm	200	application/json	598395		rc=0		
