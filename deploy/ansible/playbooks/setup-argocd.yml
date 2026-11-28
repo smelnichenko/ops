@@ -378,16 +378,51 @@
               # An Application's health is its own status.health: without this, the root app-of-apps treats every
               # child Application as healthy the moment it exists, so its sync waves wait for nothing - on a fresh
               # cluster the app sets started pods before istiod's injection webhook existed and they ran without
-              # sidecars (Vagrant rebuild, 2026-10-02). Argo's documented check for app-of-apps.
+              # sidecars (Vagrant rebuild, 2026-10-02). Argo's documented check for app-of-apps - and its health is the
+              # NEW spec's: a child the root just moved (istio-base to 1.32) still reports the old version's Healthy, so
+              # the next wave (istiod) went on before base's CRDs (the istio-1.32 review, 2026-11-29). Progressing while
+              # its status was compared to another spec (each source's targetRevision; a multi-source app's comparedTo
+              # carries an empty source beside its sources), its sync runs, or it is OutOfSync with automated sync to
+              # come; then its own health. A child OutOfSync with no automated sync is not waited for (never synced
+              # by itself). tests/ansible/unit/argocd-app-health runs it.
               resource.customizations.health.argoproj.io_Application: |
                 hs = {}
                 hs.status = "Progressing"
                 hs.message = ""
-                if obj.status ~= nil and obj.status.health ~= nil then
-                  hs.status = obj.status.health.status
-                  if obj.status.health.message ~= nil then
-                    hs.message = obj.status.health.message
+                if obj.status == nil or obj.status.health == nil then
+                  return hs
+                end
+                local function revisions(x)
+                  if x == nil then
+                    return nil
                   end
+                  local out = {}
+                  if x.sources ~= nil and #x.sources > 0 then
+                    for _, s in ipairs(x.sources) do
+                      table.insert(out, tostring(s.targetRevision))
+                    end
+                  elseif x.source ~= nil then
+                    table.insert(out, tostring(x.source.targetRevision))
+                  end
+                  return table.concat(out, ",")
+                end
+                local sync = obj.status.sync or {}
+                if revisions(sync.comparedTo) ~= revisions(obj.spec) then
+                  hs.message = "its new spec not compared yet"
+                  return hs
+                end
+                local op = obj.status.operationState
+                if op ~= nil and (op.phase == "Running" or op.phase == "Terminating") then
+                  hs.message = "its sync running"
+                  return hs
+                end
+                if obj.spec.syncPolicy ~= nil and obj.spec.syncPolicy.automated ~= nil and sync.status == "OutOfSync" then
+                  hs.message = "out of sync, its automated sync to come"
+                  return hs
+                end
+                hs.status = obj.status.health.status
+                if obj.status.health.message ~= nil then
+                  hs.message = obj.status.health.message
                 end
                 return hs
               resource.customizations.health.gateway.networking.k8s.io_HTTPRoute: |
