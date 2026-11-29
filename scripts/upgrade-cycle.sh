@@ -916,6 +916,18 @@ if grep -qE '^(ghcr\.io/cloudnative-pg/postgresql|cloudnative-pg) ' "$ops/.copy/
            "deploy:postgres:base-backup -- -e pg_namespace=${c%/*} -e cluster=${c#*/}")
   done
 fi
+# the data operators roll their stores' pods and change how they are backed up - scylla-operator syncs its tasks into
+# Scylla Manager, Strimzi runs Kafka - and the hold sees no backup of them (Manager's runs at 03:00): after the apply,
+# ScyllaDB backed up and repaired through Manager (the operator's own tasks reconciled first: scylla-backup-check.yml),
+# Kafka's topics dumped (the data-operators review, 2026-11-29)
+if grep -qE '^(scylla-operator|scylla-manager|scylladb/scylla-operator|scylladb/scylla-manager|scylladb/scylla-manager-agent) ' \
+     "$ops/.copy/unit-moves-$unit.txt" 2> /dev/null; then
+  cmds+=("check:production:scylla-backup")
+fi
+if grep -qE '^(strimzi-kafka-operator|quay\.io/strimzi/[^ ]+) ' "$ops/.copy/unit-moves-$unit.txt" 2> /dev/null \
+   && ! printf '%s\n' "${cmds[@]}" | grep -x 'check:production:kafka-backup' > /dev/null; then
+  cmds+=("check:production:kafka-backup")
+fi
 
 # 6. the apply - CI idle first when the merge restarts it (an hour at most: the gates and the kill switch read after
 # it, never before), the gates again (hours since the start), the backups a one-way change needs, CI idle again, still

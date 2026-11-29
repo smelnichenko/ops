@@ -888,6 +888,23 @@ check("  etcd's, Kafka's and ClickHouse's backups each taken after the merge, be
       "(every third hour: the hold saw one a third of the time)",
       (rc, backups), (0, ["task --yes deploy:etcd:backup", "task --yes check:production:kafka-backup", "task --yes check:production:clickhouse-backup",
                           "task --yes check:production:restore-check-age"]))
+# the data operators (the data-operators review, 2026-11-29): after the apply, ScyllaDB backed up and repaired through
+# Manager when scylla-operator or Scylla Manager moves, Kafka dumped when Strimzi does - once, beside rclone's
+def after_merge(calls, wanted):
+    m = next((i for i, c in enumerate(calls) if c.startswith("upgrade-label.py wave-patches --merge")), -1)
+    v = next((i for i, c in enumerate(calls) if c.startswith("upgrade-verify.sh AFTER")), -1)
+    return [words(c, 3) for i, c in enumerate(calls) if m < i < v and c.startswith("task --yes ") and any(t in c for t in wanted)]
+DATA = ("check:production:scylla-backup", "check:production:kafka-backup")
+rc, calls = night("prove wave-patches patch", plan=PLAN, files={"moves": "scylla-operator v1.22.1 v1.23.0\nstrimzi-kafka-operator 1.2.0 1.3.1\n"})
+check("a unit moving scylla-operator and Strimzi: ScyllaDB's backup and repair check and Kafka's dump after the merge, before the verify",
+      (rc, after_merge(calls, DATA)), (0, ["task --yes check:production:scylla-backup", "task --yes check:production:kafka-backup"]))
+rc, calls = night("prove wave-patches patch", plan=PLAN, files={"moves": "scylladb/scylla-manager 3.12.1 3.13.0\n"})
+check("  Scylla Manager's image alone: ScyllaDB's check", (rc, after_merge(calls, DATA)), (0, ["task --yes check:production:scylla-backup"]))
+rc, calls = night("prove wave-patches patch", plan=PLAN, files={"moves": "rclone/rclone 1.75.2 1.76.0\nquay.io/strimzi/kafka 1.2.0 1.3.1\n"})
+check("  rclone and Strimzi's image both: Kafka's dump once", (rc, after_merge(calls, ("check:production:kafka-backup",))),
+      (0, ["task --yes check:production:kafka-backup"]))
+rc, calls = night("prove wave-patches patch", plan=PLAN, files={"moves": "nginx 1.29.1 1.31.0\n"})
+check("  a unit moving none of them: neither", (rc, after_merge(calls, DATA)), (0, []))
 rc, calls = night("prove wave-patches patch", plan=PLAN, files={"moves": "rclone/rclone 1.75.2 1.76.0\n",
                                                               "task.check_production_restore-check-age.rc": "1"})
 check("  the age check failing before the merge (a Pi's restore already stale): stopped - nothing merged, no try, said",

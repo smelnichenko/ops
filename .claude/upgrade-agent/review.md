@@ -50,6 +50,10 @@ An Istio move restarts the meshed workloads of the left-out namespaces too (schn
 `deploy:mesh:restart` (restart-mesh-workloads.yml) judges every pod of the cluster - each running sidecar at the new
 version in its mode, and each running pod of a meshed namespace with a sidecar or its opt-out - before the verify. No
 k6 smoke runs in the test environment (production only, the operator's choice of 2026-09-09).
+No maintenance window: a unit is applied at any hour, units back to back (the operator's choice, 2026-11-26) - a
+single-replica store's pod rolled by the apply (a ScyllaDB member, the Kafka broker, a Postgres instance) is accepted,
+its data proven on the copy and backed up where the unit is one-way. "Merge only inside a window" is no finding;
+name what the roll would lose or break beyond the minutes it takes.
 An Argo hook (k6's smoke test and its curl, the data chart's init Jobs, SonarQube's setup Job) runs with the apply: each
 platform chart's hook-templates ConfigMap hashes its hooks' rendered templates (images included), so a moved hook image is
 in the app's diff and auto-sync runs the hooks - whose success that verify requires (the app's last operation Succeeded at
