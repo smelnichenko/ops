@@ -350,6 +350,17 @@ Kafka 4.2.2, ...). What it found, fixed in the preset and the runner (harness ca
   (`strimzi.kafkaVersion`, each environment's, annotated then) becomes a unit only once the operator supporting it is
   live - the test environment first, production after (4.3.2 needs Strimzi 1.3: test-first alone broke the test env).
 
+## Decisions (operator, 2026-11-29)
+
+- **One copy run for everything - riders.** A copy run costs ~2.5 h of the upgrade queue; no change gets one of its own.
+  A pull request in infra, platform or ops that needs a copy run (outside the closed list of plan 125) is labelled
+  `rides-next-unit`. The next unit with a part in that repo carries it: `scripts/upgrade-riders.sh` merges each rider
+  (CI green, onto main) into the unit's branch with main - one push a repo, one CI run - after labelling the unit
+  stop-updating; from there it is planned, proven, reviewed (`riders.txt`) and merged as the unit's own, and closed after
+  the verify (`upgrade-label.py --close-riders`). A rider that conflicts, or is pushed to after its fold, rides a later
+  unit. Changes in the closed list (CI, harnesses, copy checks, docs, the runner itself) merge on green CI between runs,
+  and the next unit's proof exercises them; ops' main never moves while a run is live.
+
 ## Parts
 
 **1. Renovate CLI - finds the upgrades, opens the PRs** (chosen over Updatecli, Dependabot, Argo CD Image Updater,

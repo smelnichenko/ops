@@ -30,7 +30,13 @@ never `&&`, `;`, a second line or a loop, never `git grep` (the Grep tool instea
   The runner judged its files on the parsed YAML before pushing (scripts/upgrade-fix-judge.py): newer versions of the
   same shape, the same image's newer tag, a value renamed beside itself, nothing dropped or new, no security path - but
   it reads no meaning: a version that is no release, a renamed key the chart reads otherwise, is yours to find;
-- any other author: a critical finding - nothing else commits to a unit's branch.
+- `Upgrade Runner <upgrade-runner@pmon.dev>`, "rides-next-unit: <repo>#<n> merged into renovate/<unit>" (and "Merge main
+  into renovate/<unit> (its riders with it)") - the runner bringing in a rider: the operator's own pull request that
+  needed a copy run, labelled rides-next-unit, proven with this unit instead of a run of its own (the operator's choice,
+  2026-11-29). `riders.txt` names each ("<repo> <number> <head>"); the rider's commits, by their own authors, are part of
+  the unit: review them as strictly as the unit's own change, every pass;
+- any other author, or a rider's commits whose pull request `riders.txt` does not name: a critical finding - nothing else
+  commits to a unit's branch.
 
 ## What the runner proves after the merge
 

@@ -61,6 +61,21 @@ class H(http.server.BaseHTTPRequestHandler):
         if p == "/repos/schnappy/ops/issues":
             self.answer({"number": 42}); return
         self.answer({"id": 77} if p.endswith("/labels") and "labels" not in (body or {}) else {})
+    def other(self, method):
+        self.auth()
+        n = int(self.headers.get("Content-Length") or 0)
+        body = json.loads(self.rfile.read(n) or b"null")
+        p = urllib.parse.urlparse(self.path).path.removeprefix("/api/v1")
+        with open(os.path.join(W, "writes"), "a") as f:
+            f.write(json.dumps([f"{method} {p}", body]) + "\n")
+        fx = json.load(open(os.path.join(W, "fixture.json")))
+        if f"{method} {p}" in fx.get("fail_other", []):
+            self.answer({"message": "refused"}, 404); return
+        self.answer({})
+    def do_PATCH(self):
+        self.other("PATCH")
+    def do_DELETE(self):
+        self.other("DELETE")
     def log_message(self, *a): pass
 s = http.server.HTTPServer(("127.0.0.1", 0), H)
 open(os.path.join(W, "port.tmp"), "w").write(str(s.server_port)); os.rename(os.path.join(W, "port.tmp"), os.path.join(W, "port"))
@@ -454,6 +469,64 @@ check("  pending, then green within the wait: polled until green", (rc, out, rea
 check("  REPO#PR's arguments: a schnappy repo, a number, minutes - else usage",
       [run(*a_)[0] for a_ in (("--main-ci", "other/infra#4", "0"), ("--main-ci", "schnappy/infra#x", "0"), ("--main-ci", "schnappy/infra#4", "x"))],
       [2, 2, 2])
+# --riders: the operator's pull requests labelled rides-next-unit, ridden by the unit when its CI is green and the unit
+# has a part in that repo - each other one left, said on stderr, with why
+def rider(n, sha, user="sm", fork=False, base="main", labelled=True):
+    return {"number": n, "head": {"ref": f"fix/r{n}", "sha": SHA.get(sha, sha), "repo": "FORK" if fork else None},
+            "user": {"login": user}, "base": {"ref": base}, "labels": [{"name": "rides-next-unit"}] if labelled else []}
+def run_err(*args):
+    env = {**os.environ, "UPGRADE_FORGEJO_URL": f"http://127.0.0.1:{PORT}/api/v1", "UPGRADE_FORGEJO_TOKEN": "t",
+           "UPGRADE_API_RETRY_DELAYS": "0.01 0.01 0.01"}
+    r = subprocess.run([sys.executable, "scripts/upgrade-label.py", *args], capture_output=True, text=True, env=env, timeout=60)
+    return r.returncode, r.stdout.strip(), r.stderr.strip()
+R = {f"r{i}": str(i) * 40 for i in range(1, 7)}  # 40 hex characters each
+SHA.update(R)
+RIDERS = {"infra": [pr(1, "wave-patches", "a1"), pr(2, "istio", "a2"), rider(30, "r1"), rider(31, "r2"), rider(34, "r4", base="release"),
+                    rider(35, "r5", labelled=False)],
+          "platform": [pr(5, "wave-patches", "b1"), rider(32, "r3", fork=True)],
+          "ops": [pr(8, "wave-patches", "c1"), rider(33, "r6", user="renovate-bot")]}
+fixture(RIDERS, {"a1": "success", "b1": "success", "c1": "success", "r1": "success", "r2": "failure", "r3": "success",
+                 "r4": "success", "r5": "success", "r6": "success"})
+rc, out, err = run_err("wave-patches", "--riders")
+check("--riders: the green one listed; red, onto another branch, from a fork, Renovate's own each left and said; an unlabelled one not named",
+      (rc, out, sorted(err.splitlines()), "#35" in err, writes()),
+      (0, f"schnappy/infra 30 {R['r1']}",
+       sorted([f"RIDER LEFT schnappy/infra#31: its CI failure - it rides a later unit",
+               f"RIDER LEFT schnappy/infra#34: not onto main - it rides a later unit",
+               f"RIDER LEFT schnappy/platform#32: from a fork - it rides a later unit",
+               f"RIDER LEFT schnappy/ops#33: Renovate's own - it rides a later unit"]), False, []))
+rc, out, err = run_err("istio", "--riders")
+check("--riders: a unit with no part in a rider's repo leaves it for a later unit (istio: infra alone)",
+      (rc, out, "RIDER LEFT schnappy/ops#33: renovate/istio has no part in schnappy/ops" in err), (0, f"schnappy/infra 30 {R['r1']}", True))
+fixture(RIDERS, {"a1": "success", "b1": "success", "c1": "success", "r1": "pending", "r2": "failure", "r3": "success",
+                 "r4": "success", "r5": "success", "r6": "success"})
+rc, out, err = run_err("wave-patches", "--riders")
+check("--riders: a rider's CI still running - left, said", (rc, out, "RIDER LEFT schnappy/infra#30: its CI pending" in err), (0, "", True))
+# --close-riders: each closed once its head is in main (compare main...head: no commit ahead) - commented, closed, its
+# branch deleted; one pushed to since (commits ahead): left open, exit 1; one already closed: nothing written
+rfile = os.path.join(W, "riders.txt")
+open(rfile, "w").write(f"schnappy/infra 30 {R['r1']}\nschnappy/platform 32 {R['r3']}\n")
+CLOSE = {"/repos/schnappy/infra/pulls/30": {"state": "open", "head": {"sha": R["r1"], "ref": "fix/r30"}},
+         f"/repos/schnappy/infra/compare/main...{R['r1']}": {"total_commits": 0},
+         "/repos/schnappy/platform/pulls/32": {"state": "closed", "head": {"sha": R["r3"], "ref": "fix/r32"}}}
+fixture({}, {}, extra=CLOSE)
+rc, out = run("wave-patches", "--close-riders", rfile)
+check("--close-riders: in main - commented, closed, its branch deleted; one already closed left alone",
+      (rc, [x[0] for x in writes()], writes()[1][1] if len(writes()) > 1 else None, out.splitlines()),
+      (0, ["/repos/schnappy/infra/issues/30/comments", "PATCH /repos/schnappy/infra/pulls/30", "DELETE /repos/schnappy/infra/branches/fix%2Fr30"],
+       {"state": "closed"}, ["RIDER CLOSED schnappy/infra#30", "RIDER schnappy/platform#32 already closed"]))
+fixture({}, {}, extra={**CLOSE, "/repos/schnappy/infra/pulls/30": {"state": "open", "head": {"sha": R["r2"], "ref": "fix/r30"}},
+                       f"/repos/schnappy/infra/compare/main...{R['r2']}": {"total_commits": 2}})
+rc, out = run("wave-patches", "--close-riders", rfile)
+check("--close-riders: its head pushed to since (commits ahead of main) - left open, nothing written, exit 1, named",
+      (rc, writes(), "schnappy/infra#30" in out), (1, [], True))
+fixture({}, {}, extra={**CLOSE, "fail_other": ["DELETE /repos/schnappy/infra/branches/fix%2Fr30"]})
+rc, out = run("wave-patches", "--close-riders", rfile)
+check("--close-riders: its branch not deleted - closed all the same, said, exit 0",
+      (rc, "RIDER CLOSED schnappy/infra#30" in out, "not deleted" in out), (0, True, True))
+open(rfile, "w").write("schnappy/other 30 x\n")
+fixture({}, {}, extra=CLOSE)
+check("--close-riders: a line that is no rider's refused, nothing written", (run("wave-patches", "--close-riders", rfile)[0], writes()), (1, []))
 print("upgrade-label: " + ("ALL-PASS" if not fails else f"{fails} FAILED"))
 sys.exit(1 if fails else 0)
 PYCHECK

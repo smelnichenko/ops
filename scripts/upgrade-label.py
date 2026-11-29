@@ -21,6 +21,14 @@ and ops), as the renovate-bot:
                       refuses a head that moved): one not, and none is merged. A merge whose answer is lost is read
                       again until it shows (a refusal Forgejo answered: once); not known, or one failing after another
                       went in: PARTIAL, exit 3 - what went in said (half a unit may apply)
+  UNIT --riders       the pull requests riding with the unit, "<repo> <number> <head>" a line: open, labelled
+                      rides-next-unit, onto main, from a branch of the repository itself, not the bot's, their head's CI
+                      green, in a repository where the unit has a part - the operator's changes that need a copy run,
+                      proven with this unit (scripts/upgrade-riders.sh folds them in); each left for a later unit said
+                      on stderr, with why
+  UNIT --close-riders FILE
+                      after the unit's merge, each rider in FILE (--riders' lines) whose head is in main now commented,
+                      closed and its branch deleted; one whose head is not (pushed to since): left open, said, exit 1
   --pause TEXT        the cycle paused: ops' dashboard issue labelled upgrades-paused (the pick's kill switch; the
                       issue made, under Renovate's own title, where none is open), TEXT its comment - a one-way
                       failure's durable mark (the runner's own record is a local file)
@@ -38,12 +46,15 @@ import re
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 
 API = os.environ.get("UPGRADE_FORGEJO_URL", "https://git.pmon.dev/api/v1").rstrip("/")
 TOKEN = os.environ.get("UPGRADE_FORGEJO_TOKEN", "")
 REPOS = ("schnappy/infra", "schnappy/platform", "schnappy/ops")
 BOT = "renovate-bot"
+# the operator's pull request that needs a copy run rides the next unit's proof instead of one of its own (2026-11-29)
+RIDER_LABEL = "rides-next-unit"
 DASHBOARD = "Upgrade cycle - Renovate's dashboard"
 # renovate/upgrade-cycle.json's dependencyDashboardTitle: the issue made under it is the one Renovate keeps
 DASHBOARD_TITLE = "Upgrade cycle - Renovate's dashboard (label upgrades-paused: the cycle stops)"
@@ -275,6 +286,72 @@ def update(unit):
             print(f"UPDATED {repo}#{pr['number']} ({behind} commit(s) of {ref} merged in)")
 
 
+def rider_left(unit, repo, pr, parts):
+    """Why a labelled pull request does not ride the unit - "" when it does."""
+    head = (pr.get("head") or {}).get("sha") or ""
+    if repo not in parts:
+        return f"renovate/{unit} has no part in {repo}"
+    if ((pr.get("base") or {}).get("ref") or "main") != "main":
+        return "not onto main"
+    if ((pr.get("head") or {}).get("repo") or {}).get("full_name") != repo:
+        return "from a fork"
+    if (pr.get("user") or {}).get("login") == BOT:
+        return "Renovate's own"
+    if not re.fullmatch(SHA, head):
+        return "its head not read"
+    ci = state(repo, head)
+    return "" if ci == GREEN else f"its CI {ci or 'none'}"
+
+
+def riders(unit):
+    """The pull requests riding with the unit - see --riders. A rider whose repository the unit has no part in waits:
+    the unit's merge is what carries it in."""
+    parts = {repo for repo, _ in prs(unit)}
+    for repo in REPOS:
+        for pr in every(f"/repos/{repo}/pulls?state=open"):
+            if RIDER_LABEL not in {lb.get("name") for lb in pr.get("labels") or []}:
+                continue
+            why = rider_left(unit, repo, pr, parts)
+            if why:
+                print(f"RIDER LEFT {repo}#{pr['number']}: {why} - it rides a later unit", file=sys.stderr)
+            else:
+                print(f"{repo} {pr['number']} {pr['head']['sha']}")
+
+
+def close_rider(unit, repo, number):
+    """One rider closed once its head is in main - False: left open (pushed to after its proof: what went in is proven,
+    the rest is not - it rides again)."""
+    pr = call("GET", f"/repos/{repo}/pulls/{number}") or {}
+    if pr.get("state") != "open":
+        print(f"RIDER {repo}#{number} already {pr.get('state')}")
+        return True
+    head = (pr.get("head") or {}).get("sha") or ""
+    if not re.fullmatch(SHA, head) or (call("GET", f"/repos/{repo}/compare/main...{head}") or {}).get("total_commits") != 0:
+        return False
+    call("POST", f"/repos/{repo}/issues/{number}/comments",
+         {"body": f"Merged into main with renovate/{unit}: proven with it on the copy, applied and verified."})
+    call("PATCH", f"/repos/{repo}/pulls/{number}", {"state": "closed"})
+    print(f"RIDER CLOSED {repo}#{number}")
+    ref = (pr.get("head") or {}).get("ref") or ""
+    if ref and ref != "main":
+        try:
+            call("DELETE", f"/repos/{repo}/branches/{urllib.parse.quote(ref, safe='')}")
+        except Refused as e:  # closed and in main: a branch left behind is untidy, not wrong
+            print(f"RIDER {repo}#{number}: its branch {ref} not deleted ({e})")
+    return True
+
+
+def close_riders(unit, path):
+    """Each rider in path closed once its head is in main - see --close-riders."""
+    lines = [line.split() for line in open(path, encoding="utf-8") if line.strip()]
+    bad = [" ".join(f) for f in lines if len(f) < 2 or f[0] not in REPOS or not f[1].isdigit()]
+    if bad:
+        raise Refused(f"not a rider line: {bad[0]!r}")
+    left = [f"{f[0]}#{f[1]}" for f in lines if not close_rider(unit, f[0], f[1])]
+    if left:
+        raise Refused(f"riders whose head is not in main after the merge, left open: {', '.join(left)}")
+
+
 def cd_promotions(repo):
     """CD's author and the files its promotions touch in this repo (scripts/cd-promotions.json) - none: no CD here."""
     try:
@@ -435,7 +512,7 @@ def pause(text):
 
 
 USAGE = ("usage: upgrade-label.py UNIT LABEL | UNIT --heads | UNIT --green [SECONDS] | "
-         "UNIT --update | UNIT --merge --expect FILE | --pause TEXT | --main-ci REPO SHA MINUTES | --main-ci REPO#PR MINUTES")
+         "UNIT --update | UNIT --merge --expect FILE | UNIT --riders | UNIT --close-riders FILE | --pause TEXT | --main-ci REPO SHA MINUTES | --main-ci REPO#PR MINUTES")
 
 
 def unit_action(unit, args):
@@ -446,6 +523,10 @@ def unit_action(unit, args):
         return lambda: green(unit, int(args[1]) if len(args) == 2 else 0)
     if args == ["--update"]:
         return lambda: update(unit)
+    if args == ["--riders"]:
+        return lambda: riders(unit)
+    if len(args) == 2 and args[0] == "--close-riders":
+        return lambda: close_riders(unit, args[1])
     if len(args) == 3 and args[:2] == ["--merge", "--expect"]:
         return lambda: merge(unit, read_expected(args[2]))
     if len(args) == 1 and re.fullmatch(r"[a-z0-9][a-z0-9-]*", args[0]):

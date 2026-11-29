@@ -71,6 +71,7 @@ case "$2" in
     cat "$f"; [ -e "$ST/heads.$((n + 1))" ] && echo $((n + 1)) > "$ST/heads.n"; exit 0 ;;
   --green) exit "$(cat "$ST/green.rc" 2>/dev/null || echo 0)" ;;
   --update) exit "$(cat "$ST/update.rc" 2>/dev/null || echo 0)" ;;
+  --close-riders) cp "$3" "$ST/closed.riders"; exit "$(cat "$ST/close.rc" 2>/dev/null || echo 0)" ;;
   --merge) cp "$4" "$ST/merged.expect"; cat "$ST/merged.lines" 2>/dev/null || echo "MERGED schnappy/infra#4"
     [ ! -e "$ST/slowmerge" ] || { touch "$ST/slowmerge.started"; for _ in $(seq 50); do sleep 0.1; done; }
     exit "$(cat "$ST/merge.rc" 2>/dev/null || echo 0)" ;;
@@ -97,6 +98,10 @@ stub(os.path.join(OPS, "scripts/upgrade-leftovers.py"), LOG + '\nexit "$(cat "$S
 # the copy's snapshot: used (the copy halted after a run), forget (the proof after a fix on a base built fresh)
 stub(os.path.join(OPS, "scripts/copy-snapshot.sh"), LOG + '\nexit "$(cat "$ST/snap.rc" 2>/dev/null || echo 0)"')
 # the local mains (the start's gate) apart from the unit's branches (fresh: a list, one verdict a call)
+# the riders' fold: its exit from riders.rc (10 pushed), the riders file it writes from riders.folded
+stub(os.path.join(OPS, "scripts/upgrade-riders.sh"), LOG + '''
+[ ! -e "$ST/riders.folded" ] || cp "$ST/riders.folded" "$3"
+exit "$(cat "$ST/riders.rc" 2>/dev/null || echo 0)"''')
 stub(os.path.join(OPS, "scripts/copy-main-current.sh"), LOG + '''
 case "$*" in
   *:renovate/*) n=$(head -1 "$ST/stale" 2>/dev/null); [ -z "$n" ] || sed -i 1d "$ST/stale"; exit "${n:-0}" ;;
@@ -131,6 +136,7 @@ case "$*" in
   *"upgrade-cycle review"*) { ls; cat ./*.commits ./*.diff; } > "$ST/review.saw" 2>&1  # what lies beside its clones
     cat ./prod-inventory.txt > "$ST/review.saw-inventory" 2>&1
     cat ./left-out.txt > "$ST/review.saw-leftout" 2>&1
+    cat ./riders.txt > "$ST/review.saw-riders" 2>&1
     n=$(( $(cat "$ST/review.n" 2>/dev/null || echo 0) + 1 )); echo "$n" > "$ST/review.n"
     if [ -e "$ST/verdict.$n" ]; then cat "$ST/verdict.$n"; else cat "$ST/verdict"; fi
     exit "$(cat "$ST/review.rc" 2>/dev/null || echo 0)" ;;
@@ -485,7 +491,7 @@ check("  beside each clone, before the review starts: its diff against main and 
       "refused, platform's and ops' diffs never read) - as text, git's external diff and textconv off",
       (open(os.path.join(ST, "review.saw")).read().splitlines(),
        len([c for c in calls if c.startswith("git -C " + WORK) and "diff --text --no-ext-diff --no-textconv --no-color origin/main...HEAD" in c])),
-      (["context", "infra", "infra.commits", "infra.diff", "infra.pr.md", "left-out.txt", "ops", "ops.commits", "ops.diff", "pi-versions.yml", "prod-inventory.txt", "the commits of infra", "the commits of ops",
+      (["context", "infra", "infra.commits", "infra.diff", "infra.pr.md", "left-out.txt", "ops", "ops.commits", "ops.diff", "pi-versions.yml", "prod-inventory.txt", "riders.txt", "the commits of infra", "the commits of ops",
         "the diff of infra", "the diff of ops"], 2))
 rc, calls = night("prove centrifugo minor")
 check("a unit with no production command: ops brought to origin's main all the same (its ops part may be a file no "
@@ -817,6 +823,47 @@ check("  applied (the unit further): its count of tries starts again",
 check("  its review handed what production runs NOW - the inventory this run read (beside the clones), not ops' committed one",
       open(os.path.join(ST, "review.saw-inventory")).read() if os.path.exists(os.path.join(ST, "review.saw-inventory")) else None,
       "image istio/proxyv2 1.31.4 read-this-run\n")
+# the riders (scripts/upgrade-riders.sh): folded in before the branches are brought onto main and their CI read; pushed
+# (10): the unit stop-updating, Forgejo read until it shows the new heads, proven and merged at them, the review handed
+# them, each closed after the record (a close refused: said, the apply stands); a fold that failed: stopped, no try,
+# nothing built; a run that stops before its merge closes none
+def saw(f):
+    p = os.path.join(ST, f)
+    return open(p).read() if os.path.exists(p) else None
+def at(calls, prefix):
+    return next((i for i, c in enumerate(calls) if c.startswith(prefix)), None)
+rc, calls = night("prove wave-patches patch")
+check("riders: none - the fold asked before its CI is read, nothing closed, the review handed an empty riders.txt",
+      (rc, (at(calls, "upgrade-riders.sh wave-patches") or 99) < (at(calls, "upgrade-label.py wave-patches --green") or 0),
+       has(calls, "upgrade-label.py wave-patches --close-riders"), saw("review.saw-riders")), (0, True, [], ""))
+RID = "schnappy/infra 30 " + "1" * 40 + "\n"
+rc, calls = night("prove wave-patches patch", heads=(H1, H2), files={"riders.rc": "10", "riders.folded": RID})
+check("riders pushed: said riding, proven and merged at the new heads Forgejo shows, the review handed them, closed after "
+      "the record with the riders file, the file gone",
+      (rc, notices(calls), "RIDING with wave-patches: schnappy/infra#30" in run_log(), saw("review.saw-riders"),
+       (saw("merged.expect") or "").split("\n")[0].split()[2:3], saw("closed.riders"),
+       (at(calls, "upgrade-record.sh") or 99) < (at(calls, "upgrade-label.py wave-patches --close-riders") or 0),
+       os.path.exists(os.path.join(OPS, ".upgrade-cycle/riders-wave-patches"))),
+      (0, ["applied wave-patches"], True, RID, ["b" * 40], RID, True, False))
+rc, calls = night("prove wave-patches patch", heads=(H1, H2), files={"riders.rc": "10", "riders.folded": RID, "close.rc": "1"})
+check("  a rider not closed after the merge: said, the apply stands (0), the riders file kept",
+      (rc, notices(calls), "a rider of wave-patches not closed" in run_log(), os.path.exists(os.path.join(OPS, ".upgrade-cycle/riders-wave-patches"))),
+      (0, ["applied wave-patches"], True, True))
+rc, calls = night("prove wave-patches patch", files={"riders.rc": "10", "riders.folded": RID, "heads.override": H1,
+                                                      "tip.infra": "b" * 40})
+check("  pushed, Forgejo never showing the new heads: stopped, no try, nothing built or closed",
+      (rc, [c for c in stopped_lines() if "Forgejo not showing the new heads" in c] != [], tries_now(), has(calls, "task"),
+       has(calls, "upgrade-label.py wave-patches --close-riders")), (1, True, 0, [], []))
+rc, calls = night("prove wave-patches patch", files={"riders.rc": "1"})
+check("riders not folded (a failure): stopped, no try, nothing built, its CI not read",
+      (rc, [c for c in stopped_lines() if "its riders not folded in" in c] != [], tries_now(), has(calls, "task"),
+       has(calls, "upgrade-label.py wave-patches --green")), (1, True, 0, [], []))
+rc, calls = night("prove wave-patches patch", files={"riders.folded": RID, "review.rc": "1"})
+check("riders folded, the run stopped before its merge: none closed",
+      (rc, merged(calls, "wave-patches"), has(calls, "upgrade-label.py wave-patches --close-riders")), (1, False, []))
+rc, calls = night("prove wave-patches patch", args=("--dry",))
+check("--dry: the fold and the close said, neither run", (has(calls, "upgrade-riders.sh"), "RUN scripts/upgrade-riders.sh wave-patches" in run_log(),
+                                                         "--close-riders" in run_log()), ([], True, True))
 # what only the copy's left-out apps render (the mirror's left_out, in the proof): handed to the review as left-out.txt;
 # emptied before each proof - one that mirrors nothing (ops alone) never hands on an earlier unit's
 rc, calls = night("prove centrifugo-7.x major", files={**MAJOR, "leftout": "infra/clusters/production/woodpecker/manifests/postgres.yaml\n"})
