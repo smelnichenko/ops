@@ -46,6 +46,10 @@ before the gates and the kill switch are read for it; after the record, infra's 
 because the copy leaves it out" is no finding on its own: name what that verify would miss. `left-out.txt` beside the
 clones names each file of the unit's change that only those apps render (the mirror's left_out: their sources' paths and
 value files, less what an app the copy keeps renders too) - proven by that verify alone, and so marked; empty, none.
+An Istio move restarts the meshed workloads of the left-out namespaces too (schnappy-test, kagent): production's
+`deploy:mesh:restart` (restart-mesh-workloads.yml) judges every pod of the cluster - each running sidecar at the new
+version in its mode, and each running pod of a meshed namespace with a sidecar or its opt-out - before the verify. No
+k6 smoke runs in the test environment (production only, the operator's choice of 2026-09-09).
 An Argo hook (k6's smoke test and its curl, the data chart's init Jobs, SonarQube's setup Job) runs with the apply: each
 platform chart's hook-templates ConfigMap hashes its hooks' rendered templates (images included), so a moved hook image is
 in the app's diff and auto-sync runs the hooks - whose success that verify requires (the app's last operation Succeeded at

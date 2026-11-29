@@ -337,6 +337,9 @@
         - "quay.io/cilium/operator-generic:v{{ cilium_version }}"
         - "docker.io/istio/pilot:{{ istio_version }}"
         - "docker.io/istio/proxyv2:{{ istio_version }}"
+        # istio-cni's agent: a cold pull of it leaves the node without one, and a new meshed pod fails istio-validation
+        # meanwhile (the istio-1.32 review, 2026-11-29)
+        - "docker.io/istio/install-cni:{{ istio_version }}"
         - "docker.io/rancher/local-path-provisioner:{{ local_path_provisioner_version }}"
       loop_control: { label: "{{ item }}" }
       register: _prepull
