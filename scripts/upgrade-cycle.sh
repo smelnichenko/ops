@@ -760,7 +760,9 @@ prove() {
   # what only the apps the copy leaves out render, the unit's changes there - the mirror writes it in the proof
   # (scripts/vagrant-gitops-mirror.py's left_out), emptied first: an ops-only unit's proof mirrors nothing
   [ -n "$dry" ] || : > "$ops/.copy/left-out.txt"
-  COPY_UNIT_MOVES="$moves" run task test:copy:unit UNIT="$unit"
+  # one-way or not (stop_if_one_way): a store's version the change moves outside a one-way unit fails the inventory
+  one=false; [ -z "$unit_store" ] || one=true
+  COPY_UNIT_MOVES="$moves" COPY_UNIT_ONE_WAY="$one" run task test:copy:unit UNIT="$unit"
 }
 # what was proven is what is reviewed and merged: the heads after each proof the ones read before it
 proven_heads() {

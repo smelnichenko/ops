@@ -112,6 +112,7 @@ case "$*" in
     python3 -c 'import locale; locale.setlocale(locale.LC_ALL, ""); print(locale.getlocale()[1])' > "$ST/build.locale" 2>&1
     exit "$(cat "$ST/build.rc" 2>/dev/null || echo 0)" ;;
   test:copy:unit*) [ ! -e "$ST/slowproof" ] || { touch "$ST/slowproof.started"; for _ in $(seq 50); do sleep 0.1; done; }
+    echo "${COPY_UNIT_ONE_WAY-unset}" >> "$ST/one-way"   # what the proof is told: one-way or not
     # the mirror in the proof: what only the copy's left-out apps render, as the case says (none by default)
     [ ! -e "$ST/leftout" ] || cp "$ST/leftout" "$(dirname "$ST")/ops/.copy/left-out.txt"
     n=$(head -1 "$ST/proofs"); sed -i 1d "$ST/proofs"; exit "${n:-0}" ;;
@@ -428,6 +429,8 @@ check("a patch unit: heads, green, its plan read, built, proven, heads again, re
            "upgrade-verify.sh ARGO " + REVS, "task --yes deploy:kubeadm:upgrade", "task --yes deploy:forgejo:upgrade",
            "upgrade-verify.sh AFTER " + REVS, "task test:copy:inventory", "upgrade-record.sh wave-patches"]))
 check("  said applied on the terminal - nothing mailed", notices(calls), ["applied wave-patches"])
+check("  its proof told it is not one-way (a store's version moving in it fails the inventory)",
+      sorted(set(open(os.path.join(ST, "one-way")).read().split())), ["false"])
 check("  what its charts' releases drop: read before the merge (--before: no object of a dropped kind left), cleared on "
       "production after it, before Argo is waited on - from infra's proven base to its proven head",
       ([words(c, 3) for c in calls if c.startswith(("upgrade-label.py wave-patches --merge", "upgrade-leftovers.py",
@@ -1007,6 +1010,8 @@ try:
     check("a one-way unit whose store is backed up whole (a table where ScyllaDB is): proven, its backup run, then merged",
           (rc, [words(c, 3) for c in seq], has(calls, "upgrade-label.py scylladb-2026.3 upgrade-blocked")),
           (0, ["task --yes check:production:scylla-backup", "upgrade-label.py scylladb-2026.3 --merge"], []))
+    check("  its proof told it is one-way (a store's version may move in it)",
+          sorted(set(open(os.path.join(ST, "one-way")).read().split())), ["true"])
     rc, calls = night("prove scylladb-2026.3 minor", files={"list": "scylladb-2026.3 minor schnappy/infra one-way,upgrade-cycle\n",
                                                             "task.check_production_scylla-backup.rc": "1"})
     check("  its backup failing: nothing merged, blocked (said)", (rc, merged(calls, "scylladb-2026.3"), notices(calls)),

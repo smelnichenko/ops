@@ -201,5 +201,35 @@ EXTRA_PROD='image example.io/tool 2026112' \
 $PGD
 $OS
 image example.io/tool 2026113"
+# a store's release line moved in a unit not labelled one-way (COPY_UNIT_ONE_WAY=false, the cycle's proof): fails, named with
+# its store (scripts/upgrade-stores.json) - a chart default moved Manager's ScyllaDB in data-operators, printed, never judged
+# (the data-operators review, 2026-11-29); Kafka's metadata version a store's too. In a one-way unit, or a change by hand
+# (unset): not judged. A non-store image moving: passes
+printf '%s\n' 'image a/velero v1.18.4' 'image scylladb/scylla 2026.2.5' 'kafka-metadata ns/k 4.3-IV0' > "$W/st-prod"
+printf '%s\n' 'image a/velero v1.19.0' 'image scylladb/scylla 2026.3.4' 'kafka-metadata ns/k 4.3-IV0' > "$W/st-scylla"
+printf '%s\n' 'image a/velero v1.19.0' 'image scylladb/scylla 2026.2.5' 'kafka-metadata ns/k 4.4-IV0' > "$W/st-meta"
+printf '%s\n' 'image a/velero v1.19.0' 'image scylladb/scylla 2026.2.5' 'kafka-metadata ns/k 4.3-IV0' > "$W/st-plain"
+printf '%s\n' 'a/velero v1.18.4 v1.19.0' > "$W/st-moves"
+: > "$W/st-allowed"
+COPY_UNIT_ONE_WAY=false run "$W/st-prod" "$W/st-prod" "$W/st-scylla" "$W/st-scylla" "$W/st-allowed" "$W/st-moves"; rc=$?
+check "a unit not one-way moving ScyllaDB's version (a chart default): failed, the line and its store named" \
+  "$rc $(grep -c '^  STORE MOVED image scylladb/scylla 2026.3.4 (scylladb: from 2026.2.5)$' <<< "$out") $(grep -c 'a store moved outside a one-way unit' <<< "$out")" "1 1 1"
+COPY_UNIT_ONE_WAY=false run "$W/st-prod" "$W/st-prod" "$W/st-meta" "$W/st-meta" "$W/st-allowed" "$W/st-moves"; rc=$?
+check "  Kafka's metadata version moving: failed, named" "$rc $(grep -c '^  STORE MOVED kafka-metadata ns/k 4.4-IV0 (kafka: its metadata version)$' <<< "$out")" "1 1"
+COPY_UNIT_ONE_WAY=true run "$W/st-prod" "$W/st-prod" "$W/st-scylla" "$W/st-scylla" "$W/st-allowed" "$W/st-moves"; rc=$?
+check "  the same in a one-way unit: passes" "$rc $(grep -c 'STORE MOVED' <<< "$out")" "0 0"
+run "$W/st-prod" "$W/st-prod" "$W/st-scylla" "$W/st-scylla" "$W/st-allowed" "$W/st-moves"; rc=$?
+check "  a change by hand (unset): not judged, passes" "$rc $(grep -c 'STORE MOVED' <<< "$out")" "0 0"
+COPY_UNIT_ONE_WAY=false run "$W/st-prod" "$W/st-prod" "$W/st-plain" "$W/st-plain" "$W/st-allowed" "$W/st-moves"; rc=$?
+check "  a unit not one-way moving no store (Velero alone): passes" "$rc $(grep -c 'STORE MOVED' <<< "$out")" "0 0"
+# a patch or a digest of a store stays in the wave (the preset's rules): ClickHouse 26.8.41 -> 26.8.49, CNPG's Postgres digest
+printf '%s\n' 'image a/velero v1.18.4' 'image clickhouse/clickhouse-server 26.8.41.14-alpine' 'image-digest ghcr.io/cloudnative-pg/postgresql 18.7-system-trixie b4bbd2e' > "$W/st-prod2"
+printf '%s\n' 'image a/velero v1.19.0' 'image clickhouse/clickhouse-server 26.8.49.6-alpine' 'image-digest ghcr.io/cloudnative-pg/postgresql 18.7-system-trixie c437b7c' > "$W/st-patch"
+COPY_UNIT_ONE_WAY=false run "$W/st-prod2" "$W/st-prod2" "$W/st-patch" "$W/st-patch" "$W/st-allowed" "$W/st-moves"; rc=$?
+check "  a store's patch and a store's digest in a unit not one-way (the wave's): pass" "$rc $(grep -c 'STORE MOVED' <<< "$out")" "0 0"
+printf '%s\n' 'image a/velero v1.19.0' 'image clickhouse/clickhouse-server 26.9.1.1-alpine' 'image-digest ghcr.io/cloudnative-pg/postgresql 18.7-system-trixie b4bbd2e' > "$W/st-minor"
+COPY_UNIT_ONE_WAY=false run "$W/st-prod2" "$W/st-prod2" "$W/st-minor" "$W/st-minor" "$W/st-allowed" "$W/st-moves"; rc=$?
+check "  ClickHouse's release line moving (26.8 -> 26.9): failed, named" \
+  "$rc $(grep -c '^  STORE MOVED image clickhouse/clickhouse-server 26.9.1.1-alpine (clickhouse: from 26.8.41.14-alpine)$' <<< "$out")" "1 1"
 echo "copy-change-inventory: $([ $fails = 0 ] && echo ALL-PASS || echo "$fails FAILED")"
 [ $fails = 0 ]
