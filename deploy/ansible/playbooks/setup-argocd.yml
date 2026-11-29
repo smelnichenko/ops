@@ -456,6 +456,14 @@
                 hs = {}
                 hs.status = "Healthy"
                 return hs
+              # Argo CD 3.6's built-in Velero Backup check: one Failed or PartiallyFailed backup - each inherits its
+              # Schedule's tracking id, so the velero app lists every one - held the app Degraded until it expired (7 or
+              # 30 days), and root's sync stopped at velero's wave. A failed backup alerts instead (VeleroBackupFailing,
+              # VeleroBackupPartiallyFailed, VeleroScheduledBackupFailed); the Schedule keeps its built-in check
+              resource.customizations.health.velero.io_Backup: |
+                hs = {}
+                hs.status = "Healthy"
+                return hs
               resource.customizations.health.batch_Job: |
                 hs = {}
                 hs.status = "Progressing"
