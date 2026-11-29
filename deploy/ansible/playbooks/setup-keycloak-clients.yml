@@ -203,7 +203,7 @@
       register: _kc_admin_default_scopes
       when: _kc_admin_client is not skipped
 
-    - name: kc-admin-api is a default scope of the admin service's client
+    - name: Its default scopes hold kc-admin-api now
       ansible.builtin.assert:
         that: "'kc-admin-api' in (_kc_admin_default_scopes.json | map(attribute='name'))"
         fail_msg: "admin-service lacks the kc-admin-api scope - the admin service's Admin API calls get 401"
