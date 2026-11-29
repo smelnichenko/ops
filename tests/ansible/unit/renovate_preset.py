@@ -80,10 +80,16 @@ def manual(dep):
     return prefix == "manual-"
 
 
+# the Renovate versions whose matching this file's copy was read against (lib/util/string-match.ts and
+# lib/util/package-rules/{package-names,dep-names,matchers,index}.ts): 44.264.1 the same as 44.198.3 (index.ts refactored
+# alone - read 2026-11-29, the wave-patches review). A Renovate move (scripts/upgrade-renovate.sh's pin) to a version not
+# listed fails the upgrade-renovate harness until it is read again and added: the copy never drifts unread
+MATCH_READ_AT = ("44.198.3", "44.264.1")
+
+
 def listed(value, patterns):
-    """A rule's name list as Renovate's string-match reads it (dist/util/string-match.js, 44.198.3): a positive pattern
-    must match if there is one, and every negated one (!pattern) must hold - a list of negations alone matches all
-    else."""
+    """A rule's name list as Renovate's string-match reads it (MATCH_READ_AT): a positive pattern must match if there is
+    one, and every negated one (!pattern) must hold - a list of negations alone matches all else."""
     pos = [p for p in patterns if not p.startswith("!")]
     return (not pos or any(_hit(value, p) for p in pos)) and all(not _hit(value, p[1:]) for p in patterns if p.startswith("!"))
 

@@ -56,6 +56,9 @@ its data proven on the copy and backed up where the unit is one-way. "Merge only
 name what the roll would lose or break beyond the minutes it takes.
 A Grafana patch (13.2.6 -> 13.2.7) rides the wave with no backup of its database - the operator's call (2026-11-29):
 "a patch without its database backed up first" is no finding. Its minors stay one-way, backed up first.
+A CI step's or service's image on a plain tag, with no digest, is the operator's rule (2026-11-21: app Dockerfile bases
+pinned by tag and digest, CI step images plain tags) - "pin the CI image to the digest" is no finding. A step that
+proves a chart's image checks that it runs the same version (CI_STEP_IMAGE_CHECK); a missing check is a finding.
 An Argo hook (k6's smoke test and its curl, the data chart's init Jobs, SonarQube's setup Job) runs with the apply: each
 platform chart's hook-templates ConfigMap hashes its hooks' rendered templates (images included), so a moved hook image is
 in the app's diff and auto-sync runs the hooks - whose success that verify requires (the app's last operation Succeeded at

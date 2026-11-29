@@ -662,6 +662,17 @@ print([(p, branch(p, "patch", version="13.2.7"), "one-way" in resolved(p, "patch
       branch("grafana/grafana", "minor", version="13.3.2"), "one-way" in resolved("grafana/grafana", "minor").get("addLabels", []))
 PYGRAFPATCH
 )" "[('grafana', 'wave-patches', False), ('grafana/grafana', 'wave-patches', False)] grafana-13.3 True"
+# the wave-patches review (2026-11-29): the preset's copy of Renovate's matching read at the version the runner pins -
+# a move to one it was not read at fails here until it is read again (renovate_preset.MATCH_READ_AT)
+check "the preset's copy of Renovate's matching read at the Renovate the runner pins" \
+  "$("$PY" - <<'PYMATCHREAD'
+import re, sys
+sys.path.insert(0, "tests/ansible/unit")
+from renovate_preset import MATCH_READ_AT
+pin = re.search(r"^image=renovate/renovate:(\d+\.\d+\.\d+)@sha256:", open("scripts/upgrade-renovate.sh").read(), re.M)
+print(bool(pin) and pin.group(1) in MATCH_READ_AT)
+PYMATCHREAD
+)" "True"
 # kubernetes-1.36 came with no release notes (2026-11-25), its token set: its images name no source Renovate can read -
 # each now reads Kubernetes' repository; another image keeps its own
 check "the preset: Kubernetes' images read their notes from kubernetes/kubernetes; another image none set" \
