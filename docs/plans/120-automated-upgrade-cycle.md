@@ -1,6 +1,12 @@
 # Plan 120 — the automated upgrade cycle
 
-Status: **BUILDING** (operator 2026-11-14: plan 120 built meanwhile, Renovate working with
+**SUPERSEDED 2026-11-29 (operator): the automated runner is removed** - scripts/upgrade-cycle.sh and its helpers, the
+review and fix agents, `task upgrade:run` / `upgrade:apply`. In November it applied two production units while its own
+scripts took 111 commits. Upgrades are applied by hand: Renovate opens the unit (`task upgrade:renovate`), it is
+reviewed, proven on the Vagrant copy (`task test:copy:unit`), merged, its deploy tasks run, production checked
+(`scripts/upgrade-verify.sh`). The plan below is kept as history.
+
+Status (as it was): **BUILDING** (operator 2026-11-14: plan 120 built meanwhile, Renovate working with
 Vagrant) - the review answered 2026-11-14 (below); plan 119's wave 1 done by hand (2026-11-14); rollout step 1 (the
 lookup) run - its findings fixed below, three questions open. 2026-11-15: one manual task, Kafka's operator first
 (decisions below); review rounds two to eight done - the applying runner waits for its first clean shadow proof.

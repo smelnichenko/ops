@@ -686,52 +686,19 @@ tasks:
     cmds:
       - cmd: scripts/upgrade-apps-merge.py
 
-  # the upgrade cycle by hand (the operator's decisions of 2026-11-15): Renovate and the runner work in tandem - started by
-  # the operator, run locally; no timer, no CI cron. Two tasks and no mode variable (operator 2026-11-20 - one typed in
-  # lower case or misspelt was read as unset, and unset was the applying run): upgrade:check reads, upgrade:run writes.
-  # upgrade:run: the copy lock taken first and the runner's gates read before Renovate (a window near, a page open, ops
-  # not origin's main, the radar running: refused before anything moved), Renovate's branches and pull
-  # requests, then the runner - it applies what it proved and reviewed, a major and a unit carrying the agent's fix
-  # too (no notice, no wait: operator 2026-11-21 - the review's compatibility pass judges the versions). No shadow mode (operator 2026-11-15; gone from the runner
-  # 2026-11-20): SHADOW=true, typed from habit, is refused below - ignored, it would have been the applying run
+  # upgrades by hand (operator 2026-11-29: the runner removed - a unit is reviewed, proven, merged and deployed by hand):
+  # upgrade:check reads what Renovate would update; upgrade:renovate opens and updates its unit pull requests (each held on
+  # the dashboard for approval); a unit is proven with test:copy:unit UNIT=<unit>, merged, its deploy tasks run, and
+  # production checked with scripts/upgrade-verify.sh
   upgrade:check:
     desc: "Show what Renovate would update in infra, platform and ops. Read-only: no branches, PRs or deploys."
     cmds:
       - cmd: scripts/upgrade-renovate.sh --lookup
 
-  # the runner alone - Renovate's PRs applied, Renovate not run (operator 2026-11-23: Renovate runs are the operator's;
-  # applying its PRs is the runner's): upgrade:run's lock, gates and runner, without its Renovate step
-  upgrade:apply:
-    desc: "PRODUCTION. Apply the next of Renovate's open units in infra, platform and ops - tested on the Vagrant copy, reviewed, applied - without running Renovate."
-    deps: [deploy:install]
-    prompt: "Apply the next upgrade unit to PRODUCTION (Renovate not run)?"
+  upgrade:renovate:
+    desc: "Renovate opens and updates its unit pull requests in infra, platform and ops (each held on its dashboard for approval). Writes branches and pull requests; deploys nothing."
     cmds:
-      - cmd: scripts/copy-lock.sh
-      - cmd: scripts/upgrade-cycle.sh --preflight
-      # the bot's token (ops/.env RENOVATE_TOKEN) the runner's, by the environment - never on a command line
-      - cmd: 'UPGRADE_FORGEJO_TOKEN="$RENOVATE_TOKEN" scripts/upgrade-cycle.sh'
-
-  upgrade:run:
-    desc: "PRODUCTION. Renovate updates its open PRs in infra, platform and ops - and, when none is left to pick, the next unit approved on its dashboards and opened; then one update is tested on the Vagrant copy, reviewed (compatibility with what production runs among its passes) and applied to production. Stop the radar first. UPGRADE_UNIT=<unit> task upgrade:run: that unit this run, past the queue's order (nothing when it may not be taken)."
-    deps: [deploy:install]
-    prompt: "Run the upgrade cycle against PRODUCTION? The radar must be stopped."
-    preconditions:
-      # the old task's mode variables refused, never ignored: upgrade:run LOOKUP=true would be the applying run
-      - sh: '[ -z "{{.LOOKUP}}{{.RUNNER}}{{.SHADOW}}" ]'
-        msg: "REFUSED: LOOKUP, RUNNER and SHADOW are gone. upgrade:check only reads; upgrade:run writes and applies."
-    cmds:
-      # one copy run at a time (scripts/copy-lock.sh): the run's own nested copy tasks share it
-      - cmd: scripts/copy-lock.sh
-      - cmd: scripts/upgrade-cycle.sh --preflight
       - cmd: scripts/upgrade-renovate.sh
-      # the dashboards hold every update for approval: when nothing open is left to pick, the next unit's box ticked
-      # (scripts/upgrade-units.py replenish) and Renovate run again to open its pull requests - one unit's at a time
-      - cmd: |
-          r=$(UPGRADE_FORGEJO_TOKEN="$RENOVATE_TOKEN" scripts/upgrade-units.py replenish) || { echo "$r"; exit 1; }
-          echo "replenish: $r"
-          case "$r" in APPROVED*) scripts/upgrade-renovate.sh ;; esac
-      # the bot's token (ops/.env RENOVATE_TOKEN) the runner's, by the environment - never on a command line
-      - cmd: 'UPGRADE_FORGEJO_TOKEN="$RENOVATE_TOKEN" scripts/upgrade-cycle.sh'
 
   # the backup before a one-way Kubernetes change: a snapshot now, from the hourly etcd-backup CronJob's own template (to
   # the Pi backup store, off the node) - the upgrade cycle takes it before the merge
@@ -836,8 +803,8 @@ tasks:
       # after a change: its own differences printed for review, any the build had too failing (production moved), and
       # what the checks changed since the change settled failing (a check's leftovers)
       - cmd: scripts/vagrant-inventory.sh
-      # COPY_UNIT_MOVES (the environment's): what the unit moves - the upgrade cycle's proof sets it (scripts/upgrade-cycle.sh's
-      # prove); the change's inventory must show it
+      # COPY_UNIT_MOVES (the environment's): what the unit moves, when given ("<package> <from> <to>" a line) - the
+      # change's inventory must show it
       - cmd: |
           if [ "{{.CHANGE}}" = yes ]; then
             scripts/copy-change-inventory.sh tests/ansible/copy/prod-inventory.txt .copy/vagrant-inventory-build.txt \

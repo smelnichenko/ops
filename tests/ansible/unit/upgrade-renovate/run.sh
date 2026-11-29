@@ -171,37 +171,31 @@ def render(text, given):
     return out
 TB = os.path.join(W, "tb")
 os.makedirs(os.path.join(TB, "scripts"), exist_ok=True)
-for name in ("copy-lock.sh", "upgrade-cycle.sh", "upgrade-renovate.sh", "upgrade-apps-merge.py", "upgrade-units.py"):
+for name in ("upgrade-renovate.sh", "upgrade-apps-merge.py"):
     path = os.path.join(TB, "scripts", name)
-    # upgrade-units.py answers as the case says (replenish: APPROVED, OPEN, NOTHING), the others say nothing
-    answer = '\necho "${REPLENISH:-NOTHING}"' if name == "upgrade-units.py" else ""
-    open(path, "w").write(f'#!/bin/sh\necho "{name} $* token=${{UPGRADE_FORGEJO_TOKEN:-none}}" >> "$REC"{answer}\n')
+    open(path, "w").write(f'#!/bin/sh\necho "{name} $* token=${{UPGRADE_FORGEJO_TOKEN:-none}}" >> "$REC"\n')
     os.chmod(path, 0o755)
 def admitted(t, given, shell="sh"):
     # go-task's own interpreter is bash-like ([[ ]] in it): bash for a precondition that uses it
     return all(subprocess.run([shell, "-c", render(p["sh"], given)], cwd=TB).returncode == 0 for p in t.get("preconditions", []))
-def ran(t, replenish="NOTHING"):
+def ran(t):
     rec = os.path.join(TB, "rec")
     if os.path.exists(rec):
         os.remove(rec)
     for c in t["cmds"]:
         # what a command prints is the task's console, not this report: the record is what was run
         subprocess.run(["sh", "-c", render(c if isinstance(c, str) else c.get("cmd", ""), {})], cwd=TB, capture_output=True,
-                       env={**os.environ, "REC": rec, "RENOVATE_TOKEN": "the-bots", "REPLENISH": replenish})
+                       env={**os.environ, "REC": rec, "RENOVATE_TOKEN": "the-bots"})
     return open(rec).read().split("\n")[:-1] if os.path.exists(rec) else []
-check_t, run_t = tasks["upgrade:check"], tasks["upgrade:run"]
-OLD = [{n: v} for n in ("LOOKUP", "RUNNER", "SHADOW") for v in ("true", "false", "1", "yes")]
+check_t, ren_t = tasks["upgrade:check"], tasks["upgrade:renovate"]
 print("upgrade" in tasks, sorted(k for k in check_t if k != "desc"), ran(check_t), sep="|")
-print("PRODUCTION" in run_t.get("prompt", "") and "radar" in run_t.get("prompt", ""), run_t.get("deps"), run_t.get("vars"),
-      any("ignore_error" in c for c in run_t["cmds"] if isinstance(c, dict)), admitted(run_t, {}),
-      [g for g in OLD if admitted(run_t, g)], sep="|")
-print(ran(run_t), ran(run_t, "APPROVED wave-patches infra,ops"), ran(run_t, "OPEN"), sep="|")
+print(sorted(k for k in ren_t if k != "desc"), ran(ren_t), sep="|")
+print("upgrade:run" in tasks, "upgrade:apply" in tasks, sep="|")
 ac, ar = tasks["upgrade:apps:check"], tasks["upgrade:apps:run"]
 print(any(k.startswith("renovate:apps") for k in tasks), sorted(k for k in ac if k != "desc"), ran(ac), sep="|")
 print("prompt" in ar, ar.get("deps"), ar.get("vars"), admitted(ar, {}),
       [g for g in ({"LOOKUP": v} for v in ("true", "false", "1", "yes")) if admitted(ar, g)], ran(ar), sep="|")
-ap, am = tasks["upgrade:apply"], tasks["upgrade:apps:merge"]
-print("PRODUCTION" in ap.get("prompt", ""), ap.get("deps"), ap.get("vars"), admitted(ap, {}), ran(ap), sep="|")
+am = tasks["upgrade:apps:merge"]
 print("prompt" in am, am.get("deps"), am.get("vars"), ran(am), sep="|")
 # the copy proof's smoke of a unit's new image, its commands as rendered against a docker and an upgrade-renovate.sh that
 # record what they were given (the image the lookup is told, by the environment)
@@ -225,22 +219,18 @@ PYCHECK
 )
 check "task upgrade gone; upgrade:check: Renovate's lookup alone - no variable, prompt, precondition or dependency to change it" \
   "$(sed -n 1p <<< "$got")" "False|['cmds']|['upgrade-renovate.sh --lookup token=none']"
-check "upgrade:run: a prompt naming production and the radar, the venv first, no variable, no step's failure ignored; admitted with nothing given, refused with LOOKUP, RUNNER or SHADOW at any value" \
-  "$(sed -n 2p <<< "$got")" "True|['deploy:install']|None|False|True|[]"
-check "upgrade:run's commands as run: the lock, the gates, Renovate writing, replenish with the bot's token, the runner (no option) with the bot's token - Renovate again only when replenish approved a unit" \
-  "$(sed -n 3p <<< "$got")" "['copy-lock.sh  token=none', 'upgrade-cycle.sh --preflight token=none', 'upgrade-renovate.sh  token=none', 'upgrade-units.py replenish token=the-bots', 'upgrade-cycle.sh  token=the-bots']|['copy-lock.sh  token=none', 'upgrade-cycle.sh --preflight token=none', 'upgrade-renovate.sh  token=none', 'upgrade-units.py replenish token=the-bots', 'upgrade-renovate.sh  token=none', 'upgrade-cycle.sh  token=the-bots']|['copy-lock.sh  token=none', 'upgrade-cycle.sh --preflight token=none', 'upgrade-renovate.sh  token=none', 'upgrade-units.py replenish token=the-bots', 'upgrade-cycle.sh  token=the-bots']"
+check "upgrade:renovate: Renovate writing alone - no variable, prompt, precondition or dependency (it deploys nothing)" \
+  "$(sed -n 2p <<< "$got")" "['cmds']|['upgrade-renovate.sh  token=none']"
+check "the runner's tasks gone (upgrade:run, upgrade:apply - operator 2026-11-29: upgrades by hand)" \
+  "$(sed -n 3p <<< "$got")" "False|False"
 check "task renovate:apps (and :check, :run) gone; upgrade:apps:check: the app repos' lookup alone - no variable, prompt, precondition or dependency" \
   "$(sed -n 4p <<< "$got")" "False|['cmds']|['upgrade-renovate.sh --apps --lookup token=none']"
 check "upgrade:apps:run: no prompt, no variable; admitted with nothing given, refused with LOOKUP at any value; Renovate writing" \
   "$(sed -n 5p <<< "$got")" "False|None|None|True|[]|['upgrade-renovate.sh --apps token=none']"
-# upgrade:apply (operator 2026-11-23: apply Renovate's PRs, never run Renovate unasked): upgrade:run without its Renovate step - the lock,
-# the gates, the runner with the bot's token; upgrade:apps:merge: the app PRs driven to merged, nothing to give it
-check "upgrade:apply: a prompt naming production, the venv first, no variable; the lock, the gates and the runner with the bot's token - Renovate never" \
-  "$(sed -n 6p <<< "$got")" "True|['deploy:install']|None|True|['copy-lock.sh  token=none', 'upgrade-cycle.sh --preflight token=none', 'upgrade-cycle.sh  token=the-bots']"
 check "upgrade:apps:merge: no prompt, no variable; the merge script alone" \
-  "$(sed -n 7p <<< "$got")" "False|None|None|['upgrade-apps-merge.py  token=none']"
+  "$(sed -n 6p <<< "$got")" "False|None|None|['upgrade-apps-merge.py  token=none']"
 check "test:copy:renovate-image: --version, the validator, then a lookup told the new image (by the environment) - each on the new image; a tag alone refused" \
-  "$(sed -n 8p <<< "$got")" "3|3|True|True|False"
+  "$(sed -n 7p <<< "$got")" "3|3|True|True|False"
 ARGS=()
 exec 8>> .upgrade-cycle/lock
 flock -n 8 || { echo "the lock is held by something else - the next check cannot run"; exit 1; }

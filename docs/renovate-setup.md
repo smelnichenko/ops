@@ -2,12 +2,13 @@
 
 Two Renovates use the `renovate-bot` account:
 
-- **The upgrade cycle's** - infra, platform and ops (docs/plans/120-automated-upgrade-cycle.md): `task upgrade:run`, started
-  by hand on the workstation (operator 2026-11-15: Renovate and the runner one task, run locally, no CI cron) -
+- **The upgrade units** - infra, platform and ops: `task upgrade:renovate`, by hand on the workstation -
   `scripts/upgrade-renovate.sh` runs the pinned `renovate/renovate` image in docker with the bot's token
   (`.env` `RENOVATE_TOKEN`, by name) and the shared preset `renovate/upgrade-cycle.json` (each repo's `renovate.json`
-  extends it), then `scripts/upgrade-cycle.sh` proves one unit on the Vagrant copy and applies it. `task
-  upgrade:check` reads only. Its Woodpecker pipeline (`.woodpecker/renovate.yaml` in ops) is gone.
+  extends it): one pull request per unit, held on the dashboard for approval. `task upgrade:check` reads only. A unit
+  is then applied by hand (operator 2026-11-29: the automated runner, plan 120, removed): reviewed, proven on the
+  Vagrant copy (`task test:copy:unit UNIT=<unit>`), merged, its deploy tasks run, production checked
+  (`scripts/upgrade-verify.sh`). Its Woodpecker pipeline (`.woodpecker/renovate.yaml` in ops) is gone.
 - **The app repos'** - `task upgrade:apps:run`, by hand on the workstation (operator 2026-11-16):
   `scripts/upgrade-renovate.sh --apps` - the same image and bot (`.env` `RENOVATE_TOKEN`), each repo's `renovate.json`
   extending the shared preset `renovate/apps.json`, dependency PRs on admin, chat, chess, masi, monitor, radar,
@@ -65,8 +66,8 @@ always go through Vault + the ExternalSecret.
 
 ## Fan-out (after monitor is proven) - superseded
 
-Superseded by the upgrade cycle (top): infra, platform and ops extend `local>schnappy/ops//renovate/upgrade-cycle`, run
-by `task upgrade:run`. The plan below is kept as it was.
+Superseded by the upgrade units (top): infra, platform and ops extend `local>schnappy/ops//renovate/upgrade-cycle`, run
+by `task upgrade:renovate`. The plan below is kept as it was.
 
 - Add the same `.woodpecker/renovate.yaml` is **not** needed per-repo. Instead
   switch to ONE central runner: a single `renovate.yaml` cron (in `ops` or a
@@ -86,7 +87,7 @@ by `task upgrade:run`. The plan below is kept as it was.
 
 ## Files
 
-- [scripts/upgrade-renovate.sh](../scripts/upgrade-renovate.sh) and `task upgrade:check` / `upgrade:run` - the upgrade cycle's Renovate.
+- [scripts/upgrade-renovate.sh](../scripts/upgrade-renovate.sh) and `task upgrade:check` / `upgrade:renovate` - the upgrade units' Renovate.
 - [renovate/upgrade-cycle.json](../renovate/upgrade-cycle.json) - its shared preset (infra, platform, ops extend it).
 - [monitor/renovate.json](../../monitor/renovate.json) — repo policy (self-contained for the first rollout; later `extends` the shared preset).
 - [monitor/.woodpecker/renovate.yaml](../../monitor/.woodpecker/renovate.yaml) — the cron runner.
