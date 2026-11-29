@@ -898,6 +898,9 @@
           Environment=KC_PROXY_HEADERS=xforwarded
           Environment=KC_HTTP_ENABLED=true
           Environment=KC_HTTP_PORT=8080
+          # every address, not localhost alone: from 26.6 dev mode binds localhost only, and the other Pi's peer check
+          # (tasks/keycloak-restart.yml) and keepalived's Keycloak check read this Pi's IP (the batch review, 2026-11-29)
+          Environment=KC_HTTP_HOST=0.0.0.0
           Environment=KC_BOOTSTRAP_ADMIN_USERNAME=admin
           ExecStart=/opt/keycloak/bin/kc.sh start-dev
           Restart=always

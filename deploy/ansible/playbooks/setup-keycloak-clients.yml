@@ -153,3 +153,58 @@
       loop: "{{ clients_roles }}"
       loop_control:
         loop_var: client_config
+
+    # Keycloak 26.8.2 (CVE-2026-19688): an Admin REST API token needs the kc-admin-api client scope; the upgrade gives it
+    # to admin-cli and security-admin-console alone, so the admin service's client_credentials client (admin-service,
+    # its hourly reconcile) would get 401s - logged only. The scope is a default one of that client here; before 26.8
+    # the scope does not exist and this is skipped. Run after deploy:keycloak:upgrade (the batch review, 2026-11-29)
+    - name: Read the realm's client scopes
+      no_log: true  # a token in its headers: the module logs its arguments on its host
+      ansible.builtin.uri:
+        follow_redirects: none
+        url: "{{ keycloak_url }}/admin/realms/{{ realm }}/client-scopes"
+        headers:
+          Authorization: "Bearer {{ kc_token.json.access_token }}"
+      register: _kc_scopes
+
+    - name: Read the admin service's client
+      no_log: true  # a token in its headers: the module logs its arguments on its host
+      ansible.builtin.uri:
+        follow_redirects: none
+        url: "{{ keycloak_url }}/admin/realms/{{ realm }}/clients?clientId=admin-service"
+        headers:
+          Authorization: "Bearer {{ kc_token.json.access_token }}"
+      register: _kc_admin_client
+      when: _kc_admin_api_scope | length > 0
+      vars:
+        _kc_admin_api_scope: "{{ _kc_scopes.json | selectattr('name', 'equalto', 'kc-admin-api') | map(attribute='id') | first | default('') }}"
+
+    - name: The admin service's client has kc-admin-api among its default scopes
+      no_log: true  # a token in its headers: the module logs its arguments on its host
+      ansible.builtin.uri:
+        follow_redirects: none
+        url: "{{ keycloak_url }}/admin/realms/{{ realm }}/clients/{{ _kc_admin_client.json[0].id }}/default-client-scopes/{{ _kc_admin_api_scope }}"
+        method: PUT
+        headers:
+          Authorization: "Bearer {{ kc_token.json.access_token }}"
+        status_code: [204]
+      when: _kc_admin_api_scope | length > 0
+      changed_when: true
+      vars:
+        _kc_admin_api_scope: "{{ _kc_scopes.json | selectattr('name', 'equalto', 'kc-admin-api') | map(attribute='id') | first | default('') }}"
+
+    - name: Read the admin service's default scopes
+      no_log: true  # a token in its headers: the module logs its arguments on its host
+      ansible.builtin.uri:
+        follow_redirects: none
+        url: "{{ keycloak_url }}/admin/realms/{{ realm }}/clients/{{ _kc_admin_client.json[0].id }}/default-client-scopes"
+        headers:
+          Authorization: "Bearer {{ kc_token.json.access_token }}"
+      register: _kc_admin_default_scopes
+      when: _kc_admin_client is not skipped
+
+    - name: kc-admin-api is a default scope of the admin service's client
+      ansible.builtin.assert:
+        that: "'kc-admin-api' in (_kc_admin_default_scopes.json | map(attribute='name'))"
+        fail_msg: "admin-service lacks the kc-admin-api scope - the admin service's Admin API calls get 401"
+      when: _kc_admin_client is not skipped
