@@ -106,6 +106,47 @@ print(((d[0].get("vars") or {}) if isinstance(d, list) and d and isinstance(d[0]
   done
 fi
 
+# every other value ops restates from a production Argo chart (FOLLOW below) equals that chart's targetRevision at the
+# unit's refs - infra's app at its ref, ops' value at its ref: an infra unit moving a chart without ops' restatement (or
+# the other way round) builds the copy on one version and runs production on another (the wave-patches review,
+# 2026-11-27: only istio_version was held so)
+if [ "$infra_ref" != main ] || [ "$ops_ref" != main ]; then
+  follow_bad=$(INFRA="$src/infra" INFRA_REF="$infra_ref" OPS="$ops_repo" OPS_REF="$ops_ref" "$py" - <<'PY'
+import os, subprocess, yaml
+INFRA, INFRA_REF, OPS, OPS_REF = (os.environ[k] for k in ("INFRA", "INFRA_REF", "OPS", "OPS_REF"))
+APPS, KUBEADM = "clusters/production/argocd/apps", "deploy/ansible/playbooks/setup-kubeadm.yml"
+CHARTS = {"cert_manager_version": "cert-manager", "external_secrets_chart_version": "external-secrets",
+          "metrics_server_chart_version": "metrics-server", "cnpg_chart_version": "cloudnative-pg",
+          "strimzi_chart_version": "strimzi-kafka-operator", "scylla_operator_chart_version": "scylla-operator",
+          "scylla_manager_chart_version": "scylla-manager"}
+def show(repo, ref, path):
+    r = subprocess.run(["git", "-C", repo, "show", f"{ref}:{path}"], capture_output=True, text=True)
+    return r.stdout if r.returncode == 0 else ""
+names = subprocess.run(["git", "-C", INFRA, "ls-tree", "--name-only", f"{INFRA_REF}:{APPS}"], capture_output=True, text=True).stdout.split()
+revs = {}
+for n in names:
+    for doc in yaml.safe_load_all(show(INFRA, INFRA_REF, f"{APPS}/{n}")):
+        spec = (doc or {}).get("spec") or {} if isinstance(doc, dict) else {}
+        for src in spec.get("sources") or [spec.get("source") or {}]:
+            if src.get("chart"):
+                revs.setdefault(src["chart"], set()).add(str(src.get("targetRevision")))
+d = yaml.safe_load(show(OPS, OPS_REF, KUBEADM)) or []
+ops_vars = (d[0].get("vars") or {}) if isinstance(d, list) and d and isinstance(d[0], dict) else {}
+for var, chart in sorted(CHARTS.items()):
+    if var not in ops_vars:
+        continue
+    got = sorted(revs.get(chart, ()))
+    if got != [str(ops_vars[var])]:
+        print(f"{var} {ops_vars[var]} ({KUBEADM} at {OPS_REF}), production's Argo chart {chart} {got or 'not found'} (infra at {INFRA_REF})")
+PY
+  ) || { echo "REFUSED: ops' restated Argo chart versions not read"; exit 1; }
+  if [ -n "$follow_bad" ]; then
+    echo "REFUSED: ops restates production's Argo charts (defaults-follow-production) and they disagree at the unit's refs - they move together:"
+    printf '  %s\n' "$follow_bad"
+    exit 1
+  fi
+fi
+
 steps=()
 if [ "$infra_ref" != main ] || [ "$platform_ref" != main ]; then
   steps+=("test:copy:change INFRA_REF=$infra_ref PLATFORM_REF=$platform_ref")
@@ -116,7 +157,7 @@ if [ "$ops_ref" != main ]; then
   # the unit's vars files, read from its branch, where test:copy:playbook reads them (-e @<file>)
   mkdir -p "$ops_repo/.copy"
   out=$(mktemp -d "$ops_repo/.copy/unit-$unit.XXXXXX")
-  ops_steps=$(OPS="$ops_repo" BRANCH="$branch" OUT="$out" ISTIO_TO="$istio_to" "$py" - <<'PY'
+  ops_steps=$(OPS="$ops_repo" BRANCH="$branch" OUT="$out" ISTIO_TO="$istio_to" INFRA="$src/infra" INFRA_REF="$infra_ref" "$py" - <<'PY'
 import os, subprocess, sys
 import yaml
 OPS, BRANCH, OUT = os.environ["OPS"], os.environ["BRANCH"], os.environ["OUT"]
@@ -194,13 +235,23 @@ VARS_FILES = {  # a vars file -> its playbook and the arguments production's tas
     "deploy/ansible/vars/patroni.yml": ("upgrade-patroni.yml", ""),
     "deploy/ansible/vars/vault.yml": ("upgrade-vault.yml", "-e @vars/vault-vagrant.yml"),
     "deploy/ansible/vars/forgejo.yml": ("upgrade-forgejo.yml", ""),
+    "deploy/ansible/vars/keycloak.yml": ("upgrade-keycloak.yml", ""),
 }
 # Consul before Vault: Consul is Vault's storage (and Patroni's DCS)
 ORDER = {"upgrade-kubeadm.yml": 0, "setup-kubeadm.yml": 1, "setup-argocd.yml": 2, "upgrade-patroni.yml": 3,
          "upgrade-consul.yml": 4, "upgrade-vault.yml": 5, "upgrade-forgejo.yml": 6, "setup-host-hardening.yml": 7,
-         "setup-caddy.yml": 8}
+         "setup-caddy.yml": 8, "upgrade-keycloak.yml": 9}
 # node_exporter on ten: its version and the hash that moves with it - production's setup-host-hardening.yml on the copy
 NODE_EXPORTER = {"node_exporter_version", "node_exporter_sha256"}
+# the Pis' restore check: the Postgres image it restores production's backups in - production's own, moved with it (its
+# data cluster's cnpg.imageName at the unit's infra head), proven by the copy's own restore check run in it on the Pis
+# (test:pi-restore-check: the copy's real base backups and WAL restored), installed on production's Pis after the merge
+PI_RESTORE = {"pi_restore_check_pg_images"}
+PROD_PG = "clusters/production/schnappy-production-data/values.yaml"
+def production_pg():
+    """production's Postgres image at the unit's infra head (main when it has no infra part), None where not read"""
+    r = subprocess.run(["git", "-C", os.environ["INFRA"], "show", f"{os.environ['INFRA_REF']}:{PROD_PG}"], capture_output=True, text=True)
+    return ((yaml.safe_load(r.stdout) or {}).get("cnpg") or {}).get("imageName") if r.returncode == 0 else None
 # Argo CD itself (no Argo app holds it): its chart default and the image pinned on a chart - setup-argocd.yml on the copy
 # with the copy's Vault values (as test:copy:build installs it), its pods restarting
 ARGOCD = {"argocd_chart_default", "argocd_image_pins"}
@@ -212,8 +263,9 @@ CADDY = {"caddy_version"}
 CONSUL = {"consul_version", "consul_checksums"}
 for path in changed:
     if path == "scripts/upgrade-renovate.sh":
-        # Renovate's own image (the copy runs no Renovate): the new image smoke-run here - it starts and its config
-        # validator reads both presets (task test:copy:renovate-image) - one renovate/renovate:x.y.z@sha256 pin, else
+        # Renovate's own image (the copy runs no Renovate): the new image smoke-run here - it starts, its config
+        # validator reads both presets and a lookup with it reads the three repos (task test:copy:renovate-image) - one
+        # renovate/renovate:x.y.z@sha256 pin, else
         # refused (the wave-patches review, 2026-11-23: it rode a wave unproven)
         image = re.findall(r"(?m)^image=(\S+)$", show(BRANCH, path) or "")
         if len(image) == 1 and re.fullmatch(r"renovate/renovate:\d+\.\d+\.\d+@sha256:[0-9a-f]{64}", image[0]):
@@ -237,7 +289,8 @@ for path in changed:
             if old.get(k) == new.get(k):
                 continue
             if k == "k8s_package_version":
-                steps.append(("upgrade-kubeadm.yml", f"-e k8s_upgrade_to={version(new[k]).split('-')[0]}", True))
+                # the pinned package revision too: the repository's newest may be another (a -1.2 proven, -1.1 pinned)
+                steps.append(("upgrade-kubeadm.yml", f"-e k8s_upgrade_to={version(new[k]).split('-')[0]} -e k8s_upgrade_package={version(new[k])}", True))
             elif k == "cilium_version":
                 steps.append(("setup-kubeadm.yml", f"--tags cilium -e cilium_version={version(new[k])}", False))
             elif k == "istio_version" and not os.environ["ISTIO_TO"] and istio_moves(path):
@@ -271,6 +324,20 @@ for path in changed:
             moved_values = {k: new[k] for k in moved if k in new}
             refused += pins({k: old.get(k) for k in moved}, moved_values, path)
             steps.append(("setup-host-hardening.yml", f"-e @{vars_file(moved_values, 'setup-host-hardening-vars.yml')}", False))
+    elif path == "deploy/ansible/playbooks/setup-pi-restore-check.yml":
+        old, new = play_vars(show("main", path) or ""), play_vars(show(BRANCH, path) or "")
+        moved = sorted(k for k in set(old) | set(new) if old.get(k) != new.get(k))
+        prod, images = production_pg(), new.get("pi_restore_check_pg_images") or {}
+        major = prod.split(":", 1)[1].split(".")[0] if prod and ":" in prod else None
+        if without_vars(show("main", path)) != without_vars(show(BRANCH, path)):
+            refused.append(f"{path} (its tasks)")
+        elif not moved or set(moved) - PI_RESTORE:
+            refused.append(f"{path} {' '.join(sorted(set(moved) - PI_RESTORE)) or '(its tasks)'}")
+        elif major is None or images.get(major) != prod:
+            refused.append(f"{path} pi_restore_check_pg_images (its {major} not the image production runs: {prod})")
+        else:
+            smokes.append("test:pi-restore-check -- -e @"
+                          + vars_file({"pi_restore_check_pg_images": images}, "setup-pi-restore-check-vars.yml"))
     elif path == "deploy/ansible/playbooks/setup-consul.yml":
         old, new = play_vars(show("main", path) or ""), play_vars(show(BRANCH, path) or "")
         moved = sorted(k for k in set(old) | set(new) if old.get(k) != new.get(k))
@@ -347,8 +414,15 @@ if [ "$ops_ref" != main ]; then
   ${COPY_UNIT_PINS:-python3 -I $ops/scripts/renovate-checksums.py} --check --changed --base main --ref "$branch" \
     --root "$ops_repo" --keys "$ops/renovate/keys" || { echo "REFUSED: $branch's build hashes - not proven"; exit 1; }
 fi
-for s in "${steps[@]}"; do
+# what the unit moves (COPY_UNIT_MOVES, the cycle's) judged once, by the check after the last step that changes the copy
+# - an earlier step's check would ask for a later playbook's moves (an infra change before setup-kubeadm's Cilium); an
+# image smoke runs no check
+moves=${COPY_UNIT_MOVES:-} judge=-1
+for i in "${!steps[@]}"; do case ${steps[$i]} in "test:copy:change "* | "test:copy:playbook "*) judge=$i ;; esac; done
+for i in "${!steps[@]}"; do
+  s=${steps[$i]}
   echo "=== UNIT $unit: task $s"
+  if [ "$i" = "$judge" ]; then export COPY_UNIT_MOVES="$moves"; else unset COPY_UNIT_MOVES; fi
   eval "task $s"
 done
 echo "=== UNIT $unit PROVEN"

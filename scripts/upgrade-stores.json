@@ -3,7 +3,7 @@
     "What a one-way change needs before it is applied to production - the upgrade cycle's one table of it (scripts/upgrade-stores.py reads it for the runner).",
     "A one-way unit (Renovate's one-way label - renovate/upgrade-cycle.json's rules, the packages below - or its name matching a store's 'units') is one of these stores'.",
     "units: the names Renovate gives the store's units (a major: its depName, '/' as '-', then '-<major>.x'; ScyllaDB's release lines: renovate/scylladb-<X.Y>) - examples: real ones, each matched by its own store's units alone (the harness); a group's name is a store's only when the group is that store's alone.",
-    "backups: the production tasks the runner runs before the merge (each must end well, or nothing is merged), minutes their bound (added to the apply's span) - every part of the store the unit may change.",
+    "backups: the production tasks the runner runs before the merge (each must end well, or nothing is merged) - every part of the store the unit may change.",
     "taken_by: the unit's own production command takes the backup itself (its playbook, first) - the runner refuses the unit when its plan has not that command.",
     "missing: the parts that have none yet, each with why - while any is listed, the store's units are stopped before anything is built (a try - no blocked state), the message naming each; once the part exists, the table says so and the label upgrade-blocked comes off the unit's pull requests.",
     "A test environment's unit takes no backup (its data is no store to keep), but runs only when its production twin could: a test environment ahead of production for good is no proof of anything.",
@@ -28,8 +28,7 @@
         "ghcr.io-cloudnative-pg-postgresql-19.x",
         "postgresql-19.x"
       ],
-      "taken_by": [],
-      "minutes": 40
+      "taken_by": []
     },
     {
       "store": "scylladb",
@@ -47,8 +46,7 @@
         "scylladb-scylla-2027.x"
       ],
       "taken_by": [],
-      "_why": "a release line cannot be downgraded: the way back is task deploy:scylla:way-back (the unit reverted in infra first) - the cluster's data volumes and ScyllaCluster thrown away, Argo rebuilds it at git's version, a sync started by it runs the chart's schema Job, chat's rows restored from the snapshot this table's backup took before the merge, the cluster's clients (chat, monitor) restarted. Rehearsed whole on the copy with production's tasks: test:copy:scylla-way-back, SCYLLA WAY BACK OK 2026-11-22 (100 markers back, the clients with no driver error)",
-      "minutes": 30
+      "_why": "a release line cannot be downgraded: the way back is task deploy:scylla:way-back (the unit reverted in infra first) - the cluster's data volumes and ScyllaCluster thrown away, Argo rebuilds it at git's version, a sync started by it runs the chart's schema Job, chat's rows restored from the snapshot this table's backup took before the merge, the cluster's clients (chat, monitor) restarted. Rehearsed whole on the copy with production's tasks: test:copy:scylla-way-back, SCYLLA WAY BACK OK 2026-11-22 (100 markers back, the clients with no driver error)"
     },
     {
       "store": "kafka",
@@ -69,8 +67,7 @@
         "quay.io-strimzi-kafka-1.x",
         "apache-kafka-4.x"
       ],
-      "taken_by": [],
-      "minutes": 10
+      "taken_by": []
     },
     {
       "store": "clickhouse",
@@ -85,8 +82,7 @@
       "examples": [
         "clickhouse-clickhouse-server-27.x"
       ],
-      "taken_by": [],
-      "minutes": 10
+      "taken_by": []
     },
     {
       "store": "grafana",
@@ -104,8 +100,7 @@
         "grafana-14.x"
       ],
       "taken_by": [],
-      "_why": "its database on its own CNPG cluster since stage 2 (2026-11-18): a Grafana major migrates it - that cluster's base backup first (Postgres's entry takes it too); the way back a recovery from it (CNPG bootstrap.recovery, the path the copy rehearses on production's cluster every run); its dashboards and datasources provisioned",
-      "minutes": 10
+      "_why": "its database on its own CNPG cluster since stage 2 (2026-11-18): a Grafana major migrates it - that cluster's base backup first (Postgres's entry takes it too); the way back a recovery from it (CNPG bootstrap.recovery, the path the copy rehearses on production's cluster every run); its dashboards and datasources provisioned"
     },
     {
       "store": "vault",
@@ -116,13 +111,13 @@
       "backups": [],
       "missing": [],
       "examples": [
-        "hashicorp-vault-2.x"
+        "hashicorp-vault-2.x",
+        "vault-1.22"
       ],
       "taken_by": [
         "deploy:vault:upgrade"
       ],
-      "_why": "its own command takes it: upgrade-vault.yml snapshots Consul (Vault's storage) and exports vault/ before it touches a Pi - the snapshot's restore exercised by the Pi restore check",
-      "minutes": 0
+      "_why": "its own command takes it: upgrade-vault.yml snapshots Consul (Vault's storage) and exports vault/ before it touches a Pi - its way back from them scripted (restore-vault.yml, task deploy:vault:way-back) and rehearsed green on the copy (task test:copy:vault-way-back, 2026-11-28: 1.21.4 -> 2.2.2 -> back, the secret from before there, the one from after gone, unsealed on both Pis, one active)"
     },
     {
       "store": "consul",
@@ -133,13 +128,13 @@
       "backups": [],
       "missing": [],
       "examples": [
-        "hashicorp-consul-2.x"
+        "hashicorp-consul-2.x",
+        "consul-1.22"
       ],
       "taken_by": [
         "deploy:consul:upgrade"
       ],
-      "_why": "its own command takes it: upgrade-consul.yml snapshots the whole state on pi1 (inspected) before any server restarts, the followers then the leader - proven on the copy by copy-unit (setup-consul.yml's version moved: upgrade-consul.yml there) and by test:consul-upgrade",
-      "minutes": 0
+      "_why": "its own command takes it: upgrade-consul.yml snapshots the whole state on pi1 (inspected) before any server restarts, the followers then the leader - proven on the copy by copy-unit (setup-consul.yml's version moved: upgrade-consul.yml there) and by test:consul-upgrade - the upgrade proven; its way back scripted (restore-consul.yml, task deploy:consul:way-back - the running cluster's KV carried over, the snapshot only for a cluster that cannot be read), rehearsed green on the copy in both modes (task test:copy:consul-way-back, 2026-11-28: 1.20.6 -> 2.1.0 -> back - from the running cluster's KV, the marker written after the upgrade kept; from the pre-upgrade snapshot, it gone; the same primary on the same timeline, Patroni not paused, Vault unsealed with one active)"
     },
     {
       "store": "sonarqube",
@@ -153,11 +148,44 @@
       ],
       "missing": [],
       "examples": [
-        "sonarqube-26.x"
+        "manual-sonarqube-26.x"
       ],
       "taken_by": [],
-      "_why": "every SonarQube release migrates its database one way (api/system/migrate_db in the setup hook) - the wave-patches review of 2026-11-23 found 26.9 -> 26.10 riding in the wave, unproven (the copy leaves SonarQube out) and with no backup: its CNPG cluster's base backup first; the way back a recovery from it (CNPG bootstrap.recovery, the path the copy rehearses on production's cluster every run)",
-      "minutes": 10
+      "_why": "every SonarQube release migrates its database one way (api/system/migrate_db in the setup hook) - the wave-patches review of 2026-11-23 found 26.9 -> 26.10 riding in the wave, unproven (the copy leaves SonarQube out) and with no backup: its CNPG cluster's base backup first; the way back a recovery from it (CNPG bootstrap.recovery, the path the copy rehearses on production's cluster every run)"
+    },
+    {
+      "store": "keycloak",
+      "units": "(^|-)keycloak-[0-9]+\\.(x|[0-9]+)$",
+      "packages": [
+        "quay.io/keycloak/keycloak"
+      ],
+      "backups": [],
+      "missing": [],
+      "examples": [
+        "keycloak-26.8",
+        "quay.io-keycloak-keycloak-27.x"
+      ],
+      "taken_by": [
+        "deploy:keycloak:upgrade"
+      ],
+      "_why": "Keycloak migrates its database one way (Liquibase, no downgrade) on minors too; it runs on the Pis, its database on Patroni. Its production command takes the backup itself: upgrade-keycloak.yml dumps the keycloak database through HAProxy before anything stops (named for the schema the database holds; the last 5 kept), then both Pis stopped and the VIP's started first. Its way back ran green on the copy on 2026-11-27 (task test:copy:keycloak-way-back: 26.5.7 to 26.8.2 by upgrade-keycloak.yml, then restore-keycloak.yml from that dump - loaded beside keycloak and swapped in, the old install back, a marker from before the upgrade there and one from after gone)"
+    },
+    {
+      "store": "opensearch",
+      "units": "(^|-)opensearch-[0-9]+\\.(x|[0-9]+)$",
+      "packages": [
+        "/(^|\\/)opensearch$/"
+      ],
+      "backups": [],
+      "missing": [
+        "its way back not yet scripted nor rehearsed on the copy - a minor or major rewrites its indexes one way (the older version cannot open them): back means the old version on a volume made afresh (OpenSearch scaled down, its PVC deleted - a stateful delete - and the indexes rebuilt by their readers from Postgres); nothing scripts or runs that yet (the wave-patches review, 2026-11-28)"
+      ],
+      "examples": [
+        "opensearch-3.10",
+        "opensearchproject-opensearch-4.x"
+      ],
+      "taken_by": [],
+      "_why": "one OpenSearch node of derived indexes (platform's schnappy-data: masi's places, then its entities) - nothing in it is the truth (Postgres is), so no backup: its way back is a volume made afresh on the old version and the indexes rebuilt, blocked until that is scripted and rehearsed (the one-way rule, as every store's)"
     }
   ]
 }

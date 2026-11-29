@@ -32,6 +32,25 @@ never `&&`, `;`, a second line or a loop, never `git grep` (the Grep tool instea
   it reads no meaning: a version that is no release, a renamed key the chart reads otherwise, is yours to find;
 - any other author: a critical finding - nothing else commits to a unit's branch.
 
+## What the runner proves after the merge
+
+The copy leaves part of production out (scripts/vagrant-gitops-mirror.py's INFRA_DROP: Woodpecker, SonarQube, the test
+environment, kagent, the preview environments). A unit's change to them is proven in production after the merge, by the
+runner's verify (scripts/upgrade-verify.sh): every Argo app Synced to the merge's commits (the new spec applied), Healthy
+(a rollout complete, a CNPG cluster's update done), its last sync Succeeded (its hooks - such as SonarQube's setup Job -
+ran), every running pod ready, no critical alert for an hour; it names each app the copy leaves out with its state. A
+merge that restarts CI (a change under clusters/production/woodpecker, to the woodpecker or cnpg Argo app, or to
+clusters/production/cnpg - a CNPG operator upgrade rolls woodpecker-postgres too) first waits for an idle Woodpecker,
+before the gates and the kill switch are read for it; after the record, infra's and platform's merge pipelines are read
+(ops' merge commit is [CI SKIP]) - one not green is a notice to run it again, not a failure of the apply. "Unproven
+because the copy leaves it out" is no finding on its own: name what that verify would miss. `left-out.txt` beside the
+clones names each file of the unit's change that only those apps render (the mirror's left_out: their sources' paths and
+value files, less what an app the copy keeps renders too) - proven by that verify alone, and so marked; empty, none.
+An Argo hook (k6's smoke test and its curl, the data chart's init Jobs, SonarQube's setup Job) runs with the apply: each
+platform chart's hook-templates ConfigMap hashes its hooks' rendered templates (images included), so a moved hook image is
+in the app's diff and auto-sync runs the hooks - whose success that verify requires (the app's last operation Succeeded at
+the merge's revision).
+
 Your reviewers and skills run under the same refusals. Hand each the absolute paths of the `.diff` and `.commits` files
 and of the clones, and tell it to read with Read, Grep and Glob alone - its Bash commands are refused.
 

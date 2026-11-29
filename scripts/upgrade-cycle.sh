@@ -10,14 +10,14 @@
 # "deploy once it works in vagrant tests"; its flag gone 2026-11-20 - the first applying run's gate it was had passed).
 #
 #   0. gates    before anything (and alone with --preflight, which task upgrade:run runs before Renovate) and again right
-#               before the merge: no backup window within the run's span (its start: the proof's time and the
-#               apply's, 330 min; before the merge: the apply's own waits, 210); no page open; no run stopped mid-apply (its journal - one found with no page
+#               before the merge: no page open; no run stopped mid-apply (its journal - one found with no page
 #               is paged now; one that ends verified is a record to push, said); ops on main,
 #               origin's, clean but for the copy's inventory record; at the start, the local infra and platform mains
 #               origin's but for CD's app promotions (the copy mirrors them); production settled and quiet (critical alerts included). The
 #               copy's memory (the operator stops the radar) for a unit that builds it - refused, never waited
 #   1. pick     scripts/upgrade-units.py pick - NOTHING / PAUSED end the run quietly; the units with no try on record
 #               first (one that keeps failing never holds the queue: there is no blocked state, operator 2026-11-20);
+#               UPGRADE_UNIT=<unit>: the operator's one-run choice - that unit when the pick may take it, else nothing;
 #               a one-way unit whose store has a part with no backup yet (scripts/upgrade-stores.json) stopped at once,
 #               the part named - ops' to fix, a try; one without Renovate's labels (its kind not known) never applied
 #   2. prove    the unit's heads read (and its bases); its branches, in every repo, on main but for CD's promotions
@@ -56,13 +56,15 @@
 #               refuses the unit, nothing merged
 #   6. apply    the gates again; the backups a one-way change needs (an etcd snapshot before Kubernetes, its store's from
 #               scripts/upgrade-stores.json) - failing,
-#               nothing merged; held (a veto, the kill switch) refused; a journal written (the
+#               nothing merged; held (the kill switch) refused; a journal written (the
 #               snapshot's name, the pull requests merged, each command - a closed terminal stops nothing from here
 #               on); the unit's pull requests merged by the bot at the proven commits onto the proven bases (CD's app
 #               promotions since aside; ops' main where the gate saw it, or nothing merged; a partial or unknown merge
 #               - any exit but Forgejo's refusal - pages); ops
 #               brought to origin's main (fetch, fast-forward) only when it holds the gate's main and the unit's own
-#               merge alone; Argo settled on the merge (infra's and platform's parts) before each production command
+#               merge alone; what a chart the unit moves stopped shipping deleted once Argo runs the new version
+#               (scripts/upgrade-leftovers.py: declared objects only - prune is off; failing, paged); Argo settled on
+#               the merge (infra's and platform's parts) before each production command
 #   7. verify   Argo settled on the merge, every pod ready, no critical alert through the hold; red: paged
 #   8. record   docs/upgrades/<date>-<unit>.md committed, production's inventory read again; the journal removed
 #
@@ -81,8 +83,7 @@
 # Env:   UPGRADE_FORGEJO_TOKEN (the bot's), UPGRADE_AGENT (the agent's command, default claude), UPGRADE_AGENT_TIMEOUT
 #        (seconds, 3600), UPGRADE_WORK (the agents' clones, default <ops>/../.upgrade-cycle-work - the agents' settings
 #        let them read that one), UPGRADE_HEADS_READS (12) / UPGRADE_HEADS_WAIT (10 s): Forgejo read after a push until
-#        it shows it; the harness's: UPGRADE_NOW_HM / UPGRADE_NOW_HM_FILE (HH:MM UTC - the file's lines one a read),
-#        UPGRADE_NOW_DOW (1-7), UPGRADE_MEMINFO, UPGRADE_FORGEJO_GIT (the bot's git URL
+#        it shows it; the harness's: UPGRADE_MEMINFO, UPGRADE_FORGEJO_GIT (the bot's git URL
 #        base, default https://git.pmon.dev)
 set -uo pipefail
 # C's messages and byte order, UTF-8's encoding: what the runner starts includes Ansible (the copy's build, the apply's
@@ -138,6 +139,9 @@ flock -n 9 || { echo "REFUSED: another upgrade run holds $state/lock"; exit 1; }
 
 agent=${UPGRADE_AGENT:-claude}
 agent_timeout=${UPGRADE_AGENT_TIMEOUT:-3600}
+# the idle wait for CI before a merge that restarts it (minutes) and its reads' interval (seconds): whole numbers, or refused
+ci_wait=${UPGRADE_CI_IDLE_WAIT:-60} ci_poll=${UPGRADE_CI_IDLE_POLL:-30}
+[[ $ci_wait =~ ^[0-9]+$ && $ci_poll =~ ^[0-9]+$ ]] || { echo "REFUSED: UPGRADE_CI_IDLE_WAIT and UPGRADE_CI_IDLE_POLL are whole numbers"; exit 2; }
 # the agents' environment: none of ops/.env, no git credential or config of the operator's, no repository above their
 # clones; their commits the agent's own (never Renovate's identity: a branch it wrote to is one Renovate leaves alone)
 clean_env=(env -i "HOME=$HOME" "PATH=$PATH" "LANG=C.UTF-8" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
@@ -170,38 +174,6 @@ bot_git() {  # git as the bot: its token through a credential helper of the call
   GIT_TERMINAL_PROMPT=0 git -c credential.helper= -c "credential.helper=!f() { test \"\$1\" = get || exit 0; h=; while IFS== read -r k v && [ -n \"\$k\" ]; do [ \"\$k\" != host ] || h=\$v; done; test \"\$h\" = $host && printf 'username=renovate-bot\\npassword=%s\\n' \"\$UPGRADE_FORGEJO_TOKEN\"; }; f" "$@"
 }
 
-now_hm() {  # the time, UTC - the harness's sequence when given (its last line stays)
-  if [ -n "${UPGRADE_NOW_HM_FILE:-}" ]; then
-    head -n 1 "$UPGRADE_NOW_HM_FILE"
-    [ "$(wc -l < "$UPGRADE_NOW_HM_FILE")" -le 1 ] || sed -i 1d "$UPGRADE_NOW_HM_FILE"
-  else
-    echo "${UPGRADE_NOW_HM:-$(date -u +%H:%M)}"
-  fi
-}
-# the backup windows (UTC) - no merge or apply may meet one:
-#   00:50-04:00 every day   the offsite git mirror (04:00 local: 01:00 UTC in summer), CNPG's base backup 01:30, Velero's
-#                           daily 02:00, the Pis' backups 02:40, ScyllaDB's backup and Sunday's Velero weekly 03:00
-#   04:00-05:00 Sundays     ScyllaDB's repair
-#   05:20-05:50 every day   the Pis' restore check 05:30
-window_within() {  # a window meeting [now, now + $1 minutes] - "<from>-<to>" said (exit 0), or none (exit 1)
-  local span=$1 hm dow t w from to day off d fm tm
-  hm=$(now_hm); dow=${UPGRADE_NOW_DOW:-$(date -u +%u)}
-  t=$(( 10#${hm%:*} * 60 + 10#${hm#*:} ))
-  for off in 0 1440; do  # today's windows and tomorrow's (a span over midnight)
-    d=$(( (dow - 1 + off / 1440) % 7 + 1 ))
-    for w in "00:50 04:00 any" "04:00 05:00 7" "05:20 05:50 any"; do
-      read -r from to day <<< "$w"
-      { [ "$day" = any ] || [ "$day" = "$d" ]; } || continue
-      fm=$(( off + 10#${from%:*} * 60 + 10#${from#*:} )); tm=$(( off + 10#${to%:*} * 60 + 10#${to#*:} ))
-      if [ "$fm" -le $(( t + span )) ] && [ "$tm" -ge "$t" ]; then echo "$from-$to (now $hm, the next $span min)"; return 0; fi
-    done
-  done
-  return 1
-}
-# the spans no backup window may meet: the apply's (the etcd snapshot up to 15 min, Argo settling up to 30, the
-# commands, verify's settle up to 30 and its hour of hold - 210 min), and at the start the proof's before it too (a
-# build, the proof and the review: 2 h)
-APPLY_SPAN=210; START_SPAN=330
 
 # 0. the gates
 # infra's and platform's local mains brought to origin's when only behind it - on main, clean, a fast-forward: the
@@ -213,18 +185,17 @@ mains_forward() {
   [ -n "$dry" ] && { say "RUN git fetch, merge --ff-only (infra, platform: a main only behind origin's brought to it)"; return 0; }
   for r in ../infra ../platform; do
     [ "$(git -C "$r" rev-parse --abbrev-ref HEAD 2> /dev/null)" = main ] && [ -z "$(git -C "$r" status --porcelain 2>&1)" ] || continue
-    git -C "$r" fetch -q origin main < /dev/null >> "$log" 2>&1 && git -C "$r" merge -q --ff-only origin/main < /dev/null >> "$log" 2>&1 || true
+    git -C "$r" fetch -q origin main < /dev/null >> "$log" 2>&1 9>&- && git -C "$r" merge -q --ff-only origin/main < /dev/null >> "$log" 2>&1 9>&- || true
   done
 }
-gates() {  # $1: the span (minutes) no backup window may meet; $2: start or merge
-  local w open branch head origin
-  if w=$(window_within "$1"); then say "REFUSED: a backup window meets the run ($w UTC) - run when none is that near"; return 1; fi
+gates() {  # $1: start or merge
+  local open branch head origin
   open=$(scripts/upgrade-notice.sh open) || { say "REFUSED: the open pages not read"; return 1; }
   if [ -n "$open" ]; then
     say "REFUSED: a one-way failure's page is open ($(echo $open)) - its fix first, then: scripts/upgrade-notice.sh resolve <unit>"
     return 1
   fi
-  if [ -e "$state/inflight" ] && tail -n 1 "$state/inflight" | grep -q ' verified$'; then
+  if [ -e "$state/inflight" ] && tail -n 1 "$state/inflight" | grep ' verified$' > /dev/null; then
     say "REFUSED: the last apply verified, its record not pushed ($state/inflight) - task test:copy:inventory first (the record carries production's inventory after it), then push it (scripts/upgrade-record.sh) and remove the journal"
     return 1
   fi
@@ -241,10 +212,10 @@ gates() {  # $1: the span (minutes) no backup window may meet; $2: start or merg
   # the copy's build reads production's inventory into its record (tracked): that alone may differ
   [ -z "$(git -C "$ops" status --porcelain -- . ':!tests/ansible/copy/prod-inventory.txt' ':!tests/ansible/copy/pi-versions.yml' 2>&1)" ] \
     || { say "REFUSED: ops has changes not on main - its tasks are what applies"; return 1; }
-  git -C "$ops" fetch -q origin main >> "$log" 2>&1 || { say "REFUSED: origin's main not read"; return 1; }
+  git -C "$ops" fetch -q origin main < /dev/null >> "$log" 2>&1 9>&- || { say "REFUSED: origin's main not read"; return 1; }
   head=$(git -C "$ops" rev-parse HEAD 2> /dev/null); origin=$(git -C "$ops" rev-parse origin/main 2> /dev/null)
   [ -n "$head" ] && [ "$head" = "$origin" ] || { say "REFUSED: ops is not origin's main (${head:0:12} here, ${origin:0:12} there)"; return 1; }
-  if [ "$2" = start ]; then  # the copy mirrors the local mains (before the merge the base pin stands for them)
+  if [ "$1" = start ]; then  # the copy mirrors the local mains (before the merge the base pin stands for them)
     mains_forward
     scripts/copy-main-current.sh ../infra ../platform >> "$log" 2>&1 \
       || { say "REFUSED: the local infra or platform main is not origin's (the copy mirrors them) - see the log"; return 1; }
@@ -259,10 +230,10 @@ memory() {  # the copy must fit: the guard's own figure (22.5 GB of VMs + its 2 
   [ "${avail:-0}" -ge "$need" ] || { say "REFUSED: memory - $avail of $need MB free: stop the radar (sudo systemctl stop radar-live) - or a copy left running (vagrant status; vagrant halt) - then run again"; return 1; }
 }
 if [ -n "$preflight" ]; then
-  gates "$START_SPAN" start && memory && { say "PREFLIGHT: a run may start"; exit 0; }
+  gates start && memory && { say "PREFLIGHT: a run may start"; exit 0; }
   exit 1
 fi
-gates "$START_SPAN" start || exit 1
+gates start || exit 1
 gate_head=$(git -C "$ops" rev-parse HEAD)  # what ops' main may hold at the merge: this, and the unit's own merge
 
 # 1. the pick
@@ -279,10 +250,12 @@ heads=$state/heads-$unit-$$
 dirs=(); built=""
 cleanup() {  # however the run ends: the copy halted when it was readied (the radar may start; its base snapshot kept
   # for the next run) and marked used - its Argo layer and this unit on it: no change or check until a run readies it -
-  # the clones gone
+  # the clones gone; the run's own reads of its pull requests gone in every mode (--dry writes them empty) - $heads and
+  # each $heads.<suffix> (.key, .after, .expected), so a read added later is never left behind
   [ -z "$built" ] || run scripts/copy-snapshot.sh used || say "THE COPY NOT MARKED USED - task test:copy:drop by hand"
   [ -z "$built" ] || run vagrant halt || say "THE COPY NOT HALTED - the radar stays off: vagrant halt by hand"
-  [ -n "$dry" ] || { chmod -R u+w "${dirs[@]}" 2> /dev/null; rm -rf "${dirs[@]}" "$heads" "$heads.after" "$heads.expected"; }
+  rm -f -- "$heads" "$heads".*
+  [ -n "$dry" ] || { chmod -R u+w "${dirs[@]}" 2> /dev/null; rm -rf "${dirs[@]}"; }
 }
 trap 'rc=$?; cleanup; console_end "$rc"' EXIT
 tries_key=""
@@ -331,7 +304,7 @@ fetch_unit() {  # the unit's branches into the local checkouts (the proof reads 
   local repo
   [ -z "$dry" ] || return 0
   for repo in $(cut -d' ' -f1 "$heads"); do
-    git -C "$(repo_dir "$repo")" fetch -q origin main "+refs/heads/renovate/$unit:refs/heads/renovate/$unit" < /dev/null >> "$log" 2>&1 || return 1
+    git -C "$(repo_dir "$repo")" fetch -q origin main "+refs/heads/renovate/$unit:refs/heads/renovate/$unit" < /dev/null >> "$log" 2>&1 9>&- || return 1
   done
 }
 fresh() {
@@ -374,7 +347,7 @@ fresh_or_end() {
 # none (its data is no store to keep - the test environment is where a one-way change runs first). The labels or the
 # table not read: nothing applied
 unit_labels="" unit_store=""  # the one-way store the unit is (its fix may move that store's version alone)
-one_way_backups=() one_way_taken=() one_way_minutes=0
+one_way_backups=() one_way_taken=()
 stop_if_one_way() {
   local labels line need judged=$unit
   labels=$(scripts/upgrade-units.py list) || { stopped "its labels not read from Forgejo - nothing applied" "$log"; exit 1; }
@@ -395,15 +368,59 @@ stop_if_one_way() {
       [ "$action" != test ] || { say "ONE-WAY $unit: its production twin's store can take it - no backup in the test environment"; return 0; }
       mapfile -t one_way_backups < <(sed -n 's/^backup //p' <<< "$need")
       mapfile -t one_way_taken < <(sed -n 's/^taken-by //p' <<< "$need")
-      one_way_minutes=$(awk 'NR == 1 {print $3}' <<< "$need")
-      [ "$(( ${#one_way_backups[@]} + ${#one_way_taken[@]} ))" -gt 0 ] && [[ $one_way_minutes =~ ^[0-9]+$ ]] \
+      [ "$(( ${#one_way_backups[@]} + ${#one_way_taken[@]} ))" -gt 0 ] \
         || { stopped "a one-way change, its store's backups not read - nothing applied" "$log"; exit 1; }
       say "ONE-WAY $unit: ${need%%$'\n'*} - backed up before the merge: $(printf '%s; ' "${one_way_backups[@]}" "${one_way_taken[@]/#/its command }")"
       return 0 ;;
   esac
   retry "a one-way change its store cannot take yet$([ "$judged" = "$unit" ] || echo " (its production twin $judged's)") - $(awk '{sub(/^(missing|unknown) /, ""); printf "%s%s", (NR > 1 ? "; " : ""), $0}' <<< "$need") (scripts/upgrade-stores.json - ops' to fix) - nothing applied"
 }
-held_now() {  # a veto or the kill switch set since the pick: refused, nothing merged
+# CI itself (infra's Woodpecker: its server and its CNPG Postgres, one instance): a unit moving it restarts it when Argo
+# applies the merge, and every pipeline running then is cut (the wave-patches review, 2026-11-27) - Woodpecker's own
+# directory (its manifests, the database among them, and its values), its Argo app (the chart), and the CNPG operator's
+# app and values (an operator upgrade rolls every Cluster, woodpecker-postgres too: no in-place instance-manager
+# updates). The merge waits for an idle Woodpecker first, before the gates and the kill switch are read for it; infra's
+# and platform's merge pipelines are read after the record (ops' merge commit is [CI SKIP])
+CI_RESTART_PATHS=(clusters/production/woodpecker clusters/production/argocd/apps/woodpecker.yaml
+                  clusters/production/argocd/apps/cnpg.yaml clusters/production/cnpg)
+restarts_ci() {  # 0 it does, 1 it does not, 2 not read - main fetched first (its base may be newer than the clone's)
+  local part head base dir out
+  part=$(grep '^schnappy/infra ' "$heads" 2> /dev/null) || return 1
+  read -r _ _ head base <<< "$part"
+  dir=$(repo_dir schnappy/infra)
+  git -C "$dir" fetch -q origin main < /dev/null >> "$log" 2>&1 9>&- || return 2
+  out=$(git -C "$dir" diff --name-only "$base" "$head" -- "${CI_RESTART_PATHS[@]}" < /dev/null 2>> "$log") || return 2
+  [ -n "$out" ]
+}
+ci_pods() {  # the CI step pods live on ten now (wp-*, not finished, not going) - a read bounded (a stalled API server)
+  timeout 60 ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 "${UPGRADE_CI_HOST:-ten}" \
+    "kubectl --request-timeout=30s -n woodpecker get pods --no-headers --field-selector=status.phase!=Succeeded,status.phase!=Failed -o custom-columns=NAME:.metadata.name,GONE:.metadata.deletionTimestamp" \
+    < /dev/null 2>> "$log" | awk '$1 ~ /^wp-/ && $2 == "<none>" {print $1}'
+  return "${PIPESTATUS[0]}"
+}
+boot_s() { local u _; read -r u _ < /proc/uptime; echo "${u%.*}"; }  # seconds since boot: bash's SECONDS follows the wall clock
+cnpg_clusters() {  # production's CNPG clusters with an object store, <namespace>/<name> a line - a read bounded, as ci_pods
+  timeout 60 ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 "${UPGRADE_CI_HOST:-ten}" \
+    "kubectl --request-timeout=30s get clusters.postgresql.cnpg.io -A -o jsonpath='{range .items[*]}{.metadata.namespace}/{.metadata.name} {.spec.backup.barmanObjectStore.destinationPath}{\"\\n\"}{end}'" \
+    < /dev/null 2>> "$log" | awk 'NF == 2 {print $1}'
+  return "${PIPESTATUS[0]}"
+}
+ci_idle() {  # two reads in a row UPGRADE_CI_IDLE_POLL s apart with no live CI step pod (between two steps a pipeline has
+  # none), within $1 minutes by the clock since boot; a read that fails is no idle. What was seen last in ci_seen
+  local end=$(($(boot_s) + $1 * 60)) idle=0 pods
+  while :; do
+    if pods=$(ci_pods); then
+      ci_seen=${pods:+pipelines running ($(echo $pods))}
+      if [ -z "$pods" ]; then idle=$((idle + 1)); else idle=0; fi
+    else
+      ci_seen="ten not read" idle=0
+    fi
+    [ "$idle" -lt 2 ] || return 0
+    [ "$(boot_s)" -lt "$end" ] || return 1
+    sleep "$ci_poll"
+  done
+}
+held_now() {  # the kill switch set since the pick: refused, nothing merged
   local held
   held=$(scripts/upgrade-units.py held "$unit") || { stopped "whether it is held not read - nothing merged" "$log"; exit 1; }
   [ -z "$held" ] || { stopped "held since its pick ($(echo $held)) - nothing merged" "$log"; exit 1; }
@@ -433,7 +450,7 @@ start_journal() {
 }
 merged=""
 merge() {  # the unit merged at the proven heads onto the proven bases - nothing in: blocked; part in, or not known: paged
-  if [ -z "$dry" ] && ! { git -C "$ops" fetch -q origin main < /dev/null >> "$log" 2>&1 && [ "$(git -C "$ops" rev-parse origin/main)" = "$gate_head" ]; }; then
+  if [ -z "$dry" ] && ! { git -C "$ops" fetch -q origin main < /dev/null >> "$log" 2>&1 9>&- && [ "$(git -C "$ops" rev-parse origin/main)" = "$gate_head" ]; }; then
     rm -f "$state/inflight"
     stopped "ops' main moved since the gate (or not read) - nothing merged, the next run proves it again" "$log"; exit 1
   fi
@@ -488,7 +505,7 @@ import re, sys
 lines = [l for l in open(sys.argv[1]).read().splitlines()
          # verify's own headers, and its progress lines (each its time first: what a look found then, said again at its end)
          if l.strip() and not re.match(r"(SETTLED|NOT SETTLED|NOT QUIET)\b|\d\d:\d\d:\d\d ", l)]
-test = [l for l in lines if re.match(r"(app schnappy-test(-[^ ]+)? |pod schnappy-test(-[^/ ]+)?/)", l)]
+test = [l for l in lines if re.match(r"(app schnappy-test(-[^ ]+)? |(pod|job) schnappy-test(-[^/ ]+)?/)", l)]
 root = [l for l in lines if l.startswith("app root ")]
 sys.exit(0 if lines and test and len(test) + len(root) == len(lines) else 1)
 PY
@@ -615,7 +632,7 @@ push_fix() {
     tip=$sha
     [ -d "$clone" ] || { say "the agent's clone of $repo is gone - not pushed"; return 1; }
     rm -rf "$mirror"; git init -q --bare "$mirror" < /dev/null
-    git -C "$mirror" -c fetch.fsckObjects=true fetch -q --no-tags "$clone" "+refs/heads/renovate/$unit:refs/fix" < /dev/null >> "$log" 2>&1 \
+    git -C "$mirror" -c fetch.fsckObjects=true fetch -q --no-tags "$clone" "+refs/heads/renovate/$unit:refs/fix" < /dev/null >> "$log" 2>&1 9>&- \
       || { say "the fix left $repo without its branch renovate/$unit - not pushed"; return 1; }
     tip=$(git -C "$mirror" rev-parse refs/fix < /dev/null)
     if [ "$tip" != "$sha" ]; then
@@ -733,12 +750,16 @@ fix_unit() {  # fix_unit <what it fixes> <the file the agent reads> <its name th
   run scripts/copy-snapshot.sh forget "the proof after a fix builds its base fresh" || say "THE SNAPSHOT NOT FORGOTTEN - the proof may revert it"
   build
 }
-# what the unit moves ("<package> <from> <to>", its Renovate tables): the copy's inventory after the change must show
-# production's lines of it at the new version (scripts/copy-change-inventory.sh, test:copy:check's last step)
+# what the unit moves ("<package> <from> <to>", its Renovate tables): the copy's inventory after the unit's last step
+# that changes the copy must show production's lines of it at the new version (scripts/copy-change-inventory.sh, that
+# step's test:copy:check - scripts/copy-unit.sh hands the list to it alone)
 prove() {
   local moves="$ops/.copy/unit-moves-$unit.txt"
   [ -n "$dry" ] || scripts/upgrade-units.py moves "$unit" > "$moves" 2>> "$log" \
     || { stopped "what the unit moves not read - nothing proven" "$log"; exit 1; }
+  # what only the apps the copy leaves out render, the unit's changes there - the mirror writes it in the proof
+  # (scripts/vagrant-gitops-mirror.py's left_out), emptied first: an ops-only unit's proof mirrors nothing
+  [ -n "$dry" ] || : > "$ops/.copy/left-out.txt"
   COPY_UNIT_MOVES="$moves" run task test:copy:unit UNIT="$unit"
 }
 # what was proven is what is reviewed and merged: the heads after each proof the ones read before it
@@ -772,7 +793,10 @@ review_unit() {  # 0: clean; 1: findings (in $review); a review that did not fin
   # compatibility pass judges each version moved against it
   cp -- "$ops/tests/ansible/copy/prod-inventory.txt" "$ops/tests/ansible/copy/pi-versions.yml" "$revdir/" 2>> "$log" \
     || { stopped "production's inventory not handed to the review - nothing applied" "$log"; exit 1; }
-  (cd "$revdir" && timeout "$agent_timeout" "${clean_env[@]}" "$agent" -p "upgrade-cycle review: review the unit renovate/$unit - its diff in each repo cloned here (one directory per repo, its diff against origin/main in <repo>.diff, its commits in <repo>.commits and its pull request's body - Renovate's table and release notes - in <repo>.pr.md beside it; what production runs now in prod-inventory.txt and pi-versions.yml; the repos it does not touch at main in context/) - as the review instructions say. A version left elsewhere that the fix agent cannot move goes on a 'NOTE: <where> - <what>' line, never a FINDING. Each finding, whatever its severity, on a line of its own: 'FINDING: <critical|warning|suggestion> <where> - <what>'. End with two lines: 'PASSES: <the passes that ran, comma-separated>' and 'VERDICT: CLEAN' (no finding at all) or 'VERDICT: FINDINGS <how many>'. Change nothing." \
+  # the unit's changes the copy ran on no app of its own (left-out.txt, the proof's): proven by production's verify alone
+  cp -- "$ops/.copy/left-out.txt" "$revdir/left-out.txt" 2>> "$log" \
+    || { stopped "what the copy left out not handed to the review - nothing applied" "$log"; exit 1; }
+  (cd "$revdir" && timeout "$agent_timeout" "${clean_env[@]}" "$agent" -p "upgrade-cycle review: review the unit renovate/$unit - its diff in each repo cloned here (one directory per repo, its diff against origin/main in <repo>.diff, its commits in <repo>.commits and its pull request's body - Renovate's table and release notes - in <repo>.pr.md beside it; what production runs now in prod-inventory.txt and pi-versions.yml; its changes the copy ran on no app of its own in left-out.txt; the repos it does not touch at main in context/) - as the review instructions say. A version left elsewhere that the fix agent cannot move goes on a 'NOTE: <where> - <what>' line, never a FINDING. Each finding, whatever its severity, on a line of its own: 'FINDING: <critical|warning|suggestion> <where> - <what>'. End with two lines: 'PASSES: <the passes that ran, comma-separated>' and 'VERDICT: CLEAN' (no finding at all) or 'VERDICT: FINDINGS <how many>'. Change nothing." \
      --restricted --tools "Bash,Read,Glob,Grep,Agent,Skill" --agents "$reviewers" \
      --append-system-prompt-file "$ops/.claude/upgrade-agent/review.md" --settings "$ops/.claude/upgrade-agent/review.json" \
      --strict-mcp-config --permission-mode dontAsk --permission-prompts none) < /dev/null > "$review" 2>&1 9>&-
@@ -793,7 +817,7 @@ review_unit() {  # 0: clean; 1: findings (in $review); a review that did not fin
   verdict=$(grep -E '^VERDICT: ' "$review" | tail -1)
   passes=$(grep -E '^PASSES: .+' "$review" | tail -1)
   missing=""
-  for p in $REVIEW_PASSES; do tr ',' '\n' <<< "${passes#PASSES: }" | sed 's/^ *//; s/ *$//' | grep -qxi "$p" || missing+=" $p"; done
+  for p in $REVIEW_PASSES; do tr ',' '\n' <<< "${passes#PASSES: }" | sed 's/^ *//; s/ *$//' | grep -xi "$p" > /dev/null || missing+=" $p"; done
   # any finding, whatever its severity - a later CLEAN never takes one back
   if grep -qE '^(FINDING: |VERDICT: (FINDINGS|CRITICAL))' "$review"; then
     say "FINDINGS $unit: $(grep -cE '^FINDING: ' "$review") - $(grep -m1 -E '^(FINDING: |VERDICT: (FINDINGS|CRITICAL))' "$review" | cut -c1-200)"
@@ -819,7 +843,7 @@ if run vagrant halt; then built=""; else copy_gone="THE COPY NOT HALTED - the ra
 if [ -n "$dry" ]; then
   say "RUN task test:copy:unit UNIT=$unit PLAN=true"; plan=""
 else
-  plan=$(task test:copy:unit UNIT="$unit" PLAN=true 2>> "$log" 9>&- | grep -E '^test:copy:') \
+  plan=$(task test:copy:unit UNIT="$unit" PLAN=true 2>> "$log" 9>&- | grep -E '^test:(copy:|pi-restore-check )') \
     || { stopped "its plan not read - nothing applied" "$log"; exit 1; }
 fi
 pre=(); cmds=()
@@ -833,7 +857,9 @@ while IFS= read -r step; do
   case "$step" in
     "test:copy:playbook PLAYBOOK=upgrade-kubeadm.yml"*)
       v=$(version_of k8s_upgrade_to "$step") || { stopped "no Kubernetes version in its plan ($step) - nothing merged" "$log"; exit 1; }
-      pre+=("deploy:etcd:backup"); cmds+=("deploy:kubeadm:upgrade -- -e k8s_upgrade_to=$v") ;;
+      # the package revision proven, not the repository's newest at production's run
+      p=$(version_of k8s_upgrade_package "$step") || { stopped "no Kubernetes package revision in its plan ($step) - nothing merged" "$log"; exit 1; }
+      pre+=("deploy:etcd:backup"); cmds+=("deploy:kubeadm:upgrade -- -e k8s_upgrade_to=$v -e k8s_upgrade_package=$p") ;;
     "test:copy:playbook PLAYBOOK=setup-kubeadm.yml"*)
       v=$(version_of cilium_version "$step") || { stopped "no Cilium version in its plan ($step) - nothing merged" "$log"; exit 1; }
       cmds+=("deploy:cilium:upgrade -- -e cilium_version=$v") ;;
@@ -844,6 +870,8 @@ while IFS= read -r step; do
     "test:copy:playbook PLAYBOOK=upgrade-vault.yml"*) cmds+=("deploy:vault:upgrade") ;;
     "test:copy:playbook PLAYBOOK=upgrade-forgejo.yml"*) cmds+=("deploy:forgejo:upgrade") ;;
     "test:copy:playbook PLAYBOOK=setup-caddy.yml"*) cmds+=("deploy:caddy") ;;  # it installs the version pinned
+    "test:pi-restore-check "*) cmds+=("deploy:pi-restore-check") ;;  # the Pis' restore check, in production's image
+    "test:copy:playbook PLAYBOOK=upgrade-keycloak.yml"*) cmds+=("deploy:keycloak:upgrade") ;;  # its dump first, both Pis stopped, the VIP's first
     "test:copy:playbook PLAYBOOK=restart-mesh-workloads.yml"*)  # every sidecar on istiod's version - Argo applied it first
       v=$(version_of istio_version "$step") || { stopped "no Istio version in its plan ($step) - nothing merged" "$log"; exit 1; }
       cmds+=("deploy:mesh:restart -- -e istio_version=$v") ;;
@@ -855,29 +883,78 @@ done <<< "$plan"
 stop_if_one_way
 pre+=("${one_way_backups[@]}")  # a one-way store's backups, after the plan's own (an etcd snapshot) - each before the merge, the order theirs alone
 for c in "${one_way_taken[@]}"; do  # a store whose backup its own command takes: that command in the plan, or nothing
-  printf '%s\n' "${cmds[@]}" | grep -qx -- "$c" \
+  grep -qx -- "$c" <<< "$(printf '%s\n' "${cmds[@]}")" \
     || { stopped "a one-way change whose backup its command takes ($c) - not in its plan; nothing merged" "$log"; exit 1; }
 done
-APPLY_SPAN=$((APPLY_SPAN + one_way_minutes))  # the backups' bound: the apply's window holds them too
-# what production runs only as an Argo hook - k6, schnappy-production-apps' PostSync smoke test: Argo leaves hooks out of
-# its diff, so the apply alone never runs the new version (production met it at the next unrelated sync, a failure
-# failing that deploy - the observability review, 2026-11-25). Its app synced after the apply, the hook to succeed
-if grep -q '^grafana/k6 ' "$ops/.copy/unit-moves-$unit.txt" 2> /dev/null; then
-  cmds+=("deploy:argo:sync -- -e argo_app=schnappy-production-apps")
+# what production runs only as an Argo hook (k6's PostSync smoke test and its curl, the data chart's init Jobs, SonarQube's
+# setup Job) needs no sync of the runner's: each chart's hook-templates ConfigMap hashes every sync hook's rendered
+# template, its images in it (platform d9b2770, 2026-11-19; platform CI's chart-render-checks hold every hook listed), so a
+# moved hook image is in the app's diff, auto-sync runs the hooks, and the verify requires each app's last operation
+# Succeeded at the merge's revision. The forced syncs (k6's since 2026-11-25, every hook app's in the wave-patches
+# review's first fix) only ran each hook a second time, bounded below the hooks' own deadlines, against the wrong app for
+# a chart several apps render
+# rclone runs production's backup Jobs (etcd's snapshot, Kafka's dump, ClickHouse's backup and its prune): their first
+# runs on a moved image would be production's own, after the merge (the wave-patches review, 2026-11-28) - each taken
+# once after the apply and waited for, a failure the unit's (the verify's hold then judges the CronJobs' own runs)
+# - and the restore check's age check (kube-system, every third hour: the hold saw a run a third of the time), run now;
+# before the merge too: its verdict is the Pis' last restores, which no unit owns - one already stale stops the unit
+# with nothing merged, never pages it after
+if grep -q '^rclone/rclone ' "$ops/.copy/unit-moves-$unit.txt" 2> /dev/null; then
+  pre+=("check:production:restore-check-age")
+  cmds+=("deploy:etcd:backup" "check:production:kafka-backup" "check:production:clickhouse-backup" "check:production:restore-check-age")
+fi
+# CNPG's Postgres image (a version or a digest) restarts every production cluster on it, and its operator's chart every
+# instance manager - which runs barman-cloud, archiving each one's WAL: each cluster with an object store (read from ten
+# now - a cluster added is in it) has its archiving checked and a base backup taken after the apply, once it has settled
+# (healthy, every instance on its image, its primary where CNPG wants it, no backup of it running: a backup read a primary
+# the rolling update was replacing, or met a running ScheduledBackup, and failed); not read: nothing merged
+if grep -qE '^(ghcr\.io/cloudnative-pg/postgresql|cloudnative-pg) ' "$ops/.copy/unit-moves-$unit.txt" 2> /dev/null; then
+  clusters=$(cnpg_clusters) || { stopped "it moves CNPG: production's CNPG clusters not read (ten) - nothing merged" "$log"; exit 1; }
+  [ -n "$clusters" ] || { stopped "it moves CNPG: no production CNPG cluster with an object store read - nothing merged" "$log"; exit 1; }
+  for c in $clusters; do
+    cmds+=("check:production:cnpg-settled -- -e pg_namespace=${c%/*} -e cluster=${c#*/}"
+           "deploy:postgres:base-backup -- -e pg_namespace=${c%/*} -e cluster=${c#*/}")
+  done
 fi
 
-# 6. the apply - the gates again (hours since the start), the backups a one-way change needs, still free, a journal
-gates "$APPLY_SPAN" merge || { stopped "proven and reviewed, not applied: a gate refused it now (see the log) - the next run proves it again" "$log"; exit 1; }
+# 6. the apply - CI idle first when the merge restarts it (an hour at most: the gates and the kill switch read after
+# it, never before), the gates again (hours since the start), the backups a one-way change needs, still free, a journal
+ci_restart=""
+rc=0
+restarts_ci || rc=$?
+[ "$rc" != 2 ] || { stopped "whether the merge restarts CI not read (infra's diff - see the log) - nothing merged" "$log"; exit 1; }
+if [ "$rc" = 0 ]; then
+  ci_restart=1
+  say "the merge restarts CI (Woodpecker or its database): it waits for an idle Woodpecker first (${ci_wait} minutes at most)"
+  ci_seen=""
+  ci_idle "$ci_wait" || { stopped "Woodpecker not idle in ${ci_wait} minutes (${ci_seen:-not read}) - the merge restarts CI: nothing merged, no try counted" "$log"; exit 1; }
+fi
+gates merge || { stopped "proven and reviewed, not applied: a gate refused it now (see the log) - the next run proves it again" "$log"; exit 1; }
 gate_head=$(git -C "$ops" rev-parse HEAD)
 for c in "${pre[@]}"; do
   read -ra words <<< "$c"
-  run task --yes "${words[@]}" || { stopped "its backup before the change failed (task $c) - nothing merged" "$log"; exit 1; }
+  run task --yes "${words[@]}" || { stopped "its step before the change failed (task $c) - nothing merged" "$log"; exit 1; }
 done
 held_now
 start_journal
+apply_from=$(date -u +%Y-%m-%dT%H:%M:%SZ)  # the verify judges the Jobs made since (the hooks the syncs below run)
 merge
 revs=$(revisions) || { page "merged, the merge's commits not read - its production commands not run"; exit 1; }
 journal "revisions $revs"
+# what a chart the unit moves stopped shipping (declared in scripts/upgrade-leftovers.json), deleted once Argo runs the
+# new version - before any settle: prune is off, so those objects keep the app OutOfSync and verify never passes (the
+# copy's change did the same; data-operators' scylla-operator v1.23.0, 2026-11-26)
+[ -z "$dry" ] || say "RUN scripts/upgrade-leftovers.py --on ten --base <infra's base> --head <infra's head> (a unit with an infra part)"
+infra_part=$(grep '^schnappy/infra ' "$heads" 2> /dev/null)
+if [ -n "$infra_part" ]; then
+  read -r _ _ infra_head infra_base <<< "$infra_part"
+  [[ $infra_head =~ ^[0-9a-f]{40}$ && $infra_base =~ ^[0-9a-f]{40}$ ]] \
+    || { page "merged, infra's proven base and head not read ($infra_part) - what its charts stopped shipping not cleared, production not verified"; exit 1; }
+  journal "leftovers"
+  run scripts/upgrade-leftovers.py --on ten --base "$infra_base" --head "$infra_head" \
+    || { page "merged, what its charts stopped shipping not cleared (scripts/upgrade-leftovers.py, see the log) - production not verified"; exit 1; }
+  journal "leftovers done"
+fi
 if [ -n "$revs" ] && [ "${#cmds[@]}" -gt 0 ]; then
   # Argo applies infra's and platform's part first, as on the copy - a command (kubeadm restarting the API server)
   # in the middle of its sync fails the sync
@@ -892,7 +969,7 @@ for c in "${cmds[@]}"; do
 done
 
 # 7. verify
-if ! UPGRADE_VERIFY_REVISIONS="$revs" run scripts/upgrade-verify.sh; then
+if ! UPGRADE_VERIFY_REVISIONS="$revs" UPGRADE_VERIFY_JOBS_FROM="$apply_from" run scripts/upgrade-verify.sh; then
   page "applied, production not settled after it - see the log"
   exit 1
 fi
@@ -906,3 +983,12 @@ run scripts/upgrade-record.sh "$unit" "$log" \
 withfix=""
 [ -z "$fixed" ] && [[ ,$unit_labels, != *,agent-fixed,* ]] || withfix=", with the agent's fix (its commit merged with it)"
 say "APPLIED $unit: $kind$withfix, applied and verified ($copy_gone)"
+# CI restarted under the merge's own pipelines (infra's and platform's - ops' merge commit is [CI SKIP]): each read from
+# its pull request's merge commit (main's head may be a CD commit since; one canceled for a later push followed to main's
+# head). Applied, verified and recorded already: one not green is a notice to run it again, never a page
+if [ -n "$ci_restart" ] && [ -z "$dry" ]; then
+  for pr in $(grep -oE '^MERGED schnappy/(infra|platform)#[0-9]+' "$log" | cut -d' ' -f2 | sort -u); do
+    run scripts/upgrade-label.py --main-ci "$pr" "$ci_wait" \
+      || { stopped "applied, verified and recorded - $pr's own main pipeline not green after CI's restart under it: run it again in Woodpecker (see the log)" "$log"; exit 1; }
+  done
+fi
