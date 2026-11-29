@@ -1,8 +1,14 @@
 # The copy's Velero schedules paused: Velero runs one backup at a time, and a full run crossing a schedule's hour queued
 # its own backup checks behind production's full backup (the restore check timed out on a Queued backup). The checks
 # prove the backup path; backup-check.yml reads the daily schedule's template, paused or not.
+# A paused Schedule is never reconciled, so it has no status phase - Argo CD 3.6's built-in Schedule check reads that as
+# Progressing forever and the copy never settles: its health not judged on the copy (production's are not paused)
 schedules:
   schnappy-daily:
     paused: true
+    annotations:
+      argocd.argoproj.io/ignore-healthcheck: "true"
   full-weekly:
     paused: true
+    annotations:
+      argocd.argoproj.io/ignore-healthcheck: "true"
