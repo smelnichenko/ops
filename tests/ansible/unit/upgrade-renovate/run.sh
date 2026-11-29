@@ -652,6 +652,22 @@ print(got, [bool(re.search(t[s]["units"], b)) for s, (_, b, _) in zip(("grafana"
       branch("opensearchproject/opensearch", "patch", version="3.9.1"), "one-way" in resolved("opensearchproject/opensearch", "patch").get("addLabels", []))
 PYSTOREMIN
 )" "[('grafana', 'grafana-13.3', True), ('grafana/grafana', 'grafana-13.3', True), ('clickhouse/clickhouse-server', 'clickhouse-26.8', True), ('quay.io/keycloak/keycloak', 'keycloak-26.8', True), ('hashicorp/vault', 'vault-1.22', True), ('hashicorp/consul', 'consul-1.22', True), ('opensearchproject/opensearch', 'opensearch-3.10', True)] [True, True, True, True, True, True, True] observability False wave-patches False"
+# The wave-patches review (2026-11-28): Grafana's patches rode in the wave (13.2.6 -> 13.2.7) with no backup - every new
+# Grafana version migrates its database one way, a patch too. Its patches join its minors' one-way unit; a digest (one
+# version rebuilt, no migration) and k6's patches stay in the wave
+check "the preset: Grafana's patches its one-way unit with its minors (grafana-13.2); a Grafana digest and k6's patch in the wave" \
+  "$("$PY" - <<'PYGRAFPATCH'
+import json, re, sys
+sys.path.insert(0, "tests/ansible/unit")
+from renovate_preset import branch, resolved
+t = {s["store"]: s for s in json.load(open("scripts/upgrade-stores.json"))["stores"]}
+got = [(p, branch(p, "patch", version="13.2.7"), "one-way" in resolved(p, "patch").get("addLabels", []))
+       for p in ("grafana", "grafana/grafana")]
+print(got, [bool(re.search(t["grafana"]["units"], b)) for _, b, _ in got],
+      branch("grafana/grafana", "digest", version="13.2.7"), "one-way" in resolved("grafana/grafana", "digest").get("addLabels", []),
+      branch("grafana/k6", "patch", version="1.7.2"), "one-way" in resolved("grafana/k6", "patch").get("addLabels", []))
+PYGRAFPATCH
+)" "[('grafana', 'grafana-13.2', True), ('grafana/grafana', 'grafana-13.2', True)] [True, True] wave-patches False wave-patches False"
 # The wave-patches review (2026-11-23): SonarQube a store of its own (every release migrates its database one way) - its
 # updates out of the wave and the majors, on renovate/manual-sonarqube-<N>.x (a manual unit since 2026-11-27, the operator's:
 # the copy cannot hold SonarQube), labelled one-way. Woodpecker's own database and

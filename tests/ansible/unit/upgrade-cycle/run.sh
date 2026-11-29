@@ -1115,23 +1115,38 @@ def order(calls):
     return woods, held, merge, record, mainci
 rc, calls = night("prove wave-patches patch", plan=PLAN, files=WPDB)
 woods, held, merge_at, record_at, mainci = order(calls)
-check("a unit restarting CI: Woodpecker read idle twice on ten, then the kill switch read, then the merge; infra's merge "
-      "pipeline read from its pull request after the record; applied",
+check("a unit restarting CI: Woodpecker read idle twice on ten before the gates and twice again after the steps before "
+      "the change, then the kill switch read, then the merge; infra's merge pipeline read from its pull request after the "
+      "record; applied",
       (rc, len(woods), bool(woods) and max(woods) < held < merge_at, [c for _, c in mainci],
        bool(mainci) and mainci[0][0] > record_at > merge_at, notices(calls)),
-      (0, 2, True, ["upgrade-label.py --main-ci schnappy/infra#4 60"], True, ["applied wave-patches"]))
+      (0, 4, True, ["upgrade-label.py --main-ci schnappy/infra#4 60"], True, ["applied wave-patches"]))
 rc, calls = night("prove wave-patches patch", plan=PLAN, files={**WPDB, "merged.lines": "MERGED schnappy/infra#4\nMERGED schnappy/platform#5\nMERGED schnappy/ops#7\n"})
 check("  infra, platform and ops merged: infra's and platform's merge pipelines read - ops' merge commit is [CI SKIP]",
       (rc, [c for _, c in order(calls)[4]]), (0, ["upgrade-label.py --main-ci schnappy/infra#4 60", "upgrade-label.py --main-ci schnappy/platform#5 60"]))
 rc, calls = night("prove wave-patches patch", plan=PLAN, files={**WPDB, "wpods.seq": "\nwp-01abc <none>\n\n\n"})
-check("  idle once, then a pipeline's next step: read again until idle twice in a row", (rc, len(order(calls)[0])), (0, 4))
+check("  idle once, then a pipeline's next step: read again until idle twice in a row (and twice before the merge)",
+      (rc, len(order(calls)[0])), (0, 6))
 # the wait's bound in minutes: busy for three reads a second apart, then idle - within a minute's wait merged, within
 # none stopped (a bound read as seconds, or the loop gone, stops it)
 SLOW = {**WPDB, "wpods.seq": "wp-1 <none>\nwp-1 <none>\nwp-1 <none>\n\n\n"}
 rc, calls = night("prove wave-patches patch", plan=PLAN, files=SLOW, env={"UPGRADE_CI_IDLE_WAIT": "1", "UPGRADE_CI_IDLE_POLL": "1"})
-check("  busy, then idle within the wait (a minute, reads a second apart): merged after five reads", (rc, len(order(calls)[0]), merged(calls, "wave-patches")), (0, 5, True))
+check("  busy, then idle within the wait (a minute, reads a second apart): merged after five reads (and two before the "
+      "merge)", (rc, len(order(calls)[0]), merged(calls, "wave-patches")), (0, 7, True))
 rc, calls = night("prove wave-patches patch", plan=PLAN, files=SLOW, env={"UPGRADE_CI_IDLE_WAIT": "0", "UPGRADE_CI_IDLE_POLL": "1"})
 check("  the same with no wait: stopped after one read", (rc, len(order(calls)[0]), merged(calls, "wave-patches")), (1, 1, False))
+# the steps before the change take minutes (the restore check's age, a store's backups): Woodpecker read idle again after
+# them, just before the merge - a pipeline started in them would be cut by CI's restart (the wave-patches review, 2026-11-28)
+RCLONE_CI = {**WPDB, "moves": "rclone/rclone 1.75.2 1.76.0\n"}
+rc, calls = night("prove wave-patches patch", plan=PLAN, files=RCLONE_CI)
+woods, held, merge_at, _, _ = order(calls)
+pre_at = next((i for i, c in enumerate(calls) if c.startswith("task --yes check:production:restore-check-age")), -1)
+check("  a step before the change: Woodpecker read idle twice before it and twice again after it, then the merge",
+      (rc, [i < pre_at for i in woods], bool(woods) and pre_at < woods[-1] < merge_at), (0, [True, True, False, False], True))
+rc, calls = night("prove wave-patches patch", plan=PLAN, files={**RCLONE_CI, "wpods.seq": "\n\nwp-02 <none>\nwp-02 <none>\n\n\n"},
+                  env={"UPGRADE_CI_IDLE_WAIT": "1", "UPGRADE_CI_IDLE_POLL": "1"})
+check("  a pipeline started during the steps before the change: waited for again (idle twice), then merged",
+      (rc, len(order(calls)[0]), merged(calls, "wave-patches")), (0, 6, True))
 rc, calls = night("prove wave-patches patch", plan=PLAN, files=WPDB, args=("--dry",))
 check("  --dry with a merge restarting CI: no read of ten, no merge pipeline read",
       (rc, [c for c in calls if "-n woodpecker" in c], has(calls, "upgrade-label.py --main-ci")), (0, [], []))

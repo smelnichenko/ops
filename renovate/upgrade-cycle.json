@@ -335,9 +335,10 @@
       ]
     },
     {
-      "description": "Grafana's minors (a store, scripts/upgrade-stores.json: it migrates its database one way on every new version from 13 on, platform's grafana-deployment.yaml) - renovate/grafana-<X.Y>, labelled one-way: the runner backs its CNPG cluster up first. They rode in renovate/observability, labelled upgrade-cycle alone - nothing backed up (the observability review, 2026-11-25); Grafana's k6, no store, stays there",
+      "description": "Grafana's minors and patches (a store, scripts/upgrade-stores.json: it migrates its database one way on every new version from 13 on, platform's grafana-deployment.yaml - a patch too: 13.2.6 -> 13.2.7 rode renovate/wave-patches with no backup, the wave-patches review, 2026-11-28) - renovate/grafana-<X.Y>, labelled one-way: the runner backs its CNPG cluster up first. They rode in renovate/observability, labelled upgrade-cycle alone - nothing backed up (the observability review, 2026-11-25); Grafana's k6, no store, stays there",
       "matchUpdateTypes": [
-        "minor"
+        "minor",
+        "patch"
       ],
       "matchPackageNames": [
         "grafana",
