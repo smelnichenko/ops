@@ -936,6 +936,18 @@ for c in "${pre[@]}"; do
   read -ra words <<< "$c"
   run task --yes "${words[@]}" || { stopped "its step before the change failed (task $c) - nothing merged" "$log"; exit 1; }
 done
+# no object left of a kind a moved chart's release drops: the vendor's guide removes them before the upgrade
+# (scylla-operator 1.22 -> 1.23: ScyllaDBCluster, RemoteKubernetesCluster) - read only, one left stops the unit with
+# nothing merged (scripts/upgrade-leftovers.py --before; the data-operators review, 2026-11-29)
+[ -z "$dry" ] || say "RUN scripts/upgrade-leftovers.py --on ten --base <infra's base> --head <infra's head> --before (a unit with an infra part)"
+infra_part=$(grep '^schnappy/infra ' "$heads" 2> /dev/null)
+if [ -n "$infra_part" ]; then
+  read -r _ _ infra_head infra_base <<< "$infra_part"
+  [[ $infra_head =~ ^[0-9a-f]{40}$ && $infra_base =~ ^[0-9a-f]{40}$ ]] \
+    || { stopped "infra's proven base and head not read ($infra_part) - nothing merged" "$log"; exit 1; }
+  run scripts/upgrade-leftovers.py --on ten --base "$infra_base" --head "$infra_head" --before \
+    || { stopped "an object of a kind its charts' release drops is left (scripts/upgrade-leftovers.py --before, see the log) - nothing merged" "$log"; exit 1; }
+fi
 # CI idle again when the merge restarts it: the steps before the change take minutes (a store's backups, the restore
 # check's age), and a pipeline started in them would be cut by the restart
 if [ -n "$ci_restart" ]; then

@@ -111,7 +111,7 @@ RENDER_FAILED = application(synced=[], sync="Unknown", conditions=[{"type": "Com
                             resources=[dict(r, status="Unknown") for r in LEFT])
 RENDER_FAILED["status"]["resources"] = [dict(SHIPPED, status="Unknown", requiresPruning=True)] + RENDER_FAILED["status"]["resources"][1:]
 
-def run(case, base="base", head="head", on="ten", env=None, minutes="0.05"):
+def run(case, base="base", head="head", on="ten", env=None, minutes="0.05", extra=()):
     for f in os.listdir(W):
         if f.startswith(("app.", "looks.", "inst.", "deleted", "calls", "delete.rc")):
             os.remove(os.path.join(W, f))
@@ -120,7 +120,7 @@ def run(case, base="base", head="head", on="ten", env=None, minutes="0.05"):
     e = {**os.environ, "PATH": f"{W}/bin:{os.environ['PATH']}", "UPGRADE_LEFTOVERS_INFRA": I, **(env or {})}
     e.pop("VAGRANT_SSH_CONFIG", None) if not (env or {}).get("VAGRANT_SSH_CONFIG") else None
     r = subprocess.run(["python3", "-I", "scripts/upgrade-leftovers.py", "--on", on, "--base", base, "--head", head,
-                        "--minutes", minutes, "--poll", "0"], capture_output=True, text=True, env=e, timeout=120)
+                        "--minutes", minutes, "--poll", "0", *extra], capture_output=True, text=True, env=e, timeout=120)
     read = lambda f: open(os.path.join(W, f)).read().splitlines() if os.path.exists(os.path.join(W, f)) else []
     return r.returncode, r.stdout + r.stderr, read("deleted"), read("calls")
 
@@ -318,6 +318,22 @@ check("  production asked to refresh nothing - the reads and the deletes alone",
       [c for c in run({"app.scylla-operator.json": application()})[3] if "annotate" in c], [])
 rc, _, _, calls = run({"app.scylla-operator.json": application()}, on="copy", env={"VAGRANT_SSH_CONFIG": f"{W}/ssh.cfg"})
 check("  with VAGRANT_SSH_CONFIG: plain ssh with it", calls[0].split(" | ")[0], f"ssh -F {W}/ssh.cfg kubeadm")
+
+# ── before the merge (--before, read only): the vendor's guide removes the dropped kinds' objects BEFORE the upgrade
+# (scylla-operator 1.22 -> 1.23) - one left stops the unit with nothing merged (the data-operators review, 2026-11-29)
+rc, out, deleted, calls = run({}, extra=("--before",))
+check("--before, no object of a dropped kind anywhere: passes, said - each CRD's kind read, no app read, nothing deleted",
+      (rc, "no object of a kind its release drops (3 read) - the merge may go" in out,
+       [c.split(" | ")[1] for c in calls], deleted),
+      (0, True, [f"kubectl get {c} --all-namespaces -o name" for c in CRDS], []))
+rc, out, deleted, calls = run({f"inst.{CRDS[0]}": "scylladbcluster.scylla.scylladb.com/multi\n"}, extra=("--before",))
+check("  a ScyllaDBCluster left: refused (3), named - nothing deleted",
+      (rc, f"REFUSED before the merge - {CRDS[0]} still has 1 object(s) (scylladbcluster.scylla.scylladb.com/multi)" in out, deleted),
+      (3, True, []))
+rc, out, deleted, calls = run({f"inst.{CRDS[1]}.rc": "1"}, extra=("--before",))
+check("  a kind's objects not read: refused (3), said", (rc, f"the objects of {CRDS[1]} not read - before the merge" in out), (3, True))
+rc, out, _, calls = run({}, head="only-other", extra=("--before",))
+check("  a change moving no declared app: passes, nothing read", (rc, calls), (0, []))
 
 # ── the declarations ─────────────────────────────────────────────────────────────────────────────────────────
 data = json.load(open("scripts/upgrade-leftovers.json"))

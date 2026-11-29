@@ -306,7 +306,28 @@ def parser():
     p.add_argument("--head", required=True)
     p.add_argument("--minutes", type=float, default=30)
     p.add_argument("--poll", type=float, default=20)
+    p.add_argument("--before", action="store_true",
+                   help="before the merge, read only: each kind a moved app's release drops holds no object anywhere")
     return p
+
+
+def none_before(on, pending, declared):
+    """Before the merge: every CRD a moved app's release drops has no object anywhere - the vendor's guide removes them
+    before the upgrade (scylla-operator 1.22 -> 1.23: ScyllaDBCluster, RemoteKubernetesCluster), so one left is the
+    unit's stop with nothing merged. 0 none, 3 one found or not read (said)."""
+    for name in sorted(pending):
+        doomed = [o for o in declared[name] if o.get("kind") == CRD]
+        for r in doomed:
+            found = instances(on, r["name"])
+            if found is None:
+                say(f"{name}: the objects of {r['name']} not read - before the merge, nothing merged")
+                return 3
+            if found:
+                say(f"{name}: REFUSED before the merge - {r['name']} still has {len(found)} object(s) "
+                    f"({', '.join(found[:3])}): its release drops the kind, and its guide removes them first")
+                return 3
+        say(f"{name}: no object of a kind its release drops ({len(doomed)} read) - the merge may go")
+    return 0
 
 
 def main():
@@ -326,6 +347,8 @@ def main():
     if not pending:
         say("no declared app moved by the change")
         return 0
+    if a.before:
+        return none_before(a.on, pending, declared)
     return wait_and_clear(a.on, pending, declared, a.minutes, a.poll)
 
 if __name__ == "__main__":
