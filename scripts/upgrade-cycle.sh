@@ -20,7 +20,10 @@
 #               UPGRADE_UNIT=<unit>: the operator's one-run choice - that unit when the pick may take it, else nothing;
 #               a one-way unit whose store has a part with no backup yet (scripts/upgrade-stores.json) stopped at once,
 #               the part named - ops' to fix, a try; one without Renovate's labels (its kind not known) never applied
-#   2. prove    the unit's heads read (and its bases); its branches, in every repo, on main but for CD's promotions
+#   2. prove    the unit's heads read (and its bases); its riders folded in (scripts/upgrade-riders.sh: the operator's pull
+#               requests labelled rides-next-unit, CI green, in a repo it has a part in - merged into its branches with
+#               main, one push a repo, the unit labelled stop-updating first; proven, reviewed and merged as its own,
+#               closed after its verify: one copy run for everything, 2026-11-29); its branches, in every repo, on main but for CD's promotions
 #               (Renovate rebases only on a conflict: a unit behind brought up to date by Forgejo first, its new heads
 #               waited for - an empty answer never a head; never read as the unit's defect); then its CI green (a
 #               running one waited for an hour - still running: said, no try, the same heads still so a run later a
@@ -328,8 +331,26 @@ heads_updated() {
   done
   return 1
 }
+# the riders (scripts/upgrade-riders.sh): the operator's pull requests labelled rides-next-unit - changes that need a copy
+# run - merged into the unit's branches (main with them: one push a repo, one CI), then planned, proven, reviewed and
+# merged as the unit's own, and closed after its verify: one copy run for everything (operator, 2026-11-29). Its file
+# ($riders, "<repo> <number> <head>" a line) is what the review is handed and the close reads
+riders=$state/riders-$unit
+fold_riders() {
+  [ -z "$dry" ] || { say "RUN scripts/upgrade-riders.sh $unit (the pull requests labelled rides-next-unit folded into its branches)"; return 0; }
+  scripts/upgrade-riders.sh "$unit" "$heads" "$riders" < /dev/null >> "$log" 2>&1 9>&-
+  case $? in
+    0) ;;
+    10) unit_labels+=",stop-updating"
+        heads_updated || { stopped "its riders pushed, Forgejo not showing the new heads yet - nothing proven, no try counted" "$log"; exit 1; }
+        fetch_unit || { stopped "its branches not fetched after its riders (git) - nothing proven, no try counted" "$log"; exit 1; } ;;
+    *) stopped "its riders not folded in (see the log) - nothing proven, no try counted" "$log"; exit 1 ;;
+  esac
+  [ ! -s "$riders" ] || say "RIDING with $unit: $(cut -d' ' -f1,2 "$riders" | tr ' ' '#' | paste -sd ' ')"
+}
 fresh_or_end() {
   fetch_unit || { stopped "its branches not fetched (git: one checked out in a checkout of the operator's?) - nothing proven, no try counted" "$log"; exit 1; }
+  fold_riders
   if ! fresh; then
     run scripts/upgrade-label.py "$unit" --update || retry "its branches behind main, Forgejo's update refused (a conflict)"
     heads_updated || { stopped "its branches updated, Forgejo not showing the new heads yet - nothing proven, no try counted" "$log"; exit 1; }
@@ -798,7 +819,10 @@ review_unit() {  # 0: clean; 1: findings (in $review); a review that did not fin
   # the unit's changes the copy ran on no app of its own (left-out.txt, the proof's): proven by production's verify alone
   cp -- "$ops/.copy/left-out.txt" "$revdir/left-out.txt" 2>> "$log" \
     || { stopped "what the copy left out not handed to the review - nothing applied" "$log"; exit 1; }
-  (cd "$revdir" && timeout "$agent_timeout" "${clean_env[@]}" "$agent" -p "upgrade-cycle review: review the unit renovate/$unit - its diff in each repo cloned here (one directory per repo, its diff against origin/main in <repo>.diff, its commits in <repo>.commits and its pull request's body - Renovate's table and release notes - in <repo>.pr.md beside it; what production runs now in prod-inventory.txt and pi-versions.yml; its changes the copy ran on no app of its own in left-out.txt; the repos it does not touch at main in context/) - as the review instructions say. A version left elsewhere that the fix agent cannot move goes on a 'NOTE: <where> - <what>' line, never a FINDING. Each finding, whatever its severity, on a line of its own: 'FINDING: <critical|warning|suggestion> <where> - <what>'. End with two lines: 'PASSES: <the passes that ran, comma-separated>' and 'VERDICT: CLEAN' (no finding at all) or 'VERDICT: FINDINGS <how many>'. Change nothing." \
+  # the pull requests riding with it (empty: none) - their commits on its branches are the operator's, by design
+  { [ ! -s "$riders" ] || cat -- "$riders"; } > "$revdir/riders.txt" 2>> "$log" \
+    || { stopped "its riders not handed to the review - nothing applied" "$log"; exit 1; }
+  (cd "$revdir" && timeout "$agent_timeout" "${clean_env[@]}" "$agent" -p "upgrade-cycle review: review the unit renovate/$unit - its diff in each repo cloned here (one directory per repo, its diff against origin/main in <repo>.diff, its commits in <repo>.commits and its pull request's body - Renovate's table and release notes - in <repo>.pr.md beside it; what production runs now in prod-inventory.txt and pi-versions.yml; its changes the copy ran on no app of its own in left-out.txt; the operator's pull requests riding with it in riders.txt (rides-next-unit: merged into its branches by the runner, judged as its own; empty: none); the repos it does not touch at main in context/) - as the review instructions say. A version left elsewhere that the fix agent cannot move goes on a 'NOTE: <where> - <what>' line, never a FINDING. Each finding, whatever its severity, on a line of its own: 'FINDING: <critical|warning|suggestion> <where> - <what>'. End with two lines: 'PASSES: <the passes that ran, comma-separated>' and 'VERDICT: CLEAN' (no finding at all) or 'VERDICT: FINDINGS <how many>'. Change nothing." \
      --restricted --tools "Bash,Read,Glob,Grep,Agent,Skill" --agents "$reviewers" \
      --append-system-prompt-file "$ops/.claude/upgrade-agent/review.md" --settings "$ops/.claude/upgrade-agent/review.json" \
      --strict-mcp-config --permission-mode dontAsk --permission-prompts none) < /dev/null > "$review" 2>&1 9>&-
@@ -1016,6 +1040,13 @@ run scripts/upgrade-record.sh "$unit" "$log" \
 withfix=""
 [ -z "$fixed" ] && [[ ,$unit_labels, != *,agent-fixed,* ]] || withfix=", with the agent's fix (its commit merged with it)"
 say "APPLIED $unit: $kind$withfix, applied and verified ($copy_gone)"
+# its riders went in with it: each closed (its head in main), never a page - a rider left open is said
+if [ -n "$dry" ]; then
+  say "RUN scripts/upgrade-label.py $unit --close-riders $riders (when it has riders)"
+elif [ -s "$riders" ]; then
+  run scripts/upgrade-label.py "$unit" --close-riders "$riders" && rm -f "$riders" \
+    || say "NOTICE: a rider of $unit not closed after the merge (see the log) - close it by hand, or push it again to ride a later unit"
+fi
 # CI restarted under the merge's own pipelines (infra's and platform's - ops' merge commit is [CI SKIP]): each read from
 # its pull request's merge commit (main's head may be a CD commit since; one canceled for a later push followed to main's
 # head). Applied, verified and recorded already: one not green is a notice to run it again, never a page
