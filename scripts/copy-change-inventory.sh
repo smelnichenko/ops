@@ -19,10 +19,11 @@
 # tests/ansible/copy/moves-names.txt names it - by the lines production calls it (a Pi's service), or as checked
 # elsewhere (the runner's own image): no move passes unchecked (the wave-patches review, 2026-11-27). A digest move
 # (Renovate's digest rows, a rebuilt tag) is judged on the image-digest lines; a version move's digest line wants the
-# new version's line with any digest (the pin's digest moves with its version). In the cycle's proof of a unit not
-# labelled one-way (COPY_UNIT_ONE_WAY=false), a store's release line the change moved fails (upgrade-stores.json's
-# packages, a version's first two numbers - a Strimzi image's Kafka version, never Strimzi's own; or Kafka's metadata
-# version): it moves only in a one-way unit, its backup taken first - a patch or a digest of a store stays in the wave.
+# new version's line with any digest (the pin's digest moves with its version). In the cycle's proof (COPY_UNIT_ONE_WAY
+# set), a store's release line the change moved fails (upgrade-stores.json's packages and release_line - a Strimzi
+# image's Kafka version, never Strimzi's own; or Kafka's metadata version) unless the store is the unit's own one-way
+# store (COPY_UNIT_STORE, backed up first): within its line (a Postgres or Kafka minor, any patch or digest) it stays in
+# the wave.
 #
 # Usage: scripts/copy-change-inventory.sh tests/ansible/copy/prod-inventory.txt .copy/vagrant-inventory-build.txt \
 #          .copy/vagrant-inventory-after-change.txt .copy/vagrant-inventory.txt tests/ansible/copy/vagrant-allowed-missing.txt \
@@ -144,23 +145,23 @@ MOVES
     echo "INVENTORY: the change did not move what its unit moves"
     bad=1
   fi
-  # a store's release line (scripts/upgrade-stores.json's packages: its version's first two numbers - a patch or a digest
-  # stays in the wave, as the preset's rules keep it), or Kafka's metadata version, the change moved in a unit not labelled
-  # one-way (COPY_UNIT_ONE_WAY=false, the cycle's proof): its store goes unbacked-up before the merge - a
-  # chart default moved Manager's ScyllaDB 2026.2.5 -> 2026.3.4 in data-operators, printed, never judged (the
-  # data-operators review, 2026-11-29). Unset (a change by hand): not judged
-  if [ "${COPY_UNIT_ONE_WAY:-}" = false ] && [ -n "$own" ]; then
+  # a store's release line (scripts/upgrade-stores.json's packages, its release_line: the leading numbers a one-way move
+  # changes, as the preset's rules label it), or Kafka's metadata version, the change moved - in the cycle's proof
+  # (COPY_UNIT_ONE_WAY set), every store but the unit's own one-way one (COPY_UNIT_STORE, backed up before the merge): its
+  # store goes unbacked-up before the merge - a chart default moved Manager's ScyllaDB 2026.2.5 -> 2026.3.4 in
+  # data-operators, printed, never judged (the data-operators review, 2026-11-29). Unset (a change by hand): not judged
+  if [ -n "${COPY_UNIT_ONE_WAY:-}" ] && [ -n "$own" ]; then
     stores=${COPY_STORES:-$here/upgrade-stores.json}
     [ -r "$stores" ] || { echo "$stores: the stores not readable"; exit 1; }
-    moved_stores=$(OWN="$own" python3 -I - "$stores" <<'STORES'
+    moved_stores=$(OWN="$own" UNIT_STORE="${COPY_UNIT_STORE:-}" python3 -I - "$stores" <<'STORES'
 import json, os, re, sys
 stores = json.load(open(sys.argv[1]))["stores"]
 def matches(pattern, name):
     if len(pattern) > 1 and pattern.startswith("/") and pattern.endswith("/"):
         return re.search(pattern[1:-1], name) is not None
     return pattern == name
-def line_of(version):  # the release line a version is on: its first two numbers (2026.2.5 -> 2026.2, 26.8.49.6-alpine -> 26.8)
-    return tuple(re.findall(r"\d+", version)[:2])
+def line_of(version, n):  # the release line a version is on: its first n numbers (n 2: 2026.2.5 -> 2026.2)
+    return tuple(re.findall(r"\d+", version)[:n])
 def store_version(package, version):
     """The store's own version in a line: a Strimzi image's is Kafka's, after "-kafka-" (1.3.1-kafka-4.3.1 -> 4.3.1) -
     Strimzi's own version moves no data (the operator rolls the broker on a rebuilt image, Kafka and its metadata as they
@@ -176,13 +177,18 @@ for line in os.environ["OWN"].splitlines():
 for line in os.environ["OWN"].splitlines():
     w = line[1:].split() if line.startswith("+") else []
     if w and w[0] == "kafka-metadata":
-        print("%s (kafka: its metadata version)" % line[1:])
+        if os.environ.get("UNIT_STORE") != "kafka":
+            print("%s (kafka: its metadata version)" % line[1:])
     elif len(w) >= 3 and w[0] in ("image", "image-digest"):
-        store = next((st["store"] for st in stores for pat in st["packages"] if matches(pat, w[1])), None)
-        mine = store_version(w[1], w[2]) if store else None
-        was = {line_of(v) for v in (store_version(w[1], o) for o in old.get((w[0], w[1]), [])) if v is not None}
-        # a patch or a digest of a store stays in the wave (the preset's rules): its release line moving fails
-        if mine is not None and line_of(mine) not in was:
+        st = next((st for st in stores for pat in st["packages"] if matches(pat, w[1])), None)
+        store = st["store"] if st else None
+        if store is None or store == os.environ.get("UNIT_STORE"):  # the unit's own one-way store: backed up first
+            continue
+        mine, n = store_version(w[1], w[2]), st["release_line"]
+        was = {line_of(v, n) for v in (store_version(w[1], o) for o in old.get((w[0], w[1]), [])) if v is not None}
+        # within its release line (the preset's rules: a Postgres or Kafka minor, any store's patch or digest) a store
+        # stays in the wave: its line moving fails
+        if mine is not None and line_of(mine, n) not in was:
             print("%s (%s: from %s)" % (line[1:], store, ", ".join(old.get((w[0], w[1]), [])) or "none"))
 STORES
 ) || { echo "the stores' lines not judged"; exit 1; }

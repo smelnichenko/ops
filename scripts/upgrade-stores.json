@@ -2,6 +2,7 @@
   "_doc": [
     "What a one-way change needs before it is applied to production - the upgrade cycle's one table of it (scripts/upgrade-stores.py reads it for the runner).",
     "A one-way unit (Renovate's one-way label - renovate/upgrade-cycle.json's rules, the packages below - or its name matching a store's 'units') is one of these stores'.",
+    "release_line: how many leading numbers of the store's version a one-way move changes - 1 a major alone (Postgres, Kafka), 2 a minor too, 3 every release (SonarQube): the preset's one-way rules, held to them by the upgrade-renovate harness; scripts/copy-change-inventory.sh judges a store's move in a unit not one-way by it.",
     "units: the names Renovate gives the store's units (a major: its depName, '/' as '-', then '-<major>.x'; ScyllaDB's release lines: renovate/scylladb-<X.Y>) - examples: real ones, each matched by its own store's units alone (the harness); a group's name is a store's only when the group is that store's alone.",
     "backups: the production tasks the runner runs before the merge (each must end well, or nothing is merged) - every part of the store the unit may change.",
     "taken_by: the unit's own production command takes the backup itself (its playbook, first) - the runner refuses the unit when its plan has not that command.",
@@ -13,6 +14,7 @@
   "stores": [
     {
       "store": "postgres",
+      "release_line": 1,
       "units": "(^|-)postgresql-[0-9]+\\.(x|[0-9]+)$",
       "packages": [
         "/(^|\\/)postgresql$/"
@@ -32,6 +34,7 @@
     },
     {
       "store": "scylladb",
+      "release_line": 2,
       "units": "(^|-)(scylla|scylladb)-[0-9]+\\.(x|[0-9]+)$",
       "packages": [
         "/^(docker\\.io\\/)?scylladb\\/scylla$/",
@@ -50,6 +53,7 @@
     },
     {
       "store": "kafka",
+      "release_line": 1,
       "units": "(^|-)(kafka|strimzi|strimzi-kafka-operator)-[0-9]+\\.(x|[0-9]+)$",
       "packages": [
         "/(^|\\/)kafka$/",
@@ -71,6 +75,7 @@
     },
     {
       "store": "clickhouse",
+      "release_line": 2,
       "units": "(^|-)(clickhouse|clickhouse-server)-[0-9]+\\.(x|[0-9]+)$",
       "packages": [
         "/clickhouse-server$/"
@@ -86,6 +91,7 @@
     },
     {
       "store": "grafana",
+      "release_line": 2,
       "units": "(^|-)grafana-[0-9]+\\.(x|[0-9]+)$",
       "packages": [
         "grafana",
@@ -104,6 +110,7 @@
     },
     {
       "store": "vault",
+      "release_line": 2,
       "units": "(^|-)vault-[0-9]+\\.(x|[0-9]+)$",
       "packages": [
         "/(^|\\/)vault$/"
@@ -121,6 +128,7 @@
     },
     {
       "store": "consul",
+      "release_line": 2,
       "units": "(^|-)consul-[0-9]+\\.(x|[0-9]+)$",
       "packages": [
         "/(^|\\/)consul$/"
@@ -138,6 +146,7 @@
     },
     {
       "store": "sonarqube",
+      "release_line": 3,
       "units": "(^|-)sonarqube-[0-9]+\\.(x|[0-9]+)$",
       "packages": [
         "sonarqube",
@@ -155,6 +164,7 @@
     },
     {
       "store": "keycloak",
+      "release_line": 2,
       "units": "(^|-)keycloak-[0-9]+\\.(x|[0-9]+)$",
       "packages": [
         "quay.io/keycloak/keycloak"
@@ -172,6 +182,7 @@
     },
     {
       "store": "opensearch",
+      "release_line": 2,
       "units": "(^|-)opensearch-[0-9]+\\.(x|[0-9]+)$",
       "packages": [
         "/(^|\\/)opensearch$/"

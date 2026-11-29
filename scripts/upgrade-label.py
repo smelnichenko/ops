@@ -22,7 +22,7 @@ and ops), as the renovate-bot:
                       again until it shows (a refusal Forgejo answered: once); not known, or one failing after another
                       went in: PARTIAL, exit 3 - what went in said (half a unit may apply)
   UNIT --riders       the pull requests riding with the unit, "<repo> <number> <head>" a line: open, labelled
-                      rides-next-unit, onto main, from a branch of the repository itself, not the bot's, their head's CI
+                      rides-next-unit, onto main, from a branch of the repository itself, the operator's, their head's CI
                       green, in a repository where the unit has a part - the operator's changes that need a copy run,
                       proven with this unit (scripts/upgrade-riders.sh folds them in); each left for a later unit said
                       on stderr, with why
@@ -55,6 +55,9 @@ REPOS = ("schnappy/infra", "schnappy/platform", "schnappy/ops")
 BOT = "renovate-bot"
 # the operator's pull request that needs a copy run rides the next unit's proof instead of one of its own (2026-11-29)
 RIDER_LABEL = "rides-next-unit"
+# whose pull requests may ride: the operator's account alone - a label any collaborator can add must not carry their code
+# to production with only the agent's review in the way (the riders review, 2026-11-29)
+RIDER_AUTHORS = ("sm",)
 DASHBOARD = "Upgrade cycle - Renovate's dashboard"
 # renovate/upgrade-cycle.json's dependencyDashboardTitle: the issue made under it is the one Renovate keeps
 DASHBOARD_TITLE = "Upgrade cycle - Renovate's dashboard (label upgrades-paused: the cycle stops)"
@@ -295,8 +298,9 @@ def rider_left(unit, repo, pr, parts):
         return "not onto main"
     if ((pr.get("head") or {}).get("repo") or {}).get("full_name") != repo:
         return "from a fork"
-    if (pr.get("user") or {}).get("login") == BOT:
-        return "Renovate's own"
+    author = (pr.get("user") or {}).get("login")
+    if author not in RIDER_AUTHORS:
+        return f"not the operator's (by {author})"
     if not re.fullmatch(SHA, head):
         return "its head not read"
     ci = state(repo, head)

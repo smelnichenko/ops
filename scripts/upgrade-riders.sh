@@ -11,9 +11,10 @@
 # for a later unit, said: a rider that conflicts with the branch, whose head moved since it was read, or whose repo's
 # branch moved from its head or conflicts with main.
 #
-# The riders file is written with the riders now in the unit's branches ("<repo> <number> <head>" a line), removed when
-# none. Exit 0 nothing pushed, 10 pushed (the runner reads the new heads), 1 a failure - what was pushed before it stays
-# (a later run counts it as folded).
+# The riders file is written with the riders now in the unit's branches ("<repo> <number> <head>" a line) - an earlier
+# run's still on a branch kept, though not ridden this run - removed when none. Exit 0 nothing pushed, 10 pushed (the
+# runner reads the new heads), 1 a failure (the listing not read among them) - what was pushed before it stays (a later
+# run counts it as folded).
 #
 # Env: UPGRADE_FORGEJO_GIT (default https://git.pmon.dev), UPGRADE_FORGEJO_TOKEN (the bot's, never on a command line)
 set -uo pipefail
@@ -33,9 +34,13 @@ work=$(mktemp -d "$base/riders.XXXXXX") || { echo "riders: no work directory"; e
 trap 'rm -rf "$work"' EXIT
 all=$work/riders folded=$work/folded
 : > "$folded"
-"$ops/scripts/upgrade-label.py" "$unit" --riders > "$all" || { echo "riders: not read - none rides this run"; rm -f "$out"; exit 0; }
+"$ops/scripts/upgrade-label.py" "$unit" --riders > "$all" || { echo "riders: not read - the run stops (riders on its branch would go unnamed)"; exit 1; }
 grep -E '^schnappy/[a-z0-9-]+ [0-9]+ [0-9a-f]{40}$' "$all" > "$work/valid" || true
-[ -s "$work/valid" ] || { echo "riders: none"; rm -f "$out"; exit 0; }
+# an earlier run's riders (the riders file): still named while their head is on the unit's branch - withdrawn since
+# (unlabelled, closed), or left this run by a main conflict, their commits stay on it (the riders review, 2026-11-29)
+prev=$work/prev
+grep -E '^schnappy/[a-z0-9-]+ [0-9]+ [0-9a-f]{40}$' "$out" > "$prev" 2> /dev/null || : > "$prev"
+[ -s "$work/valid" ] || [ -s "$prev" ] || { echo "riders: none"; rm -f "$out"; exit 0; }
 pushes=()
 for repo in $(cut -d' ' -f1 "$work/valid" | sort -u); do
   tip=$(awk -v r="$repo" '$1 == r {print $3}' "$heads")
@@ -80,6 +85,21 @@ if [ "${#pushes[@]}" -gt 0 ]; then
     echo "RIDERS PUSHED $repo renovate/$unit $commit"
   done
 fi
+# an earlier run's rider not named this run: still named while its head is on the unit's branch (as pushed now)
+while read -r repo n head; do
+  grep -qx "$repo $n $head" "$folded" && continue
+  m=$work/${repo#*/}.git
+  if [ ! -d "$m" ]; then
+    git init -q --bare "$m" < /dev/null || { echo "riders: no mirror for $repo"; exit 1; }
+    bot_git -C "$m" -c fetch.fsckObjects=true fetch -q --no-tags "$forgejo/$repo.git" "+refs/heads/renovate/$unit:refs/unit" < /dev/null \
+      || { echo "riders: renovate/$unit not fetched in $repo - its earlier riders not judged"; exit 1; }
+  fi
+  now=$(printf '%s\n' "${pushes[@]}" | awk -v r="$repo" '$1 == r {print $2}')
+  [ -n "$now" ] || now=$(git -C "$m" rev-parse refs/unit)
+  if git -C "$m" merge-base --is-ancestor "$head" "$now" 2> /dev/null; then
+    echo "RIDER $repo#$n still on renovate/$unit (not ridden this run): named for the review"; echo "$repo $n $head" >> "$folded"
+  fi
+done < "$prev"
 if [ -s "$folded" ]; then cp -- "$folded" "$out"; else rm -f "$out"; fi
 [ "${#pushes[@]}" -eq 0 ] || exit 10
 exit 0

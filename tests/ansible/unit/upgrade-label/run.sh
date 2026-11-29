@@ -484,20 +484,21 @@ SHA.update(R)
 RIDERS = {"infra": [pr(1, "wave-patches", "a1"), pr(2, "istio", "a2"), rider(30, "r1"), rider(31, "r2"), rider(34, "r4", base="release"),
                     rider(35, "r5", labelled=False)],
           "platform": [pr(5, "wave-patches", "b1"), rider(32, "r3", fork=True)],
-          "ops": [pr(8, "wave-patches", "c1"), rider(33, "r6", user="renovate-bot")]}
+          "ops": [pr(8, "wave-patches", "c1"), rider(33, "r6", user="renovate-bot"), rider(36, "r6", user="someone")]}
 fixture(RIDERS, {"a1": "success", "b1": "success", "c1": "success", "r1": "success", "r2": "failure", "r3": "success",
                  "r4": "success", "r5": "success", "r6": "success"})
 rc, out, err = run_err("wave-patches", "--riders")
-check("--riders: the green one listed; red, onto another branch, from a fork, Renovate's own each left and said; an unlabelled one not named",
+check("--riders: the operator's green one listed; red, onto another branch, from a fork, Renovate's, another collaborator's each left and said; an unlabelled one not named",
       (rc, out, sorted(err.splitlines()), "#35" in err, writes()),
       (0, f"schnappy/infra 30 {R['r1']}",
        sorted([f"RIDER LEFT schnappy/infra#31: its CI failure - it rides a later unit",
                f"RIDER LEFT schnappy/infra#34: not onto main - it rides a later unit",
                f"RIDER LEFT schnappy/platform#32: from a fork - it rides a later unit",
-               f"RIDER LEFT schnappy/ops#33: Renovate's own - it rides a later unit"]), False, []))
+               f"RIDER LEFT schnappy/ops#33: not the operator's (by renovate-bot) - it rides a later unit",
+               f"RIDER LEFT schnappy/ops#36: not the operator's (by someone) - it rides a later unit"]), False, []))
 rc, out, err = run_err("istio", "--riders")
 check("--riders: a unit with no part in a rider's repo leaves it for a later unit (istio: infra alone)",
-      (rc, out, "RIDER LEFT schnappy/ops#33: renovate/istio has no part in schnappy/ops" in err), (0, f"schnappy/infra 30 {R['r1']}", True))
+      (rc, out, "RIDER LEFT schnappy/ops#36: renovate/istio has no part in schnappy/ops" in err), (0, f"schnappy/infra 30 {R['r1']}", True))
 fixture(RIDERS, {"a1": "success", "b1": "success", "c1": "success", "r1": "pending", "r2": "failure", "r3": "success",
                  "r4": "success", "r5": "success", "r6": "success"})
 rc, out, err = run_err("wave-patches", "--riders")

@@ -216,8 +216,13 @@ check "a unit not one-way moving ScyllaDB's version (a chart default): failed, t
   "$rc $(grep -c '^  STORE MOVED image scylladb/scylla 2026.3.4 (scylladb: from 2026.2.5)$' <<< "$out") $(grep -c 'a store moved outside a one-way unit' <<< "$out")" "1 1 1"
 COPY_UNIT_ONE_WAY=false run "$W/st-prod" "$W/st-prod" "$W/st-meta" "$W/st-meta" "$W/st-allowed" "$W/st-moves"; rc=$?
 check "  Kafka's metadata version moving: failed, named" "$rc $(grep -c '^  STORE MOVED kafka-metadata ns/k 4.4-IV0 (kafka: its metadata version)$' <<< "$out")" "1 1"
-COPY_UNIT_ONE_WAY=true run "$W/st-prod" "$W/st-prod" "$W/st-scylla" "$W/st-scylla" "$W/st-allowed" "$W/st-moves"; rc=$?
-check "  the same in a one-way unit: passes" "$rc $(grep -c 'STORE MOVED' <<< "$out")" "0 0"
+COPY_UNIT_ONE_WAY=true COPY_UNIT_STORE=scylladb run "$W/st-prod" "$W/st-prod" "$W/st-scylla" "$W/st-scylla" "$W/st-allowed" "$W/st-moves"; rc=$?
+check "  the same in ScyllaDB's own one-way unit: passes" "$rc $(grep -c 'STORE MOVED' <<< "$out")" "0 0"
+COPY_UNIT_ONE_WAY=true COPY_UNIT_STORE=kafka run "$W/st-prod" "$W/st-prod" "$W/st-scylla" "$W/st-scylla" "$W/st-allowed" "$W/st-moves"; rc=$?
+check "  the same in another store's one-way unit (Kafka's): failed - only its own store is backed up first" \
+  "$rc $(grep -c '^  STORE MOVED image scylladb/scylla 2026.3.4 (scylladb: from 2026.2.5)$' <<< "$out")" "1 1"
+COPY_UNIT_ONE_WAY=true COPY_UNIT_STORE=kafka run "$W/st-prod" "$W/st-prod" "$W/st-meta" "$W/st-meta" "$W/st-allowed" "$W/st-moves"; rc=$?
+check "  Kafka's metadata version in Kafka's own one-way unit: passes" "$rc $(grep -c 'STORE MOVED' <<< "$out")" "0 0"
 run "$W/st-prod" "$W/st-prod" "$W/st-scylla" "$W/st-scylla" "$W/st-allowed" "$W/st-moves"; rc=$?
 check "  a change by hand (unset): not judged, passes" "$rc $(grep -c 'STORE MOVED' <<< "$out")" "0 0"
 COPY_UNIT_ONE_WAY=false run "$W/st-prod" "$W/st-prod" "$W/st-plain" "$W/st-plain" "$W/st-allowed" "$W/st-moves"; rc=$?
@@ -238,9 +243,23 @@ printf '%s\n' 'image a/velero v1.19.0' 'image quay.io/strimzi/kafka 1.3.1-kafka-
 COPY_UNIT_ONE_WAY=false run "$W/st-prod3" "$W/st-prod3" "$W/st-strimzi" "$W/st-strimzi" "$W/st-allowed" "$W/st-moves"; rc=$?
 check "  Strimzi 1.2.0 -> 1.3.1, Kafka 4.3.1 kept (its image and its operator's): passes - Strimzi's version moves no data" \
   "$rc $(grep -c 'STORE MOVED' <<< "$out")" "0 0"
+# each store by its own release line (upgrade-stores.json's release_line, the preset's one-way rule): Kafka and Postgres a
+# major alone - their minors stay in the wave (Kafka's metadata version judged apart); ScyllaDB and ClickHouse a minor
 printf '%s\n' 'image a/velero v1.19.0' 'image quay.io/strimzi/kafka 1.3.1-kafka-4.4.0' 'image quay.io/strimzi/operator 1.3.1' > "$W/st-kafka44"
 COPY_UNIT_ONE_WAY=false run "$W/st-prod3" "$W/st-prod3" "$W/st-kafka44" "$W/st-kafka44" "$W/st-allowed" "$W/st-moves"; rc=$?
-check "  Kafka 4.3 -> 4.4 in the Strimzi image: failed, named" \
-  "$rc $(grep -c '^  STORE MOVED image quay.io/strimzi/kafka 1.3.1-kafka-4.4.0 (kafka: from 1.2.0-kafka-4.3.1)$' <<< "$out")" "1 1"
+check "  Kafka 4.3 -> 4.4 in the Strimzi image, its metadata kept: passes - Kafka is one-way on a major alone" \
+  "$rc $(grep -c 'STORE MOVED' <<< "$out")" "0 0"
+printf '%s\n' 'image a/velero v1.19.0' 'image quay.io/strimzi/kafka 1.3.1-kafka-5.0.0' 'image quay.io/strimzi/operator 1.3.1' > "$W/st-kafka5"
+COPY_UNIT_ONE_WAY=false run "$W/st-prod3" "$W/st-prod3" "$W/st-kafka5" "$W/st-kafka5" "$W/st-allowed" "$W/st-moves"; rc=$?
+check "  Kafka 4 -> 5 in the Strimzi image: failed, named" \
+  "$rc $(grep -c '^  STORE MOVED image quay.io/strimzi/kafka 1.3.1-kafka-5.0.0 (kafka: from 1.2.0-kafka-4.3.1)$' <<< "$out")" "1 1"
+printf '%s\n' 'image a/velero v1.18.4' 'image ghcr.io/cloudnative-pg/postgresql 18.7-system-trixie' > "$W/st-prod4"
+printf '%s\n' 'image a/velero v1.19.0' 'image ghcr.io/cloudnative-pg/postgresql 18.8-system-trixie' > "$W/st-pg188"
+printf '%s\n' 'image a/velero v1.19.0' 'image ghcr.io/cloudnative-pg/postgresql 19.1-system-trixie' > "$W/st-pg19"
+COPY_UNIT_ONE_WAY=false run "$W/st-prod4" "$W/st-prod4" "$W/st-pg188" "$W/st-pg188" "$W/st-allowed" "$W/st-moves"; rc=$?
+check "  Postgres 18.7 -> 18.8 (a wave's minor): passes" "$rc $(grep -c 'STORE MOVED' <<< "$out")" "0 0"
+COPY_UNIT_ONE_WAY=false run "$W/st-prod4" "$W/st-prod4" "$W/st-pg19" "$W/st-pg19" "$W/st-allowed" "$W/st-moves"; rc=$?
+check "  Postgres 18 -> 19: failed, named" \
+  "$rc $(grep -c '^  STORE MOVED image ghcr.io/cloudnative-pg/postgresql 19.1-system-trixie (postgres: from 18.7-system-trixie)$' <<< "$out")" "1 1"
 echo "copy-change-inventory: $([ $fails = 0 ] && echo ALL-PASS || echo "$fails FAILED")"
 [ $fails = 0 ]

@@ -31,7 +31,7 @@ open(label, "w").write(f'''#!/bin/bash
 ST={ST}
 echo "$*" >> "$ST/calls"
 case "$2" in
-  --riders) cat "$ST/riders" 2>/dev/null; exit 0 ;;
+  --riders) cat "$ST/riders" 2>/dev/null; exit "$(cat "$ST/riders.rc" 2>/dev/null || echo 0)" ;;
   stop-updating) exit "$(cat "$ST/label.rc" 2>/dev/null || echo 0)" ;;
 esac
 exit 9
@@ -69,13 +69,16 @@ def repo(name, unit_line="unit: 1\n", main_extra=None, riders=()):
     git("push", "-q", bare, "main", "renovate/u", *[f"rider{n}:refs/pull/{n}/head" for n, _, _ in riders], cwd=wd)
     return bare, tip, heads
 
-def run(heads_lines, riders_lines, label_rc=0):
-    for f in ("calls", "label.rc"):
+def run(heads_lines, riders_lines, label_rc=0, keep_out=False, riders_rc=0):
+    """keep_out: the riders file an earlier run wrote kept (it names that run's riders)"""
+    for f in ("calls", "label.rc", "riders.rc") + (() if keep_out else ("out",)):
         if os.path.exists(os.path.join(ST, f)):
             os.remove(os.path.join(ST, f))
     open(os.path.join(ST, "riders"), "w").write("".join(l + "\n" for l in riders_lines))
     if label_rc:
         open(os.path.join(ST, "label.rc"), "w").write(str(label_rc))
+    if riders_rc:
+        open(os.path.join(ST, "riders.rc"), "w").write(str(riders_rc))
     open(os.path.join(ST, "heads"), "w").write("".join(l + "\n" for l in heads_lines))
     out = os.path.join(ST, "out")
     r = subprocess.run(["bash", os.path.join(OPS, "scripts/upgrade-riders.sh"), "u", os.path.join(ST, "heads"), out],
@@ -110,6 +113,15 @@ rc, out, calls, folded = run([f"schnappy/infra 4 {new} {'e' * 40}"], [f"schnappy
 check("again: the rider already in - nothing pushed (0), not labelled, the riders file still names it",
       (rc, calls, folded, tip_of(bare), "already in" in out), (0, ["u --riders"], f"schnappy/infra 7 {rh[7]}\n", new, True))
 
+# 2b. withdrawn after its fold (unlabelled, closed - no longer listed): its commits stay on the branch, so it stays named
+rc, out, calls, folded = run([f"schnappy/infra 4 {new} {'e' * 40}"], [], keep_out=True)
+check("a rider withdrawn after its fold: still named (its head on the branch), nothing pushed or labelled",
+      (rc, calls, folded, "still on renovate/u" in out), (0, ["u --riders"], f"schnappy/infra 7 {rh[7]}\n", True))
+# 2c. the listing not read: the run stops (a rider on the branch would go unnamed), the riders file as it was
+rc, out, calls, folded = run([f"schnappy/infra 4 {new} {'e' * 40}"], [f"schnappy/infra 7 {rh[7]}"], keep_out=True, riders_rc=1)
+check("the listing not read: a failure (1), nothing pushed, the riders file kept",
+      (rc, tip_of(bare), folded, "the run stops" in out), (1, new, f"schnappy/infra 7 {rh[7]}\n", True))
+
 # 3. none: nothing labelled, the riders file removed
 rc, out, calls, folded = run([f"schnappy/infra 4 {new} {'e' * 40}"], [])
 check("no rider: nothing (0), not labelled, no riders file", (rc, calls, folded, tip_of(bare)), (0, ["u --riders"], None, new))
@@ -126,6 +138,11 @@ bare, tip, rh = repo("infra", riders=[(7, "rider.txt", "rider\n")])
 rc, out, calls, folded = run([f"schnappy/infra 4 {tip} {'e' * 40}"], [f"schnappy/infra 7 {'f' * 40}"])
 check("a rider whose head moved since it was read: left, said, nothing pushed or labelled",
       (rc, folded, "its head moved" in out, tip_of(bare), calls), (0, None, True, tip, ["u --riders"]))
+
+# 5b. an earlier run's rider whose head is not on the branch (never pushed there): not named
+open(os.path.join(ST, "out"), "w").write(f"schnappy/infra 9 {'d' * 40}\n")
+rc, out, calls, folded = run([f"schnappy/infra 4 {tip} {'e' * 40}"], [], keep_out=True)
+check("an earlier run's rider not on the branch: no longer named, the riders file removed", (rc, folded), (0, None))
 
 # 6. the unit's branch moved from its head (the heads file's): the repo left
 rc, out, calls, folded = run([f"schnappy/infra 4 {'c' * 40} {'e' * 40}"], [f"schnappy/infra 7 {rh[7]}"])
