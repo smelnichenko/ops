@@ -70,6 +70,18 @@ check "side by side: the suite fails; only the harness that reached a host named
 check "side by side: each harness's output whole under its heading, the headings in the suite's order" \
   "$(grep -E '^== |line' <<< "$out" | tr '\n' '|')" \
   "== a-clean|a-clean line 1|a-clean line 2|a-clean line 3|== b-fenced|== c-fails|c-fails line|== d-clean|d-clean line 1|d-clean line 2|d-clean line 3|"
+check "side by side: each harness's output closed by its own time line, in the suite's order" \
+  "$(grep -E '^(== |-- )' <<< "$out" | sed -E 's/: [0-9]+ s, [0-9]+ s CPU$/: T/' | tr '\n' '|')" \
+  "== a-clean|-- a-clean: T|== b-fenced|-- b-fenced: T|== c-fails|-- c-fails: T|== d-clean|-- d-clean: T|"
+# the time line counts the harness's processes' CPU (a child burning 1.2 s of it) apart from its time on the clock
+mkdir -p "$W/suite-cpu/burns"
+printf '#!/bin/bash\npython3 -c "import time\nt = time.process_time()\nwhile time.process_time() - t < 1.2: pass"\nsleep 1\nexit 0\n' \
+  > "$W/suite-cpu/burns/run.sh"
+out=$(env -u FENCE bash tests/ansible/unit/run.sh "$W/suite-cpu" 2>&1); rc=$?
+line=$(grep -E '^-- burns: ' <<< "$out")
+wall=$(sed -E 's/^-- burns: ([0-9]+) s, .*/\1/' <<< "$line"); cpu=$(sed -E 's/.*, ([0-9]+) s CPU$/\1/' <<< "$line")
+check "a harness burning 1.2 s of CPU and sleeping 1 s: its time line says at least 2 s, at least 1 s CPU, less CPU than clock" \
+  "$rc $([ "${wall:-0}" -ge 2 ] && [ "${cpu:-0}" -ge 1 ] && [ "${cpu:-0}" -lt "${wall:-0}" ] && echo ok || echo "bad: $line")" "0 ok"
 # UNIT_JOBS=1: one by one, as before - the four that wait for each other fail
 rm -f "$W/meet"/*
 out=$(UNIT_JOBS=1 env -u FENCE bash tests/ansible/unit/run.sh "$W/suite-par" 2>&1); rc=$?

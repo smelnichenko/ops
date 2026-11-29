@@ -54,6 +54,8 @@ No maintenance window: a unit is applied at any hour, units back to back (the op
 single-replica store's pod rolled by the apply (a ScyllaDB member, the Kafka broker, a Postgres instance) is accepted,
 its data proven on the copy and backed up where the unit is one-way. "Merge only inside a window" is no finding;
 name what the roll would lose or break beyond the minutes it takes.
+A Grafana patch (13.2.6 -> 13.2.7) rides the wave with no backup of its database - the operator's call (2026-11-29):
+"a patch without its database backed up first" is no finding. Its minors stay one-way, backed up first.
 An Argo hook (k6's smoke test and its curl, the data chart's init Jobs, SonarQube's setup Job) runs with the apply: each
 platform chart's hook-templates ConfigMap hashes its hooks' rendered templates (images included), so a moved hook image is
 in the app's diff and auto-sync runs the hooks - whose success that verify requires (the app's last operation Succeeded at
