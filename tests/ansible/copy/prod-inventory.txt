@@ -1,21 +1,21 @@
 argo-chart cert-manager cert-manager@v1.21.3
 argo-chart cnpg cloudnative-pg@0.29.2
 argo-chart external-secrets external-secrets@2.15.0
-argo-chart istio-base base@1.31.4
-argo-chart istio-cni cni@1.31.4
-argo-chart istiod istiod@1.31.4
+argo-chart istio-base base@1.32.0
+argo-chart istio-cni cni@1.32.0
+argo-chart istiod istiod@1.32.0
 argo-chart kagent kagent@0.9.9
 argo-chart kagent-crds kagent-crds@0.9.9
 argo-chart metrics-server metrics-server@3.14.0
 argo-chart porkbun-webhook cert-manager-webhook-porkbun@1.0.0
 argo-chart prometheus kube-prometheus-stack@91.9.0
-argo-chart scylla-manager scylla-manager@v1.22.1
-argo-chart scylla-operator scylla-operator@v1.22.1
-argo-chart strimzi strimzi-kafka-operator@1.2.0
+argo-chart scylla-manager scylla-manager@v1.23.0
+argo-chart scylla-operator scylla-operator@v1.23.0
+argo-chart strimzi strimzi-kafka-operator@1.3.1
 argo-chart velero velero@12.2.5
 argo-chart woodpecker woodpecker@3.7.7
 containerd-unit /usr/lib/systemd/system/containerd.service
-crd gateway-api v1.5.1
+crd gateway-api v1.7.0
 crd prometheus-operator 0.94.1
 crd-name acraccesstokens.generators.external-secrets.io
 crd-name agentharnesses.kagent.dev
@@ -135,11 +135,13 @@ crd-name sshkeys.generators.external-secrets.io
 crd-name strimzipodsets.core.strimzi.io
 crd-name stssessiontokens.generators.external-secrets.io
 crd-name subscriptions.postgresql.cnpg.io
+crd-name tcproutes.gateway.networking.k8s.io
 crd-name telemetries.telemetry.istio.io
 crd-name thanosrulers.monitoring.coreos.com
 crd-name tlsroutes.gateway.networking.k8s.io
 crd-name toolservers.kagent.dev
 crd-name trafficextensions.extensions.istio.io
+crd-name udproutes.gateway.networking.k8s.io
 crd-name uuids.generators.external-secrets.io
 crd-name vaultdynamicsecrets.generators.external-secrets.io
 crd-name virtualservices.networking.istio.io
@@ -149,7 +151,7 @@ crd-name webhooks.generators.external-secrets.io
 crd-name workloadentries.networking.istio.io
 crd-name workloadgroups.networking.istio.io
 crd-protected external-secrets 25/25
-helm argocd/argocd argo-cd-10.9.7 v3.5.4
+helm argocd/argocd argo-cd-10.20.0 v3.6.3
 helm kube-system/cilium cilium-1.20.5 1.20.5
 image alpine 3.24
 image alpine/k8s 1.36.6
@@ -160,9 +162,9 @@ image centrifugo/centrifugo v6.10.3
 image clickhouse/clickhouse-server 26.8.50.9-alpine
 image cr.fluentbit.io/fluent/fluent-bit 5.2.1
 image curlimages/curl 8.23.0
-image docker.io/istio/install-cni 1.31.4
-image docker.io/istio/pilot 1.31.4
-image docker.io/istio/proxyv2 1.31.4
+image docker.io/istio/install-cni 1.32.0
+image docker.io/istio/pilot 1.32.0
+image docker.io/istio/proxyv2 1.32.0
 image docker.io/library/postgres 18.3-alpine
 image docker.io/rancher/local-path-provisioner v0.0.37
 image docker.io/scylladb/scylla 2026.1.16
@@ -194,7 +196,7 @@ image opensearchproject/opensearch 3.9.0
 image postgres 17-alpine
 image prom/alertmanager v0.35.1
 image prom/blackbox-exporter v0.29.1
-image quay.io/argoproj/argocd v3.5.4
+image quay.io/argoproj/argocd v3.6.3
 image quay.io/cilium/cilium v1.20.5
 image quay.io/cilium/cilium-envoy v1.39.6-1794557904-dee711ff0e84b106edd0abcdd71961af1b870359
 image quay.io/cilium/hubble-relay v1.20.5
@@ -209,8 +211,8 @@ image quay.io/prometheus-operator/prometheus-config-reloader v0.95.2
 image quay.io/prometheus-operator/prometheus-operator v0.94.1
 image quay.io/prometheus/prometheus v3.15.0-distroless
 image quay.io/prometheus/pushgateway v1.11.5
-image quay.io/strimzi/kafka 1.2.0-kafka-4.3.1
-image quay.io/strimzi/operator 1.2.0
+image quay.io/strimzi/kafka 1.3.1-kafka-4.3.1
+image quay.io/strimzi/operator 1.3.1
 image rclone/rclone 1.76.0
 image registry.k8s.io/coredns/coredns v1.14.2
 image registry.k8s.io/etcd 3.6.17-0
@@ -224,7 +226,7 @@ image scylladb/scylla 2026.1.16
 image scylladb/scylla 2026.2.5
 image scylladb/scylla-manager 3.12.1
 image scylladb/scylla-manager-agent 3.12.1
-image scylladb/scylla-operator 1.22.1
+image scylladb/scylla-operator 1.23.0
 image sonarqube 26.11.0.134175-community
 image talinx/cert-manager-webhook-porkbun 1.0.0
 image valkey/valkey 9.1.4-alpine
@@ -248,7 +250,7 @@ image-digest scylladb/scylla-manager-agent 3.12.1 f47697d
 k8s server v1.36.7
 kafka-metadata schnappy-production/schnappy-production 4.3-IV0
 os debian 13.8
-pi pi1 caddy 2.10.2
+pi pi1 caddy 2.11.9
 pi pi1 consul 1.20.6
 pi pi1 forgejo 15.0.12
 pi pi1 glusterfs-server 11.1-6
@@ -261,7 +263,7 @@ pi pi1 pgbouncer 1.24.1-1+deb13u2
 pi pi1 postgresql-17 17.12-0+deb13u1
 pi pi1 vault 1.21.4
 pi pi1 versitygw 1.8.0
-pi pi2 caddy 2.10.2
+pi pi2 caddy 2.11.9
 pi pi2 consul 1.20.6
 pi pi2 forgejo 15.0.12
 pi pi2 glusterfs-server 11.1-6
