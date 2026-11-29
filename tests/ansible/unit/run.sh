@@ -20,7 +20,7 @@ harnesses=("$H"/*/run.sh)
 
 # run_one <index> <run.sh>: the harness's output in $ROOT/<index>.log, its verdict (0/1) in $ROOT/<index>.rc
 run_one() {
-  local i=$1 r=$2 name fence scratch rc=0
+  local i=$1 r=$2 name fence scratch rc=0 t0=$SECONDS
   name=$(basename "$(dirname "$r")")
   # fenced: no harness reaches a real host - ssh, kubectl, vagrant and virsh here fail loudly (a harness's own stubs, earlier
   # on its PATH, answer instead); one did, reading ten's clock over ssh (2026-10-07/08). Each call leaves a hit, and a
@@ -50,6 +50,12 @@ os.execvp("bash", ["bash", sys.argv[1]])' "$r" < /dev/null || rc=1
       echo "FENCED: $name reached a real host: $(tr '\n' ';' < "$fence/hits")"
       rc=1
     fi
+    # its last line: its time on the clock and its processes' CPU time - where the step's minutes go (long on the clock,
+    # short on CPU: it waits; its CPU near its clock: it competes for the step's CPUs). `times` in this shell, never in a
+    # $( ): a subshell's own children are none, its count 0
+    times > "$ROOT/$i.times"
+    echo "-- $name: $((SECONDS - t0)) s, $(awk 'NR == 2 { split($1, u, /[ms]/); split($2, k, /[ms]/)
+      printf "%d", u[1] * 60 + u[2] + k[1] * 60 + k[2] }' "$ROOT/$i.times") s CPU"
   } > "$ROOT/$i.log" 2>&1
   rm -rf "$fence" "$scratch"
   echo "$rc" > "$ROOT/$i.rc.tmp" && mv "$ROOT/$i.rc.tmp" "$ROOT/$i.rc"
