@@ -384,12 +384,23 @@
               # its status was compared to another spec (each source's targetRevision; a multi-source app's comparedTo
               # carries an empty source beside its sources), its sync runs, or it is OutOfSync with automated sync to
               # come; then its own health. A child OutOfSync with no automated sync is not waited for (never synced
-              # by itself). tests/ansible/unit/argocd-app-health runs it.
+              # by itself). The root app reads its own health alone: it is one of its own resources, and its sync would
+              # wait for itself. tests/ansible/unit/argocd-app-health runs it.
               resource.customizations.health.argoproj.io_Application: |
                 hs = {}
                 hs.status = "Progressing"
                 hs.message = ""
                 if obj.status == nil or obj.status.health == nil then
+                  return hs
+                end
+                -- the root app-of-apps is one of its own resources (infra's clusters/production/argocd/apps/root.yaml):
+                -- read by its own sync state, its sync waited for itself for ever (its operation running - the copy,
+                -- 2026-11-29). Its own health alone, as before
+                if obj.metadata ~= nil and obj.metadata.name == "root" then
+                  hs.status = obj.status.health.status
+                  if obj.status.health.message ~= nil then
+                    hs.message = obj.status.health.message
+                  end
                   return hs
                 end
                 local function revisions(x)

@@ -66,6 +66,14 @@ no_status = app(MULTI, MULTI_CMP)
 no_status.pop("status")
 no_health = app(MULTI, MULTI_CMP)
 no_health["status"].pop("health")
+# the root app-of-apps is one of its own resources: syncing, it is OutOfSync with its operation running
+root_syncing = app({"path": "clusters/production/argocd/apps", "targetRevision": "main"},
+                   {"source": {"path": "clusters/production/argocd/apps", "targetRevision": "main"}}, sync="OutOfSync", phase="Running")
+root_syncing["metadata"] = {"name": "root"}
+root_degraded = copy.deepcopy(root_syncing)
+root_degraded["status"]["health"] = {"status": "Degraded"}
+other_syncing = copy.deepcopy(root_syncing)
+other_syncing["metadata"] = {"name": "istiod"}
 cases = [
     ("a multi-source app synced and healthy (comparedTo with an empty source beside its sources): Healthy", app(MULTI, MULTI_CMP), "Healthy"),
     ("a single-source app synced and healthy: Healthy", app(SINGLE, {"source": dict(SINGLE)}), "Healthy"),
@@ -79,6 +87,9 @@ cases = [
     ("synced, its last sync Failed: its health judges", app(MULTI, MULTI_CMP, phase="Failed"), "Healthy"),
     ("no status yet: Progressing", no_status, "Progressing"),
     ("no health yet: Progressing", no_health, "Progressing"),
+    ("the root app itself, its own sync running and out of sync: its own health - never waits for itself", root_syncing, "Healthy"),
+    ("  the root app, Degraded: Degraded", root_degraded, "Degraded"),
+    ("  another app in the root's state (its sync running): Progressing", other_syncing, "Progressing"),
 ]
 fails = 0
 for name, obj, want in cases:
