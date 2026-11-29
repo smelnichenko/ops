@@ -50,6 +50,8 @@ An Istio move restarts the meshed workloads of the left-out namespaces too (schn
 `deploy:mesh:restart` (restart-mesh-workloads.yml) judges every pod of the cluster - each running sidecar at the new
 version in its mode, and each running pod of a meshed namespace with a sidecar or its opt-out - before the verify. No
 k6 smoke runs in the test environment (production only, the operator's choice of 2026-09-09).
+A Grafana patch (13.2.6 -> 13.2.7) rides the wave with no backup of its database - the operator's call (2026-11-29):
+"a patch without its database backed up first" is no finding. Its minors stay one-way, backed up first.
 An Argo hook (k6's smoke test and its curl, the data chart's init Jobs, SonarQube's setup Job) runs with the apply: each
 platform chart's hook-templates ConfigMap hashes its hooks' rendered templates (images included), so a moved hook image is
 in the app's diff and auto-sync runs the hooks - whose success that verify requires (the app's last operation Succeeded at
