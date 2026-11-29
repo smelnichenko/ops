@@ -496,6 +496,16 @@
       ]
     },
     {
+      "description": "Kubernetes' images (the kubectl images beside it, kube-apiserver) read their release notes from Kubernetes' own repository: none names a source Renovate can read, so the kubernetes-<X.Y> units came with no notes and the runner refused them (a family minor is judged by its notes - kubernetes-1.36, 2026-11-25; RENOVATE_GITHUB_TOKEN was set)",
+      "matchPackageNames": [
+        "registry.k8s.io/kube-apiserver",
+        "alpine/k8s",
+        "bitnami/kubectl",
+        "docker.io/bitnami/kubectl"
+      ],
+      "sourceUrl": "https://github.com/kubernetes/kubernetes"
+    },
+    {
       "description": "Kubernetes, Cilium, Istio and ScyllaDB's release lines: one minor at a time (each minor its own branch - the families above name it)",
       "matchPackageNames": [
         "registry.k8s.io/kube-apiserver",

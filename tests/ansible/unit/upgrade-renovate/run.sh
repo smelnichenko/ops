@@ -668,6 +668,17 @@ print(got, [bool(re.search(t["grafana"]["units"], b)) for _, b, _ in got],
       branch("grafana/k6", "patch", version="1.7.2"), "one-way" in resolved("grafana/k6", "patch").get("addLabels", []))
 PYGRAFPATCH
 )" "[('grafana', 'grafana-13.2', True), ('grafana/grafana', 'grafana-13.2', True)] [True, True] wave-patches False wave-patches False"
+# kubernetes-1.36 came with no release notes (2026-11-25), its token set: its images name no source Renovate can read -
+# each now reads Kubernetes' repository; another image keeps its own
+check "the preset: Kubernetes' images read their notes from kubernetes/kubernetes; another image none set" \
+  "$("$PY" - <<'PYK8SSRC'
+import sys
+sys.path.insert(0, "tests/ansible/unit")
+from renovate_preset import resolved
+print([resolved(p, "minor").get("sourceUrl") for p in ("registry.k8s.io/kube-apiserver", "alpine/k8s", "bitnami/kubectl", "docker.io/bitnami/kubectl")],
+      resolved("nginx", "minor").get("sourceUrl"))
+PYK8SSRC
+)" "['https://github.com/kubernetes/kubernetes', 'https://github.com/kubernetes/kubernetes', 'https://github.com/kubernetes/kubernetes', 'https://github.com/kubernetes/kubernetes'] None"
 # The wave-patches review (2026-11-23): SonarQube a store of its own (every release migrates its database one way) - its
 # updates out of the wave and the majors, on renovate/manual-sonarqube-<N>.x (a manual unit since 2026-11-27, the operator's:
 # the copy cannot hold SonarQube), labelled one-way. Woodpecker's own database and
