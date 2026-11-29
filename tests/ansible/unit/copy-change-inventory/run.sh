@@ -231,5 +231,16 @@ printf '%s\n' 'image a/velero v1.19.0' 'image clickhouse/clickhouse-server 26.9.
 COPY_UNIT_ONE_WAY=false run "$W/st-prod2" "$W/st-prod2" "$W/st-minor" "$W/st-minor" "$W/st-allowed" "$W/st-moves"; rc=$?
 check "  ClickHouse's release line moving (26.8 -> 26.9): failed, named" \
   "$rc $(grep -c '^  STORE MOVED image clickhouse/clickhouse-server 26.9.1.1-alpine (clickhouse: from 26.8.41.14-alpine)$' <<< "$out")" "1 1"
+# Strimzi's own version is no store's: 1.2.0 -> 1.3.1 rolls the broker on a rebuilt image, Kafka 4.3.1 and its metadata as
+# they were - passes; its operator image passes; Kafka's own release line moving in the Strimzi image fails
+printf '%s\n' 'image a/velero v1.18.4' 'image quay.io/strimzi/kafka 1.2.0-kafka-4.3.1' 'image quay.io/strimzi/operator 1.2.0' > "$W/st-prod3"
+printf '%s\n' 'image a/velero v1.19.0' 'image quay.io/strimzi/kafka 1.3.1-kafka-4.3.1' 'image quay.io/strimzi/operator 1.3.1' > "$W/st-strimzi"
+COPY_UNIT_ONE_WAY=false run "$W/st-prod3" "$W/st-prod3" "$W/st-strimzi" "$W/st-strimzi" "$W/st-allowed" "$W/st-moves"; rc=$?
+check "  Strimzi 1.2.0 -> 1.3.1, Kafka 4.3.1 kept (its image and its operator's): passes - Strimzi's version moves no data" \
+  "$rc $(grep -c 'STORE MOVED' <<< "$out")" "0 0"
+printf '%s\n' 'image a/velero v1.19.0' 'image quay.io/strimzi/kafka 1.3.1-kafka-4.4.0' 'image quay.io/strimzi/operator 1.3.1' > "$W/st-kafka44"
+COPY_UNIT_ONE_WAY=false run "$W/st-prod3" "$W/st-prod3" "$W/st-kafka44" "$W/st-kafka44" "$W/st-allowed" "$W/st-moves"; rc=$?
+check "  Kafka 4.3 -> 4.4 in the Strimzi image: failed, named" \
+  "$rc $(grep -c '^  STORE MOVED image quay.io/strimzi/kafka 1.3.1-kafka-4.4.0 (kafka: from 1.2.0-kafka-4.3.1)$' <<< "$out")" "1 1"
 echo "copy-change-inventory: $([ $fails = 0 ] && echo ALL-PASS || echo "$fails FAILED")"
 [ $fails = 0 ]

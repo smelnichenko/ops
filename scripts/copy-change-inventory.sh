@@ -21,8 +21,8 @@
 # (Renovate's digest rows, a rebuilt tag) is judged on the image-digest lines; a version move's digest line wants the
 # new version's line with any digest (the pin's digest moves with its version). In the cycle's proof of a unit not
 # labelled one-way (COPY_UNIT_ONE_WAY=false), a store's release line the change moved fails (upgrade-stores.json's
-# packages, a version's first two numbers; or Kafka's metadata version): it moves only in a one-way unit, its backup
-# taken first - a patch or a digest of a store stays in the wave.
+# packages, a version's first two numbers - a Strimzi image's Kafka version, never Strimzi's own; or Kafka's metadata
+# version): it moves only in a one-way unit, its backup taken first - a patch or a digest of a store stays in the wave.
 #
 # Usage: scripts/copy-change-inventory.sh tests/ansible/copy/prod-inventory.txt .copy/vagrant-inventory-build.txt \
 #          .copy/vagrant-inventory-after-change.txt .copy/vagrant-inventory.txt tests/ansible/copy/vagrant-allowed-missing.txt \
@@ -161,6 +161,13 @@ def matches(pattern, name):
     return pattern == name
 def line_of(version):  # the release line a version is on: its first two numbers (2026.2.5 -> 2026.2, 26.8.49.6-alpine -> 26.8)
     return tuple(re.findall(r"\d+", version)[:2])
+def store_version(package, version):
+    """The store's own version in a line: a Strimzi image's is Kafka's, after "-kafka-" (1.3.1-kafka-4.3.1 -> 4.3.1) -
+    Strimzi's own version moves no data (the operator rolls the broker on a rebuilt image, Kafka and its metadata as they
+    were); Strimzi's operator image none (None). Any other store's line: its version."""
+    if re.match(r"^quay\.io/strimzi/", package):
+        return version.split("-kafka-", 1)[1] if "-kafka-" in version else None
+    return version
 old = {}
 for line in os.environ["OWN"].splitlines():
     w = line[1:].split()
@@ -172,8 +179,10 @@ for line in os.environ["OWN"].splitlines():
         print("%s (kafka: its metadata version)" % line[1:])
     elif len(w) >= 3 and w[0] in ("image", "image-digest"):
         store = next((st["store"] for st in stores for pat in st["packages"] if matches(pat, w[1])), None)
+        mine = store_version(w[1], w[2]) if store else None
+        was = {line_of(v) for v in (store_version(w[1], o) for o in old.get((w[0], w[1]), [])) if v is not None}
         # a patch or a digest of a store stays in the wave (the preset's rules): its release line moving fails
-        if store and line_of(w[2]) not in {line_of(v) for v in old.get((w[0], w[1]), [])}:
+        if mine is not None and line_of(mine) not in was:
             print("%s (%s: from %s)" % (line[1:], store, ", ".join(old.get((w[0], w[1]), [])) or "none"))
 STORES
 ) || { echo "the stores' lines not judged"; exit 1; }
