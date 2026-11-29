@@ -89,8 +89,13 @@
     # pins from the step that needs them; empty: the chart's) - tags apart, so a step's default line stays one short line
     scylla_manager_tag: "3.12.1@sha256:ba54287094e7097fb6685717187dca4bee304130b5fbdde1473e70e2bc6e998a"
     scylla_manager_agent_tag: "3.12.1@sha256:f47697d38da94a1e367286d232783199abb7477db026febfd125ee3b2aded7b0"
+    # its backend cluster's ScyllaDB, as infra pins it (scylla-manager/values.yaml scylla.scyllaImage.tag): unpinned, the
+    # chart's default moved its release line with the chart (v1.23.0: 2026.3.4 - the data-operators review, 2026-11-29)
+    scylla_manager_scylla_tag: "2026.2.5"
     scylla_manager_values: >-
       {{ {'scylla': {'developerMode': true}}
+         | combine({'scylla': {'scyllaImage': {'tag': scylla_manager_scylla_tag}}} if scylla_manager_scylla_tag else {},
+                   recursive=true)
          | combine({'image': {'tag': scylla_manager_tag}} if scylla_manager_tag else {})
          | combine({'scylla': {'agentImage': {'tag': scylla_manager_agent_tag}}} if scylla_manager_agent_tag else {},
                    recursive=true) }}
