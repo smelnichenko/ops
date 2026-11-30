@@ -6,14 +6,17 @@
 # - tasks/node-containers-stop.yml: the order (kubelet, each container, the sandboxes, containerd) and the refusal while
 #   a process holds a file under the volumes.
 # - volumes-snapshot.yml: its arguments, take's guards (the pool's reserve, one snapshot at a time), merge's guards (named,
-#   the unit reverted first) and the merge's order.
+#   the unit reverted first) and the merge's order; the CNPG clusters that archive to a store recorded and fenced before
+#   anything stops (every instance's PostgreSQL down, a failed or empty listing no proof), still fenced after the start;
+#   finish refused unless each archives under a new serverName and is still fenced (or unfenced by an earlier finish),
+#   then the fences lifted, every replica streaming, a base backup each with archiving working, the record gone.
 # - The Taskfile's production tasks, the copy's second disk and each inventory's data disk.
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 PY=python3
 "$PY" -c 'import ansible' 2> /dev/null || PY=deploy/ansible/venv/bin/python3
 exec "$PY" - <<'PY_VOLUMES'
-import atexit, json, os, re, shutil, stat, subprocess, sys, tempfile, time
+import atexit, datetime, json, os, re, shutil, stat, subprocess, sys, tempfile, time
 import yaml
 sys.path.insert(0, "tests/ansible/unit")
 from templar import condition, render  # noqa: E402
@@ -271,6 +274,182 @@ check("the merge: the LV still held after 20 s - failed before any merge, the ho
       (r.returncode != 0, tries, "lvconvert --merge data/pre-a" in calls, "still active after 20 s" in r.stderr), (True, 20, False, True))
 r, calls, tries = merge(snapshot_left=True)
 check("the merge: the snapshot still there after it - failed, said", (r.returncode != 0, "still there" in r.stderr), (True, True))
+check("finish is an action", condition(a, action="finish", name="pre-a"), True)
+
+# ── the merge's CNPG clusters: fenced across it, a new archive each before the fence lifts ────────────────────────
+# A kubectl played by a state file: the Clusters (one without a store, one whose serverName is its name), each
+# instance's PostgreSQL (up for a number of probes after its fence, or for ever), the Backups' phases. Every call logged.
+kb = os.path.join(work, "kbin"); os.makedirs(kb, exist_ok=True)
+KSTATE, KLOG = os.path.join(work, "k.json"), os.path.join(work, "k.log")
+open(os.path.join(kb, "kubectl"), "w").write(f"""#!{sys.executable}
+import json, sys
+a = sys.argv[1:]
+s = json.load(open({KSTATE!r}))
+open({KLOG!r}, "a").write(" ".join(a) + "\\n")
+ns = a[a.index("-n") + 1] if "-n" in a else None
+if ns: i = a.index("-n"); a = a[:i] + a[i + 2:]
+def save(): json.dump(s, open({KSTATE!r}, "w"))
+def cl(ref): return s["clusters"][ns + "/" + ref.split("/", 1)[1]]
+if a[:2] == ["get", "--raw"]: sys.exit(0 if s.get("readyz", True) else 1)
+if "annotate" in a:
+    c = cl([x for x in a if x.startswith("clusters.")][0]); an = c["metadata"].setdefault("annotations", {{}})
+    kv = a[-1]
+    if kv.endswith("-"): an.pop(kv[:-1], None)
+    else: k, v = kv.split("=", 1); an[k] = v
+    save(); sys.exit(0)
+if "exec" in a:
+    pod = a[a.index("exec") + 1].split("/")[-1]
+    if "pg_isready" in a:
+        n = s["pg"].get(ns + "/" + pod, 0)
+        c = s["clusters"][ns + "/" + pod.rsplit("-", 1)[0]]
+        if c["metadata"].get("annotations", {{}}).get("cnpg.io/fencedInstances") != '["*"]' or n < 0: sys.exit(0)
+        if n > 0: s["pg"][ns + "/" + pod] = n - 1; save(); sys.exit(0)
+        sys.exit(2)
+    print(s["streaming"].get(ns + "/" + pod, "0")); sys.exit(0)
+if a[0] == "apply":
+    b = sys.stdin.read(); name = [l.split(": ")[1] for l in b.splitlines() if l.startswith("  name: ")][0]
+    ns = [l.split(": ")[1] for l in b.splitlines() if l.startswith("  namespace: ")][0]
+    s.setdefault("applied", []).append(b); s["backups"].setdefault(ns + "/" + name, ["completed"]); save(); sys.exit(0)
+if a[0] == "get" and a[1] == "pods":
+    if s.get("pods_fail"): sys.exit("the server is currently unable to handle the request")
+    print("\\n".join("pod/" + p for p in s["pods"].get(ns + "/" + a[a.index("-l") + 1].split(",")[0].split("=")[1], []))); sys.exit(0)
+if a[0] == "get" and a[1] == "clusters.postgresql.cnpg.io" and "-A" in a:
+    print(json.dumps({{"items": list(s["clusters"].values())}})); sys.exit(0)
+if a[0] == "get" and a[1].startswith("clusters."):
+    c = cl(a[1])
+    if s.get("unhealthy", 0) > 0 and c["status"].get("phase"):
+        s["unhealthy"] -= 1; save(); c = dict(c, status=dict(c["status"], phase="Waiting for the instances to become active"))
+    if "json" in a: print(json.dumps(c)); sys.exit(0)
+    jp = a[a.index("-o") + 1]
+    if "fencedInstances" in jp: print(c["metadata"].get("annotations", {{}}).get("cnpg.io/fencedInstances", ""), end=""); sys.exit(0)
+    print(s.get("archiving", "True"), end=""); sys.exit(0)
+if a[0] == "get" and a[1].startswith("backups."):
+    k = ns + "/" + a[1].split("/", 1)[1]; ph = s["backups"][k]
+    if "error" in a[a.index("-o") + 1]: print("barman-cloud-backup exited 1", end=""); sys.exit(0)
+    print(ph[0], end="")
+    if len(ph) > 1: s["backups"][k] = ph[1:]; save()
+    sys.exit(0)
+sys.exit(f"kubectl stub: unhandled {{a}}")
+""")
+os.chmod(os.path.join(kb, "kubectl"), 0o755)
+open(os.path.join(kb, "lvs"), "w").write("#!/bin/sh\necho '  2026-12-01 00:00:00 +0000'\n"); os.chmod(os.path.join(kb, "lvs"), 0o755)
+def cnpg(name, ns, instances, server=None, store=True):
+    b = {"barmanObjectStore": {"destinationPath": "s3://postgres-backups/", **({"serverName": server} if server else {})}} if store else {}
+    return {"metadata": {"name": name, "namespace": ns}, "spec": {"instances": instances, **({"backup": b} if store else {})},
+            "status": {"phase": "Cluster in healthy state", "readyInstances": instances, "currentPrimary": name + "-1",
+                       "conditions": [{"type": "ContinuousArchiving", "status": "True"}]}}
+def kstate(**over):
+    s = {"clusters": {"prod/pg": cnpg("pg", "prod", 2, "pg-pg18"), "infra/gr": cnpg("gr", "infra", 1),
+                      "test/t": cnpg("t", "test", 1, store=False)},
+         "pods": {"prod/pg": ["pg-1", "pg-2"], "infra/gr": ["gr-1"], "test/t": ["t-1"]},
+         "pg": {"prod/pg-1": 2, "prod/pg-2": 1, "infra/gr-1": 0}, "streaming": {"prod/pg-1": "1", "infra/gr-1": "0"},
+         "backups": {}, "archiving": "True"}
+    s.update(over); json.dump(s, open(KSTATE, "w"))
+    if os.path.exists(KLOG): os.remove(KLOG)
+RECORD = os.path.join(work, "rec", "pre-a.json")
+def run_task(name, waits=60, **over):
+    cmd = render(vt(name)["ansible.builtin.shell"]["cmd"], volumes_kubectl="kubectl", volumes_record=RECORD, volumes_vg="data",
+                 name="pre-a", volumes_fence_wait_s=waits, volumes_ready_wait_s=waits, volumes_backup_wait_s=waits, **over)
+    for z in ("sleep 2", "sleep 5", "sleep 10"): cmd = cmd.replace(z, "true")
+    r = subprocess.run(["bash", "-c", cmd], env={**os.environ, "PATH": kb + ":" + os.environ["PATH"]}, capture_output=True, text=True)
+    return r, (open(KLOG).read().splitlines() if os.path.exists(KLOG) else []), json.load(open(KSTATE))
+FENCE = "The CNPG clusters that archive to a store recorded"
+kstate()
+r, log, s = run_task(FENCE)
+
+rec = json.load(open(RECORD))
+fenced = {k: c["metadata"].get("annotations", {}).get("cnpg.io/fencedInstances") for k, c in s["clusters"].items()}
+check("merge: every CNPG cluster with a store recorded (serverName, or its name when unset) with the snapshot's time - the one without left out",
+      (r.returncode, rec["cnpg"], rec["taken"], isinstance(rec.get("fenced"), int)),
+      (0, [{"namespace": "prod", "name": "pg", "serverName": "pg-pg18"}, {"namespace": "infra", "name": "gr", "serverName": "gr"}],
+       int(datetime.datetime(2026, 12, 1, tzinfo=datetime.timezone.utc).timestamp()), True))
+probes = [l for l in log if "pg_isready" in l]
+check("merge: each fenced (the one without a store not), every instance probed until its PostgreSQL is down, each fence before any probe",
+      (fenced, sorted(set(l.split()[3] for l in probes)), s["pg"],
+       max(i for i, l in enumerate(log) if "annotate" in l) < min(i for i, l in enumerate(log) if "pg_isready" in l)),
+      ({"prod/pg": '["*"]', "infra/gr": '["*"]', "test/t": None}, ["pod/gr-1", "pod/pg-1", "pod/pg-2"],
+       {"prod/pg-1": 0, "prod/pg-2": 0, "infra/gr-1": 0}, True))
+check("merge: the probe asks the instance's own socket, the instances chosen by their CNPG labels",
+      ("pg_isready -q -h /controller/run" in probes[0], any("-l cnpg.io/cluster=pg,cnpg.io/podRole=instance" in l for l in log)), (True, True))
+kstate(pg={"prod/pg-1": -1, "prod/pg-2": 0, "infra/gr-1": 0})
+r, log, s = run_task(FENCE, waits=1)
+check("merge: a PostgreSQL still up past the wait - failed, the instance named (and nothing stopped: the stop comes after)",
+      (r.returncode != 0, "prod/pg: pg-1 still runs PostgreSQL" in r.stderr), (True, True))
+kstate(pods_fail=True)
+r, log, s = run_task(FENCE)
+check("merge: the instances' listing failed - failed, never 'fenced' with nothing waited for", (r.returncode != 0, "fenced:" in r.stdout), (True, False))
+kstate(pods={"prod/pg": [], "infra/gr": ["gr-1"]})
+r, log, s = run_task(FENCE)
+check("merge: a cluster with no instance pod listed - failed, said", (r.returncode != 0, "prod/pg: no instance pod listed" in r.stderr), (True, True))
+mt = [t.get("name", "") for t in vt("Merge - the volumes back to the snapshot")["block"]]
+check("merge: the fence before every container stops, the fence checked after the start, before the merged message",
+      ([i for i, n in enumerate(mt) if n.startswith(FENCE)][0] < mt.index("Every container stopped"),
+       mt.index("Containerd and kubelet started again") < mt.index("The API server back, and every recorded CNPG cluster still fenced") < mt.index("Merged")),
+      (True, True))
+STILL = "The API server back, and every recorded CNPG cluster still fenced"
+kstate(); run_task(FENCE)
+r, log, s = run_task(STILL)
+check("merge: after the start, every recorded cluster still fenced - said", (r.returncode, r.stdout.split()), (0, ["prod/pg", "infra/gr"]))
+st0 = json.load(open(KSTATE)); st0["clusters"]["infra/gr"]["metadata"]["annotations"] = {}; json.dump(st0, open(KSTATE, "w"))
+r, log, s = run_task(STILL)
+check("merge: a cluster no longer fenced after the start - failed, named", (r.returncode != 0, "infra/gr is no longer fenced" in r.stderr), (True, True))
+kstate(readyz=False); run_task(FENCE)
+r, log, s = run_task(STILL, waits=1)
+check("merge: the API server not back - failed by its deadline", (r.returncode != 0, "API server not ready" in r.stderr), (True, True))
+
+# finish
+CHECK, LIFT, BACKUP = ("Finish - every recorded CNPG cluster archives under a new serverName", "Finish - the fences lifted",
+                       "Finish - a base backup into each new archive")
+fa = vt("Finish - a merge of this snapshot left its record")["ansible.builtin.assert"]["that"]
+check("finish: refused without the merge's record", [condition(fa, _record={"stat": {"exists": e}}) for e in (True, False)], [True, False])
+def renamed(**names):
+    st = json.load(open(KSTATE))
+    for k, v in names.items(): st["clusters"][k.replace("_", "/")]["spec"]["backup"]["barmanObjectStore"]["serverName"] = v
+    json.dump(st, open(KSTATE, "w"))
+kstate(); run_task(FENCE)
+r, log, s = run_task(CHECK)
+check("finish: no serverName changed - refused, each named", (r.returncode != 0, "prod/pg still archives under pg-pg18" in r.stderr,
+      "infra/gr still archives under gr" in r.stderr), (True, True, True))
+renamed(prod_pg="pg-pg18-2")
+r, log, s = run_task(CHECK)
+check("finish: one changed, one not - refused, the one not named alone",
+      (r.returncode != 0, "prod/pg" in r.stderr, "infra/gr still archives under gr" in r.stderr), (True, False, True))
+renamed(infra_gr="gr-2")
+r, log, s = run_task(CHECK)
+check("finish: every one under a new serverName and fenced - on", r.returncode, 0)
+st0 = json.load(open(KSTATE)); st0["clusters"]["prod/pg"]["metadata"]["annotations"] = {}; json.dump(st0, open(KSTATE, "w"))
+r, log, s = run_task(CHECK)
+check("finish: one unfenced by hand before this finish - refused (its replicas may have mixed the histories)",
+      (r.returncode != 0, "prod/pg is not fenced" in r.stderr), (True, True))
+r0 = json.load(open(RECORD)); r0["unfenced"] = True; json.dump(r0, open(RECORD, "w"))
+r, log, s = run_task(CHECK)
+check("finish: unfenced by an earlier finish (its record says so) - on, a finish run again", r.returncode, 0)
+kstate(); run_task(FENCE); renamed(prod_pg="pg-pg18-2", infra_gr="gr-2")
+kstate_now = json.load(open(KSTATE)); kstate_now["unhealthy"] = 3; json.dump(kstate_now, open(KSTATE, "w"))
+r, log, s = run_task(LIFT)
+check("finish: each fence lifted, the record marked, waited until healthy with every replica streaming",
+      (r.returncode, [c["metadata"].get("annotations", {}).get("cnpg.io/fencedInstances") for c in s["clusters"].values()],
+       json.load(open(RECORD)).get("unfenced"), s.get("unhealthy"), r.stdout.split("\n")[:2]),
+      (0, [None, None, None], True, 0, ["prod/pg: 2 of 2 ready, 1 streaming", "infra/gr: 1 of 1 ready, 0 streaming"]))
+kstate(streaming={"prod/pg-1": "0", "infra/gr-1": "0"}); run_task(FENCE); renamed(prod_pg="pg-pg18-2", infra_gr="gr-2")
+r, log, s = run_task(LIFT, waits=1)
+check("finish: a replica not streaming (one ahead of its primary, the copy's 0/22000000) - failed by its deadline, said",
+      (r.returncode != 0, "prod/pg not back 1 s after its fence lifted" in r.stderr, "0 of 1 replicas streaming" in r.stderr), (True, True, True))
+kstate(); run_task(FENCE); renamed(prod_pg="pg-pg18-2", infra_gr="gr-2"); run_task(LIFT)
+st0 = json.load(open(KSTATE)); st0["backups"] = {"prod/pg-after-pre-a": ["running", "running", "completed"]}; json.dump(st0, open(KSTATE, "w"))
+r, log, s = run_task(BACKUP)
+check("finish: a Backup each into its new archive, waited until completed with archiving working, the window said, the record gone",
+      (r.returncode, sorted(b.split("  name: ")[1].split("\n")[0] for b in s["applied"]), all("method: barmanObjectStore" in b for b in s["applied"]),
+       r.stdout.strip().split("\n")[-1], os.path.exists(RECORD)),
+      (0, ["gr-after-pre-a", "pg-after-pre-a"], True, "window 2026-12-01 00:00 UTC to " + r.stdout.strip().split(" to ")[-1], False))
+kstate(); run_task(FENCE); renamed(prod_pg="pg-pg18-2", infra_gr="gr-2"); run_task(LIFT)
+st0 = json.load(open(KSTATE)); st0["backups"] = {"prod/pg-after-pre-a": ["running", "failed"]}; json.dump(st0, open(KSTATE, "w"))
+r, log, s = run_task(BACKUP)
+check("finish: a base backup failed - failed, its error said, the record kept (a finish run again)",
+      (r.returncode != 0, "prod/pg: its base backup failed: barman-cloud-backup exited 1" in r.stderr, os.path.exists(RECORD)), (True, True, True))
+kstate(archiving="False"); run_task(FENCE); renamed(prod_pg="pg-pg18-2", infra_gr="gr-2"); run_task(LIFT)
+r, log, s = run_task(BACKUP, waits=1)
+check("finish: the backup done but WAL archiving not working - failed by its deadline", (r.returncode != 0, "archiving False" in r.stderr), (True, True))
 
 # ── the wiring ───────────────────────────────────────────────────────────────────────────────────────────────────
 tasks = yaml.safe_load(open("Taskfile.yml"))["tasks"]

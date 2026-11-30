@@ -1365,7 +1365,7 @@ tasks:
       - venv/bin/ansible-playbook -i inventory/production.yml playbooks/setup-volumes.yml {{.CLI_ARGS}}
 
   deploy:volumes:snapshot:
-    desc: "PRODUCTION: a snapshot of ten's volumes - -e action=take|remove|merge -e name=pre-<unit> (plan 132; a merge also -e confirm=<name> -e unit_reverted=true)"
+    desc: "PRODUCTION: a snapshot of ten's volumes - -e action=take|remove|merge|finish -e name=pre-<unit> (plan 132; a merge also -e confirm=<name> -e unit_reverted=true; finish after each fenced CNPG cluster has a new serverName in git)"
     dir: deploy/ansible
     deps: [deploy:install]
     prompt: "Act on a snapshot of ten's volumes (a merge stops every pod on ten)?"

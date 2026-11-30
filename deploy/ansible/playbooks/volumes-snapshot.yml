@@ -7,12 +7,23 @@
 #   remove  the unit verified: the snapshot dropped, within a day.
 #   merge   the unit failed: the volumes back exactly as they were at `take`. Refused unless the unit is reverted in git
 #           first (-e unit_reverted=true): etcd is not on the volumes, so the unit's new version must not start again on
-#           the old data. Every container stops (tasks/node-containers-stop.yml), the LV is unmounted and deactivated,
-#           the snapshot merged into it, the LV activated and mounted, containerd and kubelet started.
+#           the old data. Every CNPG cluster that archives to a store is fenced first (PostgreSQL shut down, its
+#           serverName recorded on the node's own disk), then every container stops (tasks/node-containers-stop.yml),
+#           the LV is unmounted and deactivated, the snapshot merged into it, the LV activated and mounted, containerd
+#           and kubelet started. The CNPG clusters stay fenced: each one's archive holds the WAL written since `take`,
+#           under the names its primary now writes again - a replica restoring from it replays the history the merge
+#           undid (the copy, 2026-12-01: the replica 0/22000000, its primary 0/1500B288, no streaming). So each one
+#           gets a new serverName in git (and recoveryServerName where set, and production's in the Pi restore
+#           check), then:
+#   finish  refused unless every recorded CNPG cluster archives under a new serverName and is still fenced; then the
+#           fence lifted, every instance ready and every replica streaming, a base backup into the new archive, and
+#           the backups scheduled between `take` and the merge named - they hold the history the merge undid (Kafka's
+#           guard refuses the next dump for the topics it names: task deploy:kafka-backup-baseline).
 #
 # Usage: task --yes deploy:volumes:snapshot -- -e action=take -e name=pre-<unit>
 #        task --yes deploy:volumes:snapshot -- -e action=remove -e name=pre-<unit>
 #        task --yes deploy:volumes:snapshot -- -e action=merge -e name=pre-<unit> -e confirm=pre-<unit> -e unit_reverted=true
+#        task --yes deploy:volumes:snapshot -- -e action=finish -e name=pre-<unit>
 #        (the copy: task test:copy:playbook PLAYBOOK=volumes-snapshot.yml ARGS='-e action=... -e name=...')
 - name: A snapshot of the volumes
   hosts: target
@@ -26,13 +37,20 @@
     volumes_device: "/dev/mapper/{{ volumes_vg }}-{{ volumes_lv }}"
     volumes_stop_grace_s: 120
     volumes_take_max_pool_percent: 50
+    # the merge's record (the CNPG clusters fenced, their serverNames, the snapshot's time): on the root disk, which the
+    # merge does not touch
+    volumes_record: "/var/lib/volumes-snapshot/{{ name }}.json"
+    volumes_kubectl: kubectl --kubeconfig /etc/kubernetes/admin.conf
+    volumes_fence_wait_s: 300
+    volumes_ready_wait_s: 900
+    volumes_backup_wait_s: 3600
   tasks:
     - name: An action and a snapshot's name (pre-<unit>)
       ansible.builtin.assert:
         that:
-          - (action | default('')) in ['take', 'remove', 'merge']
+          - (action | default('')) in ['take', 'remove', 'merge', 'finish']
           - (name | default('')) is match('^pre-[a-z0-9][a-z0-9.-]*$')
-        fail_msg: "REFUSED: -e action=take|remove|merge -e name=pre-<unit>"
+        fail_msg: "REFUSED: -e action=take|remove|merge|finish -e name=pre-<unit>"
         quiet: true
 
     - name: The volume group's LVs - the pool's use, and the snapshots of the volumes
@@ -90,6 +108,54 @@
     - name: Merge - the volumes back to the snapshot
       when: action == 'merge'
       block:
+        # Fenced before anything stops: PostgreSQL shut down by CNPG (fast, then immediate), and it stays down across the
+        # merge - the fence is an annotation on the Cluster, in etcd, which the merge does not touch. Nothing archives
+        # into the old archive after the snapshot's data comes back, and no replica restores from it.
+        - name: The CNPG clusters that archive to a store recorded (their serverNames, the snapshot's time), then fenced
+          ansible.builtin.shell:
+            executable: /bin/bash
+            cmd: |
+              set -euo pipefail
+              K="{{ volumes_kubectl }}"
+              rec="{{ volumes_record }}"
+              mkdir -p "$(dirname "$rec")"
+              taken=$(date -d "$(lvs --noheadings -o lv_time {{ volumes_vg }}/{{ name }} | sed 's/^ *//')" +%s)
+              clusters=$($K get clusters.postgresql.cnpg.io -A -o json | python3 -c '
+              import json, sys, time
+              cs = [{"namespace": c["metadata"]["namespace"], "name": c["metadata"]["name"],
+                     "serverName": c["spec"]["backup"]["barmanObjectStore"].get("serverName") or c["metadata"]["name"]}
+                    for c in json.load(sys.stdin)["items"] if (c["spec"].get("backup") or {}).get("barmanObjectStore")]
+              # fenced: the end of the window - nothing runs from here to the merge
+              json.dump({"snapshot": sys.argv[1], "taken": int(sys.argv[2]), "fenced": int(time.time()), "cnpg": cs},
+                        open(sys.argv[3] + ".tmp", "w"))
+              for c in cs:
+                  print(c["namespace"], c["name"])' "{{ name }}" "$taken" "$rec")
+              mv "$rec.tmp" "$rec"
+              while read -r ns c; do
+                [ -n "$ns" ] || continue
+                $K -n "$ns" annotate --overwrite "clusters.postgresql.cnpg.io/$c" 'cnpg.io/fencedInstances=["*"]' > /dev/null
+              done <<< "$clusters"
+              # every instance's postmaster down - pg_isready answers 2, no response - by the clock (/proc/uptime)
+              end=$(( $(cut -d. -f1 /proc/uptime) + {{ volumes_fence_wait_s }} ))
+              while read -r ns c; do
+                [ -n "$ns" ] || continue
+                # read apart from the loop: a failed listing in `for p in $(...)` is no failure under set -e, and the loop
+                # would wait for nothing
+                pods=$($K -n "$ns" get pods -l "cnpg.io/cluster=$c,cnpg.io/podRole=instance" -o name)
+                [ -n "$pods" ] || { echo "$ns/$c: no instance pod listed - nothing to wait for is no proof its PostgreSQL is down" >&2; exit 1; }
+                for p in $pods; do
+                  until rc=0; $K -n "$ns" exec "$p" -c postgres -- pg_isready -q -h /controller/run || rc=$?; [ "$rc" -eq 2 ]; do
+                    [ "$(cut -d. -f1 /proc/uptime)" -lt "$end" ] || {
+                      echo "$ns/$c: ${p#pod/} still runs PostgreSQL {{ volumes_fence_wait_s }} s after its fence (pg_isready $rc)" >&2
+                      exit 1; }
+                    sleep 2
+                  done
+                done
+                echo "fenced: $ns/$c"
+              done <<< "$clusters"
+          register: _fenced
+          changed_when: true
+
         - name: Every container stopped
           ansible.builtin.include_tasks: tasks/node-containers-stop.yml
 
@@ -135,9 +201,33 @@
             state: started
           loop: [containerd, kubelet]
 
+        - name: The API server back, and every recorded CNPG cluster still fenced
+          ansible.builtin.shell:
+            executable: /bin/bash
+            cmd: |
+              set -euo pipefail
+              K="{{ volumes_kubectl }}"
+              end=$(( $(cut -d. -f1 /proc/uptime) + {{ volumes_ready_wait_s }} ))
+              until $K get --raw /readyz > /dev/null 2>&1; do
+                [ "$(cut -d. -f1 /proc/uptime)" -lt "$end" ] || { echo "the API server not ready {{ volumes_ready_wait_s }} s after the start" >&2; exit 1; }
+                sleep 5
+              done
+              python3 -c 'import json, sys; [print(c["namespace"], c["name"]) for c in json.load(open(sys.argv[1]))["cnpg"]]' "{{ volumes_record }}" \
+              | while read -r ns c; do
+                f=$($K -n "$ns" get "clusters.postgresql.cnpg.io/$c" -o jsonpath='{.metadata.annotations.cnpg\.io/fencedInstances}')
+                [ "$f" = '["*"]' ] || { echo "$ns/$c is no longer fenced ('$f'): its replicas may have restored the old archive" >&2; exit 1; }
+                echo "$ns/$c"
+              done
+          register: _still_fenced
+          changed_when: false
+
         - name: Merged
           ansible.builtin.debug:
-            msg: "MERGED: the volumes are as they were at {{ name }} ({{ _merge.stdout | trim }})"
+            msg:
+              - "MERGED: the volumes are as they were at {{ name }} ({{ _merge.stdout | trim }})"
+              - "Still fenced, PostgreSQL down: {{ _still_fenced.stdout_lines | join(', ') }}. Each one's archive holds what was written since the
+                snapshot, under the WAL names its primary writes again. Give each a new serverName in git (backupServerName, and
+                recoveryServerName where set; production's also in the Pi restore check), Argo synced, then: action=finish -e name={{ name }}"
       rescue:
         - name: Failed - the volume mounted if it can be, containerd and kubelet started
           ansible.builtin.shell:
@@ -154,7 +244,137 @@
             msg: >-
               MERGE FAILED at "{{ ansible_failed_task.name }}": {{ ansible_failed_result.msg | default('') }}
               {{ ansible_failed_result.stderr | default('') }} - read `lvs -a {{ volumes_vg }}` before anything else: a
-              merge LVM accepted finishes at the LV's next activation
+              merge LVM accepted finishes at the LV's next activation. The CNPG clusters in {{ volumes_record }} may be
+              fenced, and stay so: merged (no snapshot listed) - finish as after a merge; not merged (the snapshot listed)
+              - lift each fence as it is: kubectl -n <ns> annotate clusters.postgresql.cnpg.io/<name> cnpg.io/fencedInstances-
+
+    - name: Finish - the merge's record
+      ansible.builtin.stat:
+        path: "{{ volumes_record }}"
+      register: _record
+      when: action == 'finish'
+
+    - name: Finish - a merge of this snapshot left its record
+      ansible.builtin.assert:
+        that: _record.stat.exists
+        fail_msg: "REFUSED: no record {{ volumes_record }} - finish follows a merge of {{ name }} on this node"
+        quiet: true
+      when: action == 'finish'
+
+    # A cluster unfenced before its serverName changed may already have mixed the two histories: refused, read by hand.
+    # The record says when this finish lifted the fences itself (a finish run again after a failed backup).
+    - name: Finish - every recorded CNPG cluster archives under a new serverName, and is still fenced
+      ansible.builtin.shell:
+        executable: /bin/bash
+        cmd: |
+          set -euo pipefail
+          K="{{ volumes_kubectl }}"
+          rec="{{ volumes_record }}"
+          unfenced=$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1])).get("unfenced", False))' "$rec")
+          bad=""
+          while read -r ns c old; do
+            read -r server fence < <($K -n "$ns" get "clusters.postgresql.cnpg.io/$c" -o json | python3 -c '
+          import json, sys
+          c = json.load(sys.stdin)
+          print(c["spec"]["backup"]["barmanObjectStore"].get("serverName") or c["metadata"]["name"],
+                c["metadata"].get("annotations", {}).get("cnpg.io/fencedInstances") or "none")')
+            [ -n "$server" ] || { echo "$ns/$c not read" >&2; exit 1; }
+            [ "$server" != "$old" ] || bad="$bad $ns/$c still archives under $old;"
+            [ "$fence" = '["*"]' ] || [ "$unfenced" = True ] || bad="$bad $ns/$c is not fenced ($fence);"
+          done < <(python3 -c 'import json, sys; [print(c["namespace"], c["name"], c["serverName"]) for c in json.load(open(sys.argv[1]))["cnpg"]]' "$rec")
+          [ -z "$bad" ] || { echo "REFUSED:$bad" >&2; exit 1; }
+      changed_when: false
+      when: action == 'finish'
+
+    - name: Finish - the fences lifted; every instance ready, every replica streaming, the primary on the snapshot's history
+      ansible.builtin.shell:
+        executable: /bin/bash
+        cmd: |
+          set -euo pipefail
+          K="{{ volumes_kubectl }}"
+          rec="{{ volumes_record }}"
+          clusters=$(python3 -c 'import json, sys; [print(c["namespace"], c["name"]) for c in json.load(open(sys.argv[1]))["cnpg"]]' "$rec")
+          while read -r ns c; do
+            [ -n "$ns" ] || continue
+            $K -n "$ns" annotate "clusters.postgresql.cnpg.io/$c" cnpg.io/fencedInstances- > /dev/null
+          done <<< "$clusters"
+          python3 -c 'import json, sys; r = json.load(open(sys.argv[1])); r["unfenced"] = True; json.dump(r, open(sys.argv[1], "w"))' "$rec"
+          end=$(( $(cut -d. -f1 /proc/uptime) + {{ volumes_ready_wait_s }} ))
+          while read -r ns c; do
+            [ -n "$ns" ] || continue
+            while :; do
+              read -r phase ready n primary < <($K -n "$ns" get "clusters.postgresql.cnpg.io/$c" -o json | python3 -c '
+          import json, sys
+          c = json.load(sys.stdin); s = c.get("status", {})
+          print(s.get("phase", "-").replace(" ", "_"), s.get("readyInstances", 0), c["spec"]["instances"], s.get("currentPrimary") or "-")') || phase=unread
+              streaming=-1
+              if [ "$phase" = Cluster_in_healthy_state ] && [ "$ready" = "$n" ]; then
+                streaming=$($K -n "$ns" exec "$primary" -c postgres -- \
+                  psql -qAt -c "select count(*) from pg_stat_replication where state = 'streaming'") || streaming=-1
+                [ "$streaming" != $((n - 1)) ] || break
+              fi
+              [ "$(cut -d. -f1 /proc/uptime)" -lt "$end" ] || {
+                echo "$ns/$c not back {{ volumes_ready_wait_s }} s after its fence lifted: $phase, $ready of $n ready," \
+                  "$streaming of $((n - 1)) replicas streaming" >&2
+                exit 1; }
+              sleep 5
+            done
+            echo "$ns/$c: $n of $n ready, $((n - 1)) streaming"
+          done <<< "$clusters"
+      register: _unfenced
+      changed_when: true
+      when: action == 'finish'
+
+    # The new archive holds nothing until a base backup: a recovery from it needs one.
+    - name: Finish - a base backup into each new archive, completed, and WAL archiving working
+      ansible.builtin.shell:
+        executable: /bin/bash
+        cmd: |
+          set -euo pipefail
+          K="{{ volumes_kubectl }}"
+          rec="{{ volumes_record }}"
+          clusters=$(python3 -c 'import json, sys; [print(c["namespace"], c["name"]) for c in json.load(open(sys.argv[1]))["cnpg"]]' "$rec")
+          while read -r ns c; do
+            [ -n "$ns" ] || continue
+            printf '%s\n' "apiVersion: postgresql.cnpg.io/v1" "kind: Backup" "metadata:" "  name: $c-after-{{ name }}" "  namespace: $ns" \
+              "spec:" "  cluster:" "    name: $c" "  method: barmanObjectStore" | $K apply -f - > /dev/null
+          done <<< "$clusters"
+          end=$(( $(cut -d. -f1 /proc/uptime) + {{ volumes_backup_wait_s }} ))
+          while read -r ns c; do
+            [ -n "$ns" ] || continue
+            while :; do
+              s=$($K -n "$ns" get "backups.postgresql.cnpg.io/$c-after-{{ name }}" -o jsonpath='{.status.phase}') || s=unread
+              a=$($K -n "$ns" get "clusters.postgresql.cnpg.io/$c" -o jsonpath='{.status.conditions[?(@.type=="ContinuousArchiving")].status}') || a=unread
+              case "$s" in
+                completed) [ "$a" != True ] || break ;;
+                failed) err=$($K -n "$ns" get "backups.postgresql.cnpg.io/$c-after-{{ name }}" -o jsonpath='{.status.error}') || err="(its error not read)"
+                        echo "$ns/$c: its base backup failed: $err" >&2
+                        exit 1 ;;
+              esac
+              [ "$(cut -d. -f1 /proc/uptime)" -lt "$end" ] || {
+                echo "$ns/$c: its base backup $s and archiving $a {{ volumes_backup_wait_s }} s after it was asked for" >&2; exit 1; }
+              sleep 10
+            done
+            echo "$ns/$c: backed up into its new archive, archiving"
+          done <<< "$clusters"
+          python3 -c '
+          import datetime, json, sys
+          r = json.load(open(sys.argv[1]))
+          utc = lambda t: datetime.datetime.fromtimestamp(t, datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+          print("window", utc(r["taken"]), "to", utc(r["fenced"]))' "$rec"
+          rm -f "$rec"
+      register: _finished
+      changed_when: true
+      when: action == 'finish'
+
+    - name: Finished
+      ansible.builtin.debug:
+        msg:
+          - "FINISHED: {{ (_unfenced.stdout_lines + _finished.stdout_lines[:-1]) | join('; ') }}"
+          - "A backup any store made between the snapshot and the merge ({{ _finished.stdout_lines[-1] | regex_replace('^window ', '') }})
+            holds the history the merge undid - the newest of its store until the next. Kafka's guard refuses the next dump
+            then, naming the topics: move their BASELINE (task deploy:kafka-backup-baseline)."
+      when: action == 'finish'
 
     - name: The volume group now
       ansible.builtin.command:

@@ -72,11 +72,32 @@ disk and nothing is restored. The Pi-store backups stay what they are: the answe
    3. Apply the unit and check the store.
    4. If it's good: bring the apps back, and remove the snapshot the next day.
    5. If it's bad:
-      1. Stop kubelet and containerd, and `umount` the volume.
-      2. `lvconvert --merge data/pre-<unit>`.
-      3. Mount, put the old version back in git, and start.
+      1. Put the old version back in git, and let Argo sync it. etcd is not on the volumes, so the new version must
+         not start again on the old data.
+      2. `task deploy:volumes:snapshot -- -e action=merge -e name=pre-<unit> -e confirm=pre-<unit> -e unit_reverted=true`.
+         It does these steps in order:
+         1. Fence every CNPG cluster that archives to a store (PostgreSQL shut down; the fence lives in etcd, so
+            it holds across the merge).
+         2. Stop every container and `umount` the volume.
+         3. `lvconvert --merge data/pre-<unit>`.
+         4. Mount it and start.
+      3. Give each fenced CNPG cluster a new serverName in git, and let Argo sync it. That means `backupServerName`,
+         plus `recoveryServerName` where it is set; production's cluster also needs it in the Pi restore check.
+      4. `task deploy:volumes:snapshot -- -e action=finish -e name=pre-<unit>`. It lifts the fences, waits until
+         every instance is ready and every replica streams, and takes a base backup into each new archive.
 
-      The volumes are exactly as they were at step 2. Nothing is lost, because nothing was written after it.
+      The volumes are exactly as they were at step 2, and nothing written to the volumes since is wanted (writes
+      stopped at step 1). The backup store is not on the volumes, though. Whatever it received since step 2 is a
+      backup of the history the merge undid:
+      - **CNPG's WAL archive.** It keeps receiving WAL during the unit, every 5 minutes at least (`archive_timeout`).
+        After the merge, each primary writes those same WAL names again with different content, and a replica
+        restoring from the archive replays the undone history. On the copy (2026-12-01) the replica reached
+        0/22000000 while its primary restarted at 0/1500B288, and streaming stopped. Hence the fence and the new
+        archive: the old one stays as it is, and recovers any point before the snapshot.
+      - **The nightly backups**, if one ran during the unit (ClickHouse, Kafka, ScyllaDB, Velero's weekly volume
+        backup). Each is a full, self-contained backup, and is the newest of its store until the next night. finish
+        prints the window. Kafka's guard then refuses the next dump and names the topics; move their BASELINE
+        (`task deploy:kafka-backup-baseline`), as a restore does.
 
    A unit that touches no store (app images, stateless charts) takes no snapshot and stops nothing.
 5. **Rehearsed on the copy first.** The kubeadm VM gets a second disk. The rehearsal runs:
@@ -86,6 +107,16 @@ disk and nothing is restored. The Pi-store backups stay what they are: the answe
    - the merge back.
 
    The copy's data and survival checks prove nothing was lost, and the timings are recorded.
+
+   The first rehearsal (2026-11-30 to 12-01) went as follows:
+   - **Migration:** 894 MB copied in 6 s, with the node down 5 min 10 s. Every check passed.
+   - **Snapshot:** taken after marker A.
+   - **Store upgrade:** ScyllaDB 2026.2.11, after which marker B was written.
+   - **Merge back:** took 1 s. A and P are present and B is gone, in Postgres and in ScyllaDB, and ScyllaDB is on
+     2026.1.16 again.
+
+   The copy's checks after the merge then found the backup-store gap described in step 4.5: the replica's
+   divergence and Kafka's guard refusing.
 
 ## Could-add later
 
