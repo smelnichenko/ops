@@ -4,5 +4,5 @@
 # Keycloak is missing; upgrade-keycloak.yml moves a running one to it (its database migrates one way: dumped first, every
 # Pi stopped, the VIP's started first).
 # renovate: datasource=docker depName=quay.io/keycloak/keycloak versioning=semver
-keycloak_version: "26.5.7"
-keycloak_sha256: "34870950e9edfd6e5647e5a95efbd6a235499813c2f652361d84298c74b5711c"
+keycloak_version: "26.8.2"
+keycloak_sha256: "dd124787283918bc597628887168333465ee2a811a389e0003569e52be7e487f"
