@@ -60,11 +60,25 @@ check("the state read: the mount's source, the volumes held, the disk's lines",
       (render(rs["_mounted_from"], _state={"stdout_lines": lines}), render(rs["_held"], _state={"stdout_lines": lines}),
        render(rs["_has_vg"], _state={"stdout_lines": lines})),
       ("/dev/mapper/data-volumes", True, False))
-check("the thin LV never overcommitted: a share of the pool (60%), the pool 90% of the volume group, 2 GB of metadata, "
-      "errors when full",
+check("the thin LV never overcommitted: a share of the pool (60%), the pool 90% of the volume group, 2 GB of metadata; "
+      "errors when full set by lvchange after the pool exists (lvcreate refuses it for a thin pool - the copy, 2026-11-30)",
       (V["volumes_lv_percent_of_pool"], V["volumes_pool_percent_of_vg"],
-       st("The thin pool")["ansible.builtin.command"]["argv"][-6:]),
-      (60, 90, ["{{ volumes_metadata_size }}", "--errorwhenfull", "y", "-n", "{{ volumes_pool }}", "{{ volumes_vg }}"]))
+       st("The thin pool")["ansible.builtin.command"]["argv"][-5:], "--errorwhenfull" in json.dumps(st("The thin pool")),
+       st("The pool errors when full")["ansible.builtin.command"]["argv"][:3]),
+      (60, 90, ["--poolmetadatasize", "{{ volumes_metadata_size }}", "-n", "{{ volumes_pool }}", "{{ volumes_vg }}"], False,
+       ["lvchange", "--errorwhenfull", "y"]))
+ewf = st("The pool errors when full")
+check("errors-when-full on a run again: already set (rc 5, said) - not a failure; any other refusal - failed; set now - changed",
+      [condition(ewf["failed_when"], _ewf={"rc": 5, "stderr": "  Error when full is already set for data/pool."}),
+       condition(ewf["failed_when"], _ewf={"rc": 5, "stderr": "  Volume group \"data\" not found"}),
+       condition(ewf["changed_when"], _ewf={"rc": 0, "stderr": ""})], [False, True, True])
+check("each piece made only when missing - a run stopped half-way (the volume group made, no pool) taken up again",
+      [st(n).get("when") for n in ("The physical volume and the volume group", "The thin pool", "The thin LV", "Its filesystem")]
+      + [st("The volume group, the thin pool and the LV").get("when")],
+      ["not _has_vg", "not _has_pool", "not _has_lv", "not _has_fs", None])
+sl = ["vg=yes", "pool=no", "lv=no", "fs=", "mounted=", "held=yes", "disk /dev/vdb disk LVM2_member"]
+check("the state read: a volume group without its pool - the pool, the LV and the filesystem all still to make",
+      [render(rs[k], _state={"stdout_lines": sl}) for k in ("_has_vg", "_has_pool", "_has_lv", "_has_fs")], [True, False, False, False])
 
 # ── the fstab line only after its mount ──────────────────────────────────────────────────────────────────────────
 writers = [t for t in S if "ansible.builtin.shell" in t and ">> /etc/fstab" in t["ansible.builtin.shell"]["cmd"]]
@@ -146,8 +160,14 @@ holder.kill()
 check("the stop: kubelet, then each container (graceful), then the sandboxes, then containerd; a process still holding a "
       "file under the volumes - refused, its pid named",
       (r1.returncode, calls, r2.returncode, str(holder.pid) in r2.stderr),
-      (0, ["systemctl stop kubelet", "crictl ps -q", "crictl stop --timeout 120 c1", "crictl pods -q", "crictl stopp p1",
-           "systemctl stop containerd"], 1, True))
+      (0, ["systemctl stop kubelet", "crictl ps -q", "crictl --timeout 300s stop --timeout 120 c1", "crictl pods -q",
+           "crictl --timeout 300s stopp p1", "systemctl stop containerd"], 1, True))
+NSP = NS
+check("the stop in parallel, each request given 300 s (crictl's 2 s default cut StopPodSandbox off; one by one took 11 "
+      "minutes on the copy)",
+      [l.split("|")[1].strip() for l in NSP.splitlines() if l.strip().startswith("crictl ") and "|" in l],
+      ["xargs -r -P 16 -n 1 crictl --timeout 300s stop --timeout {{ volumes_stop_grace_s }} > /dev/null",
+       "xargs -r -P 16 -n 1 crictl --timeout 300s stopp > /dev/null"])
 check("the migration and the merge both stop through that one task",
       [any(t.get("ansible.builtin.include_tasks") == "tasks/node-containers-stop.yml" for t in flat(p["tasks"]))
        for p in (SV, yaml.safe_load(open("deploy/ansible/playbooks/volumes-snapshot.yml"))[0])], [True, True])

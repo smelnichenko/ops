@@ -2,7 +2,7 @@
 # Every container on the node stopped, and nothing left holding a file under `volumes_mount` (plan 132: setup-volumes.yml's
 # migration, volumes-snapshot.yml's merge back). The order matters:
 # 1. kubelet first, so nothing restarts what stops;
-# 2. then each container through the CRI with a grace period, so the databases shut down cleanly;
+# 2. then each container through the CRI with a grace period, so the databases shut down cleanly - 16 at a time;
 # 3. then the pod sandboxes;
 # 4. then containerd. Its unit's KillMode=process leaves running containers alive when containerd alone stops.
 # Started again by `systemctl start containerd kubelet`: kubelet brings every pod back from the cluster's state.
@@ -13,10 +13,10 @@
       set -euo pipefail
       export CONTAINER_RUNTIME_ENDPOINT=unix:///run/containerd/containerd.sock
       systemctl stop kubelet
-      ids=$(crictl ps -q)
-      [ -z "$ids" ] || crictl stop --timeout {{ volumes_stop_grace_s }} $ids > /dev/null
-      pods=$(crictl pods -q)
-      [ -z "$pods" ] || crictl stopp $pods > /dev/null
+      # in parallel: crictl stops the IDs it is given one by one, each up to its grace (the copy, 2026-11-30: 11 minutes
+      # for ~100 containers); --timeout 300s on each request (crictl's default 2 s deadline cut StopPodSandbox off)
+      crictl ps -q | xargs -r -P 16 -n 1 crictl --timeout 300s stop --timeout {{ volumes_stop_grace_s }} > /dev/null
+      crictl pods -q | xargs -r -P 16 -n 1 crictl --timeout 300s stopp > /dev/null
       systemctl stop containerd
       # nothing may still hold a file under the volumes
       held=$(find /proc/[0-9]*/fd -lname '{{ volumes_mount }}/*' 2> /dev/null | cut -d/ -f3 | sort -u | tr '\n' ' ' || true)
