@@ -22,6 +22,12 @@ disk and nothing is restored. The Pi-store backups stay what they are: the answe
   (201 GB) was deleted on 2026-11-30. It holds only `nvd-cache` (224 MB, Woodpecker's hostPath for the dependency
   check). The old `backups` directory, Velero test backups from March, was deleted the same day.
 - **Snapshot support:** none. ten has no LVM or other snapshot-capable volume.
+- **Disk health (SMART, 2026-11-30):** both Samsung 980 PRO 1 TB, firmware 5B2QGXA7, PASSED, with no media errors and no
+  error-log entries.
+  - `nvme0n1` (the target): 2% used, 19 TB written, 1,393 h. 829 unsafe shutdowns from past power losses; no integrity
+    errors.
+  - `nvme1n1` (root, today's volumes): 20% used, 75.3 TB written, 5,768 h, about 300 GB written a day. Moving the
+    volumes off it also slows its wear.
 
 ## Design
 
