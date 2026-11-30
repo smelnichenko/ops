@@ -57,7 +57,7 @@
     external_secrets_chart_version: "2.15.0"
     # renovate: datasource=helm depName=metrics-server registryUrl=https://kubernetes-sigs.github.io/metrics-server
     metrics_server_chart_version: "3.14.0"
-    prometheus_operator_crds_chart_version: "32.0.1"  # operator v0.94.1
+    prometheus_operator_crds_chart_version: "33.0.2"  # operator v0.95.2 (kube-prometheus-stack 94.0.0)
     # the data operators' charts as production's Argo apps run them (defaults-follow-production): play vars, annotated,
     # so Renovate moves each with infra's chart in the same unit and the copy's proof follows them (copy-unit.sh's
     # FOLLOW) - on the tasks themselves a moved version was a changed task, refused by the proof

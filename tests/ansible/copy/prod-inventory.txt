@@ -8,7 +8,7 @@ argo-chart kagent kagent@0.9.9
 argo-chart kagent-crds kagent-crds@0.9.9
 argo-chart metrics-server metrics-server@3.14.0
 argo-chart porkbun-webhook cert-manager-webhook-porkbun@1.0.0
-argo-chart prometheus kube-prometheus-stack@91.9.0
+argo-chart prometheus kube-prometheus-stack@94.0.0
 argo-chart scylla-manager scylla-manager@v1.23.0
 argo-chart scylla-operator scylla-operator@v1.23.0
 argo-chart strimzi strimzi-kafka-operator@1.3.1
@@ -16,7 +16,7 @@ argo-chart velero velero@12.2.5
 argo-chart woodpecker woodpecker@3.7.7
 containerd-unit /usr/lib/systemd/system/containerd.service
 crd gateway-api v1.7.0
-crd prometheus-operator 0.94.1
+crd prometheus-operator 0.95.2
 crd-name acraccesstokens.generators.external-secrets.io
 crd-name agentharnesses.kagent.dev
 crd-name agents.kagent.dev
@@ -109,9 +109,7 @@ crd-name publications.postgresql.cnpg.io
 crd-name pushsecrets.external-secrets.io
 crd-name quayaccesstokens.generators.external-secrets.io
 crd-name referencegrants.gateway.networking.k8s.io
-crd-name remotekubernetesclusters.scylla.scylladb.com
 crd-name remotemcpservers.kagent.dev
-crd-name remoteowners.scylla.scylladb.com
 crd-name requestauthentications.security.istio.io
 crd-name restores.velero.io
 crd-name sandboxagents.kagent.dev
@@ -119,7 +117,6 @@ crd-name scheduledbackups.postgresql.cnpg.io
 crd-name schedules.velero.io
 crd-name scrapeconfigs.monitoring.coreos.com
 crd-name scyllaclusters.scylla.scylladb.com
-crd-name scylladbclusters.scylla.scylladb.com
 crd-name scylladbdatacenternodesstatusreports.scylla.scylladb.com
 crd-name scylladbdatacenters.scylla.scylladb.com
 crd-name scylladbmanagerclusterregistrations.scylla.scylladb.com
@@ -188,12 +185,12 @@ image git.pmon.dev/schnappy/masi 8886de0
 image git.pmon.dev/schnappy/monitor 5eca586
 image git.pmon.dev/schnappy/site 2a9218f
 image grafana/grafana 13.2.7
-image grafana/k6 1.8.3
+image grafana/k6 2.4.0
 image grafana/mimir 3.2.6
 image grafana/tempo 3.1.1
 image nginx 1.31-alpine
 image opensearchproject/opensearch 3.9.0
-image postgres 17-alpine
+image postgres 18-alpine
 image prom/alertmanager v0.35.1
 image prom/blackbox-exporter v0.29.1
 image quay.io/argoproj/argocd v3.6.3
@@ -206,10 +203,9 @@ image quay.io/cilium/operator-generic v1.20.5
 image quay.io/jetstack/cert-manager-cainjector v1.21.3
 image quay.io/jetstack/cert-manager-controller v1.21.3
 image quay.io/jetstack/cert-manager-webhook v1.21.3
-image quay.io/prometheus-operator/prometheus-config-reloader v0.94.1
 image quay.io/prometheus-operator/prometheus-config-reloader v0.95.2
-image quay.io/prometheus-operator/prometheus-operator v0.94.1
-image quay.io/prometheus/prometheus v3.15.0-distroless
+image quay.io/prometheus-operator/prometheus-operator v0.95.2
+image quay.io/prometheus/prometheus v3.16.0-distroless
 image quay.io/prometheus/pushgateway v1.11.5
 image quay.io/strimzi/kafka 1.3.1-kafka-4.3.1
 image quay.io/strimzi/operator 1.3.1
@@ -235,9 +231,9 @@ image-digest amazon/aws-cli 2.42.5 4e569d3
 image-digest curlimages/curl 8.23.0 3fb7e13
 image-digest ghcr.io/browserless/chromium v2.64.4 cee2fee
 image-digest ghcr.io/cloudnative-pg/postgresql 18.7-system-trixie c437b7c
-image-digest grafana/k6 1.8.3 2cd9cd0
+image-digest grafana/k6 2.4.0 d41bb79
 image-digest opensearchproject/opensearch 3.9.0 3bf4fe2
-image-digest postgres 17-alpine f9cf3e1
+image-digest postgres 18-alpine 0115267
 image-digest quay.io/cilium/cilium v1.20.5 aa72499
 image-digest quay.io/cilium/cilium-envoy v1.39.6-1794557904-dee711ff0e84b106edd0abcdd71961af1b870359 bdef130
 image-digest quay.io/cilium/hubble-relay v1.20.5 d0b3f5b
@@ -251,30 +247,30 @@ k8s server v1.36.7
 kafka-metadata schnappy-production/schnappy-production 4.3-IV0
 os debian 13.8
 pi pi1 caddy 2.11.9
-pi pi1 consul 1.20.6
+pi pi1 consul 2.1.0
 pi pi1 forgejo 15.0.12
 pi pi1 glusterfs-server 11.1-6
 pi pi1 haproxy 3.0.11-1+deb13u4
 pi pi1 keepalived 1:2.3.3-1
-pi pi1 keycloak 26.5.7
+pi pi1 keycloak 26.8.2
 pi pi1 nexus 3.90.1-01
 pi pi1 patroni 4.1.5
 pi pi1 pgbouncer 1.24.1-1+deb13u2
 pi pi1 postgresql-17 17.12-0+deb13u1
-pi pi1 vault 1.21.4
+pi pi1 vault 2.2.2
 pi pi1 versitygw 1.8.0
 pi pi2 caddy 2.11.9
-pi pi2 consul 1.20.6
+pi pi2 consul 2.1.0
 pi pi2 forgejo 15.0.12
 pi pi2 glusterfs-server 11.1-6
 pi pi2 haproxy 3.0.11-1+deb13u4
 pi pi2 keepalived 1:2.3.3-1
-pi pi2 keycloak 26.5.7
+pi pi2 keycloak 26.8.2
 pi pi2 nexus 3.90.1-01
 pi pi2 patroni 4.1.5
 pi pi2 pgbouncer 1.24.1-1+deb13u2
 pi pi2 postgresql-17 17.12-0+deb13u1
-pi pi2 vault 1.21.4
+pi pi2 vault 2.2.2
 pi pi2 versitygw 1.8.0
 pkg containerd.io 2.3.6-1~debian.13~trixie (held)
 pkg cri-tools 1.36.0-1.1 (held)
