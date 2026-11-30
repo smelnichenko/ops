@@ -8,9 +8,9 @@
 # upgrade-vault would move it again). Confirmed by naming the export. Before the delete, vault/ as it stands is set aside
 # beside the export; from the stop on, a failure says where Vault was left and what to run - never a guess.
 #
-# Usage: task deploy:vault:way-back -- -e confirm=<the export's file name>   (an export kept on the controller only -
-#        vars/vault-upgrade-backups/production/ - copied back to a Pi: -e vault_restore_export=<path> -e
-#        vault_restore_host=<pi>; the copy rehearses it: task test:copy:vault-way-back)
+# Usage: task deploy:vault:way-back -- -e confirm=<the export's file name>   (the active Pi lost: an export from the
+#        nightly tier-0 backup put on a Pi - -e vault_restore_export=<path> -e vault_restore_host=<pi>; the copy
+#        rehearses it: task test:copy:vault-way-back)
 - name: Vault's way back - its keys from the pre-upgrade export, its old binary back
   hosts: pis
   become: true

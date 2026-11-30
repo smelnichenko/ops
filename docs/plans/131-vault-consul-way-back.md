@@ -25,8 +25,9 @@ and ScyllaDB: a gap clears only when its way back has run green on the copy.
    stopped; `vault/` emptied and the pre-upgrade export imported (`consul kv delete -recurse vault/`, `consul kv import`)
    - Vault's keys alone, Patroni untouched; the kept old binary back on both Pis; started, unsealed by each Pi's own
    unseal script, one active. Refused unless the unit is reverted first (vars/vault.yml pins the export's version), the
-   export is named, and the old binary is on every Pi. The backups fetched off the active Pi to the controller by
-   `upgrade-vault.yml` before anything stops (the review's finding: they lived on one Pi's disk only).
+   export is named, and the old binary is on every Pi. The backups stay on the active Pi, taken by `upgrade-vault.yml`
+   before anything stops; a lost Pi is covered by the nightly tier-0 backup, never by a copy on the controller (the
+   operator, 2026-11-30: no production backup on the workstation).
 2. **Its copy check - `tests/ansible/copy/vault-way-back-check.yml`** (`task test:copy:vault-way-back VAULT_TO=...`),
    as Keycloak's: a KV secret written before the upgrade, `upgrade-vault.yml` to the target, a second secret, the
    restore, then the old version serving, unsealed, one active, External Secrets reading through the VIP, the first
@@ -68,7 +69,7 @@ on the restored keys.
 
 ## Consul's part - built (2026-11-27), reworked after its review
 
-`upgrade-consul.yml` leaves a whole-state snapshot on pi1 (now fetched to the controller too) and the old binary on all
+`upgrade-consul.yml` leaves a whole-state snapshot on pi1 (never fetched off it - 2026-11-30) and the old binary on all
 three servers. An old binary may not read a raft data directory the new one wrote, so `restore-consul.yml` starts the
 servers again as a new cluster on the old binary and loads Consul's keys into it from one of two sources:
 - **current (the default, the operator's choice 2026-11-27):** the running cluster's whole KV, exported once Vault is

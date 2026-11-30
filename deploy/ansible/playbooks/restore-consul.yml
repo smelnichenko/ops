@@ -24,8 +24,8 @@
 #
 # Usage: task deploy:consul:way-back -- -e confirm=consul-<pin>
 #        task deploy:consul:way-back -- -e consul_restore_from=snapshot -e confirm=<the snapshot's file name>
-#          (the newest on pi1 by name; another, or the controller's copy - vars/consul-upgrade-backups/production/ - put
-#          back on a server: -e consul_restore_snapshot=<path> [-e consul_restore_host=<server>])
+#          (the newest on pi1 by name; another - the nightly tier-0 backup's, pi1 lost - put back on a server:
+#          -e consul_restore_snapshot=<path> [-e consul_restore_host=<server>])
 #        the copy rehearses both: task test:copy:consul-way-back [MODE=snapshot]
 - name: Consul's way back - its old binary back, its keys carried over
   hosts: pi1,pi2,target
@@ -44,8 +44,6 @@
     pause_marker: ansible/patroni-paused-by  # scripts/patroni-pause.py's KEY
     vault_api: https://127.0.0.1:8200
     patronictl: patronictl -c /etc/patroni/patroni.yml
-    # the export's copy on the controller, beside upgrade-consul.yml's snapshot (one directory per inventory)
-    backups_here: "{{ playbook_dir }}/../vars/consul-upgrade-backups/{{ inventory_file | basename | splitext | first }}"
     # Consul locks the Pis' own jobs take (setup-pi-backups, setup-pi-restore-check): kept off while Consul is replaced
     consul_lock_jobs: [pi-tier0-backup, pi-restore-check]
     # a KV export Consul would load: JSON, Vault's barrier, Patroni's cluster named - and no pause in it (a pause marker, or
@@ -635,29 +633,6 @@
           ansible.builtin.set_fact:
             _src: "{{ _recorded if _from_record | bool else (_snap if _mode == 'snapshot' else _export.stdout_lines | last) }}"
           run_once: true
-
-        # one server's disk alone is no backup: the export fetched off it, beside upgrade-consul.yml's snapshot
-        - name: The export fetched to the controller
-          ansible.builtin.fetch:
-            src: "{{ _src }}"
-            dest: "{{ backups_here }}/"
-            flat: true
-            fail_on_missing: true
-          delegate_to: "{{ _src_host }}"
-          run_once: true
-          when: _mode == 'current' and not _from_record | bool
-
-        - name: The controller's copy the operator's alone (the directory 0700, the file 0600)
-          ansible.builtin.file:
-            path: "{{ item.path }}"
-            mode: "{{ item.mode }}"
-          loop:
-            - {path: "{{ backups_here }}", mode: '0700'}
-            - {path: "{{ backups_here }}/{{ _src | basename }}", mode: '0600'}
-          delegate_to: localhost
-          become: false
-          run_once: true
-          when: _mode == 'current' and not _from_record | bool
 
         # on every server: a run again takes it up from any of them
         # its server and the version left with it, before any server stops (a run again with Consul down reads them here)
