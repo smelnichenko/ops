@@ -44,8 +44,22 @@ disk and nothing is restored. The Pi-store backups stay what they are: the answe
 
    The old directory stays on the root disk, untouched, until the next day. It is then deleted, with the operator's
    OK at that time.
-3. **A thin-pool alert:** the pool's data and metadata usage exported (node_exporter textfile collector), alerting at
-   80%. A full thin pool stops every volume.
+3. **The thin pool can never fill by accident.** A full pool would stop every volume, so:
+   - **No overcommit:** the data LV has a fixed size (about 500 GB) well below the pool (about 840 GB). The volumes
+     (106 GB today) can never fill the pool by themselves; the rest is reserve for snapshot changes.
+   - **Automatic extension:** LVM's dmeventd extends the pool from the VG's unallocated 10% when it crosses 80%
+     (`thin_pool_autoextend_threshold` and `thin_pool_autoextend_percent` in `lvm.conf`).
+   - **Metadata:** a fixed 2 GB, instead of LVM's small default, since full metadata blocks the pool too.
+   - **Snapshot discipline:**
+     - only store-touching units take one;
+     - none is taken when the pool is over 50% full;
+     - each is removed within a day of the unit being verified.
+
+     Removing the snapshot is also the relief valve: it frees everything its changes used.
+   - **Errors, not hangs:** `--errorwhenfull y`, so a full pool fails writes at once instead of queueing them. Nothing
+     already written is damaged. Recovery: remove the snapshot and restart the affected pods.
+   - **Alerts as the backstop:** pool data or metadata over 70% (warning) and 85% (page), and any snapshot older than
+     24 hours. The usage is exported through node_exporter's textfile collector.
 4. **The upgrade procedure for a unit that touches a store** (the stores in `scripts/upgrade-stores.json`):
    1. Stop writes: the apps' replicas to 0 through git, and their CronJobs suspended.
    2. Take the snapshot: `lvcreate -s -n pre-<unit> data/volumes`. One command, and it takes milliseconds.
@@ -77,7 +91,7 @@ disk and nothing is restored. The Pi-store backups stay what they are: the answe
 
 ## Risks
 
-- **A full thin pool** blocks every volume: must-have 3.
+- **A full thin pool** blocks every volume. Must-have 3 makes this need about 340 GB rewritten during one snapshot's life, on 106 GB of data.
 - **Copy-on-write cost** while a snapshot exists: snapshots are kept short, removed within a day.
 - **The disk:** the volumes move from one disk to the other, so they still sit on a single disk, as today.
 - **The migration window:** every pod on ten is down for it. The estimate is 20-40 minutes, unverified; the
