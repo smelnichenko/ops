@@ -60,11 +60,20 @@ check("the state read: the mount's source, the volumes held, the disk's lines",
       (render(rs["_mounted_from"], _state={"stdout_lines": lines}), render(rs["_held"], _state={"stdout_lines": lines}),
        render(rs["_has_vg"], _state={"stdout_lines": lines})),
       ("/dev/mapper/data-volumes", True, False))
-check("the thin LV never overcommitted: a share of the pool (60%), the pool 90% of the volume group, 2 GB of metadata, "
-      "errors when full",
+check("the thin LV never overcommitted: a share of the pool (60%), the pool 90% of the volume group, 2 GB of metadata; "
+      "errors when full set by lvchange after the pool exists (lvcreate refuses it for a thin pool - the copy, 2026-11-30)",
       (V["volumes_lv_percent_of_pool"], V["volumes_pool_percent_of_vg"],
-       st("The thin pool")["ansible.builtin.command"]["argv"][-6:]),
-      (60, 90, ["{{ volumes_metadata_size }}", "--errorwhenfull", "y", "-n", "{{ volumes_pool }}", "{{ volumes_vg }}"]))
+       st("The thin pool")["ansible.builtin.command"]["argv"][-5:], "--errorwhenfull" in json.dumps(st("The thin pool")),
+       st("The pool errors when full")["ansible.builtin.command"]["argv"][:3]),
+      (60, 90, ["--poolmetadatasize", "{{ volumes_metadata_size }}", "-n", "{{ volumes_pool }}", "{{ volumes_vg }}"], False,
+       ["lvchange", "--errorwhenfull", "y"]))
+check("each piece made only when missing - a run stopped half-way (the volume group made, no pool) taken up again",
+      [st(n).get("when") for n in ("The physical volume and the volume group", "The thin pool", "The thin LV", "Its filesystem")]
+      + [st("The volume group, the thin pool and the LV").get("when")],
+      ["not _has_vg", "not _has_pool", "not _has_lv", "not _has_fs", None])
+sl = ["vg=yes", "pool=no", "lv=no", "fs=", "mounted=", "held=yes", "disk /dev/vdb disk LVM2_member"]
+check("the state read: a volume group without its pool - the pool, the LV and the filesystem all still to make",
+      [render(rs[k], _state={"stdout_lines": sl}) for k in ("_has_vg", "_has_pool", "_has_lv", "_has_fs")], [True, False, False, False])
 
 # ── the fstab line only after its mount ──────────────────────────────────────────────────────────────────────────
 writers = [t for t in S if "ansible.builtin.shell" in t and ">> /etc/fstab" in t["ansible.builtin.shell"]["cmd"]]

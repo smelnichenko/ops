@@ -69,9 +69,15 @@
           set -euo pipefail
           [ -b {{ volumes_disk }} ] || { echo "nodisk"; exit 0; }
           vg=no; vgs {{ volumes_vg }} > /dev/null 2>&1 && vg=yes
+          pool=no; lvs {{ volumes_vg }}/{{ volumes_pool }} > /dev/null 2>&1 && pool=yes
+          lv=no; lvs {{ volumes_vg }}/{{ volumes_lv }} > /dev/null 2>&1 && lv=yes
+          fs=$(blkid -s TYPE -o value {{ volumes_device }} 2>/dev/null || true)
           src=$(findmnt -no SOURCE {{ volumes_mount }} 2>/dev/null || true)
           held=no; [ -d {{ volumes_mount }} ] && [ -n "$(ls -A {{ volumes_mount }} 2>/dev/null)" ] && held=yes
           echo "vg=$vg"
+          echo "pool=$pool"
+          echo "lv=$lv"
+          echo "fs=$fs"
           echo "mounted=$src"
           echo "held=$held"
           # every partition or filesystem on the disk, with its mount point
@@ -88,6 +94,9 @@
     - name: Read the state
       ansible.builtin.set_fact:
         _has_vg: "{{ 'vg=yes' in _state.stdout_lines }}"
+        _has_pool: "{{ 'pool=yes' in _state.stdout_lines }}"
+        _has_lv: "{{ 'lv=yes' in _state.stdout_lines }}"
+        _has_fs: "{{ 'fs=ext4' in _state.stdout_lines }}"
         _mounted_from: "{{ (_state.stdout_lines | select('match', '^mounted=') | first)[8:] }}"
         _held: "{{ 'held=yes' in _state.stdout_lines }}"
         # the disk itself is the first line; anything after it, or a filesystem on it, is content
@@ -108,8 +117,8 @@
           with -e volumes_wipe={{ volumes_disk }}
         quiet: true
 
+    # each piece made only when missing: a run stopped half-way (the volume group made, the pool not) is taken up again
     - name: The volume group, the thin pool and the LV
-      when: not _has_vg
       block:
         - name: The disk's filesystems unmounted, their fstab lines removed, the disk wiped
           ansible.builtin.shell:
@@ -130,7 +139,7 @@
               blockdev --rereadpt {{ volumes_disk }}
           register: _wipe
           changed_when: true
-          when: _disk_content | length > 1 or (_disk_content[0].split() | length) >= 4
+          when: not _has_vg and (_disk_content | length > 1 or (_disk_content[0].split() | length) >= 4)
 
         - name: The physical volume and the volume group
           ansible.builtin.shell:
@@ -140,19 +149,27 @@
               pvcreate -y {{ volumes_disk }}
               vgcreate {{ volumes_vg }} {{ volumes_disk }}
           changed_when: true
+          when: not _has_vg
 
-        - name: The thin pool - 2 GB of metadata, errors when full rather than queued writes
+        - name: The thin pool - 2 GB of metadata
           ansible.builtin.command:
             argv: [lvcreate, --yes, --type, thin-pool, -l, "{{ volumes_pool_percent_of_vg }}%VG",
-                   --poolmetadatasize, "{{ volumes_metadata_size }}", --errorwhenfull, "y",
-                   -n, "{{ volumes_pool }}", "{{ volumes_vg }}"]
+                   --poolmetadatasize, "{{ volumes_metadata_size }}", -n, "{{ volumes_pool }}", "{{ volumes_vg }}"]
           changed_when: true
+          when: not _has_pool
+
+        # set after the pool exists: lvcreate refuses --errorwhenfull for a thin pool (Debian 13's LVM, the copy 2026-11-30)
+        - name: The pool errors when full rather than queueing writes
+          ansible.builtin.command:
+            argv: [lvchange, --errorwhenfull, "y", "{{ volumes_vg }}/{{ volumes_pool }}"]
+          changed_when: false
 
         - name: The pool's size
           ansible.builtin.command:
             argv: [lvs, --noheadings, --units, m, --nosuffix, -o, lv_size, "{{ volumes_vg }}/{{ volumes_pool }}"]
           register: _pool_size
           changed_when: false
+          when: not _has_lv
 
         - name: The thin LV - a share of the pool, never overcommitted
           ansible.builtin.command:
@@ -160,11 +177,13 @@
                    "{{ ((_pool_size.stdout | trim | float) * volumes_lv_percent_of_pool / 100) | int }}m",
                    -n, "{{ volumes_lv }}", "{{ volumes_vg }}/{{ volumes_pool }}"]
           changed_when: true
+          when: not _has_lv
 
         - name: Its filesystem
           ansible.builtin.command:
             argv: [mkfs.ext4, -q, -L, "{{ volumes_lv }}", "{{ volumes_device }}"]
           changed_when: true
+          when: not _has_fs
 
     - name: The pool extended by dmeventd at 80%, by 10% of it
       ansible.builtin.lineinfile:
