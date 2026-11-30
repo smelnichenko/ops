@@ -1,0 +1,24 @@
+---
+# Every container on the node stopped, and nothing left holding a file under `volumes_mount` (plan 132: setup-volumes.yml's
+# migration, volumes-snapshot.yml's merge back). The order matters:
+# 1. kubelet first, so nothing restarts what stops;
+# 2. then each container through the CRI with a grace period, so the databases shut down cleanly;
+# 3. then the pod sandboxes;
+# 4. then containerd. Its unit's KillMode=process leaves running containers alive when containerd alone stops.
+# Started again by `systemctl start containerd kubelet`: kubelet brings every pod back from the cluster's state.
+- name: Every container stopped - kubelet first, then each container through the CRI (graceful), then containerd
+  ansible.builtin.shell:
+    executable: /bin/bash
+    cmd: |
+      set -euo pipefail
+      export CONTAINER_RUNTIME_ENDPOINT=unix:///run/containerd/containerd.sock
+      systemctl stop kubelet
+      ids=$(crictl ps -q)
+      [ -z "$ids" ] || crictl stop --timeout {{ volumes_stop_grace_s }} $ids > /dev/null
+      pods=$(crictl pods -q)
+      [ -z "$pods" ] || crictl stopp $pods > /dev/null
+      systemctl stop containerd
+      # nothing may still hold a file under the volumes
+      held=$(find /proc/[0-9]*/fd -lname '{{ volumes_mount }}/*' 2> /dev/null | cut -d/ -f3 | sort -u | tr '\n' ' ' || true)
+      [ -z "$held" ] || { echo "processes still hold files under {{ volumes_mount }}: $held" >&2; exit 1; }
+  changed_when: true

@@ -256,7 +256,7 @@
               WOODPECKER_BACKEND_K8S_ALLOW_NATIVE_SECRETS: "true"
               WOODPECKER_BACKEND_K8S_STORAGE_CLASS: "local-path"
               WOODPECKER_BACKEND_K8S_VOLUME_SIZE: "2Gi"
-              WOODPECKER_BACKEND_K8S_HOST_PATH_VOLUMES: "/mnt/storage/nvd-cache"
+              WOODPECKER_BACKEND_K8S_HOST_PATH_VOLUMES: "/var/lib/nvd-cache"  # off /mnt/storage, which plan 132 takes for the volumes
               WOODPECKER_MAX_WORKFLOWS: "1"
               WOODPECKER_LOG_LEVEL: "warn"
             resources:

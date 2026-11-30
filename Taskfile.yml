@@ -1356,6 +1356,22 @@ tasks:
       # -- -e @<vars>: a unit's moved values (copy-unit.sh: the Postgres image it restores in)
       - cmd: cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/test-pi-restore-check.yml {{.CLI_ARGS}}
 
+  deploy:volumes:
+    desc: "PRODUCTION: ten's volumes onto the LVM thin pool on its second NVMe (plan 132) - a migration stops every pod on ten for the copy; -e volumes_wipe=/dev/nvme0n1 to wipe the disk"
+    dir: deploy/ansible
+    deps: [deploy:install]
+    prompt: "Move ten's volumes onto the LVM thin pool? Every pod on ten stops for the copy."
+    cmds:
+      - venv/bin/ansible-playbook -i inventory/production.yml playbooks/setup-volumes.yml {{.CLI_ARGS}}
+
+  deploy:volumes:snapshot:
+    desc: "PRODUCTION: a snapshot of ten's volumes - -e action=take|remove|merge -e name=pre-<unit> (plan 132; a merge also -e confirm=<name> -e unit_reverted=true)"
+    dir: deploy/ansible
+    deps: [deploy:install]
+    prompt: "Act on a snapshot of ten's volumes (a merge stops every pod on ten)?"
+    cmds:
+      - venv/bin/ansible-playbook -i inventory/production.yml playbooks/volumes-snapshot.yml {{.CLI_ARGS}}
+
   deploy:pi-restore-check:
     desc: "PRODUCTION: the backups restored on the Pis, in turn every day - production's Postgres from its base backup and WAL, ten's etcd snapshot, the Pis' tier-0 backup (setup-pi-restore-check.yml; after deploy:pi-backups)"
     dir: deploy/ansible
