@@ -104,7 +104,12 @@
               # udev probes the device after the umount, holding it open a moment: settled, then retried for 20 s (the copy,
               # 2026-12-01: "contains a filesystem in use" right after the umount)
               udevadm settle
-              for _ in $(seq 1 20); do lvchange --activate n {{ volumes_vg }}/{{ volumes_lv }} 2> /dev/null && break; sleep 1; done
+              end=$(( $(cut -d. -f1 /proc/uptime) + 20 ))
+              for _ in $(seq 1 20); do
+                lvchange --activate n {{ volumes_vg }}/{{ volumes_lv }} 2> /dev/null && break
+                [ "$(cut -d. -f1 /proc/uptime)" -lt "$end" ] || break
+                sleep 1
+              done
               if [ -n "$(lvs --noheadings -o lv_active {{ volumes_vg }}/{{ volumes_lv }} | tr -d ' ')" ]; then
                 echo "{{ volumes_vg }}/{{ volumes_lv }} still active after 20 s - still mounted here at:" >&2
                 findmnt -rn -S {{ volumes_device }} -o TARGET | sed 's/^/  /' >&2 || true
