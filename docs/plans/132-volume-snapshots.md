@@ -16,11 +16,11 @@ disk and nothing is restored. The Pi-store backups stay what they are: the answe
 
 - **ten's disks:** two NVMe of 931 GB each.
 - **Where the volumes live:** local-path hostPath PVs under `/opt/local-path-provisioner`, on the root ext4
-  (`nvme1n1p2`). 125 GB is used, of which about 19 GB is retired or orphaned (the old `schnappy_*` namespace's
-  directories, Elasticsearch, OpenObserve).
+  (`nvme1n1p2`). 106 GB, all live. The 19 GB of retired and orphaned directories (the old `schnappy_*` namespace,
+  Elasticsearch, OpenObserve) were deleted on 2026-11-30.
 - **The second disk:** `nvme0n1` is one ext4 partition at `/mnt/storage`, with 869 GB free since the old k3s data
-  (201 GB) was deleted on 2026-11-30. It holds `nvd-cache` (224 MB, Woodpecker's hostPath for the dependency check)
-  and an old `backups` directory (39 MB, from March).
+  (201 GB) was deleted on 2026-11-30. It holds only `nvd-cache` (224 MB, Woodpecker's hostPath for the dependency
+  check). The old `backups` directory, Velero test backups from March, was deleted the same day.
 - **Snapshot support:** none. ten has no LVM, ZFS or btrfs volume.
 
 ## Design
@@ -38,7 +38,7 @@ disk and nothing is restored. The Pi-store backups stay what they are: the answe
    - `nvd-cache` moves to the root disk, with Woodpecker's hostPath following it.
 2. **Migration, in one maintenance window:**
    1. Stop kubelet and containerd. Every pod on ten stops; the Pis stay up.
-   2. `rsync -aHAX` the live directories (about 106 GB; retired and orphaned ones skipped) onto the LV.
+   2. `rsync -aHAX` the volume directory (106 GB, all live) onto the LV.
    3. Mount the LV at `/opt/local-path-provisioner` and start again.
    4. Check every Argo app Synced and Healthy, each store's own check, and the smoke test.
 
@@ -88,4 +88,3 @@ disk and nothing is restored. The Pi-store backups stay what they are: the answe
 1. The write freeze during a store unit: the apps are down for the unit's duration, usually minutes. That is the
    price of the guarantee.
 2. When the migration window is.
-3. The old `/mnt/storage/backups` (39 MB, from March): keep it or delete it.
