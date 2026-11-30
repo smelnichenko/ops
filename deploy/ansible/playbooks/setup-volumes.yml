@@ -1,0 +1,353 @@
+---
+# Plan 132: ten's volumes on one LVM thin LV, so a store's upgrade can be undone by merging a snapshot back
+# (volumes-snapshot.yml) instead of restoring backups.
+#
+# The data disk (the host's `volumes_disk`: production /dev/nvme0n1, the copy /dev/vdb) becomes one volume group,
+# `data`, holding a thin pool of 90% of it. The pool holds one thin LV, `volumes`, sized to 60% of the pool and so never
+# overcommitted: the rest is the reserve for a snapshot's changes. Settings:
+# - 2 GB of metadata;
+# - errors at once when full, not queued writes;
+# - dmeventd extends the pool from the VG's unallocated 10% at 80%.
+#
+# The LV is mounted at the path local-path already uses, /opt/local-path-provisioner, so no PV, StorageClass or
+# provisioner setting changes.
+#
+# Two ways in:
+# - fresh: the path is empty or missing (a new build). The LV is mounted there before anything writes.
+# - migrate: the path holds volumes.
+#   1. kubelet stops and every container stops through the CRI, with a grace period so the databases shut down cleanly.
+#   2. containerd stops, after checking no container shim is left.
+#   3. rsync copies the volumes; a second pass must find nothing to copy.
+#   4. The old directory moves aside to `<path>.pre-lvm`, untouched (deleted later by hand, with the operator's OK). The
+#      LV is mounted, and containerd and kubelet start again.
+#   Any failure before the swap starts containerd and kubelet on the old directory.
+#
+# A disk holding anything (a partition, a filesystem) is refused unless `-e volumes_wipe=<that device>` names it
+# exactly. Then its filesystems are unmounted, their fstab lines removed, and the disk wiped. Production's /mnt/storage
+# held nothing in use (2026-11-30).
+#
+# Also installs the pool's metrics for node_exporter's textfile collector, every minute:
+# - lvm_thin_pool_data_percent and lvm_thin_pool_metadata_percent;
+# - lvm_thin_snapshot_age_seconds for each snapshot.
+# platform's rules alert on them.
+#
+# Usage: task --yes deploy:volumes -- -e volumes_wipe=/dev/nvme0n1   (production)
+#        task test:copy:playbook PLAYBOOK=setup-volumes.yml ARGS='-e volumes_wipe=/dev/vdb'   (the copy)
+- name: The volumes on an LVM thin pool
+  hosts: target
+  become: true
+  gather_facts: false
+  vars:
+    volumes_vg: data
+    volumes_pool: pool
+    volumes_lv: volumes
+    volumes_mount: /opt/local-path-provisioner
+    volumes_staging: /mnt/volumes-new
+    volumes_aside: "{{ volumes_mount }}.pre-lvm"
+    volumes_pool_percent_of_vg: 90
+    volumes_lv_percent_of_pool: 60
+    volumes_metadata_size: 2G
+    volumes_device: "/dev/mapper/{{ volumes_vg }}-{{ volumes_lv }}"
+    volumes_stop_grace_s: 120
+    node_exporter_textfile_dir: /var/lib/node_exporter/textfile
+  tasks:
+    - name: The host names its data disk (inventory host var volumes_disk)
+      ansible.builtin.assert:
+        that: volumes_disk is defined and volumes_disk is match('^/dev/[a-z0-9]+$')
+        fail_msg: "REFUSED: set volumes_disk for {{ inventory_hostname }} in the inventory (a whole disk, /dev/<name>)"
+        quiet: true
+
+    - name: LVM, its thin-pool tools and rsync
+      ansible.builtin.apt:
+        name: [lvm2, thin-provisioning-tools, rsync]
+        state: present
+
+    - name: What is there now - the volume group, the mount, the disk's contents
+      ansible.builtin.shell:
+        executable: /bin/bash
+        cmd: |
+          set -euo pipefail
+          [ -b {{ volumes_disk }} ] || { echo "nodisk"; exit 0; }
+          vg=no; vgs {{ volumes_vg }} > /dev/null 2>&1 && vg=yes
+          src=$(findmnt -no SOURCE {{ volumes_mount }} 2>/dev/null || true)
+          held=no; [ -d {{ volumes_mount }} ] && [ -n "$(ls -A {{ volumes_mount }} 2>/dev/null)" ] && held=yes
+          echo "vg=$vg"
+          echo "mounted=$src"
+          echo "held=$held"
+          # every partition or filesystem on the disk, with its mount point
+          lsblk -nrpo NAME,TYPE,FSTYPE,MOUNTPOINT {{ volumes_disk }} | sed 's/^/disk /'
+      register: _state
+      changed_when: false
+
+    - name: The data disk exists
+      ansible.builtin.assert:
+        that: "'nodisk' not in _state.stdout"
+        fail_msg: "REFUSED: {{ volumes_disk }} is not a block device on {{ inventory_hostname }}"
+        quiet: true
+
+    - name: Read the state
+      ansible.builtin.set_fact:
+        _has_vg: "{{ 'vg=yes' in _state.stdout_lines }}"
+        _mounted_from: "{{ (_state.stdout_lines | select('match', '^mounted=') | first)[8:] }}"
+        _held: "{{ 'held=yes' in _state.stdout_lines }}"
+        # the disk itself is the first line; anything after it, or a filesystem on it, is content
+        _disk_content: "{{ _state.stdout_lines | select('match', '^disk ') | list }}"
+
+    - name: Nothing to do but the settings - the LV is already mounted there
+      ansible.builtin.debug:
+        msg: "{{ volumes_mount }} is {{ _mounted_from }} already"
+      when: _mounted_from == volumes_device
+
+    - name: A disk that holds anything is wiped only when named exactly (-e volumes_wipe={{ volumes_disk }})
+      ansible.builtin.assert:
+        that: >-
+          _has_vg or (_disk_content | length == 1 and (_disk_content[0].split() | length) < 4)
+          or (volumes_wipe | default('')) == volumes_disk
+        fail_msg: >-
+          REFUSED: {{ volumes_disk }} holds {{ _disk_content | join('; ') }} - to wipe it for the volume group, run again
+          with -e volumes_wipe={{ volumes_disk }}
+        quiet: true
+
+    - name: The volume group, the thin pool and the LV
+      when: not _has_vg
+      block:
+        - name: The disk's filesystems unmounted, their fstab lines removed, the disk wiped
+          ansible.builtin.shell:
+            executable: /bin/bash
+            cmd: |
+              set -euo pipefail
+              lsblk -nrpo NAME,MOUNTPOINT {{ volumes_disk }} | while read -r dev mnt; do
+                [ -n "$mnt" ] || continue
+                umount "$mnt"
+                uuid=$(blkid -s UUID -o value "$dev" || true)
+                cp -a /etc/fstab /etc/fstab.pre-volumes
+                if [ -n "$uuid" ]; then sed -i "\#^UUID=$uuid[[:space:]]#d" /etc/fstab; fi
+                sed -i "\#^$dev[[:space:]]#d; \#[[:space:]]$mnt[[:space:]]#d" /etc/fstab
+                echo "unmounted $mnt ($dev)"
+              done
+              for part in $(lsblk -nrpo NAME,TYPE {{ volumes_disk }} | awk '$2 == "part" {print $1}'); do wipefs -a "$part"; done
+              wipefs -a {{ volumes_disk }}
+              blockdev --rereadpt {{ volumes_disk }}
+          register: _wipe
+          changed_when: true
+          when: _disk_content | length > 1 or (_disk_content[0].split() | length) >= 4
+
+        - name: The physical volume and the volume group
+          ansible.builtin.shell:
+            executable: /bin/bash
+            cmd: |
+              set -euo pipefail
+              pvcreate -y {{ volumes_disk }}
+              vgcreate {{ volumes_vg }} {{ volumes_disk }}
+          changed_when: true
+
+        - name: The thin pool - 2 GB of metadata, errors when full rather than queued writes
+          ansible.builtin.command:
+            argv: [lvcreate, --yes, --type, thin-pool, -l, "{{ volumes_pool_percent_of_vg }}%VG",
+                   --poolmetadatasize, "{{ volumes_metadata_size }}", --errorwhenfull, "y",
+                   -n, "{{ volumes_pool }}", "{{ volumes_vg }}"]
+          changed_when: true
+
+        - name: The pool's size
+          ansible.builtin.command:
+            argv: [lvs, --noheadings, --units, m, --nosuffix, -o, lv_size, "{{ volumes_vg }}/{{ volumes_pool }}"]
+          register: _pool_size
+          changed_when: false
+
+        - name: The thin LV - a share of the pool, never overcommitted
+          ansible.builtin.command:
+            argv: [lvcreate, --yes, --thin, -V,
+                   "{{ ((_pool_size.stdout | trim | float) * volumes_lv_percent_of_pool / 100) | int }}m",
+                   -n, "{{ volumes_lv }}", "{{ volumes_vg }}/{{ volumes_pool }}"]
+          changed_when: true
+
+        - name: Its filesystem
+          ansible.builtin.command:
+            argv: [mkfs.ext4, -q, -L, "{{ volumes_lv }}", "{{ volumes_device }}"]
+          changed_when: true
+
+    - name: The pool extended by dmeventd at 80%, by 10% of it
+      ansible.builtin.lineinfile:
+        path: /etc/lvm/lvm.conf
+        regexp: '^\s*#?\s*{{ item.key }}\s*='
+        line: "\t{{ item.key }} = {{ item.value }}"
+        insertafter: '^activation \{'
+      loop:
+        - {key: thin_pool_autoextend_threshold, value: 80}
+        - {key: thin_pool_autoextend_percent, value: 10}
+        - {key: monitoring, value: 1}
+
+    - name: The pool monitored (dmeventd acts on it)
+      ansible.builtin.shell:
+        executable: /bin/bash
+        cmd: |
+          set -euo pipefail
+          systemctl enable --now lvm2-monitor.service > /dev/null
+          lvchange --monitor y {{ volumes_vg }}/{{ volumes_pool }}
+      changed_when: false
+
+    # the LV's fstab line only ever goes in with its mount: a line written before the copy would, on a reboot, mount the
+    # empty LV over the volumes and start every pod on nothing
+    - name: Fresh - mounted where nothing is yet, then its fstab line
+      ansible.builtin.shell:
+        executable: /bin/bash
+        cmd: |
+          set -euo pipefail
+          mkdir -p {{ volumes_mount }}
+          mount {{ volumes_device }} {{ volumes_mount }}
+          sed -i '\#^{{ volumes_device }}[[:space:]]#d' /etc/fstab
+          echo "{{ volumes_device }} {{ volumes_mount }} ext4 defaults,noatime 0 2" >> /etc/fstab
+      changed_when: true
+      when: _mounted_from != volumes_device and not _held
+
+    - name: Migrate - the volumes copied onto the LV with every container stopped
+      when: _mounted_from != volumes_device and _held
+      block:
+        - name: The LV at the staging path
+          ansible.builtin.shell:
+            executable: /bin/bash
+            cmd: |
+              set -euo pipefail
+              mkdir -p {{ volumes_staging }}
+              findmnt -no SOURCE {{ volumes_staging }} > /dev/null || mount {{ volumes_device }} {{ volumes_staging }}
+          changed_when: true
+
+        - name: Every container stopped
+          ansible.builtin.include_tasks: tasks/node-containers-stop.yml
+
+        - name: The volumes copied - then a second pass must find nothing left to copy
+          ansible.builtin.shell:
+            executable: /bin/bash
+            cmd: |
+              set -euo pipefail
+              start=$(date +%s)
+              rsync -aHAXS --delete --numeric-ids {{ volumes_mount }}/ {{ volumes_staging }}/
+              left=$(rsync -aHAXSn --delete --numeric-ids --itemize-changes {{ volumes_mount }}/ {{ volumes_staging }}/ | grep -v '^\.d' || true)
+              [ -z "$left" ] || { echo "the second pass would still copy:"; echo "$left" | head -20; exit 1; } >&2
+              echo "copied in $(( $(date +%s) - start )) s: $(du -s --block-size=1M {{ volumes_staging }} | cut -f1) MB"
+          register: _copy
+          changed_when: true
+
+        - name: The old directory aside, the LV mounted in its place
+          ansible.builtin.shell:
+            executable: /bin/bash
+            cmd: |
+              set -euo pipefail
+              umount {{ volumes_staging }}
+              mode=$(stat -c %a {{ volumes_mount }})
+              mv {{ volumes_mount }} {{ volumes_aside }}
+              mkdir -m "$mode" {{ volumes_mount }}
+              mount {{ volumes_device }} {{ volumes_mount }}
+              sed -i '\#^{{ volumes_device }}[[:space:]]#d' /etc/fstab
+              echo "{{ volumes_device }} {{ volumes_mount }} ext4 defaults,noatime 0 2" >> /etc/fstab
+          changed_when: true
+
+        - name: Containerd and kubelet started again
+          ansible.builtin.systemd:
+            name: "{{ item }}"
+            state: started
+          loop: [containerd, kubelet]
+
+        - name: Copied
+          ansible.builtin.debug:
+            msg: "MIGRATED: {{ _copy.stdout_lines | last }}; the old directory kept at {{ volumes_aside }}"
+      rescue:
+        - name: Failed - the old directory back in service, containerd and kubelet started
+          ansible.builtin.shell:
+            executable: /bin/bash
+            cmd: |
+              set -uo pipefail
+              findmnt -no SOURCE {{ volumes_staging }} > /dev/null && umount {{ volumes_staging }}
+              if findmnt -no SOURCE {{ volumes_mount }} > /dev/null; then :; elif [ -d {{ volumes_aside }} ]; then
+                rmdir {{ volumes_mount }} 2> /dev/null; mv {{ volumes_aside }} {{ volumes_mount }}
+              fi
+              sed -i '\#^{{ volumes_device }}[[:space:]]#d' /etc/fstab
+              systemctl start containerd kubelet
+          changed_when: true
+
+        - name: Stopped - nothing was lost, the volumes run from the old directory
+          ansible.builtin.fail:
+            msg: >-
+              MIGRATION FAILED at "{{ ansible_failed_task.name }}": {{ ansible_failed_result.msg | default('') }}
+              {{ ansible_failed_result.stderr | default('') }} - the old directory is in service again, containerd and
+              kubelet started; the LV is left unmounted
+
+    - name: The pool's metrics for node_exporter, every minute
+      ansible.builtin.copy:
+        dest: /usr/local/sbin/lvm-thin-metrics.sh
+        mode: '0755'
+        content: |
+          #!/bin/bash
+          # plan 132: the thin pool's use and each snapshot's age, for node_exporter's textfile collector (setup-volumes.yml)
+          set -euo pipefail
+          out={{ node_exporter_textfile_dir }}/lvm_thin.prom
+          [ -d {{ node_exporter_textfile_dir }} ] || exit 0
+          lvs --reportformat json --units b --nosuffix -o vg_name,lv_name,lv_attr,origin,pool_lv,data_percent,metadata_percent,lv_time {{ volumes_vg }} \
+            | python3 -c '{% raw %}
+          import datetime, json, sys
+          rows = json.load(sys.stdin)["report"][0]["lv"]
+          now = datetime.datetime.now(datetime.timezone.utc)
+          print("# HELP lvm_thin_pool_data_percent Data space of the thin pool in use.")
+          print("# TYPE lvm_thin_pool_data_percent gauge")
+          print("# HELP lvm_thin_pool_metadata_percent Metadata space of the thin pool in use.")
+          print("# TYPE lvm_thin_pool_metadata_percent gauge")
+          print("# HELP lvm_thin_snapshot_age_seconds How long a snapshot of a thin LV has existed.")
+          print("# TYPE lvm_thin_snapshot_age_seconds gauge")
+          for r in rows:
+              lab = "vg=\"%s\",lv=\"%s\"" % (r["vg_name"], r["lv_name"])
+              if r["lv_attr"].startswith("t"):
+                  print("lvm_thin_pool_data_percent{%s} %s" % (lab, r["data_percent"] or 0))
+                  print("lvm_thin_pool_metadata_percent{%s} %s" % (lab, r["metadata_percent"] or 0))
+              elif r["origin"]:
+                  made = datetime.datetime.strptime(r["lv_time"], "%Y-%m-%d %H:%M:%S %z")
+                  print("lvm_thin_snapshot_age_seconds{%s,origin=\"%s\"} %d" % (lab, r["origin"], (now - made).total_seconds()))
+          {% endraw %}' > "$out.tmp"
+          mv "$out.tmp" "$out"
+
+    - name: Its service and timer
+      ansible.builtin.copy:
+        dest: "/etc/systemd/system/lvm-thin-metrics.{{ item.unit }}"
+        mode: '0644'
+        content: "{{ item.content }}"
+      loop:
+        - unit: service
+          content: |
+            [Unit]
+            Description=The LVM thin pool's metrics for node_exporter (plan 132)
+            [Service]
+            Type=oneshot
+            ExecStart=/usr/local/sbin/lvm-thin-metrics.sh
+        - unit: timer
+          content: |
+            [Unit]
+            Description=The LVM thin pool's metrics every minute (plan 132)
+            [Timer]
+            OnBootSec=30s
+            OnUnitActiveSec=60s
+            [Install]
+            WantedBy=timers.target
+      register: _units
+
+    - name: The timer running
+      ansible.builtin.systemd:
+        name: lvm-thin-metrics.timer
+        state: started
+        enabled: true
+        daemon_reload: "{{ _units.changed }}"
+
+    - name: The LV is mounted at the provisioner's path
+      ansible.builtin.command:
+        argv: [findmnt, -no, SOURCE, "{{ volumes_mount }}"]
+      register: _final
+      changed_when: false
+      failed_when: _final.stdout | trim != volumes_device
+
+    - name: The pool now
+      ansible.builtin.command:
+        argv: [lvs, -o, "lv_name,lv_size,data_percent,metadata_percent", "{{ volumes_vg }}"]
+      register: _lvs
+      changed_when: false
+
+    - name: Done
+      ansible.builtin.debug:
+        msg: "{{ _lvs.stdout_lines }}"

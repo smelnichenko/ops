@@ -1,0 +1,147 @@
+---
+# Plan 132: a snapshot of every volume (the thin LV setup-volumes.yml made), so a store's upgrade can be undone exactly.
+#
+#   take    before a unit that touches a store, with writes stopped (the apps' replicas at 0 through git, their CronJobs
+#           suspended). All stores in one instant, in milliseconds. Refused when the pool is over 50% used (the reserve
+#           for the snapshot's changes) or another snapshot exists (one at a time).
+#   remove  the unit verified: the snapshot dropped, within a day.
+#   merge   the unit failed: the volumes back exactly as they were at `take`. Refused unless the unit is reverted in git
+#           first (-e unit_reverted=true): etcd is not on the volumes, so the unit's new version must not start again on
+#           the old data. Every container stops (tasks/node-containers-stop.yml), the LV is unmounted and deactivated,
+#           the snapshot merged into it, the LV activated and mounted, containerd and kubelet started.
+#
+# Usage: task --yes deploy:volumes:snapshot -- -e action=take -e name=pre-<unit>
+#        task --yes deploy:volumes:snapshot -- -e action=remove -e name=pre-<unit>
+#        task --yes deploy:volumes:snapshot -- -e action=merge -e name=pre-<unit> -e confirm=pre-<unit> -e unit_reverted=true
+#        (the copy: task test:copy:playbook PLAYBOOK=volumes-snapshot.yml ARGS='-e action=... -e name=...')
+- name: A snapshot of the volumes
+  hosts: target
+  become: true
+  gather_facts: false
+  vars:
+    volumes_vg: data
+    volumes_pool: pool
+    volumes_lv: volumes
+    volumes_mount: /opt/local-path-provisioner
+    volumes_device: "/dev/mapper/{{ volumes_vg }}-{{ volumes_lv }}"
+    volumes_stop_grace_s: 120
+    volumes_take_max_pool_percent: 50
+  tasks:
+    - name: An action and a snapshot's name (pre-<unit>)
+      ansible.builtin.assert:
+        that:
+          - (action | default('')) in ['take', 'remove', 'merge']
+          - (name | default('')) is match('^pre-[a-z0-9][a-z0-9.-]*$')
+        fail_msg: "REFUSED: -e action=take|remove|merge -e name=pre-<unit>"
+        quiet: true
+
+    - name: The volume group's LVs - the pool's use, and the snapshots of the volumes
+      ansible.builtin.command:
+        argv: [lvs, --reportformat, json, -o, "lv_name,lv_attr,origin,data_percent", "{{ volumes_vg }}"]
+      register: _lvs
+      changed_when: false
+
+    - name: Read them
+      ansible.builtin.set_fact:
+        _pool_pct: "{{ (_lvs.stdout | from_json).report[0].lv | selectattr('lv_name', 'eq', volumes_pool) | map(attribute='data_percent') | first | float }}"
+        _snapshots: "{{ (_lvs.stdout | from_json).report[0].lv | selectattr('origin', 'eq', volumes_lv) | map(attribute='lv_name') | list }}"
+
+    - name: Take - the pool has its reserve, and no other snapshot exists
+      ansible.builtin.assert:
+        that:
+          - _pool_pct | float <= volumes_take_max_pool_percent
+          - _snapshots | length == 0
+        fail_msg: >-
+          REFUSED: the pool is {{ _pool_pct }}% used (a snapshot needs it at {{ volumes_take_max_pool_percent }}% or less)
+          or a snapshot exists already ({{ _snapshots }}) - one at a time
+        quiet: true
+      when: action == 'take'
+
+    - name: Take - one snapshot of every volume
+      ansible.builtin.command:
+        argv: [lvcreate, --snapshot, --name, "{{ name }}", "{{ volumes_vg }}/{{ volumes_lv }}"]
+      changed_when: true
+      when: action == 'take'
+
+    - name: Remove or merge - the snapshot exists
+      ansible.builtin.assert:
+        that: name in _snapshots
+        fail_msg: "REFUSED: no snapshot {{ name }} of {{ volumes_vg }}/{{ volumes_lv }} (there are: {{ _snapshots }})"
+        quiet: true
+      when: action in ['remove', 'merge']
+
+    - name: Remove - the snapshot dropped
+      ansible.builtin.command:
+        argv: [lvremove, --yes, "{{ volumes_vg }}/{{ name }}"]
+      changed_when: true
+      when: action == 'remove'
+
+    - name: Merge - named, and the unit reverted in git first
+      ansible.builtin.assert:
+        that:
+          - (confirm | default('')) == name
+          - (unit_reverted | default(false)) | bool
+        fail_msg: >-
+          REFUSED: a merge puts every volume back to {{ name }}, losing whatever was written since. Revert the unit in
+          git (Argo synced to the old version) first, then run again with -e confirm={{ name }} -e unit_reverted=true
+        quiet: true
+      when: action == 'merge'
+
+    - name: Merge - the volumes back to the snapshot
+      when: action == 'merge'
+      block:
+        - name: Every container stopped
+          ansible.builtin.include_tasks: tasks/node-containers-stop.yml
+
+        - name: The LV unmounted and deactivated, the snapshot merged into it, the LV active and mounted again
+          ansible.builtin.shell:
+            executable: /bin/bash
+            cmd: |
+              set -euo pipefail
+              start=$(date +%s)
+              umount {{ volumes_mount }}
+              lvchange --activate n {{ volumes_vg }}/{{ volumes_lv }}
+              lvconvert --merge {{ volumes_vg }}/{{ name }}
+              lvchange --activate y {{ volumes_vg }}/{{ volumes_lv }}
+              mount {{ volumes_mount }}
+              lvs {{ volumes_vg }}/{{ name }} > /dev/null 2>&1 && { echo "the snapshot is still there after the merge" >&2; exit 1; }
+              echo "merged in $(( $(date +%s) - start )) s"
+          register: _merge
+          changed_when: true
+
+        - name: Containerd and kubelet started again
+          ansible.builtin.systemd:
+            name: "{{ item }}"
+            state: started
+          loop: [containerd, kubelet]
+
+        - name: Merged
+          ansible.builtin.debug:
+            msg: "MERGED: the volumes are as they were at {{ name }} ({{ _merge.stdout | trim }})"
+      rescue:
+        - name: Failed - the volume mounted if it can be, containerd and kubelet started
+          ansible.builtin.shell:
+            executable: /bin/bash
+            cmd: |
+              set -uo pipefail
+              lvchange --activate y {{ volumes_vg }}/{{ volumes_lv }}
+              findmnt -no SOURCE {{ volumes_mount }} > /dev/null || mount {{ volumes_mount }}
+              systemctl start containerd kubelet
+          changed_when: true
+
+        - name: Stopped
+          ansible.builtin.fail:
+            msg: >-
+              MERGE FAILED at "{{ ansible_failed_task.name }}": {{ ansible_failed_result.msg | default('') }}
+              {{ ansible_failed_result.stderr | default('') }} - read `lvs -a {{ volumes_vg }}` before anything else: a
+              merge LVM accepted finishes at the LV's next activation
+
+    - name: The volume group now
+      ansible.builtin.command:
+        argv: [lvs, -o, "lv_name,lv_size,data_percent,metadata_percent,origin", "{{ volumes_vg }}"]
+      register: _after
+      changed_when: false
+
+    - name: Done
+      ansible.builtin.debug:
+        msg: "{{ _after.stdout_lines }}"

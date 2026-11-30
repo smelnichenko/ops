@@ -103,6 +103,8 @@ all:
   hosts:
     target:
       ansible_host: 192.168.56.10
+      # the volumes' disk (plan 132, setup-volumes.yml): the kubeadm VM's second disk (Vagrantfile)
+      volumes_disk: /dev/vdb
       ansible_ssh_private_key_file: "{{ inventory_dir }}/../../../.vagrant/machines/kubeadm/libvirt/private_key"
       ansible_python_interpreter: /usr/bin/python3
 
