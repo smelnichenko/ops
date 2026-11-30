@@ -106,8 +106,12 @@
               udevadm settle
               for _ in $(seq 1 20); do lvchange --activate n {{ volumes_vg }}/{{ volumes_lv }} 2> /dev/null && break; sleep 1; done
               if [ -n "$(lvs --noheadings -o lv_active {{ volumes_vg }}/{{ volumes_lv }} | tr -d ' ')" ]; then
-                echo "{{ volumes_vg }}/{{ volumes_lv }} still active after 20 s - held in these processes' mount namespaces:" >&2
+                echo "{{ volumes_vg }}/{{ volumes_lv }} still active after 20 s - still mounted here at:" >&2
+                findmnt -rn -S {{ volumes_device }} -o TARGET | sed 's/^/  /' >&2 || true
+                echo "and held in these other mount namespaces:" >&2
+                init=$(readlink /proc/1/ns/mnt)
                 for p in /proc/[0-9]*; do
+                  [ "$(readlink "$p/ns/mnt" 2>/dev/null)" != "$init" ] || continue
                   grep -qs " $dev " "$p/mountinfo" && echo "  ${p#/proc/} $(cat "$p/comm" 2>/dev/null) $(head -1 "$p/cgroup" 2>/dev/null)" >&2
                 done
                 exit 1

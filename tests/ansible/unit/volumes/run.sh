@@ -149,6 +149,18 @@ srec = os.path.join(work, "stop.rec"); sbin = os.path.join(work, "sbin")
 stubs(sbin, ["systemctl"], srec)
 open(os.path.join(sbin, "crictl"), "w").write(f'#!/bin/sh\necho "crictl $*" >> "{srec}"\ncase "$1" in ps) echo c1;; pods) echo p1;; esac\n')
 os.chmod(os.path.join(sbin, "crictl"), 0o755)
+# findmnt lists two subPath bind mounts (and the volume itself) until umount has been called on them
+fm = os.path.join(work, "fm.state")
+open(os.path.join(sbin, "findmnt"), "w").write(f"""#!/bin/sh
+echo /opt/local-path-provisioner
+[ -e "{fm}.a" ] || echo /var/lib/kubelet/pods/u1/volume-subpaths/pvc-1/prometheus/2
+[ -e "{fm}.b" ] || echo /var/lib/kubelet/pods/u1/volume-subpaths/pvc-1/prometheus/2/x
+""")
+open(os.path.join(sbin, "umount"), "w").write(f"""#!/bin/sh
+echo "umount $*" >> "{srec}"
+case "$1" in *prometheus/2) touch "{fm}.a";; *prometheus/2/x) touch "{fm}.b";; esac
+""")
+for f in ("findmnt", "umount"): os.chmod(os.path.join(sbin, f), 0o755)
 stop = lambda: subprocess.run(["bash", "-c", render(NS, volumes_mount=vm, volumes_stop_grace_s=120)],
                               env={**os.environ, "PATH": sbin + ":" + os.environ["PATH"]}, capture_output=True, text=True)
 r1 = stop()
@@ -161,7 +173,18 @@ check("the stop: kubelet, then each container (graceful), then the sandboxes, th
       "file under the volumes - refused, its pid named",
       (r1.returncode, calls, r2.returncode, str(holder.pid) in r2.stderr),
       (0, ["systemctl stop kubelet", "crictl ps -q", "crictl --timeout 300s stop --timeout 120 c1", "crictl pods -q",
-           "crictl --timeout 300s stopp p1", "systemctl stop containerd"], 1, True))
+           "crictl --timeout 300s stopp p1", "systemctl stop containerd",
+           "umount /var/lib/kubelet/pods/u1/volume-subpaths/pvc-1/prometheus/2/x",
+           "umount /var/lib/kubelet/pods/u1/volume-subpaths/pvc-1/prometheus/2"], 1, True))
+r0 = stop()   # the subPath mounts gone (unmounted above), no process holding a file
+check("the stop with no subPath bind mount left and nothing holding a file - done (grep finding none is no failure)",
+      (r0.returncode, r0.stderr.strip()), (0, ""))
+for f in (fm + ".a", fm + ".b"):
+    if os.path.exists(f): os.remove(f)
+open(os.path.join(sbin, "umount"), "w").write(f'#!/bin/sh\necho "umount $*" >> "{srec}"\n')   # an umount that does nothing
+r3 = stop()
+check("kubelet's subPath bind mounts unmounted deepest first, the volume itself left; one still mounted after - refused, counted",
+      (r3.returncode, "2 kubelet subPath bind mounts still mounted" in r3.stderr), (1, True))
 NSP = NS
 check("the stop in parallel, each request given 300 s (crictl's 2 s default cut StopPodSandbox off; one by one took 11 "
       "minutes on the copy)",
