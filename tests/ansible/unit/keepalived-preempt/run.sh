@@ -15,6 +15,7 @@ PY=python3
 "$PY" -c 'import yaml, jinja2' 2> /dev/null || PY=deploy/ansible/venv/bin/python3
 exec "$PY" - <<'PY_KAP'
 import os, re, subprocess, sys, tempfile
+import atexit, shutil  # each temp dir below removed at exit
 import jinja2, yaml
 fails = 0
 def check(name, got, want):
@@ -155,6 +156,7 @@ check("  each step from the holder's read to the last record gated on a pending 
 # the other Pi's readiness, judged by the task's own script (stub ip; the check scripts' paths its stubs): ready with
 # keepalived's checks passing and the VIP elsewhere; holding the VIP, or either check failing - not ready, said
 work = tempfile.mkdtemp(dir=os.environ.get("TMPDIR"))
+atexit.register(shutil.rmtree, work, True)
 stub = os.path.join(work, "bin")
 os.makedirs(stub)
 open(os.path.join(stub, "ip"), "w").write('#!/bin/bash\n[ -e "' + work + '/holds" ] && echo "2: eth0    inet 192.168.11.5/24 scope global secondary eth0"\nexit 0\n')

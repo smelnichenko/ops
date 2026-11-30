@@ -9,6 +9,7 @@ PY=$(command -v python3)
 "$PY" -c 'import yaml, jinja2, ansible' 2> /dev/null || PY=deploy/ansible/venv/bin/python3
 exec "$PY" - "$PWD" <<'PY_GUARD_CONDITIONS'
 import os, sys
+import atexit, shutil  # each temp dir below removed at exit
 import yaml
 ops = sys.argv[1]
 sys.path.insert(0, os.path.join(ops, "tests", "ansible", "unit"))
@@ -90,6 +91,7 @@ import subprocess, tempfile
 ac = task("deploy/ansible/playbooks/acme-check.yml", "The certificate, Ready")
 def acme(ready):
     d = tempfile.mkdtemp()
+    atexit.register(shutil.rmtree, d, True)
     open(os.path.join(d, "kubectl"), "w").write("#!/bin/bash\ncat > /dev/null 2>&1 < /dev/null\n"
         'case "$*" in *"wait certificate"*) exit %d ;; esac\nexit 0\n' % (0 if ready else 1))
     os.chmod(os.path.join(d, "kubectl"), 0o755)
@@ -175,6 +177,7 @@ CM = configmap(CM_YAML)
 def datasources(path, listed, bad=()):
     t = task(path, "Grafana - every datasource healthy")
     d = tempfile.mkdtemp()
+    atexit.register(shutil.rmtree, d, True)
     stub = os.path.join(d, "kubectl")
     open(stub, "w").write(STUB)
     os.chmod(stub, 0o755)
@@ -238,6 +241,7 @@ import json as _json
 def rules_check(prom_spec=None, **kw):
     t = task(mc, "Every rule group the PrometheusRules define loaded")
     d = tempfile.mkdtemp()
+    atexit.register(shutil.rmtree, d, True)
     for n, v in (("prom.json", {"spec": prom_spec if prom_spec is not None else {"ruleSelector": {}, "ruleNamespaceSelector": {}}}),
                  ("prules.json", PRULES), ("rules.json", loaded(**kw))):
         open(os.path.join(d, n), "w").write(_json.dumps(v))

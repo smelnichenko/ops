@@ -12,6 +12,7 @@ PY=python3
 "$PY" -c 'import ansible, yaml' 2> /dev/null || PY=deploy/ansible/venv/bin/python3
 PYTHONDONTWRITEBYTECODE=1 "$PY" - <<'PY'
 import os, subprocess, sys, tempfile
+import atexit, shutil  # each temp dir below removed at exit
 import yaml
 fails = 0
 def check(name, got, want):
@@ -19,6 +20,7 @@ def check(name, got, want):
     fails += got != want
     print(f"{'PASS' if got == want else 'FAIL'} {name}" + ("" if got == want else f"\n  got  {got}\n  want {want}"))
 work = tempfile.mkdtemp()
+atexit.register(shutil.rmtree, work, True)
 stubs = os.path.join(work, "bin"); os.makedirs(stubs)
 def stub(name, body):
     with open(os.path.join(stubs, name), "w") as f:

@@ -11,6 +11,7 @@ PY=python3
 "$PY" -c 'import ansible, yaml' || { echo "kubelet-grace: no python3 with ansible and yaml (PATH, repo venv)"; exit 2; }
 "$PY" - <<'PY'
 import json, subprocess, sys
+import atexit, shutil  # each temp dir below removed at exit
 import yaml
 sys.path.insert(0, "tests/ansible/unit")
 from templar import render, condition
@@ -26,6 +27,7 @@ def failed(task, result):
     return condition(task["failed_when"], **{task["register"]: result})
 import os, tempfile
 work = tempfile.mkdtemp()
+atexit.register(shutil.rmtree, work, True)
 kubelet_file = os.path.join(work, "config.yaml")
 stub = os.path.join(work, "kubectl")  # answers `get configmap kubelet-config -o jsonpath=...` with the test's text
 with open(stub, "w") as f:  # ...and exits with STUB_RC: a kubectl that printed, then failed

@@ -11,6 +11,7 @@ PY=python3
 "$PY" -c 'import yaml' 2> /dev/null || PY=deploy/ansible/venv/bin/python3
 exec "$PY" - "$PWD" <<'PY_LEFT_OUT'
 import importlib.machinery, importlib.util, os, subprocess, sys, tempfile
+import atexit, shutil  # each temp dir below removed at exit
 ops = sys.argv[1]
 L = importlib.machinery.SourceFileLoader("mirror", os.path.join(ops, "scripts", "vagrant-gitops-mirror.py"))
 m = importlib.util.module_from_spec(importlib.util.spec_from_loader("mirror", L))
@@ -21,6 +22,7 @@ def check(name, got, want):
     fails += got != want
     print(("PASS " if got == want else "FAIL ") + name + ("" if got == want else f"\n    got:  {got!r}\n    want: {want!r}"))
 W = tempfile.mkdtemp()
+atexit.register(shutil.rmtree, W, True)
 def repo(name, files, change):
     """a repository with origin/main holding files, and the branch 'change' adding change's files on it"""
     d = os.path.join(W, name)
