@@ -149,6 +149,18 @@ srec = os.path.join(work, "stop.rec"); sbin = os.path.join(work, "sbin")
 stubs(sbin, ["systemctl"], srec)
 open(os.path.join(sbin, "crictl"), "w").write(f'#!/bin/sh\necho "crictl $*" >> "{srec}"\ncase "$1" in ps) echo c1;; pods) echo p1;; esac\n')
 os.chmod(os.path.join(sbin, "crictl"), 0o755)
+# findmnt lists two subPath bind mounts (and the volume itself) until umount has been called on them
+fm = os.path.join(work, "fm.state")
+open(os.path.join(sbin, "findmnt"), "w").write(f"""#!/bin/sh
+echo /opt/local-path-provisioner
+[ -e "{fm}.a" ] || echo /var/lib/kubelet/pods/u1/volume-subpaths/pvc-1/prometheus/2
+[ -e "{fm}.b" ] || echo /var/lib/kubelet/pods/u1/volume-subpaths/pvc-1/prometheus/2/x
+""")
+open(os.path.join(sbin, "umount"), "w").write(f"""#!/bin/sh
+echo "umount $*" >> "{srec}"
+case "$1" in *prometheus/2) touch "{fm}.a";; *prometheus/2/x) touch "{fm}.b";; esac
+""")
+for f in ("findmnt", "umount"): os.chmod(os.path.join(sbin, f), 0o755)
 stop = lambda: subprocess.run(["bash", "-c", render(NS, volumes_mount=vm, volumes_stop_grace_s=120)],
                               env={**os.environ, "PATH": sbin + ":" + os.environ["PATH"]}, capture_output=True, text=True)
 r1 = stop()
@@ -161,7 +173,18 @@ check("the stop: kubelet, then each container (graceful), then the sandboxes, th
       "file under the volumes - refused, its pid named",
       (r1.returncode, calls, r2.returncode, str(holder.pid) in r2.stderr),
       (0, ["systemctl stop kubelet", "crictl ps -q", "crictl --timeout 300s stop --timeout 120 c1", "crictl pods -q",
-           "crictl --timeout 300s stopp p1", "systemctl stop containerd"], 1, True))
+           "crictl --timeout 300s stopp p1", "systemctl stop containerd",
+           "umount /var/lib/kubelet/pods/u1/volume-subpaths/pvc-1/prometheus/2/x",
+           "umount /var/lib/kubelet/pods/u1/volume-subpaths/pvc-1/prometheus/2"], 1, True))
+r0 = stop()   # the subPath mounts gone (unmounted above), no process holding a file
+check("the stop with no subPath bind mount left and nothing holding a file - done (grep finding none is no failure)",
+      (r0.returncode, r0.stderr.strip()), (0, ""))
+for f in (fm + ".a", fm + ".b"):
+    if os.path.exists(f): os.remove(f)
+open(os.path.join(sbin, "umount"), "w").write(f'#!/bin/sh\necho "umount $*" >> "{srec}"\n')   # an umount that does nothing
+r3 = stop()
+check("kubelet's subPath bind mounts unmounted deepest first, the volume itself left; one still mounted after - refused, counted",
+      (r3.returncode, "2 kubelet subPath bind mounts still mounted" in r3.stderr), (1, True))
 NSP = NS
 check("the stop in parallel, each request given 300 s (crictl's 2 s default cut StopPodSandbox off; one by one took 11 "
       "minutes on the copy)",
@@ -214,18 +237,39 @@ check("merge: named exactly and the unit reverted - on; not named, another name,
        condition(mg, name="pre-a", confirm="pre-b", unit_reverted="true"), condition(mg, name="pre-a", confirm="pre-a")],
       [True, False, False, False])
 mc = vt("The LV unmounted and deactivated")["ansible.builtin.shell"]["cmd"]
-mrec = os.path.join(work, "merge.rec"); mb = os.path.join(work, "mbin")
-stubs(mb, ["umount", "lvchange", "lvconvert", "mount"], mrec)
-open(os.path.join(mb, "lvs"), "w").write("#!/bin/sh\nexit 5\n"); os.chmod(os.path.join(mb, "lvs"), 0o755)
-r = subprocess.run(["bash", "-c", render(mc, volumes_mount="/opt/lpp", volumes_vg="data", volumes_lv="volumes", name="pre-a")],
-                   env={**os.environ, "PATH": mb + ":" + os.environ["PATH"]}, capture_output=True, text=True)
-check("the merge: unmounted, deactivated, merged, activated, mounted - in that order",
-      (r.returncode, open(mrec).read().split("\n")[:-1]),
-      (0, ["umount /opt/lpp", "lvchange --activate n data/volumes", "lvconvert --merge data/pre-a",
-           "lvchange --activate y data/volumes", "mount /opt/lpp"]))
-open(os.path.join(mb, "lvs"), "w").write("#!/bin/sh\nexit 0\n")
-r = subprocess.run(["bash", "-c", render(mc, volumes_mount="/opt/lpp", volumes_vg="data", volumes_lv="volumes", name="pre-a")],
-                   env={**os.environ, "PATH": mb + ":" + os.environ["PATH"]}, capture_output=True, text=True)
+mb = os.path.join(work, "mbin")
+def merge(active_after_tries=0, snapshot_left=False):
+    """the merge script against stubs: lvchange -an fails `active_after_tries` times (udev holding the device), the
+    snapshot gone after the merge unless `snapshot_left`"""
+    rec = os.path.join(work, "merge.rec")
+    if os.path.exists(rec): os.remove(rec)
+    cnt = os.path.join(work, "an.count"); open(cnt, "w").write("0")
+    stubs(mb, ["umount", "lvconvert", "mount", "udevadm"], rec)
+    open(os.path.join(mb, "lsblk"), "w").write("#!/bin/sh\necho ' 253:9'\n")
+    open(os.path.join(mb, "lvchange"), "w").write(f"""#!/bin/sh
+echo "lvchange $*" >> "{rec}"
+case "$*" in *"--activate n"*) n=$(cat "{cnt}"); echo $((n + 1)) > "{cnt}"; [ "$n" -ge {active_after_tries} ] || exit 5;; esac
+""")
+    open(os.path.join(mb, "lvs"), "w").write(f"""#!/bin/sh
+case "$*" in *lv_active*) n=$(cat "{cnt}"); [ "$n" -gt {active_after_tries} ] || echo active; exit 0;; esac
+{"exit 0" if snapshot_left else "exit 5"}
+""")
+    for f in ("lsblk", "lvchange", "lvs"): os.chmod(os.path.join(mb, f), 0o755)
+    r = subprocess.run(["bash", "-c", render(mc, volumes_mount="/opt/lpp", volumes_vg="data", volumes_lv="volumes", name="pre-a",
+                                             volumes_device="/dev/mapper/data-volumes").replace("sleep 1", "true")],
+                       env={**os.environ, "PATH": mb + ":" + os.environ["PATH"]}, capture_output=True, text=True)
+    return r, [l for l in open(rec).read().split("\n")[:-1] if not l.startswith("lvchange --activate n")], open(rec).read().count("--activate n")
+r, calls, tries = merge()
+check("the merge: unmounted, udev settled, deactivated, merged, activated, mounted - in that order",
+      (r.returncode, calls, tries),
+      (0, ["umount /opt/lpp", "udevadm settle", "lvconvert --merge data/pre-a", "lvchange --activate y data/volumes", "mount /opt/lpp"], 1))
+r, calls, tries = merge(active_after_tries=3)
+check("the merge: the LV held a moment after the umount (udev) - retried until it deactivates, then merged",
+      (r.returncode, tries, "lvconvert --merge data/pre-a" in calls), (0, 4, True))
+r, calls, tries = merge(active_after_tries=99)
+check("the merge: the LV still held after 20 s - failed before any merge, the holders listed",
+      (r.returncode != 0, tries, "lvconvert --merge data/pre-a" in calls, "still active after 20 s" in r.stderr), (True, 20, False, True))
+r, calls, tries = merge(snapshot_left=True)
 check("the merge: the snapshot still there after it - failed, said", (r.returncode != 0, "still there" in r.stderr), (True, True))
 
 # ── the wiring ───────────────────────────────────────────────────────────────────────────────────────────────────
