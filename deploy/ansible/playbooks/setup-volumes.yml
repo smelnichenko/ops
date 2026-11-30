@@ -162,7 +162,10 @@
         - name: The pool errors when full rather than queueing writes
           ansible.builtin.command:
             argv: [lvchange, --errorwhenfull, "y", "{{ volumes_vg }}/{{ volumes_pool }}"]
-          changed_when: false
+          register: _ewf
+          changed_when: _ewf.rc == 0
+          # lvchange exits 5 when the pool has it already (a run again, the copy 2026-11-30)
+          failed_when: _ewf.rc != 0 and 'already set' not in _ewf.stderr
 
         - name: The pool's size
           ansible.builtin.command:

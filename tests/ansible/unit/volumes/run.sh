@@ -67,6 +67,11 @@ check("the thin LV never overcommitted: a share of the pool (60%), the pool 90% 
        st("The pool errors when full")["ansible.builtin.command"]["argv"][:3]),
       (60, 90, ["--poolmetadatasize", "{{ volumes_metadata_size }}", "-n", "{{ volumes_pool }}", "{{ volumes_vg }}"], False,
        ["lvchange", "--errorwhenfull", "y"]))
+ewf = st("The pool errors when full")
+check("errors-when-full on a run again: already set (rc 5, said) - not a failure; any other refusal - failed; set now - changed",
+      [condition(ewf["failed_when"], _ewf={"rc": 5, "stderr": "  Error when full is already set for data/pool."}),
+       condition(ewf["failed_when"], _ewf={"rc": 5, "stderr": "  Volume group \"data\" not found"}),
+       condition(ewf["changed_when"], _ewf={"rc": 0, "stderr": ""})], [False, True, True])
 check("each piece made only when missing - a run stopped half-way (the volume group made, no pool) taken up again",
       [st(n).get("when") for n in ("The physical volume and the volume group", "The thin pool", "The thin LV", "Its filesystem")]
       + [st("The volume group, the thin pool and the LV").get("when")],
