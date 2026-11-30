@@ -717,7 +717,7 @@ tasks:
     requires:
       vars: [IMAGE]
     preconditions:
-      - sh: '[[ "{{.IMAGE}}" =~ ^renovate/renovate:[0-9]+\.[0-9]+\.[0-9]+@sha256:[0-9a-f]{64}$ ]]'
+      - sh: '[[ "{{.IMAGE}}" =~ ^renovate/renovate:[0-9]+\.[0-9]+\.[0-9]+(-full)?@sha256:[0-9a-f]{64}$ ]]'
         msg: "REFUSED: IMAGE must be one renovate/renovate:x.y.z@sha256 pin"
     cmds:
       - cmd: docker run --rm --user "$(id -u):$(id -g)" --entrypoint renovate '{{.IMAGE}}' --version

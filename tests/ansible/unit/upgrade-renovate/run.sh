@@ -57,7 +57,7 @@ rc=$(run RENOVATE_TOKEN=$TOKEN)
 # x.y.z and its digest (a Docker Hub tag can move, and this image holds the bot's token: the wave-patches review,
 # 2026-11-23), never a tag alone
 pin=$(sed -n 's/^image=//p' scripts/upgrade-renovate.sh)
-[[ $pin =~ ^renovate/renovate:[0-9]+\.[0-9]+\.[0-9]+@sha256:[0-9a-f]{64}$ ]] && exact=exact || exact="not exact: $pin"
+[[ $pin =~ ^renovate/renovate:[0-9]+\.[0-9]+\.[0-9]+(-full)?@sha256:[0-9a-f]{64}$ ]] && exact=exact || exact="not exact: $pin"
 check "a run: docker run --rm, the image pinned exactly (x.y.z and its digest) and last" "$rc $(head -2 "$W/argv" | tr '\n' ' ')$(tail -1 "$W/argv") $exact" \
   "0 run --rm $pin exact"
 check "the bot's token by name - its value on no argument; the container given it" \
@@ -214,7 +214,9 @@ for c in ri["cmds"]:
                    capture_output=True, env={**os.environ, "REC": rec, "PATH": os.path.join(RB, "bin") + ":" + os.environ["PATH"]})
 got = open(rec).read().split("\n")[:-1] if os.path.exists(rec) else []
 print(len(got), sum(NEW in g for g in got), got[-1:] == [f"upgrade-renovate.sh --lookup image={NEW}"],
-      admitted(ri, {"IMAGE": NEW}, "bash"), admitted(ri, {"IMAGE": "renovate/renovate:44.258.1"}, "bash"), sep="|")
+      admitted(ri, {"IMAGE": NEW}, "bash"), admitted(ri, {"IMAGE": "renovate/renovate:44.258.1"}, "bash"),
+      admitted(ri, {"IMAGE": "renovate/renovate:45.6.0-full@sha256:" + "b" * 64}, "bash"),
+      admitted(ri, {"IMAGE": "renovate/renovate:45.6.0-slim@sha256:" + "b" * 64}, "bash"), sep="|")
 PYCHECK
 )
 check "task upgrade gone; upgrade:check: Renovate's lookup alone - no variable, prompt, precondition or dependency to change it" \
@@ -230,7 +232,7 @@ check "upgrade:apps:run: no prompt, no variable; admitted with nothing given, re
 check "upgrade:apps:merge: no prompt, no variable; the merge script alone" \
   "$(sed -n 6p <<< "$got")" "False|None|None|['upgrade-apps-merge.py  token=none']"
 check "test:copy:renovate-image: --version, the validator, then a lookup told the new image (by the environment) - each on the new image; a tag alone refused" \
-  "$(sed -n 7p <<< "$got")" "3|3|True|True|False"
+  "$(sed -n 7p <<< "$got")" "3|3|True|True|False|True|False"
 ARGS=()
 exec 8>> .upgrade-cycle/lock
 flock -n 8 || { echo "the lock is held by something else - the next check cannot run"; exit 1; }
@@ -250,6 +252,10 @@ check "  a lookup of the pinned image: no cap (the copy not up beside it)" \
 rc=$(run RENOVATE_TOKEN=$TOKEN FAKE_LOG="$LOOKUP_LOG" UPGRADE_RENOVATE_IMAGE=$NEWIMG)
 check "a lookup told another image: that image run, the pinned one not; the console names it" \
   "$rc $(grep -cx "$NEWIMG" "$W/argv") $(grep -cx "$pin" "$W/argv") $(grep -cF "($NEWIMG)" "$W/out")" "0 1 0 1"
+FULLIMG=renovate/renovate:45.6.0-full@sha256:$(printf 'c%.0s' {1..64})
+rc=$(run RENOVATE_TOKEN=$TOKEN FAKE_LOG="$LOOKUP_LOG" UPGRADE_RENOVATE_IMAGE=$FULLIMG)
+check "a lookup told a -full pin (Renovate 45's image with Python): that image run" \
+  "$rc $(grep -cx "$FULLIMG" "$W/argv")" "0 1"
 check "another image refused unless one renovate/renovate:x.y.z@sha256 pin (a tag alone, another repository): docker never run" \
   "$(run RENOVATE_TOKEN=$TOKEN UPGRADE_RENOVATE_IMAGE=renovate/renovate:44.258.1) $([ -e "$W/argv" ] && echo ran || echo not-run) $(run RENOVATE_TOKEN=$TOKEN UPGRADE_RENOVATE_IMAGE=evil/renovate:44.258.1@sha256:$(printf 'c%.0s' {1..64})) $([ -e "$W/argv" ] && echo ran || echo not-run)" \
   "2 not-run 2 not-run"
@@ -433,7 +439,7 @@ for m in d["customManagers"]:
     if any(pat(p) for p in m.get("managerFilePatterns", [])):
         for ms in m["matchStrings"]:
             for g in re.finditer(ms.replace("(?<", "(?P<"), text):
-                found.append((g.group("depName"), bool(re.fullmatch(r"\d+\.\d+\.\d+", g.group("currentValue"))), m.get("datasourceTemplate"),
+                found.append((g.group("depName"), bool(re.fullmatch(r"\d+\.\d+\.\d+-full", g.group("currentValue"))), m.get("datasourceTemplate"),
                               bool(re.fullmatch(r"sha256:[0-9a-f]{64}", g.group("currentDigest") or ""))))
 print(found)
 PYSELF
