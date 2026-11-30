@@ -344,7 +344,7 @@
 
     - name: The pool now
       ansible.builtin.command:
-        argv: [lvs, -o, lv_name,lv_size,data_percent,metadata_percent, "{{ volumes_vg }}"]
+        argv: [lvs, -o, "lv_name,lv_size,data_percent,metadata_percent", "{{ volumes_vg }}"]
       register: _lvs
       changed_when: false
 

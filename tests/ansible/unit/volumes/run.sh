@@ -91,20 +91,26 @@ def copy(src, dst, path=None):
     if path: env["PATH"] = path + ":" + env["PATH"]
     r = subprocess.run(["bash", "-c", render(cp, volumes_mount=src, volumes_staging=dst)], capture_output=True, text=True, env=env)
     return r.returncode, r.stdout + r.stderr
-src, dst = os.path.join(work, "src"), os.path.join(work, "dst"); os.makedirs(dst); tree(src)
-rc, out = copy(src, dst)
-d = os.stat(os.path.join(dst, "pvc-1_ns_pg", "data")); sp = os.stat(os.path.join(dst, "pvc-1_ns_pg", "sparse"))
-check("the copy: every file, hard links kept as links, a sparse file kept sparse; the second pass finds nothing",
-      (rc, "copied in" in out, d.st_nlink, sp.st_blocks * 512 < 1024 * 1024),
-      (0, True, 2, True))
-# a copy that missed a file: an rsync that skips one on its real pass - the second (dry) pass finds it
 real = shutil.which("rsync")
-sk = os.path.join(work, "skip"); os.makedirs(sk)
-open(os.path.join(sk, "rsync"), "w").write(f'#!/bin/sh\ncase "$*" in *-aHAXSn*) exec {real} "$@";; *) exec {real} --exclude=sparse "$@";; esac\n')
-os.chmod(os.path.join(sk, "rsync"), 0o755)
-dst2 = os.path.join(work, "dst2"); os.makedirs(dst2)
-rc2, out2 = copy(src, dst2, sk)
-check("a copy that missed a file: the second pass names it and the step fails", (rc2 != 0, "sparse" in out2), (True, True))
+if real is None:
+    # CI's image (git.pmon.dev/schnappy/ansible-lint) has no rsync: said, not hidden - the checks run where it is
+    print("SKIP the copy against real rsync (hard links, sparse files, a missed file caught): no rsync in this image")
+else:
+    src, dst = os.path.join(work, "src"), os.path.join(work, "dst"); os.makedirs(dst); tree(src)
+    rc, out = copy(src, dst)
+    got = (rc, "copied in" in out)
+    if rc == 0:
+        d = os.stat(os.path.join(dst, "pvc-1_ns_pg", "data")); sp = os.stat(os.path.join(dst, "pvc-1_ns_pg", "sparse"))
+        got += (d.st_nlink, sp.st_blocks * 512 < 1024 * 1024)
+    check("the copy: every file, hard links kept as links, a sparse file kept sparse; the second pass finds nothing",
+          got, (0, True, 2, True))
+    # a copy that missed a file: an rsync that skips one on its real pass - the second (dry) pass finds it
+    sk = os.path.join(work, "skip"); os.makedirs(sk)
+    open(os.path.join(sk, "rsync"), "w").write(f'#!/bin/sh\ncase "$*" in *-aHAXSn*) exec {real} "$@";; *) exec {real} --exclude=sparse "$@";; esac\n')
+    os.chmod(os.path.join(sk, "rsync"), 0o755)
+    dst2 = os.path.join(work, "dst2"); os.makedirs(dst2)
+    rc2, out2 = copy(src, dst2, sk)
+    check("a copy that missed a file: the second pass names it and the step fails", (rc2 != 0, "sparse" in out2), (True, True))
 
 # ── the rescue: the old directory back in service ────────────────────────────────────────────────────────────────
 resc = st("Failed - the old directory back in service")["ansible.builtin.shell"]["cmd"]
