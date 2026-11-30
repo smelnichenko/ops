@@ -155,8 +155,14 @@ holder.kill()
 check("the stop: kubelet, then each container (graceful), then the sandboxes, then containerd; a process still holding a "
       "file under the volumes - refused, its pid named",
       (r1.returncode, calls, r2.returncode, str(holder.pid) in r2.stderr),
-      (0, ["systemctl stop kubelet", "crictl ps -q", "crictl stop --timeout 120 c1", "crictl pods -q", "crictl stopp p1",
-           "systemctl stop containerd"], 1, True))
+      (0, ["systemctl stop kubelet", "crictl ps -q", "crictl --timeout 300s stop --timeout 120 c1", "crictl pods -q",
+           "crictl --timeout 300s stopp p1", "systemctl stop containerd"], 1, True))
+NSP = NS
+check("the stop in parallel, each request given 300 s (crictl's 2 s default cut StopPodSandbox off; one by one took 11 "
+      "minutes on the copy)",
+      [l.split("|")[1].strip() for l in NSP.splitlines() if l.strip().startswith("crictl ") and "|" in l],
+      ["xargs -r -P 16 -n 1 crictl --timeout 300s stop --timeout {{ volumes_stop_grace_s }} > /dev/null",
+       "xargs -r -P 16 -n 1 crictl --timeout 300s stopp > /dev/null"])
 check("the migration and the merge both stop through that one task",
       [any(t.get("ansible.builtin.include_tasks") == "tasks/node-containers-stop.yml" for t in flat(p["tasks"]))
        for p in (SV, yaml.safe_load(open("deploy/ansible/playbooks/volumes-snapshot.yml"))[0])], [True, True])
