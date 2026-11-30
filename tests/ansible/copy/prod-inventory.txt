@@ -8,12 +8,12 @@ argo-chart kagent kagent@0.9.9
 argo-chart kagent-crds kagent-crds@0.9.9
 argo-chart metrics-server metrics-server@3.14.0
 argo-chart porkbun-webhook cert-manager-webhook-porkbun@1.0.0
-argo-chart prometheus kube-prometheus-stack@94.0.0
+argo-chart prometheus kube-prometheus-stack@94.1.0
 argo-chart scylla-manager scylla-manager@v1.23.0
 argo-chart scylla-operator scylla-operator@v1.23.0
 argo-chart strimzi strimzi-kafka-operator@1.3.1
 argo-chart velero velero@12.2.5
-argo-chart woodpecker woodpecker@3.7.7
+argo-chart woodpecker woodpecker@3.7.8
 containerd-unit /usr/lib/systemd/system/containerd.service
 crd gateway-api v1.7.0
 crd prometheus-operator 0.95.2
@@ -152,11 +152,11 @@ helm argocd/argocd argo-cd-10.20.0 v3.6.3
 helm kube-system/cilium cilium-1.20.5 1.20.5
 image alpine 3.24
 image alpine/k8s 1.36.6
-image amazon/aws-cli 2.42.5
+image amazon/aws-cli 2.42.7
 image apache/kafka 4.3.1
 image busybox 1.38
 image centrifugo/centrifugo v6.10.3
-image clickhouse/clickhouse-server 26.8.50.9-alpine
+image clickhouse/clickhouse-server 26.8.51.4-alpine
 image cr.fluentbit.io/fluent/fluent-bit 5.2.1
 image curlimages/curl 8.23.0
 image docker.io/istio/install-cni 1.32.0
@@ -167,14 +167,14 @@ image docker.io/rancher/local-path-provisioner v0.0.37
 image docker.io/scylladb/scylla 2026.1.16
 image docker.io/scylladb/scylla-manager-agent 3.12.1
 image docker.io/velero/velero v1.18.4
-image docker.io/woodpeckerci/woodpecker-agent v3.20.1
-image docker.io/woodpeckerci/woodpecker-server v3.20.1
+image docker.io/woodpeckerci/woodpecker-agent v3.21.0
+image docker.io/woodpeckerci/woodpecker-server v3.21.0
 image ecr-public.aws.com/docker/library/redis 8.6.4-alpine
 image ghcr.io/browserless/chromium v2.64.4
 image ghcr.io/cloudnative-pg/cloudnative-pg 1.30.2
 image ghcr.io/cloudnative-pg/postgresql 18.7-system-trixie
 image ghcr.io/external-secrets/external-secrets v2.15.0
-image ghcr.io/versity/versitygw v1.8.0
+image ghcr.io/versity/versitygw v1.11.0
 image git.pmon.dev/schnappy/admin 84c93e8
 image git.pmon.dev/schnappy/apt-cacher-ng 7b46aea
 image git.pmon.dev/schnappy/chat e2eb23a
@@ -184,12 +184,12 @@ image git.pmon.dev/schnappy/hyperfoil latest
 image git.pmon.dev/schnappy/masi 8886de0
 image git.pmon.dev/schnappy/monitor 5eca586
 image git.pmon.dev/schnappy/site 2a9218f
-image grafana/grafana 13.2.7
+image grafana/grafana 13.3.2
 image grafana/k6 2.4.0
 image grafana/mimir 3.2.6
 image grafana/tempo 3.1.1
 image nginx 1.31-alpine
-image opensearchproject/opensearch 3.9.0
+image opensearchproject/opensearch 3.10.1
 image postgres 18-alpine
 image prom/alertmanager v0.35.1
 image prom/blackbox-exporter v0.29.1
@@ -225,14 +225,14 @@ image scylladb/scylla-manager-agent 3.12.1
 image scylladb/scylla-operator 1.23.0
 image sonarqube 26.11.0.134175-community
 image talinx/cert-manager-webhook-porkbun 1.0.0
-image valkey/valkey 9.1.4-alpine
+image valkey/valkey 9.2.1-alpine
 image velero/velero-plugin-for-aws v1.14.4
-image-digest amazon/aws-cli 2.42.5 4e569d3
+image-digest amazon/aws-cli 2.42.7 ada60c3
 image-digest curlimages/curl 8.23.0 3fb7e13
 image-digest ghcr.io/browserless/chromium v2.64.4 cee2fee
-image-digest ghcr.io/cloudnative-pg/postgresql 18.7-system-trixie c437b7c
+image-digest ghcr.io/cloudnative-pg/postgresql 18.7-system-trixie bd21f0f
 image-digest grafana/k6 2.4.0 d41bb79
-image-digest opensearchproject/opensearch 3.9.0 3bf4fe2
+image-digest opensearchproject/opensearch 3.10.1 02358b2
 image-digest postgres 18-alpine 0115267
 image-digest quay.io/cilium/cilium v1.20.5 aa72499
 image-digest quay.io/cilium/cilium-envoy v1.39.6-1794557904-dee711ff0e84b106edd0abcdd71961af1b870359 bdef130
