@@ -7,6 +7,7 @@ set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 python3 - <<'PY'
 import json, os, subprocess, sys, tempfile
+import atexit, shutil  # each temp dir below removed at exit
 import yaml
 fails = 0
 def check(name, got, want):
@@ -25,6 +26,7 @@ cmds = {t["name"]: t["ansible.builtin.shell"]["cmd"] for t in tasks(restart["tas
 check("both checks found (before and after the restart)", sorted(cmds), sorted(
     ["Before - every server healthy, one loss tolerated", "Back and caught up - every server healthy, one loss tolerated"]))
 work = tempfile.mkdtemp()
+atexit.register(shutil.rmtree, work, True)
 with open(os.path.join(work, "curl"), "w") as f:
     f.write('#!/bin/bash\n[ -e "$H" ] || exit 7\ncat "$H"\n')
 os.chmod(os.path.join(work, "curl"), 0o755)

@@ -178,7 +178,7 @@
       ],
       "backups": [],
       "missing": [
-        "its way back not yet scripted nor rehearsed on the copy - a minor or major rewrites its indexes one way (the older version cannot open them): back means the old version on a volume made afresh (OpenSearch scaled down, its PVC deleted - a stateful delete - and the indexes rebuilt by their readers from Postgres); nothing scripts or runs that yet (the wave-patches review, 2026-11-28)"
+        "no scripted way back - the operator's decision (2026-11-30): minors ship without one, the way back done by hand if ever needed: the old version on a volume made afresh (OpenSearch scaled down, its PVC deleted - a stateful delete, the operator's OK at that moment) and the indexes rebuilt by their readers from Postgres"
       ],
       "examples": [
         "opensearch-3.10",

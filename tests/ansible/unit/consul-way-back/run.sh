@@ -14,6 +14,7 @@ PY=python3
 "$PY" -c 'import ansible' 2> /dev/null || PY=deploy/ansible/venv/bin/python3
 exec "$PY" - <<'PY_CWB'
 import json, os, re, shutil, subprocess, sys, tempfile
+import atexit, shutil  # each temp dir below removed at exit
 import yaml
 sys.path.insert(0, "tests/ansible/unit")
 from templar import condition, render  # noqa: E402
@@ -23,6 +24,7 @@ def check(name, got, want):
     fails += got != want
     print(("PASS " if got == want else "FAIL ") + name + ("" if got == want else f": got {got!r}, want {want!r}"))
 work = tempfile.mkdtemp()
+atexit.register(shutil.rmtree, work, True)
 RP = yaml.safe_load(open("deploy/ansible/playbooks/restore-consul.yml"))[0]
 V = RP["vars"]
 def flat(ts):

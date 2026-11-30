@@ -9,6 +9,7 @@ set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 python3 - <<'PYCHECK'
 import re, sys, yaml, jinja2
+import atexit, shutil  # each temp dir below removed at exit
 fails = 0
 def check(name, got, want):
     global fails
@@ -63,6 +64,7 @@ _, kf = task("deploy/ansible/playbooks/setup-keepalived.yml", "Create Forgejo's 
 # and notes its arguments - which services fail each script, which are left out, the probes at once
 import os, subprocess, tempfile, time
 stubdir = tempfile.mkdtemp(dir=os.environ.get("TMPDIR"))
+atexit.register(shutil.rmtree, stubdir, True)
 # the stub honours -m as curl does: a probe slower than its bound is cut there and fails (curl's 28)
 open(os.path.join(stubdir, "curl"), "w").write("""#!/bin/bash
 echo "$*" >> "$STUBLOG"

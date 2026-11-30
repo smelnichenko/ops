@@ -15,6 +15,7 @@ PY=python3
 "$PY" -c 'import yaml, jinja2' 2> /dev/null || PY=deploy/ansible/venv/bin/python3
 exec "$PY" - <<'PY_CVP'
 import os, re, subprocess, sys, tempfile
+import atexit, shutil  # each temp dir below removed at exit
 import jinja2, yaml
 fails = 0
 def check(name, got, want):
@@ -54,6 +55,7 @@ check("Renovate reads the version from Cloudsmith's own index (the deb datasourc
 
 # the reads at the top: the running image, the package installed
 work = tempfile.mkdtemp(dir=os.environ.get("TMPDIR"))
+atexit.register(shutil.rmtree, work, True)
 bin_ = os.path.join(work, "bin"); os.makedirs(bin_)
 proc = os.path.join(work, "proc")
 open(os.path.join(bin_, "systemctl"), "w").write('#!/bin/bash\ncat "' + work + '/pid"\n'); os.chmod(os.path.join(bin_, "systemctl"), 0o755)
