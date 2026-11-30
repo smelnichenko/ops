@@ -327,14 +327,10 @@ sx = bt("The source this run loads")["ansible.builtin.set_fact"]["_src"]
 check("  the source loaded: the record's, else the snapshot, else this export",
       [render(sx, _from_record=f, _recorded=r, _mode=m, _snap=SNAP, _export={"stdout_lines": [KV]}).strip() for f, r, m in (
           (True, "/r/x.kv.json", "current"), (False, "", "snapshot"), (False, "", "current"))], ["/r/x.kv.json", SNAP, KV])
-fe, rec = bt("The export fetched to the controller"), bt("The source recorded")
-cc = bt("The controller's copy")
-check("  the export fetched off its server (the controller's directory 0700, the export 0600), the source recorded - one line, root's alone - "
-      "on every server before Patroni stops",
-      (fe["ansible.builtin.fetch"]["dest"], fe.get("when"), [(render(x["path"], backups_here="/b", _src=KV), x["mode"]) for x in cc["loop"]],
-       cc.get("delegate_to"), rec["ansible.builtin.lineinfile"], rec.get("when"), "run_once" in rec, bi(rec) < bi(bt("Patroni stopped and off at a boot"))),
-      ("{{ backups_here }}/", "_mode == 'current' and not _from_record | bool", [("/b", "0700"), ("/b/" + os.path.basename(KV), "0600")], "localhost",
-       {"path": "{{ restore_state }}", "line": "{{ item.line }}", "regexp": "{{ item.regexp }}", "create": True, "mode": "0600"}, "not _from_record | bool", False, True))
+rec = bt("The source recorded")
+check("  the source recorded - one line, root's alone - on every server before Patroni stops",
+      (rec["ansible.builtin.lineinfile"], rec.get("when"), "run_once" in rec, bi(rec) < bi(bt("Patroni stopped and off at a boot"))),
+      ({"path": "{{ restore_state }}", "line": "{{ item.line }}", "regexp": "{{ item.regexp }}", "create": True, "mode": "0600"}, "not _from_record | bool", False, True))
 check("  recorded with the source before any server stops: its server and the version left (a run again with Consul down reads them)",
       [(render(x["line"], _src=KV, _src_host="pi1", _from="2.0.4"), x["regexp"]) for x in rec["loop"]],
       [(f"source={KV}", "^source="), ("host=pi1", "^host="), ("from=2.0.4", "^from=")])
@@ -423,7 +419,7 @@ check("  the keys' cluster (initialize) the system Postgres runs - the same: on;
 # ── the order and what each step does ────────────────────────────────────────────────────────────────────────────
 order = ["The Consul-locked jobs' timers - enabled", "Their timers stopped", "Unattended-upgrades' timer on ten - enabled", "Its timer stopped for the run",
          "The jobs read again", "Vault stopped on both Pis",
-         "Neither started at a boot", "The whole KV exported", "The source this run loads", "The export fetched", "The source recorded",
+         "Neither started at a boot", "The whole KV exported", "The source this run loads", "The source recorded",
          "Patroni paused", "Paused - the config and every member", "Patroni stopped and off at a boot", "Postgres still running on both",
          "The keys held by sessions, right before", "None but Patroni's and Vault's (a lock taken since", "Consul stopped on every server",
          "Its data directory set aside", "The kept binary back", "Started - a new cluster", "The new cluster - three voters",
@@ -570,26 +566,18 @@ check("  the play on the three servers; Postgres's role the local server's own a
 check("  a record of another source's load is no load of this one",
       render(hr, _from_record=True, _recorded=SNAP, _record={"stdout": REC.replace(os.path.basename(SNAP), "consul-20261101T000000Z-1.22.5.snap")}, _agent=ok_agent, _to="1.22.7"),
       False)
-# the controller's copies: upgrade-consul.yml's snapshot and this export, one directory per inventory, the operator's alone, ignored by git
+# nothing of production's fetched to the controller: upgrade-consul.yml's snapshot and this export stay on the servers (the
+# nightly tier-0 backup covers a lost Pi)
 U = yaml.safe_load(open("deploy/ansible/playbooks/upgrade-consul.yml"))[0]
 UT = U["tasks"]
 ut = lambda name: next(t for t in UT if str(t.get("name", "")).startswith(name))
-uf, ul = ut("The snapshot fetched to the controller"), ut("The controller's copy the operator's alone")
-check("upgrade-consul: the snapshot fetched off pi1 to the controller after it is taken and before any server restarts, the directory "
-      "0700 and the file 0600 there",
-      (uf["ansible.builtin.fetch"], uf.get("when"), UT.index(ut("The whole state's snapshot first")) < UT.index(uf) < UT.index(ut("One at a time")),
-       [render(x["mode"]) for x in ul["loop"]], [render(x["path"], backups_here="/b", _snapshot={"stdout": "/s/consul-x-1.22.7.snap"}) for x in ul["loop"]],
-       ul.get("delegate_to"), ul.get("become"), ul.get("when")),
-      ({"src": "{{ _snapshot.stdout }}", "dest": "{{ backups_here }}/", "flat": True, "fail_on_missing": True}, "inventory_hostname == 'pi1'", True,
-       ["0700", "0600"], ["/b", "/b/consul-x-1.22.7.snap"], "localhost", False, "inventory_hostname == 'pi1' and not ansible_check_mode"))
-here = lambda vars_, inv: render(vars_["backups_here"], playbook_dir="/o/deploy/ansible/playbooks", inventory_file=inv)
-check("  both playbooks' controller directory the same, one per inventory (the copy's never beside production's); git ignores it",
-      ([here(v, "/o/deploy/ansible/inventory/production.yml") for v in (U["vars"], V)], here(V, "/o/deploy/ansible/inventory/vagrant.yml"),
-       "deploy/ansible/vars/consul-upgrade-backups/" in open(".gitignore").read().splitlines()),
-      (["/o/deploy/ansible/playbooks/../vars/consul-upgrade-backups/production"] * 2, "/o/deploy/ansible/playbooks/../vars/consul-upgrade-backups/vagrant", True))
-check("  restore-consul: the export fetched off its server, flat, failing when missing",
-      (bt("The export fetched to the controller")["ansible.builtin.fetch"], bt("The export fetched to the controller").get("delegate_to")),
-      ({"src": "{{ _src }}", "dest": "{{ backups_here }}/", "flat": True, "fail_on_missing": True}, "{{ _src_host }}"))
+off = lambda ts: [t.get("name") for t in ts if "ansible.builtin.fetch" in t or "fetch" in t
+                  or (t.get("delegate_to") in ("localhost", "127.0.0.1") and any(m in t for m in ("ansible.builtin.file", "ansible.builtin.copy")))]
+check("upgrade-consul: the snapshot taken on pi1 before any server restarts, nothing fetched to the controller; restore-consul: "
+      "nothing fetched either; neither names a controller directory",
+      (ut("The whole state's snapshot first").get("when"), UT.index(ut("The whole state's snapshot first")) < UT.index(ut("One at a time")),
+       off(list(flat(UT))), off(R), "backups_here" in U["vars"], "backups_here" in V),
+      ("inventory_hostname == 'pi1'", True, [], [], False, False))
 
 # ── the rescue and the end ───────────────────────────────────────────────────────────────────────────────────────
 resc = lambda **v: render(blk["rescue"][0]["ansible.builtin.fail"]["msg"], ansible_failed_task={"name": "The export imported"},

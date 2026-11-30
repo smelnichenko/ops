@@ -4,7 +4,7 @@
 # unit not reverted, not confirmed by name, the old binary gone, an export that is no Vault's), the import against a
 # stubbed consul (vault/ emptied, the export imported, the keys counted against the export's), and the order; then what
 # upgrade-vault.yml does before any version move (the root token working on each Pi - 2.x's break-glass -, both backups
-# fetched off the Pi), backup-vault-keys.yml requiring the root token, and the copy's rehearsal (the Vagrant guard, its
+# kept on the active Pi, none fetched off it), backup-vault-keys.yml requiring the root token, and the copy's rehearsal (the Vagrant guard, its
 # phases, its task's sequence and cleanup).
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
@@ -212,22 +212,13 @@ check("  working - on; not (missing, revoked, sealed) - refused", [condition(tk,
 first_change = min(U.index(ut(n)) for n in ("The release, checked", "The running binary kept", "Consul's snapshot first", "The standby first"))
 check("  checked before anything changes (the download, the kept binary, the snapshot, the first Pi)",
       U.index(ut("The root token works on every Pi")) < first_change, True)
-fe = ut("Both backups fetched to the controller")
-snap = "/var/backups/vault-upgrade/consul-20261127T010000Z-vault-1.21.4.snap"
-check("  both backups fetched off the active Pi (the snapshot and the export), into the gitignored vars area, before the first Pi stops",
-      ([render(x, _snapshot={"stdout": snap}) for x in fe["loop"]], fe["ansible.builtin.fetch"]["dest"], fe.get("when"),
-       U.index(ut("Consul's snapshot first")) < U.index(fe) < U.index(ut("The standby first")),
-       "deploy/ansible/vars/vault-upgrade-backups/" in open(".gitignore").read().splitlines()),
-      ([snap, snap[:-len(".snap")] + ".vault-kv.json"], "{{ backups_here }}/", "_active | bool", True, True))
-UP = yaml.safe_load(open("deploy/ansible/playbooks/upgrade-vault.yml"))[0]
-here = lambda inv: render(UP["vars"]["backups_here"], playbook_dir="/o/deploy/ansible/playbooks", inventory_file=inv)
-lock = ut("The controller's copies the operator's alone")
-check("  one directory per inventory (the copy's export never beside production's), the directory 0700 and both files 0600 "
-      "on the controller",
-      (here("/o/deploy/ansible/inventory/production.yml"), here("/o/deploy/ansible/inventory/vagrant.yml"),
-       [render(x["mode"], _snapshot={"stdout": snap}) for x in lock["loop"]], lock.get("delegate_to"), U.index(fe) < U.index(lock) < U.index(ut("The standby first"))),
-      ("/o/deploy/ansible/playbooks/../vars/vault-upgrade-backups/production", "/o/deploy/ansible/playbooks/../vars/vault-upgrade-backups/vagrant",
-       ["0700", "0600", "0600"], "localhost", True))
+snap_t = ut("Consul's snapshot first")
+check("  the backups stay on the active Pi: taken there before the first Pi stops, nothing fetched to the controller, no task "
+      "on the controller (the nightly tier-0 backup covers a lost Pi)",
+      (snap_t.get("when"), U.index(snap_t) < U.index(ut("The standby first")),
+       [t.get("name") for t in U if "ansible.builtin.fetch" in t or "fetch" in t or t.get("delegate_to") in ("localhost", "127.0.0.1")],
+       "backups_here" in open("deploy/ansible/playbooks/upgrade-vault.yml").read()),
+      ("_active | bool", True, [], False))
 
 # ── backup-vault-keys.yml: the root token required as the keys are ───────────────────────────────────────────────
 K = yaml.safe_load(open("deploy/ansible/playbooks/backup-vault-keys.yml"))[0]["tasks"]
