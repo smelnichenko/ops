@@ -1,6 +1,7 @@
 # Plan 132: volume snapshots on ten, to undo any upgrade without a restore
 
-Status: proposed 2026-11-30. This is the minimum plan: the must-haves only, with the could-adds listed last.
+Status: proposed 2026-11-30. The operator is still choosing between LVM thin and ZFS (see "LVM thin or ZFS" below).
+This is the minimum plan: the must-haves only, with the could-adds listed last.
 
 ## Why
 
@@ -30,6 +31,29 @@ disk and nothing is restored. The Pi-store backups stay what they are: the answe
 - **The volume:** one thin LV, `volumes` (ext4), mounted at `/opt/local-path-provisioner`.
 - **The path stays the same**, so no PV object, StorageClass or local-path setting changes.
 - **Kernel support:** LVM thin (dm-thin) is in the mainline kernel, so no DKMS module has to survive kernel updates.
+
+## LVM thin or ZFS (open: the operator's choice)
+
+| | LVM thin | ZFS |
+|---|---|---|
+| Kernel support | Mainline (dm-thin); nothing rebuilt on kernel updates | Out-of-tree (`zfs-dkms`, Debian contrib), rebuilt on every kernel update |
+| ten's unattended upgrades and 07:30 reboot | No new risk | A failed or lagging module build leaves the pool unimported after the reboot: every volume missing |
+| One snapshot of all stores | Yes, with every volume on one LV | Yes, across per-store datasets (`zfs snapshot -r` is atomic) |
+| Roll back a single store | No: one LV is all or nothing | Yes, `zfs rollback` per dataset |
+| Silent corruption | Not detected | Checksums detect it (single disk: detection, no repair) |
+| Compression | None | lz4/zstd |
+| Off-host copies | None built in | Incremental `zfs send` |
+| Memory | Nothing extra | ARC takes half the RAM by default; must be capped on ten (62 GB shared with the pods) |
+| Main failure mode | The thin pool filling up (the 80% alert) | A module/kernel mismatch at boot; database fragmentation over time |
+| Day-to-day | Two commands: snapshot, and merge back | Datasets, per-store properties (recordsize), ARC tuning, module upkeep |
+
+**Recommended: LVM thin.** The goal is that routine work never endangers data. ZFS's one structural risk, a module
+mismatch on an auto-rebooting single node, is a routine-work failure, while LVM thin adds no new moving part. With
+writes frozen during a store unit, the all-or-nothing rollback costs nothing, because nothing is written after the
+snapshot.
+
+**Choose ZFS** for per-store rollback, checksums, or off-host `zfs send`. Then the kernel and `zfs-dkms` are held and
+moved together as one unit, outside the unattended upgrades.
 
 ## Must-haves
 
