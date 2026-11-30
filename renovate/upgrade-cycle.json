@@ -104,7 +104,7 @@
         "/^scripts/upgrade-renovate\\.sh$/"
       ],
       "matchStrings": [
-        "image=(?<depName>renovate/renovate):(?<currentValue>\\d+\\.\\d+\\.\\d+)@(?<currentDigest>sha256:[a-f0-9]{64})"
+        "image=(?<depName>renovate/renovate):(?<currentValue>\\d+\\.\\d+\\.\\d+(?:-full)?)@(?<currentDigest>sha256:[a-f0-9]{64})"
       ],
       "datasourceTemplate": "docker"
     },

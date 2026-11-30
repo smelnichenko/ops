@@ -268,7 +268,7 @@ for path in changed:
         # renovate/renovate:x.y.z@sha256 pin, else
         # refused (the wave-patches review, 2026-11-23: it rode a wave unproven)
         image = re.findall(r"(?m)^image=(\S+)$", show(BRANCH, path) or "")
-        if len(image) == 1 and re.fullmatch(r"renovate/renovate:\d+\.\d+\.\d+@sha256:[0-9a-f]{64}", image[0]):
+        if len(image) == 1 and re.fullmatch(r"renovate/renovate:\d+\.\d+\.\d+(-full)?@sha256:[0-9a-f]{64}", image[0]):
             smokes.append(f"test:copy:renovate-image IMAGE={image[0]}")
         else:
             refused.append(f"{path} (its image not one renovate/renovate:x.y.z@sha256 pin)")
