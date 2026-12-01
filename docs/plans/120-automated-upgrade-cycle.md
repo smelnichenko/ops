@@ -483,7 +483,7 @@ its pinned hashes with it, each read from what the vendor signs - never from the
 - **Keys age**: each run warns when a vendor's newest signing key expires within 60 days; `--refresh-keys` takes a
   vendor's key file again from its url only while every pinned primary is still in it (Forgejo's current signer, its
   2027-06-09 subkey; its 2027-01-10 subkey signs no release).
-- **Moved by Renovate**: Vault, Forgejo, node_exporter (prom/node-exporter - copy-unit proves it with production's
+- **Moved by Renovate**: Vault, Forgejo, node_exporter (prometheus/node_exporter's GitHub releases - copy-unit proves it with production's
   setup-host-hardening.yml); by hand, verified all the same: Helm (a task's var behind `creates:` - no host would
   take a new one, nothing proves it), Nexus (its download names are no registry's tags), versitygw (a set_fact's
   default), the PyTorch wheels (kept in step with target-scorer's requirements). scripts/pi-versions.py reads the
