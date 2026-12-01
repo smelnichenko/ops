@@ -23,10 +23,18 @@ import subprocess
 import sys
 import tempfile
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 
 UA = "renovate-checksums (ops upgrade cycle)"
+# a vendor's answer that says nothing about the file, asked again: too many requests, a server error, GitHub's 618 (its
+# release download's signed link expired before it was followed - each try asks github.com again, for a fresh one;
+# several in a day on 2026-12-01, failing ops's build-hashes step and a copy build) - and no answer at all. A 404, or a
+# redirect off https, is refused at once
+TRANSIENT_HTTP = (429, 500, 502, 503, 504, 618)
+FETCH_ATTEMPTS = 4
+FETCH_RETRY_S = 5
 WARN_DAYS = 60
 
 
@@ -121,21 +129,40 @@ class Fetcher:
             raise Refused(f"{url}: not https")
         name = os.path.join(self.work, hashlib.sha256(url.encode()).hexdigest()[:16] + "-" + url.rsplit("/", 1)[-1])
         if self.mirror:
-            u = urllib.parse.urlsplit(url)
-            src = os.path.join(self.mirror, u.netloc, u.path.lstrip("/") + ("index.html" if u.path.endswith("/") else ""))
-            if not os.path.isfile(src):
-                raise Refused(f"{url}: not found")
-            shutil.copyfile(src, name)
-            return name
+            return self._from_mirror(url, name)
+        return self._download(url, name)
+
+    def _from_mirror(self, url, name):
+        u = urllib.parse.urlsplit(url)
+        src = os.path.join(self.mirror, u.netloc, u.path.lstrip("/") + ("index.html" if u.path.endswith("/") else ""))
+        if not os.path.isfile(src):
+            raise Refused(f"{url}: not found")
+        shutil.copyfile(src, name)
+        return name
+
+    def _download(self, url, name):
+        """Asked again on a transient answer (TRANSIENT_HTTP, or none at all), FETCH_ATTEMPTS tries in all."""
         req = urllib.request.Request(url, headers={"User-Agent": UA})
-        try:
-            with urllib.request.urlopen(req, timeout=300) as r, open(name, "wb") as f:
-                # a redirect followed off https: what TLS vouched for ends there
-                if not r.geturl().startswith("https://"):
-                    raise Refused(f"{url}: redirected to {r.geturl()}, not https")
-                shutil.copyfileobj(r, f, 1 << 20)
-        except OSError as e:  # URLError and HTTPError are OSErrors
-            raise Refused(f"{url}: {e}") from None
+        for attempt in range(1, FETCH_ATTEMPTS + 1):
+            last = attempt == FETCH_ATTEMPTS
+            try:
+                return self._get(req, url, name)
+            except urllib.error.HTTPError as e:
+                if e.code not in TRANSIENT_HTTP or last:
+                    raise Refused(f"{url}: {e}") from None
+            except OSError as e:  # URLError (no answer: DNS, a refused connection, a timeout) is an OSError
+                if last:
+                    raise Refused(f"{url}: {e}") from None
+            time.sleep(FETCH_RETRY_S * attempt)
+        raise Refused(f"{url}: not fetched")  # unreachable: the last attempt returns or raises
+
+    @staticmethod
+    def _get(req, url, name):
+        with urllib.request.urlopen(req, timeout=300) as r, open(name, "wb") as f:
+            # a redirect followed off https: what TLS vouched for ends there
+            if not r.geturl().startswith("https://"):
+                raise Refused(f"{url}: redirected to {r.geturl()}, not https")
+            shutil.copyfileobj(r, f, 1 << 20)
         return name
 
     def text(self, url):

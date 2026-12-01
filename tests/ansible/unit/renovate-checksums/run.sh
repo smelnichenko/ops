@@ -511,6 +511,46 @@ sh("commit", "-qam", "the keys touched")
 code, out = ci(prev)
 check("  the keys changed too: every pin checked (forgejo's too, its version not moved)",
       (code, "every pin checked" in out, "forgejo" in out), (1, True, True))
+# ── the fetch from a vendor: a transient answer asked again, a final one never ──────────────────────────────────
+# urlopen played by a script of answers (HTTPError, URLError, or a body served from its URL), sleep recorded
+import io, urllib.error  # noqa: E402
+class _Body(io.BytesIO):
+    def __init__(self, data, url):
+        super().__init__(data); self._url = url
+    def geturl(self): return self._url
+def fetch_with(answers):
+    calls, slept = [], []
+    def urlopen(req, timeout=None):
+        calls.append(req.full_url)
+        a = answers.pop(0)
+        if isinstance(a, Exception): raise a
+        return _Body(a[1], a[0])
+    real_open, real_sleep = rc.urllib.request.urlopen, rc.time.sleep
+    rc.urllib.request.urlopen, rc.time.sleep = urlopen, slept.append
+    try:
+        f = rc.Fetcher(None, os.path.join(W, "fetch"))
+        os.makedirs(f.work, exist_ok=True)
+        try:
+            out = open(f.path(U), "rb").read(); err = None
+        except rc.Refused as e:
+            out, err = None, str(e)
+    finally:
+        rc.urllib.request.urlopen, rc.time.sleep = real_open, real_sleep
+    return out, err, len(calls), slept
+U = "https://github.com/prometheus-community/smartctl_exporter/releases/download/v0.14.0/sha256sums.txt"
+H = lambda code: urllib.error.HTTPError(U, code, "x", {}, None)  # noqa: E731
+OK = ("https://release-assets.githubusercontent.com/x", b"abc  file\n")
+check("a fetch answered 618 twice (GitHub's expired signed link), then served: asked again, each time later - the file",
+      fetch_with([H(618), H(618), OK]), (b"abc  file\n", None, 3, [5, 10]))
+check("  a 503, then served: asked again", fetch_with([H(503), OK])[:3], (b"abc  file\n", None, 2))
+check("  no answer (URLError) twice, then served: asked again", fetch_with([urllib.error.URLError("timed out"), urllib.error.URLError("timed out"), OK])[:3],
+      (b"abc  file\n", None, 3))
+out, err, n, slept = fetch_with([H(404)])
+check("  a 404: refused at once, never asked again", (out, "404" in (err or ""), n, slept), (None, True, 1, []))
+out, err, n, slept = fetch_with([H(618)] * 4)
+check("  618 every time: refused after its 4 tries, said", (out, "618" in (err or ""), n, slept), (None, True, 4, [5, 10, 15]))
+out, err, n, slept = fetch_with([("http://plain.example/x", b"abc")])
+check("  a redirect off https: refused at once, never asked again", (out, "not https" in (err or ""), n), (None, True, 1))
 print("renovate-checksums: " + ("ALL-PASS" if not fails else f"{fails} FAILED"))
 sys.exit(1 if fails else 0)
 PYRC
