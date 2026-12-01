@@ -55,6 +55,9 @@
 
   vars:
     smartctl_exporter_version: "0.14.0"
+    # the release's sha256sums.txt line - TLS alone, prometheus-community signs no release (scripts/renovate-checksums.py
+    # verifies it, and moves it with the version)
+    smartctl_exporter_sha256: "875983cd27affc5a682401930e5a8eea3f06c325fe6d6a7228c5547d882685b3"
     smartctl_exporter_port: 9633
     # Bind to the node's LAN IP, not 0.0.0.0; nftables blocks LAN-external
     # access. Cluster Prometheus scrapes via Service + Endpoints (defined
@@ -430,11 +433,29 @@
       register: _smartctl_tmp
       when: _smartctl_version.stdout != smartctl_exporter_version
 
-    - name: Download + unpack smartctl_exporter
+    # get_url checks the release's sha256 before anything is unpacked (unarchive from a URL checks nothing). Retried:
+    # one GitHub answer of 618 (its signed download link expired - a minute later it served) ended a copy build
+    # (2026-12-01)
+    - name: Download smartctl_exporter, its checksum checked
+      ansible.builtin.get_url:
+        url: "{{ smartctl_exporter_release_base }}/v{{ smartctl_exporter_version }}/{{ smartctl_exporter_archive_name }}"
+        dest: "{{ _smartctl_tmp.path }}/{{ smartctl_exporter_archive_name }}"
+        checksum: "sha256:{{ smartctl_exporter_sha256 }}"
+        mode: '0600'
+      register: _smartctl_download
+      retries: 4
+      delay: 15
+      until: _smartctl_download is succeeded
+      # into the private directory in a preview too: the unpack below reads the file, as node_exporter's does
+      check_mode: false
+      when: _smartctl_version.stdout != smartctl_exporter_version
+
+    - name: Unpack smartctl_exporter
       ansible.builtin.unarchive:
-        src: "{{ smartctl_exporter_release_base }}/v{{ smartctl_exporter_version }}/{{ smartctl_exporter_archive_name }}"
+        src: "{{ _smartctl_tmp.path }}/{{ smartctl_exporter_archive_name }}"
         dest: "{{ _smartctl_tmp.path }}"
         remote_src: true
+      check_mode: false
       when: _smartctl_version.stdout != smartctl_exporter_version
 
     - name: Move smartctl_exporter into place
@@ -445,7 +466,7 @@
         mode: '0755'
         owner: root
         group: root
-      # a preview unpacks nothing (unarchive skips a remote source): nothing to move
+      # a preview unpacks into the private directory only: nothing moves into place
       when: _smartctl_version.stdout != smartctl_exporter_version and not ansible_check_mode
       register: _smartctl_bin
 
@@ -580,13 +601,18 @@
       register: _node_exporter_tmp
       when: _node_exporter_version.stdout != node_exporter_version
 
-    # get_url checks the release's sha256 before anything is unpacked (unarchive from a URL checks nothing)
+    # get_url checks the release's sha256 before anything is unpacked (unarchive from a URL checks nothing); retried as
+    # smartctl_exporter's is (a GitHub release download failing once)
     - name: Download node_exporter, its checksum checked
       ansible.builtin.get_url:
         url: "{{ node_exporter_url }}"
         dest: "{{ _node_exporter_tmp.path }}/{{ node_exporter_archive_name }}"
         checksum: "sha256:{{ node_exporter_sha256 }}"
         mode: '0600'
+      register: _node_exporter_download
+      retries: 4
+      delay: 15
+      until: _node_exporter_download is succeeded
       check_mode: false
       when: _node_exporter_version.stdout != node_exporter_version
 
