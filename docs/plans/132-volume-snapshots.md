@@ -68,36 +68,65 @@ disk and nothing is restored. The Pi-store backups stay what they are: the answe
      24 hours. The usage is exported through node_exporter's textfile collector.
 4. **The upgrade procedure for a unit that touches a store** (the stores in `scripts/upgrade-stores.json`):
    1. Stop writes: the apps' replicas to 0 through git, and their CronJobs suspended.
-   2. Take the snapshot: `lvcreate -s -n pre-<unit> data/volumes`. One command, and it takes milliseconds.
+   2. Take the snapshot: `task deploy:volumes:snapshot -- -e action=take -e name=pre-<unit>`. One `lvcreate`, and it
+      takes milliseconds. It is refused if any CNPG cluster could not be undone: one archiving through a plugin, or one
+      someone else fenced. It prints each archiving CNPG cluster's serverName for after a merge. That name is the
+      old one plus `-<snapshot>-<the snapshot's UTC minute>`, so it has never been used before.
    3. Apply the unit and check the store.
    4. If it's good: bring the apps back, and remove the snapshot the next day.
    5. If it's bad:
       1. Put the old version back in git, and let Argo sync it. etcd is not on the volumes, so the new version must
          not start again on the old data.
-      2. `task deploy:volumes:snapshot -- -e action=merge -e name=pre-<unit> -e confirm=pre-<unit> -e unit_reverted=true`.
+      2. Open the pull requests naming each CNPG cluster's new serverName, and get them green now, while CI runs.
+         Woodpecker's own database is one of the fenced clusters, so CI is down from the next step until finish.
+         Do not merge them yet: merged before the fence, a primary would archive the undone history into the new
+         archive. The names go in:
+         - infra: `backupServerName` in a chart's values, and `recoveryServerName` where it is set (production's
+           Postgres; it names the archive a disaster recovery reads); woodpecker's in its manifest
+           (`spec.backup.barmanObjectStore.serverName`);
+         - ops: `pi_restore_check_pg_server` in `setup-pi-restore-check.yml`, production's new name.
+      3. `task deploy:volumes:snapshot -- -e action=merge -e name=pre-<unit> -e confirm=pre-<unit> -e unit_reverted=true`.
          It does these steps in order:
          1. Fence every CNPG cluster that archives to a store (PostgreSQL shut down; the fence lives in etcd, so
-            it holds across the merge).
-         2. Stop every container and `umount` the volume.
+            it holds across the merge). It asks CNPG's webhook first: an operator unit's revert must have the old
+            operator answering.
+         2. Stop every container and `umount` the volume. The record of the window ends here.
          3. `lvconvert --merge data/pre-<unit>`.
-         4. Mount it and start.
-      3. Give each fenced CNPG cluster a new serverName in git, and let Argo sync it. That means `backupServerName`,
-         plus `recoveryServerName` where it is set; production's cluster also needs it in the Pi restore check.
-      4. `task deploy:volumes:snapshot -- -e action=finish -e name=pre-<unit>`. It lifts the fences, waits until
-         every instance is ready and every replica streams, and takes a base backup into each new archive.
+         4. Mount it and start. The clusters stay fenced.
+      4. Merge the pull requests from step 2. Argo may not finish syncing while PostgreSQL is down (a hook that needs
+         it waits), but each Cluster's spec carries its new name, which is what finish checks.
+      5. `task deploy:volumes:snapshot -- -e action=finish -e name=pre-<unit>`. It is refused until each cluster
+         archives under its new name, is still fenced, and the Pi restore check names no old archive. It also reads
+         each instance's volume while fenced: CNPG's status is in etcd, which the merge did not undo. A switchover
+         during the unit leaves it naming as primary an instance whose data is now a replica's, and an undone
+         PostgreSQL major leaves data CNPG cannot run. Then it lifts the fences and waits until every instance is ready
+         and every replica streams.
+      6. For each cluster, `task deploy:postgres:base-backup -- -e pg_namespace=<ns> -e cluster=<name>`. That is the
+         first base backup in its new archive, and it proves archiving there through `pg_stat_archiver`. Then
+         `task deploy:pi-restore-check`, and the apps back.
 
-      The volumes are exactly as they were at step 2, and nothing written to the volumes since is wanted (writes
-      stopped at step 1). The backup store is not on the volumes, though. Whatever it received since step 2 is a
-      backup of the history the merge undid:
+      The volumes are exactly as they were at step 2, and nothing written to the volumes since is wanted. Writes
+      stopped at step 4.1, except CI, SonarQube and Grafana's own: what they wrote during the unit is lost, and
+      Woodpecker numbers its next pipelines again from where the snapshot left it.
+
+      The backup store is not on the volumes, though. Whatever it received since step 2 is a backup of the history
+      the merge undid:
       - **CNPG's WAL archive.** It keeps receiving WAL during the unit, every 5 minutes at least (`archive_timeout`).
         After the merge, each primary writes those same WAL names again with different content, and a replica
         restoring from the archive replays the undone history. On the copy (2026-12-01) the replica reached
         0/22000000 while its primary restarted at 0/1500B288, and streaming stopped. Hence the fence and the new
-        archive: the old one stays as it is, and recovers any point before the snapshot.
+        archive. The old archive stays as it is, unpruned, because retention runs only for a cluster's current
+        name. Deleting it is a stateful delete, with the operator's OK. It recovers a point before the snapshot only
+        with a recovery target before the window finish prints, and no chart here sets a target today. Without one,
+        it replays the undone unit.
       - **The nightly backups**, if one ran during the unit (ClickHouse, Kafka, ScyllaDB, Velero's weekly volume
         backup). Each is a full, self-contained backup, and is the newest of its store until the next night. finish
-        prints the window. Kafka's guard then refuses the next dump and names the topics; move their BASELINE
-        (`task deploy:kafka-backup-baseline`), as a restore does.
+        prints the window. Kafka's guard then refuses the next dump and names the topics: move their BASELINE
+        (`task deploy:kafka-backup-baseline`), as a restore does. Velero's daily backup of the cluster's objects,
+        taken while fenced, holds the Clusters with their fence: a restore from it starts them fenced.
+
+      A PostgreSQL major is not undone this way yet. CNPG's status records the new major, and its webhook refuses
+      the older image in git, so finish refuses. That class keeps its own way back until it is rehearsed.
 
    A unit that touches no store (app images, stateless charts) takes no snapshot and stops nothing.
 5. **Rehearsed on the copy first.** The kubeadm VM gets a second disk. The rehearsal runs:
@@ -116,7 +145,8 @@ disk and nothing is restored. The Pi-store backups stay what they are: the answe
      2026.1.16 again.
 
    The copy's checks after the merge then found the backup-store gap described in step 4.5: the replica's
-   divergence and Kafka's guard refusing.
+   divergence and Kafka's guard refusing. The procedure above, with the fence and finish, still needs its own copy
+   rehearsal before production depends on it.
 
 ## Could-add later
 
