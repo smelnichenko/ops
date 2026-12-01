@@ -104,8 +104,8 @@
 # The profiles the image build steps run under (rootless BuildKit): containerd's own AppArmor and seccomp defaults,
 # each with what BuildKit needs added - mounts; namespaces and mounts. Nothing uses them until a step names them
 # (Localhost profiles). AppArmor loads its profile from /etc/apparmor.d at boot; it is loaded here on every run too
-# (cheap, and a load that failed after the file changed is never left behind as "unchanged"). The kubelet reads the
-# seccomp profile from its seccomp directory when a container is created.
+# (cheap, and a load that failed after the file changed is never left behind as "unchanged"). For the seccomp profile
+# the kubelet passes the path under its seccomp directory, and containerd reads the file at each container create.
 - name: The ci-buildkit AppArmor profile, in /etc/apparmor.d
   ansible.builtin.copy:
     src: apparmor-ci-buildkit
@@ -129,7 +129,8 @@
 
 # containerd v2.3.6's RuntimeDefault for a container without SYS_ADMIN (contrib/seccomp.DefaultProfile, as JSON), with
 # clone's namespace-flag condition dropped and mount, pivot_root, setdomainname, sethostname, setns, umount2 and unshare
-# allowed - what rootlesskit and runc need to make a build step's namespaces
+# allowed - what rootlesskit and runc need to make a build step's namespaces. The newer mount calls (fsopen, open_tree,
+# ...) answer ENOSYS, as clone3 does, so a runc that tries them falls back to mount.
 - name: The ci-buildkit seccomp profile, in the kubelet's seccomp directory
   ansible.builtin.copy:
     src: seccomp-ci-buildkit.json

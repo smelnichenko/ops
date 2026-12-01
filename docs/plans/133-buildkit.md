@@ -3,7 +3,7 @@
 Status: rewritten 2026-12-01 for the road the operator chose the same day - rootless BuildKit kept under baseline by
 AppArmor and seccomp profiles of our own and a BuildKit image whose subuid ranges fit a step pod - reviewed
 (architecture pass) and corrected; then, by the operator's decision the same evening, the steps given a seccomp profile
-of their own and an admission rule added that keeps any other pod from naming a Localhost AppArmor profile. The first
+of their own and an admission rule added that keeps any other pod from naming a Localhost AppArmor or seccomp profile. The first
 version was held: both of its tries fail on ten (Facts). Until each repo moves, Google's archived Kaniko keeps building
 it. Turning seccomp on for every other pod is plan 135.
 
@@ -79,17 +79,21 @@ Four pieces, then one step replaces another, repo by repo.
      `mount, pivot_root,`. Its `abi <abi/3.0>` line stays: under 4.0 the kernel would mediate user-namespace creation
      for it, and every step would be refused;
    - seccomp, `deploy/ansible/playbooks/files/seccomp-ci-buildkit.json`: containerd v2.3.6's RuntimeDefault for a
-     container without SYS_ADMIN, `clone`'s namespace-flag condition dropped, the seven calls above allowed.
+     container without SYS_ADMIN, `clone`'s namespace-flag condition dropped, the seven calls above allowed, and the
+     newer mount calls (`fsopen`, `open_tree` and the rest) answering ENOSYS as `clone3` does, so a runc that tries them
+     falls back to `mount`.
 
    `tasks/node-config.yml` (`task deploy:node-config` on the live node) copies the AppArmor profile to
    `/etc/apparmor.d/ci-buildkit` and loads it on every run (`apparmor_parser -r`; at boot AppArmor loads it from
-   there), and the seccomp profile to `/var/lib/kubelet/seccomp/ci-buildkit.json`, which the kubelet reads when a
-   container is created. Nothing uses them until a step names them.
-2. **The admission rule.** infra's `clusters/production/cluster-config/apparmor-localhost-allowlist.yaml`: a
-   ValidatingAdmissionPolicy and its binding (Deny). A pod may name a `Localhost` AppArmor profile only from its
-   namespace's allowlist - `ci-buildkit` in `woodpecker`, nothing elsewhere - read from the securityContext of the pod
-   and of every container, and from the older `container.apparmor.security.beta.kubernetes.io/*` annotations.
-   `Unconfined` stays as Pod Security has it (privileged namespaces only).
+   there), and the seccomp profile to `/var/lib/kubelet/seccomp/ci-buildkit.json`: the kubelet passes that path, and
+   containerd reads the file at each container create. Nothing uses them until a step names them.
+2. **The admission rule.** infra's `clusters/production/cluster-config/localhost-profile-allowlist.yaml`: a
+   ValidatingAdmissionPolicy and its binding (Deny). A pod may name a `Localhost` AppArmor or seccomp profile only from
+   its namespace's allowlist - `ci-buildkit` and `ci-buildkit.json` in `woodpecker`, nothing elsewhere - read from the
+   securityContext of the pod and of every container, and from the older annotations
+   (`container.apparmor.security.beta.kubernetes.io/*`, `seccomp.security.alpha.kubernetes.io/pod`,
+   `container.seccomp.security.alpha.kubernetes.io/*`). `Unconfined` stays as Pod Security has it (privileged
+   namespaces only).
 3. **The image.** ci-tools gains `buildkit/Dockerfile`, COPY lines only, so upstream's numeric `USER 1000:1000` stays:
    `FROM moby/buildkit:v0.35.1-rootless`; `/etc/subuid` and `/etc/subgid` with the two ranges `user:1001:64535` and
    `user:1:999`; `/home/user/.config/buildkit/buildkitd.toml` with Docker Hub mirrored through Nexus over HTTP;
@@ -124,12 +128,13 @@ Four pieces, then one step replaces another, repo by repo.
 1. **The profiles on ten.** An ops PR with the two files and their tasks. A copy run, as it changes the node: the copy
    is rebuilt and cold-booted, and its check is `ci-buildkit (enforce)` loaded after the cold boot with no Ansible run
    since (shown 2026-12-01: the file written 19:51, the VM booted 19:55, the profile loaded); then `configure-node.yml`
-   applied to the copy twice, the second run changing nothing. (The copy has no Woodpecker; it proves the tasks and
-   the loads, not a build.) Then on ten: `task deploy:node-config -- --check --diff`, then the run. Check:
+   applied to the copy twice, the second run changing nothing (shown the same evening, every copy check green). (The
+   copy has no Woodpecker; it proves the tasks and the loads, not a build.) Then on ten: `task deploy:node-config -- --check --diff`, then the run. Check:
    `ci-buildkit (enforce)` loaded, `/var/lib/kubelet/seccomp/ci-buildkit.json` there, no pod restarted.
 2. **The admission rule.** An infra PR, applied to the same copy (`test:copy:change`) and checked by server-side dry
-   runs: a pod naming `busybox` refused; `ci-buildkit` outside `woodpecker` refused; `ci-buildkit` in `woodpecker`
-   allowed; a pod naming none allowed - and the copy's checks see every pod start. In production the same dry runs.
+   runs: a pod naming `busybox` refused; `ci-buildkit` or `ci-buildkit.json` outside `woodpecker` refused; both in
+   `woodpecker` allowed; a pod naming none allowed - and the copy's checks see every pod start. In production the same
+   dry runs.
 3. **The image.** A ci-tools PR; merged, its CD pushes `buildkit:<sha>` and `:latest`, built by Kaniko until ci-tools
    moves. ci-tools' CLAUDE.md gains the image under Rollback (copy a good `:<sha>` to `:latest`) and the `FROM` line as
    its one pinned version.
@@ -171,9 +176,11 @@ ten takes Debian's updates unattended, and a build that breaks after one is roll
 - **A build step may mount and make namespaces**, inside its own user namespace (the kernel still limits which
   filesystems an unprivileged user namespace mounts). With mounts allowed, AppArmor's path rules on `/proc` and `/sys`
   can be sidestepped by a bind mount; what holds is the kernel - the step is uid 1000 in its own user namespace, nothing
-  mapped to host root. Only pods in `woodpecker` may name `ci-buildkit` (the admission rule), and its pipelines are ours
-  (only the operator and Renovate open PRs).
+  mapped to host root. Only pods in `woodpecker` may name the two profiles (the admission rule), and its pipelines are
+  ours (only the operator and Renovate open PRs).
 - **`--oci-worker-no-process-sandbox`:** a RUN step can see and signal its BuildKit, which lives for that build only.
+  The seccomp profile leans on it too: with it, runc makes no session keyring, and `keyctl` (refused, EPERM) is never
+  called; a step that sets `BUILDKITD_FLAGS` without the flag fails every RUN.
 - **ID 65535 unmapped:** a Dockerfile that chowns to it fails the build.
 - **The profiles are copies of containerd's.** A containerd upgrade that changes its AppArmor template or its default
   seccomp profile is not carried over; that upgrade's review compares them.

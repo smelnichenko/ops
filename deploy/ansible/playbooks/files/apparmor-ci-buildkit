@@ -22,7 +22,8 @@ profile ci-buildkit flags=(attach_disconnected,mediate_deleted) {
   signal (receive) peer=runc,
   # crun may send signals to container processes.
   signal (receive) peer=crun,
-  # Manager may send signals to container processes.
+  # Manager may send signals to container processes. (The template's DaemonProfile: containerd runs unconfined on the
+  # node, so this renders the same as the host rule above - kept so the file diffs clean against the template.)
   signal (receive) peer=unconfined,
   # Container processes may send signals amongst themselves.
   signal (send,receive) peer=ci-buildkit,
