@@ -1,6 +1,11 @@
 # Plan 133: image builds move from Kaniko to BuildKit
 
-Status: proposed 2026-12-01. This is the minimum plan: the must-haves only, with the could-adds listed last.
+Status: ON HOLD (the operator, 2026-12-01). Not to be carried out as written: its review found that both of
+must-have 1's tries fail on ten. Containerd's AppArmor profile denies the mounts rootless BuildKit needs, and each
+step pod's user namespace holds too few IDs for the image's subuid range; BuildKit as root needs CAP_SYS_ADMIN, which
+baseline forbids. The road is the operator's: the maintained Kaniko fork Woodpecker itself moved to
+(osscontainertools, cosign-signed, SLSA L3), or a remote BuildKit builder. The plan is rewritten for the chosen road,
+with the review's other corrections. Until then Google's archived Kaniko keeps building.
 
 ## Why
 
