@@ -1,0 +1,75 @@
+---
+# store-unit.yml's pull request: `pr` ("<repo>#<number>") read - open, mergeable, its head green on its ci/ contexts
+# (each context's latest status; never Forgejo's combined state) - and, with `pr_merge`, merged as the bot at the head
+# it read (head_commit_id: a push after the read is refused, never merged unchecked). Sets store_unit_merged[<repo>] to
+# the merge commit, which the verify waits for.
+- name: "Read - open, mergeable, its head green: {{ pr }}"
+  ansible.builtin.uri:
+    url: "{{ store_unit_api }}/repos/schnappy/{{ pr.split('#')[0] }}/pulls/{{ pr.split('#')[1] }}"
+    # the bot's token as its password: uri keeps url_password out of the log; a redirect followed nowhere with it
+    url_username: renovate-bot
+    url_password: "{{ store_unit_token }}"
+    force_basic_auth: true
+    follow_redirects: none
+    return_content: true
+  register: _pr
+  # Forgejo tests an open pull request again when main moves (another's merge): false meanwhile, not null
+  until: _pr.json.mergeable | bool
+  retries: 10
+  delay: 6
+
+- name: "Its head's statuses: {{ pr }}"
+  ansible.builtin.uri:
+    url: "{{ store_unit_api }}/repos/schnappy/{{ pr.split('#')[0] }}/commits/{{ _pr.json.head.sha }}/statuses?limit=50"
+    # the bot's token as its password: uri keeps url_password out of the log; a redirect followed nowhere with it
+    url_username: renovate-bot
+    url_password: "{{ store_unit_token }}"
+    force_basic_auth: true
+    follow_redirects: none
+    return_content: true
+  register: _st
+
+- name: "Open, mergeable and green: {{ pr }}"
+  vars:
+    # newest first: each ci/ context's first status is its latest
+    _ci: "{{ _st.json | selectattr('context', 'match', '^ci/') | groupby('context') | map('last') | map('first')
+             | map(attribute='status') | list }}"
+  ansible.builtin.assert:
+    that:
+      - _pr.json.state == 'open'
+      - _pr.json.base.ref == 'main'
+      - _pr.json.mergeable | bool
+      # none read is [] - refused as surely as a red one
+      - _ci | unique == ['success']
+    fail_msg: "{{ pr }} is not ready: state {{ _pr.json.state }}, base {{ _pr.json.base.ref }}, mergeable {{ _pr.json.mergeable }}, ci/ {{ _ci }}"
+    quiet: true
+
+- name: "Merged at the head read: {{ pr }}"
+  when: pr_merge | bool
+  block:
+    - name: "Merge: {{ pr }}"
+      ansible.builtin.uri:
+        url: "{{ store_unit_api }}/repos/schnappy/{{ pr.split('#')[0] }}/pulls/{{ pr.split('#')[1] }}/merge"
+        method: POST
+        url_username: renovate-bot
+        url_password: "{{ store_unit_token }}"
+        force_basic_auth: true
+        follow_redirects: none
+        body_format: json
+        body: { Do: merge, head_commit_id: "{{ _pr.json.head.sha }}", delete_branch_after_merge: true }
+        status_code: 200
+
+    - name: "Its merge commit: {{ pr }}"
+      ansible.builtin.uri:
+        url: "{{ store_unit_api }}/repos/schnappy/{{ pr.split('#')[0] }}/pulls/{{ pr.split('#')[1] }}"
+        url_username: renovate-bot
+        url_password: "{{ store_unit_token }}"
+        force_basic_auth: true
+        follow_redirects: none
+        return_content: true
+      register: _merged
+      failed_when: not (_merged.json.merged | bool) or not _merged.json.merge_commit_sha
+
+    - name: "Recorded: {{ pr }}"
+      ansible.builtin.set_fact:
+        store_unit_merged: "{{ store_unit_merged | default({}) | combine({pr.split('#')[0]: _merged.json.merge_commit_sha}) }}"
