@@ -50,6 +50,10 @@ disk and nothing is restored. The Pi-store backups stay what they are: the answe
 
    The old directory stays on the root disk, untouched, until the next day. It is then deleted, with the operator's
    OK at that time.
+
+   CNPG may fail over during the restart. On the copy's second rehearsal (2026-12-01), production's cluster came back
+   with its replica as primary, on timeline 2. Its shutdown was clean and writes were stopped, so nothing was lost,
+   but the primary afterwards is whichever instance CNPG names.
 3. **The thin pool can never fill by accident.** A full pool would stop every volume, so:
    - **No overcommit:** the data LV has a fixed size (about 500 GB) well below the pool (about 840 GB). The volumes
      (106 GB today) can never fill the pool by themselves; the rest is reserve for snapshot changes.
@@ -145,8 +149,27 @@ disk and nothing is restored. The Pi-store backups stay what they are: the answe
      2026.1.16 again.
 
    The copy's checks after the merge then found the backup-store gap described in step 4.5: the replica's
-   divergence and Kafka's guard refusing. The procedure above, with the fence and finish, still needs its own copy
-   rehearsal before production depends on it.
+   divergence and Kafka's guard refusing.
+
+   The second rehearsal (2026-12-01) ran the procedure above, on a copy built fresh:
+   - **Migration:** 653 MB copied in 4 s. Every check passed. CNPG failed over during the restart (see 2).
+   - **take:** right after marker A; it printed both clusters' new names.
+   - **Store upgrade:** ScyllaDB 2026.2.11, with every check green, then marker B. Kafka dumped four times in the
+     window: three times from the checks and once from its own nightly run.
+   - **merge:** reverted in git first. Both clusters were fenced before the stop, the merge itself took 0 s, and both
+     were still fenced after the start. CNPG declined to switch over a fenced primary. The window, from the snapshot
+     to the stop, was 47 minutes.
+   - **New names:** pushed while fenced; Argo applied them to both Clusters.
+   - **finish:** took 15 s. Production's replica came back streaming at its primary's exact LSN.
+   - **Base backups** (`deploy:postgres:base-backup`): both completed into the new archives, and archiving there is
+     proven.
+   - **Kafka:** the guard refused the next dump, naming two topics, and their BASELINE moved. That exposed a bug in
+     the baseline task: two topics are written as one malformed line. Its fix is a pull request of its own.
+   - **Every check passed.** The copy's inventory is production's again, A and P are present, B is gone, and ScyllaDB
+     is on 2026.1.16.
+
+   On the copy, merge and finish ran outside `test:copy:playbook`, because its checks cannot pass while the clusters
+   are fenced. So the copy's isolation and its inventory reference were redone by hand afterwards.
 
 ## Could-add later
 
@@ -161,8 +184,9 @@ disk and nothing is restored. The Pi-store backups stay what they are: the answe
 - **A full thin pool** blocks every volume. Must-have 3 makes this need about 340 GB rewritten during one snapshot's life, on 106 GB of data.
 - **Copy-on-write cost** while a snapshot exists: snapshots are kept short, removed within a day.
 - **The disk:** the volumes move from one disk to the other, so they still sit on a single disk, as today.
-- **The migration window:** every pod on ten is down for it. The estimate is 20-40 minutes, unverified; the
-  rehearsal measures it.
+- **The migration window:** every pod on ten is down for it. On the copy the node was down 5 min 10 s for 894 MB, of
+  which the copy took 6 s: the stop and start dominate. Production's 106 GB at the copy's rate would add about 12
+  minutes, so roughly 20 minutes in all; production's own disks are untested.
 
 ## Decisions for the operator
 
