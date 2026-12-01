@@ -64,7 +64,10 @@ steps:
       kubernetes:
         securityContext: *nonroot
         resources:
-          requests: { memory: 256Mi }
+          # cpu requested as every CI pod's (the namespace's 100m): a limit with no request becomes the request, and this
+          # step reserved 8 CPUs - a production rollout then preempted it (exit 137, 2026-12-01). The limit still lets it
+          # use 8 idle CPUs
+          requests: { memory: 256Mi, cpu: 100m }
           limits: { memory: 2Gi, cpu: "8" }
 
   # the tests' PromQL as Prometheus evaluates it (the unit harnesses' stubs answer whatever is asked) - on the version
