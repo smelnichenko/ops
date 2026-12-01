@@ -1,9 +1,11 @@
 # Plan 133: image builds move from Kaniko to BuildKit
 
-Status: rewritten 2026-12-01 for the road the operator chose the same day - rootless BuildKit kept under baseline by an
-AppArmor profile of our own and a BuildKit image whose subuid ranges fit a step pod - then reviewed (architecture pass,
-same day) and corrected. The first version was held: both of its tries fail on ten (Facts). Until each repo moves,
-Google's archived Kaniko keeps building it.
+Status: rewritten 2026-12-01 for the road the operator chose the same day - rootless BuildKit kept under baseline by
+AppArmor and seccomp profiles of our own and a BuildKit image whose subuid ranges fit a step pod - reviewed
+(architecture pass) and corrected; then, by the operator's decision the same evening, the steps given a seccomp profile
+of their own and an admission rule added that keeps any other pod from naming a Localhost AppArmor profile. The first
+version was held: both of its tries fail on ten (Facts). Until each repo moves, Google's archived Kaniko keeps building
+it. Turning seccomp on for every other pod is plan 135.
 
 ## Why
 
@@ -38,49 +40,69 @@ Kaniko on 2025-06-03: no more fixes, security ones included. On 2026-12-01 Renov
   Every step pod has its own user namespace of 65536 IDs (`WOODPECKER_BACKEND_K8S_USER_NAMESPACES=true`). Step pods run
   with no seccomp filter (kubelet `seccompDefault: false`, the live value; ops does not set it) and under containerd's
   default AppArmor profile, `cri-containerd.apparmor.d`, which has `deny mount,`.
+- **Pod Security admits any `Localhost` profile name**, and the AppArmor package on ten (4.1) loads 76
+  `flags=(unconfined)` profiles (runc, crun, buildah, rootlesskit, busybox, browsers and more): a pod naming one runs
+  with AppArmor off. No pod names a `Localhost` profile today; four system pods (Cilium, istio-cni) set `Unconfined` in
+  their privileged namespaces.
 - **Tested on the workstation** (ten's kernel 6.12.118 and AppArmor 4.1), BuildKit v0.35.1 rootless with
-  `--oci-worker-no-process-sandbox` (RUN steps share BuildKit's process namespace), no seccomp filter:
-  - under the default AppArmor profile: rootlesskit fails before any RUN step (`failed to share mount point: /:
-    permission denied`); the flag does not help;
+  `--oci-worker-no-process-sandbox` (RUN steps share BuildKit's process namespace):
+  - no seccomp filter, the default AppArmor profile: rootlesskit fails before any RUN step (`failed to share mount
+    point: /: permission denied`); the flag does not help;
   - with AppArmor off: it builds, but the RUN step's uid map takes IDs 100000-165535, past a step pod's 65536;
-  - under the `ci-buildkit` profile (Design 1) with one subuid range `1001:64535`: a RUN step on each of eight bases
-    (eclipse-temurin jre and jdk, node:26-alpine, nginx:alpine, keycloak, debian:13-slim, node:22-bookworm-slim,
+  - under the `ci-buildkit` AppArmor profile (Design 1) with one subuid range `1001:64535`: a RUN step on each of eight
+    bases (eclipse-temurin jre and jdk, node:26-alpine, nginx:alpine, keycloak, debian:13-slim, node:22-bookworm-slim,
     hyperfoil) builds, under `ci-buildkit (enforce)`;
   - but `apt-get` fails under that one range: its `_apt` user's group is `nogroup`, 65534, left unmapped (`setegid
     65534 failed`). With a second range, `1:999`, the map covers every ID to 65534 (rootlesskit takes both), apt
     installs, and ci-tools' and ansible-lint's own Dockerfiles build (crane's stage among them), as does
-    nginx-unprivileged.
+    nginx-unprivileged;
+  - under containerd v2.3.6's RuntimeDefault seccomp profile (its `contrib/seccomp.DefaultProfile` for a container
+    without SYS_ADMIN, generated as JSON): rootlesskit fails (`fork/exec /proc/self/exe: operation not permitted`) -
+    `clone` with namespace flags, `unshare` and `mount` are refused. With `clone`'s condition dropped and `mount`,
+    `pivot_root`, `setdomainname`, `sethostname`, `setns`, `umount2` and `unshare` allowed, apt and ci-tools'
+    Dockerfile build.
 
   Not proven on ten: the setuid `newuidmap` and the nested user namespace inside a user-namespaced step pod.
-- **Woodpecker v3.21** sets a step's AppArmor profile on its pod:
-  `backend_options.kubernetes.securityContext.apparmorProfile: {type: Localhost, localhostProfile: <name>}`; no
-  server setting gates it.
+- **Woodpecker v3.21** sets a step's AppArmor and seccomp profiles on its pod:
+  `backend_options.kubernetes.securityContext.apparmorProfile` and `.seccompProfile`, each
+  `{type: Localhost, localhostProfile: <name>}`; no server setting gates them.
 - **BuildKit v0.35.1** is the latest release (2026-11-19). Rootless buildkitd reads its config only from
   `~/.config/buildkit/buildkitd.toml`; anywhere else the file is silently ignored.
 
 ## Design
 
-Three pieces, then one step replaces another, repo by repo.
+Four pieces, then one step replaces another, repo by repo.
 
-1. **The profile.** `deploy/ansible/playbooks/files/apparmor-ci-buildkit`: containerd v2.3.6's default profile
-   (`contrib/apparmor/template.go`, as rendered on Debian 13, its `abi <abi/3.0>` line kept) named `ci-buildkit`, with
-   `deny mount,` replaced by `mount, remount, pivot_root,`. Two tasks in `tasks/node-config.yml` (run on the live node
-   by `task deploy:node-config`): copy it to `/etc/apparmor.d/ci-buildkit`, and load it (`apparmor_parser -r`) when the
-   file changed or `ci-buildkit (enforce)` is missing from `/sys/kernel/security/apparmor/profiles`. At boot AppArmor
-   loads it from `/etc/apparmor.d`. Nothing uses it until a step names it.
-2. **The image.** ci-tools gains `buildkit/Dockerfile`, COPY lines only, so upstream's numeric `USER 1000:1000` stays:
+1. **The profiles**, each containerd's own default with what rootless BuildKit needs added:
+   - AppArmor, `deploy/ansible/playbooks/files/apparmor-ci-buildkit`: containerd v2.3.6's default profile
+     (`contrib/apparmor/template.go`, as rendered on Debian 13) named `ci-buildkit`, its `deny mount,` replaced by
+     `mount, pivot_root,`. Its `abi <abi/3.0>` line stays: under 4.0 the kernel would mediate user-namespace creation
+     for it, and every step would be refused;
+   - seccomp, `deploy/ansible/playbooks/files/seccomp-ci-buildkit.json`: containerd v2.3.6's RuntimeDefault for a
+     container without SYS_ADMIN, `clone`'s namespace-flag condition dropped, the seven calls above allowed.
+
+   `tasks/node-config.yml` (`task deploy:node-config` on the live node) copies the AppArmor profile to
+   `/etc/apparmor.d/ci-buildkit` and loads it on every run (`apparmor_parser -r`; at boot AppArmor loads it from
+   there), and the seccomp profile to `/var/lib/kubelet/seccomp/ci-buildkit.json`, which the kubelet reads when a
+   container is created. Nothing uses them until a step names them.
+2. **The admission rule.** infra's `clusters/production/cluster-config/apparmor-localhost-allowlist.yaml`: a
+   ValidatingAdmissionPolicy and its binding (Deny). A pod may name a `Localhost` AppArmor profile only from its
+   namespace's allowlist - `ci-buildkit` in `woodpecker`, nothing elsewhere - read from the securityContext of the pod
+   and of every container, and from the older `container.apparmor.security.beta.kubernetes.io/*` annotations.
+   `Unconfined` stays as Pod Security has it (privileged namespaces only).
+3. **The image.** ci-tools gains `buildkit/Dockerfile`, COPY lines only, so upstream's numeric `USER 1000:1000` stays:
    `FROM moby/buildkit:v0.35.1-rootless`; `/etc/subuid` and `/etc/subgid` with the two ranges `user:1001:64535` and
    `user:1:999`; `/home/user/.config/buildkit/buildkitd.toml` with Docker Hub mirrored through Nexus over HTTP;
    `ENV BUILDKITD_FLAGS=--oci-worker-no-process-sandbox`. ci-tools' CI builds it without a push. Its CD pushes
    `git.pmon.dev/schnappy/buildkit:<sha>` (with the `org.opencontainers.image.revision` label `ci-promote-latest`
-   wants); checks it by running a real build with it (step 3's, once step 3 has passed; Kaniko's check until then);
+   wants); checks it by running a real build with it (must-have 4's, once that has passed; Kaniko's check until then);
    and moves `:latest`, as it does for ci-tools' own image. Renovate tracks the `FROM` line: the one place that holds
    the BuildKit version.
-3. **The step.** Image `git.pmon.dev/schnappy/buildkit:latest`, with
+4. **The step.** Image `git.pmon.dev/schnappy/buildkit:latest`, with
    `backend_options.kubernetes.securityContext: {runAsNonRoot: true, runAsUser: 1000, runAsGroup: 1000,
-   apparmorProfile: {type: Localhost, localhostProfile: ci-buildkit}}`. It writes the registry login to
-   `$HOME/.docker/config.json`, then runs `buildctl-daemonless.sh build`, which starts BuildKit for the one build and
-   stops it after:
+   apparmorProfile: {type: Localhost, localhostProfile: ci-buildkit}, seccompProfile: {type: Localhost,
+   localhostProfile: ci-buildkit.json}}`. It writes the registry login to `$HOME/.docker/config.json`, then runs
+   `buildctl-daemonless.sh build`, which starts BuildKit for the one build and stops it after:
 
 | Kaniko | BuildKit |
 |---|---|
@@ -99,20 +121,24 @@ Three pieces, then one step replaces another, repo by repo.
 
 ## Must-haves
 
-1. **The profile on ten.** An ops PR with the file and the two tasks. A copy run, as it changes the node: a change
-   under `deploy/ansible` rebuilds the copy and cold-boots it, so its check is `ci-buildkit (enforce)` after the cold
-   boot - the profile loaded from `/etc/apparmor.d`, which ten shows only after its next reboot. (The copy has no
-   Woodpecker; it proves the tasks and the load, not a build.) Then on ten: `task deploy:node-config -- --check
-   --diff`, then the run. Check: `ci-buildkit (enforce)` among ten's loaded profiles, no pod restarted.
-2. **The image.** A ci-tools PR; merged, its CD pushes `buildkit:<sha>` and `:latest`, built by Kaniko until ci-tools
+1. **The profiles on ten.** An ops PR with the two files and their tasks. A copy run, as it changes the node: the copy
+   is rebuilt and cold-booted, and its check is `ci-buildkit (enforce)` loaded after the cold boot with no Ansible run
+   since (shown 2026-12-01: the file written 19:51, the VM booted 19:55, the profile loaded); then `configure-node.yml`
+   applied to the copy twice, the second run changing nothing. (The copy has no Woodpecker; it proves the tasks and
+   the loads, not a build.) Then on ten: `task deploy:node-config -- --check --diff`, then the run. Check:
+   `ci-buildkit (enforce)` loaded, `/var/lib/kubelet/seccomp/ci-buildkit.json` there, no pod restarted.
+2. **The admission rule.** An infra PR, applied to the same copy (`test:copy:change`) and checked by server-side dry
+   runs: a pod naming `busybox` refused; `ci-buildkit` outside `woodpecker` refused; `ci-buildkit` in `woodpecker`
+   allowed; a pod naming none allowed - and the copy's checks see every pod start. In production the same dry runs.
+3. **The image.** A ci-tools PR; merged, its CD pushes `buildkit:<sha>` and `:latest`, built by Kaniko until ci-tools
    moves. ci-tools' CLAUDE.md gains the image under Rollback (copy a good `:<sha>` to `:latest`) and the `FROM` line as
    its one pinned version.
-3. **Proof on ten before any repo moves.** On a ci-tools branch, its CI's build check (it pushes nothing) runs the new
+4. **Proof on ten before any repo moves.** On a ci-tools branch, its CI's build check (it pushes nothing) runs the new
    step for ci-tools' own image. If it fails on ten, nothing moves on and the operator decides.
-4. **The same image as before.** For each deployed app's first BuildKit image: its config (entrypoint, cmd, user, env,
+5. **The same image as before.** For each deployed app's first BuildKit image: its config (entrypoint, cmd, user, env,
    workdir, exposed ports, labels) and its file listing (`crane export <image> - | tar tvf - | sort`: path, mode,
    owner) compared with its last Kaniko image's. Any difference is explained before it is promoted.
-5. **One repo at a time, by risk:**
+6. **One repo at a time, by risk:**
    1. images nothing deploys: sonar-scanner, keycloak-theme, then platform's apt-cache;
    2. hyperfoil: production runs its `:latest` every night, so its check is the next night's run, its pod's imageID the
       new digest;
@@ -122,18 +148,18 @@ Three pieces, then one step replaces another, repo by repo.
    6. ci-tools' CD, then ansible-lint's. A new ci-tools image runs a CI before anything else uses it; ansible-lint's
       `:latest` goes straight into ops' CI, so it moves when ops' CI can be watched. ops' ci-nonroot harness then
       loses its Kaniko exception.
-6. **A check after each repo:** its CD green; the image pushed under the commit's tag; for a deployed app, Argo Synced
+7. **A check after each repo:** its CD green; the image pushed under the commit's tag; for a deployed app, Argo Synced
    and Healthy and the k6 smoke test passed; for a CI image, the next CI that uses it green. The first app's build log
    is read for the snapshotter BuildKit chose.
-7. **The nine fork PRs closed** with a comment naming this plan. Renovate does not open a closed PR again.
+8. **The nine fork PRs closed** with a comment naming this plan. Renovate does not open a closed PR again.
 
 ## The way back
 
 For a repo: revert its step commit; Kaniko's image and each `<repo>/cache` stay until every repo has moved and run
 stable. For an image that pushes `:latest` itself (sonar-scanner, hyperfoil, ansible-lint) and for `buildkit:latest`:
-copy the previous good `:<sha>` to `:latest` with crane. Once every repo has moved, every build depends on ten's kernel,
-its AppArmor and the kubelet's `seccompDefault: false`; ten takes Debian's updates unattended, and a build that breaks
-after one is rolled back this way while it is fixed.
+copy the previous good `:<sha>` to `:latest` with crane. The admission rule: delete its binding (revert the infra PR;
+`kubectl delete` in an emergency). Once every repo has moved, every build depends on ten's kernel and the two profiles;
+ten takes Debian's updates unattended, and a build that breaks after one is rolled back this way while it is fixed.
 
 ## Could-add later
 
@@ -142,15 +168,22 @@ after one is rolled back this way while it is fixed.
 
 ## Risks
 
-- **A build step may mount**, inside its own user namespace (the kernel still limits which filesystems an unprivileged
-  user namespace mounts). Only steps that name `ci-buildkit` get it; the Dockerfiles are ours.
+- **A build step may mount and make namespaces**, inside its own user namespace (the kernel still limits which
+  filesystems an unprivileged user namespace mounts). With mounts allowed, AppArmor's path rules on `/proc` and `/sys`
+  can be sidestepped by a bind mount; what holds is the kernel - the step is uid 1000 in its own user namespace, nothing
+  mapped to host root. Only pods in `woodpecker` may name `ci-buildkit` (the admission rule), and its pipelines are ours
+  (only the operator and Renovate open PRs).
 - **`--oci-worker-no-process-sandbox`:** a RUN step can see and signal its BuildKit, which lives for that build only.
 - **ID 65535 unmapped:** a Dockerfile that chowns to it fails the build.
-- **The profile is a copy of containerd's.** A containerd upgrade that changes its template is not carried over; that
-  upgrade's review compares the two.
+- **The profiles are copies of containerd's.** A containerd upgrade that changes its AppArmor template or its default
+  seccomp profile is not carried over; that upgrade's review compares them.
+- **A profile not loaded or missing:** containerd refuses the step's container, and Woodpecker waits for the pod until
+  the pipeline's timeout rather than failing at once.
+- **The admission rule gates every pod:** a mistake in it refuses pods cluster-wide. Must-have 2's copy run is for
+  that; the way back is its binding.
 - **A different image.** BuildKit and Kaniko can differ in layer order, ownership, or how `USER` and `WORKDIR` apply;
-  must-have 4 compares config and files.
+  must-have 5 compares config and files.
 - **The cache moves.** Each repo's first BuildKit build runs uncached. If Forgejo's registry refuses BuildKit's cache
   index, the cache ref gains `image-manifest=true,oci-mediatypes=true`.
 - **Disk.** A step's root is itself overlay, so BuildKit may fall back to its `native` snapshotter, which copies each
-  layer on ten's root disk; must-have 6 reads which it chose.
+  layer on ten's root disk; must-have 7 reads which it chose.

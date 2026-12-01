@@ -1,11 +1,14 @@
+# The image build steps' AppArmor profile (rootless BuildKit; a Localhost profile, which Pod Security baseline allows):
+# containerd v2.3.6's default profile, cri-containerd.apparmor.d (contrib/apparmor/template.go), as it renders on
+# Debian 13 for an unconfined containerd, renamed, with one rule changed: its "deny mount," replaced by the mount rules
+# rootless BuildKit needs (rootlesskit makes / shared; runc mounts a step's root and pivots into it). Every other line
+# is the template's. tasks/node-config.yml puts it in /etc/apparmor.d, from where AppArmor loads it at boot.
+#
+# The abi line stays at 3.0, as containerd's template has it: under abi 4.0 the kernel would mediate user-namespace
+# creation for this profile, and every build step (rootlesskit makes one) would be refused.
 abi <abi/3.0>,
 #include <tunables/global>
 
-# containerd v2.3.6's default profile (cri-containerd.apparmor.d, contrib/apparmor/template.go) as rendered on
-# Debian 13, renamed, with one change: "deny mount," replaced by the mount rules rootless BuildKit needs (rootlesskit
-# makes / shared; runc mounts the step's root and pivots into it). Everything else is containerd's. Ops plan 133: the
-# image build steps run under it (a Localhost profile, which Pod Security baseline allows); tasks/node-config.yml puts
-# it in /etc/apparmor.d, from where AppArmor loads it at boot.
 profile ci-buildkit flags=(attach_disconnected,mediate_deleted) {
   #include <abstractions/base>
 
@@ -19,6 +22,8 @@ profile ci-buildkit flags=(attach_disconnected,mediate_deleted) {
   signal (receive) peer=runc,
   # crun may send signals to container processes.
   signal (receive) peer=crun,
+  # Manager may send signals to container processes.
+  signal (receive) peer=unconfined,
   # Container processes may send signals amongst themselves.
   signal (send,receive) peer=ci-buildkit,
 
@@ -30,9 +35,8 @@ profile ci-buildkit flags=(attach_disconnected,mediate_deleted) {
   deny @{PROC}/sysrq-trigger rwklx,
   deny @{PROC}/kcore rwklx,
 
-  # the one change: mounts allowed (containerd's profile: deny mount,)
+  # the one change: containerd's "deny mount," - mounts and pivot_root allowed (a bare "mount," covers remounts)
   mount,
-  remount,
   pivot_root,
 
   deny /sys/[^f]*/** wklx,
