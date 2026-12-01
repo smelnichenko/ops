@@ -6,7 +6,11 @@
 - name: "Read - open, mergeable, its head green: {{ pr }}"
   ansible.builtin.uri:
     url: "{{ store_unit_api }}/repos/schnappy/{{ pr.split('#')[0] }}/pulls/{{ pr.split('#')[1] }}"
-    headers: { Authorization: "token {{ store_unit_token }}" }
+    # the bot's token as its password: uri keeps url_password out of the log; a redirect followed nowhere with it
+    url_username: renovate-bot
+    url_password: "{{ store_unit_token }}"
+    force_basic_auth: true
+    follow_redirects: none
     return_content: true
   register: _pr
   # Forgejo tests an open pull request again when main moves (another's merge): false meanwhile, not null
@@ -17,7 +21,11 @@
 - name: "Its head's statuses: {{ pr }}"
   ansible.builtin.uri:
     url: "{{ store_unit_api }}/repos/schnappy/{{ pr.split('#')[0] }}/commits/{{ _pr.json.head.sha }}/statuses?limit=50"
-    headers: { Authorization: "token {{ store_unit_token }}" }
+    # the bot's token as its password: uri keeps url_password out of the log; a redirect followed nowhere with it
+    url_username: renovate-bot
+    url_password: "{{ store_unit_token }}"
+    force_basic_auth: true
+    follow_redirects: none
     return_content: true
   register: _st
 
@@ -43,7 +51,10 @@
       ansible.builtin.uri:
         url: "{{ store_unit_api }}/repos/schnappy/{{ pr.split('#')[0] }}/pulls/{{ pr.split('#')[1] }}/merge"
         method: POST
-        headers: { Authorization: "token {{ store_unit_token }}" }
+        url_username: renovate-bot
+        url_password: "{{ store_unit_token }}"
+        force_basic_auth: true
+        follow_redirects: none
         body_format: json
         body: { Do: merge, head_commit_id: "{{ _pr.json.head.sha }}", delete_branch_after_merge: true }
         status_code: 200
@@ -51,7 +62,10 @@
     - name: "Its merge commit: {{ pr }}"
       ansible.builtin.uri:
         url: "{{ store_unit_api }}/repos/schnappy/{{ pr.split('#')[0] }}/pulls/{{ pr.split('#')[1] }}"
-        headers: { Authorization: "token {{ store_unit_token }}" }
+        url_username: renovate-bot
+        url_password: "{{ store_unit_token }}"
+        force_basic_auth: true
+        follow_redirects: none
         return_content: true
       register: _merged
       failed_when: not (_merged.json.merged | bool) or not _merged.json.merge_commit_sha

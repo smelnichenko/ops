@@ -1386,9 +1386,9 @@ tasks:
         sh: date -u +%Y-%m-%dT%H:%M:%SZ
     prompt: "Run a store unit in production (the apps stopped while it runs)?"
     cmds:
-      - venv/bin/ansible-playbook -i inventory/production.yml playbooks/store-unit.yml -e unit={{.UNIT}} -e freeze_pr={{.FREEZE_PR}} -e unfreeze_pr={{.UNFREEZE_PR}} -e unit_prs={{.UNIT_PRS}}
+      - venv/bin/ansible-playbook -i inventory/production.yml playbooks/store-unit.yml -e unit={{.UNIT}} -e freeze_pr={{.FREEZE_PR}} -e unfreeze_pr={{.UNFREEZE_PR}} -e unit_prs={{.UNIT_PRS}} {{.CLI_ARGS}}
       - cmd: cd ../.. && UPGRADE_VERIFY_JOBS_FROM={{.STARTED}} scripts/upgrade-verify.sh
-      - venv/bin/ansible-playbook -i inventory/production.yml playbooks/volumes-snapshot.yml -e action=remove -e name=pre-{{.UNIT}}
+      - venv/bin/ansible-playbook -i inventory/production.yml playbooks/volumes-snapshot.yml -e action=remove -e name=pre-{{.UNIT}} {{.CLI_ARGS}}
 
   deploy:pi-restore-check:
     desc: "PRODUCTION: the backups restored on the Pis, in turn every day - production's Postgres from its base backup and WAL, ten's etcd snapshot, the Pis' tier-0 backup (setup-pi-restore-check.yml; after deploy:pi-backups)"

@@ -109,6 +109,10 @@ check("  green: ci/'s latest success after an older failure; red: a failure afte
       [["success"], ["failure"], ["success"]])
 merge, commit, record = block["block"]
 body = merge["ansible.builtin.uri"].get("body", {})
+uris = [t["ansible.builtin.uri"] for t in pr if "ansible.builtin.uri" in t] + [t["ansible.builtin.uri"] for t in block["block"] if "ansible.builtin.uri" in t]
+check("  every Forgejo call as the bot, its token as the password (out of the log), no redirect followed",
+      [(u.get("url_username"), u.get("url_password"), u.get("force_basic_auth"), u.get("follow_redirects"), "headers" in u) for u in uris],
+      [("renovate-bot", "{{ store_unit_token }}", True, "none", False)] * 4)
 check("  merged at the head it read, as a merge commit (a POST)",
       (body.get("head_commit_id"), body.get("Do"), merge["ansible.builtin.uri"].get("method")), ("{{ _pr.json.head.sha }}", "merge", "POST"))
 fw = lambda merged, sha: condition([commit["failed_when"]], _merged={"json": {"merged": merged, "merge_commit_sha": sha}})
@@ -167,7 +171,7 @@ check("the Taskfile: the playbook with its four arguments, then the verify's hou
        [a for a in ("unit", "freeze_pr", "unfreeze_pr", "unit_prs") if f" -e {a}={{{{.{a.upper()}}}}}" not in cmds[0]],
        "scripts/upgrade-verify.sh" in cmds[1] and "HOLD" not in cmds[1] and "UPGRADE_VERIFY_JOBS_FROM={{.STARTED}}" in cmds[1],
        task["vars"]["STARTED"]["sh"].startswith("date -u "),
-       cmds[2].endswith("playbooks/volumes-snapshot.yml -e action=remove -e name=pre-{{.UNIT}}"),
+       cmds[2].endswith("playbooks/volumes-snapshot.yml -e action=remove -e name=pre-{{.UNIT}} {{.CLI_ARGS}}"),
        "prompt" in task, task["requires"]["vars"]],
       [3, True, [], True, True, True, True, ["UNIT", "FREEZE_PR", "UNFREEZE_PR", "UNIT_PRS"]])
 
