@@ -55,10 +55,10 @@
 
   vars:
     # renovate: datasource=docker depName=prometheuscommunity/smartctl-exporter versioning=semver
-    smartctl_exporter_version: "0.14.0"
+    smartctl_exporter_version: "0.15.0"
     # the release's sha256sums.txt line - TLS alone, prometheus-community signs no release (scripts/renovate-checksums.py
     # verifies it, and moves it with the version)
-    smartctl_exporter_sha256: "875983cd27affc5a682401930e5a8eea3f06c325fe6d6a7228c5547d882685b3"
+    smartctl_exporter_sha256: "32ff269f2ca5708e2aa8209c715192efcc32f87bd575cae50a76d391a484976e"
     smartctl_exporter_port: 9633
     # Bind to the node's LAN IP, not 0.0.0.0; nftables blocks LAN-external
     # access. Cluster Prometheus scrapes via Service + Endpoints (defined
