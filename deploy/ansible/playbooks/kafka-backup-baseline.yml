@@ -3,7 +3,9 @@
 # compares the topics named with the store's dumps from now on only - every other topic still with the dump before. For
 # a topic removed on purpose (its KafkaTopic deleted) - the guard refuses every dump after it ("<topic> gone") until
 # this; a restore writes the BASELINE itself. Never to quiet a refusal that says Kafka lost data: that is a restore
-# (task deploy:kafka:restore).
+# (task deploy:kafka:restore) - except after a merge back of a volume snapshot (plan 132, volumes-snapshot.yml): Kafka is
+# where the snapshot left it on purpose, and a dump made between the snapshot and the merge holds the undone history, so
+# the guard refuses the next dump for the topics it names, as after a restore.
 #
 # Usage: task deploy:kafka-backup-baseline -- -e kafka_baseline_topics="<topic> [<topic>]" -e kafka_baseline_why="<why>"
 - name: Kafka's backup baseline moved to now

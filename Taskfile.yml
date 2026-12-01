@@ -1365,7 +1365,7 @@ tasks:
       - venv/bin/ansible-playbook -i inventory/production.yml playbooks/setup-volumes.yml {{.CLI_ARGS}}
 
   deploy:volumes:snapshot:
-    desc: "PRODUCTION: a snapshot of ten's volumes - -e action=take|remove|merge -e name=pre-<unit> (plan 132; a merge also -e confirm=<name> -e unit_reverted=true)"
+    desc: "PRODUCTION: a snapshot of ten's volumes - -e action=take|remove|merge|finish -e name=pre-<unit> (plan 132; a merge also -e confirm=<name> -e unit_reverted=true; finish after each fenced CNPG cluster has a new serverName in git)"
     dir: deploy/ansible
     deps: [deploy:install]
     prompt: "Act on a snapshot of ten's volumes (a merge stops every pod on ten)?"
@@ -1618,7 +1618,7 @@ tasks:
       - venv/bin/ansible-playbook -i inventory/production.yml playbooks/kafka-restore.yml {{.CLI_ARGS}}
 
   deploy:kafka-backup-baseline:
-    desc: "PRODUCTION: the Kafka backups' BASELINE moved to now for the topics named (-- -e kafka_baseline_topics='<topic>' -e kafka_baseline_why='<why>') - the backup's guard compares them with dumps from now on, every other topic as before; for a topic removed on purpose, never to quiet a lost-data refusal (kafka-backup-baseline.yml)"
+    desc: "PRODUCTION: the Kafka backups' BASELINE moved to now for the topics named (-- -e kafka_baseline_topics='<topic>' -e kafka_baseline_why='<why>') - the backup's guard compares them with dumps from now on, every other topic as before; for a topic removed on purpose, or the topics the guard names after a merge back of a volume snapshot - never to quiet a lost-data refusal otherwise (kafka-backup-baseline.yml)"
     dir: deploy/ansible
     deps: [deploy:install]
     dotenv: ['../../.env']

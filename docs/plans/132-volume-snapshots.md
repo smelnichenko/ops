@@ -50,6 +50,10 @@ disk and nothing is restored. The Pi-store backups stay what they are: the answe
 
    The old directory stays on the root disk, untouched, until the next day. It is then deleted, with the operator's
    OK at that time.
+
+   CNPG may fail over during the restart. On the copy's second rehearsal (2026-12-01), production's cluster came back
+   with its replica as primary, on timeline 2. Its shutdown was clean and writes were stopped, so nothing was lost,
+   but the primary afterwards is whichever instance CNPG names.
 3. **The thin pool can never fill by accident.** A full pool would stop every volume, so:
    - **No overcommit:** the data LV has a fixed size (about 500 GB) well below the pool (about 840 GB). The volumes
      (106 GB today) can never fill the pool by themselves; the rest is reserve for snapshot changes.
@@ -68,15 +72,65 @@ disk and nothing is restored. The Pi-store backups stay what they are: the answe
      24 hours. The usage is exported through node_exporter's textfile collector.
 4. **The upgrade procedure for a unit that touches a store** (the stores in `scripts/upgrade-stores.json`):
    1. Stop writes: the apps' replicas to 0 through git, and their CronJobs suspended.
-   2. Take the snapshot: `lvcreate -s -n pre-<unit> data/volumes`. One command, and it takes milliseconds.
+   2. Take the snapshot: `task deploy:volumes:snapshot -- -e action=take -e name=pre-<unit>`. One `lvcreate`, and it
+      takes milliseconds. It is refused if any CNPG cluster could not be undone: one archiving through a plugin, or one
+      someone else fenced. It prints each archiving CNPG cluster's serverName for after a merge. That name is the
+      old one plus `-<snapshot>-<the snapshot's UTC minute>`, so it has never been used before.
    3. Apply the unit and check the store.
    4. If it's good: bring the apps back, and remove the snapshot the next day.
    5. If it's bad:
-      1. Stop kubelet and containerd, and `umount` the volume.
-      2. `lvconvert --merge data/pre-<unit>`.
-      3. Mount, put the old version back in git, and start.
+      1. Put the old version back in git, and let Argo sync it. etcd is not on the volumes, so the new version must
+         not start again on the old data.
+      2. Open the pull requests naming each CNPG cluster's new serverName, and get them green now, while CI runs.
+         Woodpecker's own database is one of the fenced clusters, so CI is down from the next step until finish.
+         Do not merge them yet: merged before the fence, a primary would archive the undone history into the new
+         archive. The names go in:
+         - infra: `backupServerName` in a chart's values, and `recoveryServerName` where it is set (production's
+           Postgres; it names the archive a disaster recovery reads); woodpecker's in its manifest
+           (`spec.backup.barmanObjectStore.serverName`);
+         - ops: `pi_restore_check_pg_server` in `setup-pi-restore-check.yml`, production's new name.
+      3. `task deploy:volumes:snapshot -- -e action=merge -e name=pre-<unit> -e confirm=pre-<unit> -e unit_reverted=true`.
+         It does these steps in order:
+         1. Fence every CNPG cluster that archives to a store (PostgreSQL shut down; the fence lives in etcd, so
+            it holds across the merge). It asks CNPG's webhook first: an operator unit's revert must have the old
+            operator answering.
+         2. Stop every container and `umount` the volume. The record of the window ends here.
+         3. `lvconvert --merge data/pre-<unit>`.
+         4. Mount it and start. The clusters stay fenced.
+      4. Merge the pull requests from step 2. Argo may not finish syncing while PostgreSQL is down (a hook that needs
+         it waits), but each Cluster's spec carries its new name, which is what finish checks.
+      5. `task deploy:volumes:snapshot -- -e action=finish -e name=pre-<unit>`. It is refused until each cluster
+         archives under its new name, is still fenced, and the Pi restore check names no old archive. It also reads
+         each instance's volume while fenced: CNPG's status is in etcd, which the merge did not undo. A switchover
+         during the unit leaves it naming as primary an instance whose data is now a replica's, and an undone
+         PostgreSQL major leaves data CNPG cannot run. Then it lifts the fences and waits until every instance is ready
+         and every replica streams.
+      6. For each cluster, `task deploy:postgres:base-backup -- -e pg_namespace=<ns> -e cluster=<name>`. That is the
+         first base backup in its new archive, and it proves archiving there through `pg_stat_archiver`. Then
+         `task deploy:pi-restore-check`, and the apps back.
 
-      The volumes are exactly as they were at step 2. Nothing is lost, because nothing was written after it.
+      The volumes are exactly as they were at step 2, and nothing written to the volumes since is wanted. Writes
+      stopped at step 4.1, except CI, SonarQube and Grafana's own: what they wrote during the unit is lost, and
+      Woodpecker numbers its next pipelines again from where the snapshot left it.
+
+      The backup store is not on the volumes, though. Whatever it received since step 2 is a backup of the history
+      the merge undid:
+      - **CNPG's WAL archive.** It keeps receiving WAL during the unit, every 5 minutes at least (`archive_timeout`).
+        After the merge, each primary writes those same WAL names again with different content, and a replica
+        restoring from the archive replays the undone history. On the copy (2026-12-01) the replica reached
+        0/22000000 while its primary restarted at 0/1500B288, and streaming stopped. Hence the fence and the new
+        archive. The old archive stays as it is, unpruned, because retention runs only for a cluster's current
+        name. Deleting it is a stateful delete, with the operator's OK. It recovers a point before the snapshot only
+        with a recovery target before the window finish prints, and no chart here sets a target today. Without one,
+        it replays the undone unit.
+      - **The nightly backups**, if one ran during the unit (ClickHouse, Kafka, ScyllaDB, Velero's weekly volume
+        backup). Each is a full, self-contained backup, and is the newest of its store until the next night. finish
+        prints the window. Kafka's guard then refuses the next dump and names the topics: move their BASELINE
+        (`task deploy:kafka-backup-baseline`), as a restore does. Velero's daily backup of the cluster's objects,
+        taken while fenced, holds the Clusters with their fence: a restore from it starts them fenced.
+
+      A PostgreSQL major is not undone this way yet. CNPG's status records the new major, and its webhook refuses
+      the older image in git, so finish refuses. That class keeps its own way back until it is rehearsed.
 
    A unit that touches no store (app images, stateless charts) takes no snapshot and stops nothing.
 5. **Rehearsed on the copy first.** The kubeadm VM gets a second disk. The rehearsal runs:
@@ -86,6 +140,36 @@ disk and nothing is restored. The Pi-store backups stay what they are: the answe
    - the merge back.
 
    The copy's data and survival checks prove nothing was lost, and the timings are recorded.
+
+   The first rehearsal (2026-11-30 to 12-01) went as follows:
+   - **Migration:** 894 MB copied in 6 s, with the node down 5 min 10 s. Every check passed.
+   - **Snapshot:** taken after marker A.
+   - **Store upgrade:** ScyllaDB 2026.2.11, after which marker B was written.
+   - **Merge back:** took 1 s. A and P are present and B is gone, in Postgres and in ScyllaDB, and ScyllaDB is on
+     2026.1.16 again.
+
+   The copy's checks after the merge then found the backup-store gap described in step 4.5: the replica's
+   divergence and Kafka's guard refusing.
+
+   The second rehearsal (2026-12-01) ran the procedure above, on a copy built fresh:
+   - **Migration:** 653 MB copied in 4 s. Every check passed. CNPG failed over during the restart (see 2).
+   - **take:** right after marker A; it printed both clusters' new names.
+   - **Store upgrade:** ScyllaDB 2026.2.11, with every check green, then marker B. Kafka dumped four times in the
+     window: three times from the checks and once from its own nightly run.
+   - **merge:** reverted in git first. Both clusters were fenced before the stop, the merge itself took 0 s, and both
+     were still fenced after the start. CNPG declined to switch over a fenced primary. The window, from the snapshot
+     to the stop, was 47 minutes.
+   - **New names:** pushed while fenced; Argo applied them to both Clusters.
+   - **finish:** took 15 s. Production's replica came back streaming at its primary's exact LSN.
+   - **Base backups** (`deploy:postgres:base-backup`): both completed into the new archives, and archiving there is
+     proven.
+   - **Kafka:** the guard refused the next dump, naming two topics, and their BASELINE moved. That exposed a bug in
+     the baseline task: two topics are written as one malformed line. Its fix is a pull request of its own.
+   - **Every check passed.** The copy's inventory is production's again, A and P are present, B is gone, and ScyllaDB
+     is on 2026.1.16.
+
+   On the copy, merge and finish ran outside `test:copy:playbook`, because its checks cannot pass while the clusters
+   are fenced. So the copy's isolation and its inventory reference were redone by hand afterwards.
 
 ## Could-add later
 
@@ -100,8 +184,9 @@ disk and nothing is restored. The Pi-store backups stay what they are: the answe
 - **A full thin pool** blocks every volume. Must-have 3 makes this need about 340 GB rewritten during one snapshot's life, on 106 GB of data.
 - **Copy-on-write cost** while a snapshot exists: snapshots are kept short, removed within a day.
 - **The disk:** the volumes move from one disk to the other, so they still sit on a single disk, as today.
-- **The migration window:** every pod on ten is down for it. The estimate is 20-40 minutes, unverified; the
-  rehearsal measures it.
+- **The migration window:** every pod on ten is down for it. On the copy the node was down 5 min 10 s for 894 MB, of
+  which the copy took 6 s: the stop and start dominate. Production's 106 GB at the copy's rate would add about 12
+  minutes, so roughly 20 minutes in all; production's own disks are untested.
 
 ## Decisions for the operator
 
