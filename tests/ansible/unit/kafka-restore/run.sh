@@ -246,6 +246,14 @@ def baseline(topics, why, top=None, store=None, fail="__none__"):
         lines = open(p).read().rstrip("\n").split("\n") if os.path.exists(p) else None
         return rc, lines, out[-1]
 ts = re.compile(r"[0-9]{8}T[0-9]{6}Z$")
+rc, lines, last = baseline("events.notifications upgrade-check-live", "merged back to a snapshot")
+check("R05 two topics: a line each, as the guard reads them - never one line holding a literal backslash-n (Ansible 2.20 left the \\n of a Jinja literal in this block unread: the copy, 2026-12-01)",
+      (rc, lines[1:], last.endswith(": events.notifications upgrade-check-live")),
+      (0, ["why merged back to a snapshot", "topic events.notifications", "topic upgrade-check-live"], True))
+OLD_TWO = "20261101T120000Z\nwhy a restore from 20261101T023000Z of a\ntopic a\n"
+rc, lines, _ = baseline("b c", "b and c removed", top={"BASELINE": OLD_TWO}, store={"20261101T023000Z": ("x 1 topics 5 messages", [])})
+check("R05 two topics over an earlier BASELINE no dump followed: every topic a line of its own, each once",
+      (rc, lines[2:]), (0, ["why a restore from 20261101T023000Z of a", "topic a", "topic b", "topic c"]))
 rc, lines, last = baseline("chat-events", "the topic removed: chat's events moved; it's $done `x`")
 check("R05 none there: its time, why (cut to plain characters), the topic; said",
       (rc, bool(ts.match(lines[0])), lines[1:], last.split(":")[1:] and last.endswith(": chat-events")),
