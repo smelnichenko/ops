@@ -318,8 +318,11 @@
           for r in rows:
               lab = "vg=\"%s\",lv=\"%s\"" % (r["vg_name"], r["lv_name"])
               if r["lv_attr"].startswith("t"):
-                  print("lvm_thin_pool_data_percent{%s} %s" % (lab, r["data_percent"] or 0))
-                  print("lvm_thin_pool_metadata_percent{%s} %s" % (lab, r["metadata_percent"] or 0))
+                  # a blank reading (the pool inactive, its status unreadable) left out, never 0: a 0 would clear the
+                  # pool alerts exactly when the pool cannot be read; with no reading, LvmThinMetricsMissing fires
+                  for space in ("data", "metadata"):
+                      if r[space + "_percent"] not in ("", None):
+                          print("lvm_thin_pool_%s_percent{%s} %s" % (space, lab, r[space + "_percent"]))
               elif r["origin"]:
                   made = datetime.datetime.strptime(r["lv_time"], "%Y-%m-%d %H:%M:%S %z")
                   print("lvm_thin_snapshot_age_seconds{%s,origin=\"%s\"} %d" % (lab, r["origin"], (now - made).total_seconds()))

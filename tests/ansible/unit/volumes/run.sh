@@ -212,6 +212,11 @@ check("the metrics: the pool's data and metadata use, each snapshot's age (an ho
       ('lvm_thin_pool_data_percent{vg="data",lv="pool"} 12.50' in mo, 'lvm_thin_pool_metadata_percent{vg="data",lv="pool"} 1.20' in mo,
        bool(age) and 3590 <= int(age.group(1)) <= 3700, 'lv="volumes"' in mo),
       (True, True, True, False))
+blank = {"report": [{"lv": [
+    {"vg_name": "data", "lv_name": "pool", "lv_attr": "twi---tz--", "origin": "", "data_percent": "", "metadata_percent": "", "lv_time": now}]}]}
+mb = subprocess.run(["python3", "-c", py], input=json.dumps(blank), capture_output=True, text=True).stdout
+check("the metrics: a pool whose use reads blank (inactive, unreadable) - no line for it, never 0 (a 0 would clear the pool alerts; none fires LvmThinMetricsMissing)",
+      ("lvm_thin_pool_data_percent{" in mb, "lvm_thin_pool_metadata_percent{" in mb), (False, False))
 
 # ── volumes-snapshot.yml ─────────────────────────────────────────────────────────────────────────────────────────
 VS = yaml.safe_load(open("deploy/ansible/playbooks/volumes-snapshot.yml"))[0]

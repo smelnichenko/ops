@@ -66,10 +66,14 @@ disk and nothing is restored. The Pi-store backups stay what they are: the answe
      - each is removed within a day of the unit being verified.
 
      Removing the snapshot is also the relief valve: it frees everything its changes used.
-   - **Errors, not hangs:** `--errorwhenfull y`, so a full pool fails writes at once instead of queueing them. Nothing
-     already written is damaged. Recovery: remove the snapshot and restart the affected pods.
-   - **Alerts as the backstop:** pool data or metadata over 70% (warning) and 85% (page), and any snapshot older than
-     24 hours. The usage is exported through node_exporter's textfile collector.
+   - **Errors, not hangs:** `--errorwhenfull y`, so a full pool fails writes at once. Otherwise LVM queues them for 60
+     s and then fails them anyway, with tasks hung meanwhile. Either way, writes that fail can leave a filesystem
+     needing repair (lvmthin(7)), and full metadata needs the pool's offline repair. The pool must never fill: that is
+     what the reserve, the extension and the alerts are for. If it does fill, platform's LvmThinPoolCriticallyFull
+     runbook gives the recovery: free space, then fsck, or for metadata, lvmthin(7)'s repair.
+   - **Alerts as the backstop:** pool data or metadata over 70% (warning) and 85% (page), any snapshot older than 24
+     hours, and the readings themselves stale or missing while the LV is mounted. The usage is exported through
+     node_exporter's textfile collector. A blank reading is left out, never written as 0.
 4. **The upgrade procedure for a unit that touches a store** (the stores in `scripts/upgrade-stores.json`):
    1. Stop writes: the apps' replicas to 0 through git, and their CronJobs suspended.
    2. Take the snapshot: `task deploy:volumes:snapshot -- -e action=take -e name=pre-<unit>`. One `lvcreate`, and it
@@ -193,3 +197,6 @@ disk and nothing is restored. The Pi-store backups stay what they are: the answe
 1. The write freeze during a store unit: the apps are down for the unit's duration, usually minutes. That is the
    price of the guarantee.
 2. When the migration window is.
+3. The snapshot alert at 24 hours after the snapshot is taken, against step 4.4's removal the day after the unit is
+   verified. Following the procedure can trip the alert. Either the procedure says within 24 hours of taking it, or the
+   alert waits longer (36 hours, say).
