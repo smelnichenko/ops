@@ -62,7 +62,7 @@ Kaniko on 2025-06-03: no more fixes, security ones included. On 2026-12-01 Renov
 
 Three pieces, then one step replaces another, repo by repo.
 
-1. **The profile.** `deploy/ansible/files/apparmor/ci-buildkit`: containerd v2.3.6's default profile
+1. **The profile.** `deploy/ansible/playbooks/files/apparmor-ci-buildkit`: containerd v2.3.6's default profile
    (`contrib/apparmor/template.go`, as rendered on Debian 13, its `abi <abi/3.0>` line kept) named `ci-buildkit`, with
    `deny mount,` replaced by `mount, remount, pivot_root,`. Two tasks in `tasks/node-config.yml` (run on the live node
    by `task deploy:node-config`): copy it to `/etc/apparmor.d/ci-buildkit`, and load it (`apparmor_parser -r`) when the

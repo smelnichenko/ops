@@ -100,3 +100,25 @@
       PREVIEW: {{ ('kubelet-config would be patched: ' ~ _kubelet_config_patch.stdout)
       if _kubelet_config_patch.stdout | length > 0 else 'kubelet-config holds the shutdown grace and image GC already' }}
   when: ansible_check_mode
+
+# Ops plan 133: the AppArmor profile the image build steps run under - containerd's default with mounts allowed, which
+# rootless BuildKit needs. Nothing uses it until a step names it (a Localhost profile). AppArmor loads it from
+# /etc/apparmor.d at boot; it is loaded here when the file changed, or when it is not loaded (the read is the check).
+- name: The ci-buildkit AppArmor profile, in /etc/apparmor.d
+  ansible.builtin.copy:
+    src: apparmor-ci-buildkit
+    dest: /etc/apparmor.d/ci-buildkit
+    owner: root
+    group: root
+    mode: "0644"
+  register: _ci_buildkit_profile
+
+- name: The AppArmor profiles loaded now
+  ansible.builtin.slurp:
+    src: /sys/kernel/security/apparmor/profiles
+  register: _apparmor_loaded
+
+- name: Load the ci-buildkit profile (it changed, or it is not loaded)
+  ansible.builtin.command: apparmor_parser -r /etc/apparmor.d/ci-buildkit
+  changed_when: true
+  when: _ci_buildkit_profile is changed or 'ci-buildkit (enforce)' not in (_apparmor_loaded.content | b64decode)
