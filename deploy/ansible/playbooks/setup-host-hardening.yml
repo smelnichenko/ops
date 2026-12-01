@@ -54,6 +54,7 @@
   gather_facts: false
 
   vars:
+    # renovate: datasource=docker depName=prometheuscommunity/smartctl-exporter versioning=semver
     smartctl_exporter_version: "0.14.0"
     # the release's sha256sums.txt line - TLS alone, prometheus-community signs no release (scripts/renovate-checksums.py
     # verifies it, and moves it with the version)
@@ -469,6 +470,19 @@
       # a preview unpacks into the private directory only: nothing moves into place
       when: _smartctl_version.stdout != smartctl_exporter_version and not ansible_check_mode
       register: _smartctl_bin
+
+    # the binary's own word for its version, wherever it runs: on a host with no SMART device (the copy) the service
+    # below never starts, and this is what proves a unit moving smartctl_exporter there
+    - name: The installed smartctl_exporter at the pinned version
+      ansible.builtin.shell: |
+        set -o pipefail
+        /usr/local/bin/smartctl_exporter --version 2>&1 | head -1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1
+      args:
+        executable: /bin/bash
+      register: _smartctl_installed
+      changed_when: false
+      failed_when: _smartctl_installed.stdout != smartctl_exporter_version
+      when: not ansible_check_mode
 
     - name: Remove the smartctl_exporter download
       ansible.builtin.file:

@@ -81,6 +81,23 @@ check("  the unpack reads the checked file, not the URL",
 check("  in a preview too, as the unpack reads the file (the move into place skipped there)",
       (tasks["Download smartctl_exporter, its checksum checked"].get("check_mode"), tasks["Unpack smartctl_exporter"].get("check_mode"),
        "not ansible_check_mode" in tasks["Move smartctl_exporter into place"]["when"]), (False, False, True))
+sys.path.insert(0, "tests/ansible/unit")
+from templar import condition  # noqa: E402
+inst = tasks["The installed smartctl_exporter at the pinned version"]
+check("smartctl_exporter's installed binary must report the pinned version - the copy's proof of a unit moving it (no SMART "
+      "device there: the service never starts)",
+      [condition(inst["failed_when"], _smartctl_installed={"stdout": out}, smartctl_exporter_version="0.14.0") for out in ("0.14.0", "0.13.0", "")],
+      [False, True, True])
+names = [t["name"] for t in play["tasks"]]
+check("  after the move into place, in a run that changes things (a preview moves nothing)",
+      (names.index("Move smartctl_exporter into place") < names.index("The installed smartctl_exporter at the pinned version"),
+       inst["when"]), (True, "not ansible_check_mode"))
+check("  read with the same command the play reads the installed version with",
+      inst["ansible.builtin.shell"].strip().splitlines()[-1] == tasks["Check installed smartctl_exporter version"]["ansible.builtin.shell"].strip().splitlines()[-1],
+      True)
+check("smartctl_exporter's version tracked by Renovate (its image's tags, as node_exporter's)",
+      "# renovate: datasource=docker depName=prometheuscommunity/smartctl-exporter versioning=semver\n    smartctl_exporter_version:"
+      in open("deploy/ansible/playbooks/setup-host-hardening.yml").read(), True)
 dl = [tasks[n] for n in ("Download node_exporter, its checksum checked", "Download smartctl_exporter, its checksum checked")]
 check("both downloads retried until they succeed (a bounded number of times)",
       [(t.get("retries", 0) >= 1, t.get("delay", 0) >= 1, t.get("until", "").endswith("is succeeded"),
