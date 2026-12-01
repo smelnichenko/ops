@@ -175,6 +175,22 @@ disk and nothing is restored. The Pi-store backups stay what they are: the answe
    On the copy, merge and finish ran outside `test:copy:playbook`, because its checks cannot pass while the clusters
    are fenced. So the copy's isolation and its inventory reference were redone by hand afterwards.
 
+6. **Production migration: done 2026-12-01**, with the operator's go. The command was
+   `task --yes deploy:volumes -- -e volumes_wipe=/dev/nvme0n1`, from ops 415ed8eb, started once CI was idle.
+   - **The copy:** 104,216 MB in 280 s.
+   - **The node was down 12 min 50 s:**
+     - kubelet stopped at 11:01:15;
+     - the graceful stop of every container took 8 minutes, up to 2 minutes' grace each, 16 at a time;
+     - containerd stopped at 11:09:12;
+     - everything started again at 11:14:05.
+   - **The disk:** nvme0n1 was wiped. It held only `/mnt/storage`, with a stale NVD cache from March that nothing
+     mounted.
+   - **The pool:** `data/pool` is 838 GB, 13.2 % data and 2.84 % metadata used. The LV `volumes` is 503 GB, 22 % used.
+     The pool errors when full, and its metrics are exported every 60 s.
+   - **CNPG:** no failover this time.
+   - **The old directory** stays at `/opt/local-path-provisioner.pre-lvm` (107 GB on `/`), to be deleted with the
+     operator's OK.
+
 ## Could-add later
 
 - The Pis' data (Patroni, Consul and Vault, Forgejo, Keycloak). Their way backs stay as rehearsed.
@@ -188,15 +204,14 @@ disk and nothing is restored. The Pi-store backups stay what they are: the answe
 - **A full thin pool** blocks every volume. Must-have 3 makes this need about 340 GB rewritten during one snapshot's life, on 106 GB of data.
 - **Copy-on-write cost** while a snapshot exists: snapshots are kept short, removed within a day.
 - **The disk:** the volumes move from one disk to the other, so they still sit on a single disk, as today.
-- **The migration window:** every pod on ten is down for it. On the copy the node was down 5 min 10 s for 894 MB, of
-  which the copy took 6 s: the stop and start dominate. Production's 106 GB at the copy's rate would add about 12
-  minutes, so roughly 20 minutes in all; production's own disks are untested.
+- **The migration window:** every pod on ten is down for it. Production's took 12 min 50 s. Stopping the
+  containers took 8 minutes of that, and copying 104 GB took 280 s.
 
 ## Decisions for the operator
 
 1. The write freeze during a store unit: the apps are down for the unit's duration, usually minutes. That is the
    price of the guarantee.
-2. When the migration window is.
+2. When the migration window is - done: 2026-12-01, 11:01-11:14 EET.
 3. The snapshot alert at 24 hours after the snapshot is taken, against step 4.4's removal the day after the unit is
    verified. Following the procedure can trip the alert. Either the procedure says within 24 hours of taking it, or the
    alert waits longer (36 hours, say).
