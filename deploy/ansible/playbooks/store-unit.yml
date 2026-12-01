@@ -1,50 +1,76 @@
 ---
-# Plan 132's store unit in production's order, one run (the operator, 2026-12-01: ScyllaDB 2026.2's took six merges and as
-# many waits by hand). `task --yes deploy:store-unit` runs this, then scripts/upgrade-verify.sh (an hour, its progress
-# on the console), then the snapshot's removal. Each step is what the hand run did; one that fails stops the run there:
-#   1. every pull request read - the freeze (infra: writeFreeze true), the unit's (infra and/or platform), the unfreeze
-#      (the freeze's revert): open, mergeable, green; nothing merged unless all are
-#   2. the freeze merged; the verify's look (settle, no hold) until Argo runs it, every app Synced and Healthy; then
-#      every writer (monitor, admin, chat, chess, masi) at 0 and no pod of one left: Argo reads a Deployment at 0
-#      Healthy while its pods still shut down - and write
-#   3. the store's baseline (ScyllaDB: each table's row count outside the system keyspaces)
+# A store unit in production's order, one run (plan 132; the order ScyllaDB 2026.2's took by hand: six merges and as many
+# waits). `task --yes deploy:store-unit` runs this, then scripts/upgrade-verify.sh (an hour, its progress on the
+# console), then the snapshot's removal. Production only: the merges, the verify and the reads act on production
+# whatever the inventory, so it refuses any other. Each step is what the hand run did; one that fails stops the run:
+#   1. every pull request read - the freeze (infra: platform's writeFreeze true), the unit's (infra and/or platform),
+#      the unfreeze (the freeze's revert, a branch on top of the freeze's: opened against main before the freeze merges,
+#      its net diff empty until then): open, against main, mergeable, green, each a different one; then one look at
+#      production (the verify's, no settle): nothing merged into a production already unwell
+#   2. the freeze merged; the verify's look until Argo runs it; every writer (monitor, admin, chat, chess, masi) at 0 and
+#      none of its pods left: Argo reads a Deployment at 0 Healthy while its pods still shut down - and write
+#   3. ScyllaDB's baseline: each table's row count outside the system and audit keyspaces
 #   4. the snapshot taken (volumes-snapshot.yml take, with its own refusals)
 #   5. the unit merged; the verify's look until Argo runs it
-#   6. the store checked against the baseline (ScyllaDB: running the version the unit set, every node UN, one schema
-#      version, the same row counts, its cluster Available and not Degraded)
-#   7. the unfreeze merged; the verify's look until Argo runs it (the hour's hold follows, outside this playbook)
-# Stopped at 5 or 6: the unit is bad - its merge back is by hand (volumes-snapshot.yml merge and finish, with the names
-# take printed). Stopped before 4: nothing to undo but the freeze (merge the unfreeze). The snapshot is removed after the
-# hour's verify; stopped there, remove it within 24 hours of the take once the verify is understood.
-# Never started between 01:00 and 05:00 UTC: the stores' own jobs run 02:30-04:00 (Kafka's backup, ScyllaDB's backup and
-# repair), and the hyperfoil load at 03:00 - suspended by the freeze, it would start at the thaw beside the k6 test.
+#   6. ScyllaDB checked: every node on the version the unit set, UN, one schema version, the cluster settled, the same
+#      row counts
+#   7. the unfreeze merged; the verify's look until Argo runs it; every writer back at its count, all available
+# Stopped (each step prints why):
+#   before 4, or a take that failed (`lvs data` lists no pre-<unit>): nothing to undo but the freeze - merge the unfreeze
+#   during 5 with a unit pull request left unmerged: merge it by hand, then go on by hand from 5's look
+#   at 5 or 6: judge what it printed. The unit bad: the merge back (volumes-snapshot.yml merge and finish, the names take
+#     printed). Anything else (an alert or a pod elsewhere, a read that failed): finish by hand - the check, the
+#     unfreeze, upgrade-verify.sh, the snapshot's removal
+#   at 7: the apps write on the new store again - freeze again (a new freeze PR) before any merge back
+#   after this playbook (the verify's hour): the snapshot stays until the verify is understood; remove it within 24 hours
+#     of the take
+# Never started between 00:00 and 05:00 UTC: the stores' own jobs run 02:30-04:00 (Kafka's backup, ScyllaDB's backup and
+# repair) and the hyperfoil load at 03:00 (suspended by the freeze, it would start at the thaw beside the k6 test); a run
+# started before 00:00 ends before them. The waits print when they end (each up to 30 minutes).
 #
-# Usage: task --yes deploy:store-unit UNIT=scylladb-2026.3 STORE=scylla FREEZE_PR=infra#100 UNFREEZE_PR=infra#101 \
-#          UNIT_PRS=infra#49,platform#69
-- name: A store unit - its pull requests ready, the freeze merged and applied
+# Usage: task --yes deploy:store-unit UNIT=scylladb-2026.3 FREEZE_PR=infra#100 UNFREEZE_PR=infra#101 UNIT_PRS=infra#49,platform#69
+- name: A store unit - its pull requests ready, production well, the freeze merged and applied
   hosts: localhost
-  connection: local
   gather_facts: false
-  vars:
+  vars: &unit
     store_unit_api: https://git.pmon.dev/api/v1
     store_unit_ns: schnappy-production
     store_unit_ops: "{{ playbook_dir }}/../../.."
-    # the apps that write to a store, as platform's writeFreeze stops them
+    store_unit_ten: "{{ groups['target'][0] }}"
+    # each request bounded, on ten as the other playbooks read the cluster
+    store_unit_kubectl: kubectl --kubeconfig /etc/kubernetes/admin.conf --request-timeout=60s
+    # the apps that write to a store: platform's writeFreeze stops these (helm/schnappy/values.yaml) - the two lists one
     store_unit_writers: [monitor, admin, chat, chess, masi]
+    store_unit_scylla: schnappy-production-scylla
+    # each user table's row count, "<keyspace>.<table> <count>" a line: every keyspace but the system and audit ones
+    store_unit_scylla_counts: |
+      set -euo pipefail
+      k="{{ store_unit_kubectl }} -n {{ store_unit_ns }}"
+      pod=$($k get pods -l scylla/cluster={{ store_unit_scylla }} -o jsonpath='{.items[0].metadata.name}')
+      [ -n "$pod" ] || { echo "no ScyllaDB pod listed" >&2; exit 1; }
+      q() { $k exec "$pod" -c scylla -- cqlsh -e "PAGING OFF; $1"; }
+      q "SELECT keyspace_name, table_name FROM system_schema.tables;" \
+        | awk -F'|' 'NF == 2 { k = $1; t = $2; gsub(/ /, "", k); gsub(/ /, "", t); if (k !~ /^(system|audit)/ && k != "keyspace_name") print k "." t }' \
+        | sort | while read -r kt; do
+            n=$(q "SELECT count(*) FROM $kt;" | grep -E '^ *[0-9]+ *$' | tr -d ' ')
+            [ -n "$n" ] || { echo "no count read for $kt" >&2; exit 1; }
+            echo "$kt $n"
+          done
   tasks:
-    - name: The run's arguments
+    - name: The run's arguments, in production
       ansible.builtin.assert:
         that:
+          - ansible_inventory_sources | map('basename') | list == ['production.yml']
+          - groups['target'] | length == 1
           - unit is match('^[a-z0-9]+([.-][a-z0-9]+)*$')
-          - store in ['scylla']
           - freeze_pr is match('^infra#[0-9]+$')
           - unfreeze_pr is match('^infra#[0-9]+$')
-          - unit_prs.split(',') | length > 0
           - unit_prs.split(',') | reject('match', '^(infra|platform)#[0-9]+$') | list | length == 0
-          - lookup('ansible.builtin.pipe', 'date -u +%H') | int not in [1, 2, 3, 4]
+          - ([freeze_pr, unfreeze_pr] + unit_prs.split(',')) | unique | length == unit_prs.split(',') | length + 2
+          - lookup('ansible.builtin.pipe', 'date -u +%H') | int not in [0, 1, 2, 3, 4]
         fail_msg: >-
-          usage: -e unit=<name> -e store=scylla -e freeze_pr=infra#N -e unfreeze_pr=infra#N
-          -e unit_prs=<repo>#N[,<repo>#N] (infra or platform), never 01:00-05:00 UTC
+          usage: -i inventory/production.yml -e unit=<name> -e freeze_pr=infra#N -e unfreeze_pr=infra#N
+          -e unit_prs=<repo>#N[,<repo>#N] (infra or platform), each a different PR, never 00:00-05:00 UTC
         quiet: true
 
     - name: The bot's token (ops/.env RENOVATE_TOKEN - it merges as the bot, never an admin)
@@ -65,6 +91,14 @@
       loop_control: { loop_var: pr }
       vars: { pr_merge: false }
 
+    - name: Production well before the freeze (the verify's look, no settle, no hold)
+      ansible.builtin.command: scripts/upgrade-verify.sh
+      args: { chdir: "{{ store_unit_ops }}" }
+      environment:
+        UPGRADE_VERIFY_SETTLE: "0"
+        UPGRADE_VERIFY_HOLD: "0"
+      changed_when: false
+
     - name: The freeze merged
       ansible.builtin.include_tasks: tasks/store-unit-pr.yml
       vars: { pr: "{{ freeze_pr }}", pr_merge: true }
@@ -78,56 +112,42 @@
         UPGRADE_VERIFY_REVISIONS: "infra={{ store_unit_merged.infra }}"
       changed_when: false
 
-    - name: Every writer at 0 and none of its pods left (a terminating one still writes)
+    - name: Every writer at 0 and none of its pods left (a terminating one still writes; a finished one does not)
       ansible.builtin.shell: |
         set -euo pipefail
-        ns={{ store_unit_ns }}
+        ns={{ store_unit_ns }}; k="{{ store_unit_kubectl }} -n $ns"
         for w in {{ store_unit_writers | join(' ') }}; do
-          n=$(kubectl -n $ns get deploy $ns-$w -o jsonpath='{.spec.replicas}')
+          n=$($k get deploy $ns-$w -o jsonpath='{.spec.replicas}')
           [ "$n" = 0 ] || { echo "$ns-$w at $n replicas"; exit 1; }
         done
-        left=$(kubectl -n $ns get pods -o jsonpath='{range .items[*]}{.metadata.ownerReferences[0].name} {.metadata.name}{"\n"}{end}' \
-          | while read -r rs pod; do for w in {{ store_unit_writers | join(' ') }}; do if [ "${rs%-*}" = "$ns-$w" ]; then echo "$pod"; fi; done; done)
+        left=$($k get pods -o jsonpath='{range .items[*]}{.metadata.ownerReferences[0].name} {.metadata.name} {.status.phase}{"\n"}{end}' \
+          | while read -r rs pod phase; do
+              case $phase in Succeeded|Failed) continue;; esac
+              for w in {{ store_unit_writers | join(' ') }}; do if [ "${rs%-*}" = "$ns-$w" ]; then echo "$pod"; fi; done
+            done)
         [ -z "$left" ] || { echo "still running: $(echo $left)"; exit 1; }
         echo "frozen: {{ store_unit_writers | join(' ') }}"
       args: { executable: /bin/bash }
+      delegate_to: "{{ store_unit_ten }}"
+      become: true
       register: _frozen
       until: _frozen.rc == 0
       retries: 30
       delay: 10
       changed_when: false
 
-- name: The store's baseline, read frozen
-  hosts: localhost
-  connection: local
-  gather_facts: false
-  vars: &scylla
-    store_unit_ns: schnappy-production
-    store_unit_scylla: schnappy-production-scylla
-    # each user table's row count, "<keyspace>.<table> <count>" a line: every keyspace but the system ones
-    store_unit_scylla_counts: |
-      set -euo pipefail
-      pod=$(kubectl -n {{ store_unit_ns }} get pods -l scylla/cluster={{ store_unit_scylla }} -o jsonpath='{.items[0].metadata.name}')
-      q() { kubectl -n {{ store_unit_ns }} exec "$pod" -c scylla -- cqlsh -e "PAGING OFF; $1"; }
-      q "SELECT keyspace_name, table_name FROM system_schema.tables;" \
-        | awk -F'|' 'NF == 2 { k = $1; t = $2; gsub(/ /, "", k); gsub(/ /, "", t); if (k !~ /^(system|audit)/ && k != "keyspace_name") print k "." t }' \
-        | sort | while read -r kt; do
-            n=$(q "SELECT count(*) FROM $kt;" | grep -E '^ *[0-9]+ *$' | tr -d ' ')
-            [ -n "$n" ] || { echo "no count read for $kt" >&2; exit 1; }
-            echo "$kt $n"
-          done
-  tasks:
-    - name: ScyllaDB's row counts
+    - name: ScyllaDB's row counts, frozen
       ansible.builtin.shell: "{{ store_unit_scylla_counts }}"
       args: { executable: /bin/bash }
+      delegate_to: "{{ store_unit_ten }}"
+      become: true
       register: _baseline
       changed_when: false
-      when: store == 'scylla'
+      failed_when: _baseline.rc != 0 or _baseline.stdout_lines | length == 0
 
     - name: The baseline
       ansible.builtin.debug:
         msg: "{{ _baseline.stdout_lines }}"
-      when: store == 'scylla'
 
 - name: The snapshot taken
   ansible.builtin.import_playbook: volumes-snapshot.yml
@@ -138,12 +158,8 @@
 
 - name: The unit merged, its store checked, the freeze lifted
   hosts: localhost
-  connection: local
   gather_facts: false
-  vars:
-    <<: *scylla
-    store_unit_ops: "{{ playbook_dir }}/../../.."
-    store_unit_api: https://git.pmon.dev/api/v1
+  vars: *unit
   tasks:
     - name: The unit merged
       ansible.builtin.include_tasks: tasks/store-unit-pr.yml
@@ -160,38 +176,50 @@
         UPGRADE_VERIFY_REVISIONS: "{{ store_unit_merged.items() | map('join', '=') | join(' ') }}"
       changed_when: false
 
-    - name: ScyllaDB on the unit's version, every node UN, one schema version, its cluster Available
+    - name: ScyllaDB on the unit's version, every node UN, one schema version, its cluster settled
       ansible.builtin.shell: |
         set -euo pipefail
-        c={{ store_unit_scylla }}; ns={{ store_unit_ns }}
-        want=$(kubectl -n $ns get scyllacluster $c -o jsonpath='{.spec.version}')
-        cond() { kubectl -n $ns get scyllacluster $c -o jsonpath="{.status.conditions[?(@.type==\"$1\")].status}"; }
+        c={{ store_unit_scylla }}; ns={{ store_unit_ns }}; k="{{ store_unit_kubectl }} -n $ns"
+        want=$($k get scyllacluster $c -o jsonpath='{.spec.version}')
+        cond() { $k get scyllacluster $c -o jsonpath="{.status.conditions[?(@.type==\"$1\")].status}"; }
         [ "$(cond Available)" = True ] && [ "$(cond Degraded)" = False ] && [ "$(cond Progressing)" = False ] \
           || { echo "the cluster is not settled: Available $(cond Available), Degraded $(cond Degraded), Progressing $(cond Progressing)"; exit 1; }
-        for pod in $(kubectl -n $ns get pods -l scylla/cluster=$c -o jsonpath='{.items[*].metadata.name}'); do
-          got=$(kubectl -n $ns exec $pod -c scylla -- scylla --version)
+        pods=$($k get pods -l scylla/cluster=$c -o jsonpath='{.items[*].metadata.name}')
+        [ -n "$pods" ] || { echo "no ScyllaDB pod listed"; exit 1; }
+        for pod in $pods; do
+          got=$($k exec $pod -c scylla -- scylla --version)
           case $got in "$want"-*|"$want") ;; *) echo "$pod runs $got, the unit set $want"; exit 1;; esac
-          kubectl -n $ns exec $pod -c scylla -- nodetool status | awk '/^[UD][NLJM] / { print; if ($1 != "UN") bad = 1 } END { exit bad }' \
+          $k exec $pod -c scylla -- nodetool status | awk '/^[UD][NLJM] / { print; if ($1 != "UN") bad = 1 } END { exit bad }' \
             || { echo "$pod: a node not UN"; exit 1; }
-          n=$(kubectl -n $ns exec $pod -c scylla -- nodetool describecluster | awk '/Schema versions:/ { s = 1; next } s && /: \[/ { n++ } END { print n + 0 }')
+          n=$($k exec $pod -c scylla -- nodetool describecluster | awk '/Schema versions:/ { s = 1; next } s && /: \[/ { n++ } END { print n + 0 }')
           [ "$n" = 1 ] || { echo "$pod: $n schema versions"; exit 1; }
           echo "$pod: $got, UN, one schema version"
         done
       args: { executable: /bin/bash }
+      delegate_to: "{{ store_unit_ten }}"
+      become: true
       register: _scylla
       until: _scylla.rc == 0
       retries: 30
       delay: 20
       changed_when: false
-      when: store == 'scylla'
 
-    - name: ScyllaDB's row counts as frozen
+    - name: ScyllaDB's row counts again (a failed read tried again - it is no verdict on the unit)
       ansible.builtin.shell: "{{ store_unit_scylla_counts }}"
       args: { executable: /bin/bash }
+      delegate_to: "{{ store_unit_ten }}"
+      become: true
       register: _after
+      until: _after.rc == 0
+      retries: 3
+      delay: 10
       changed_when: false
-      failed_when: _after.rc != 0 or _after.stdout_lines != _baseline.stdout_lines
-      when: store == 'scylla'
+
+    - name: ScyllaDB's row counts as frozen
+      ansible.builtin.assert:
+        that: _after.stdout_lines == _baseline.stdout_lines
+        fail_msg: "the counts moved - frozen: {{ _baseline.stdout_lines }}, now: {{ _after.stdout_lines }}"
+        quiet: true
 
     - name: The unfreeze merged
       ansible.builtin.include_tasks: tasks/store-unit-pr.yml
@@ -204,4 +232,22 @@
         UPGRADE_VERIFY_SETTLE: "30"
         UPGRADE_VERIFY_HOLD: "0"
         UPGRADE_VERIFY_REVISIONS: "{{ store_unit_merged.items() | map('join', '=') | join(' ') }}"
+      changed_when: false
+
+    - name: Every writer back at its count, all available (a Deployment at 0 reads Healthy - the freeze would pass)
+      ansible.builtin.shell: |
+        set -euo pipefail
+        ns={{ store_unit_ns }}; k="{{ store_unit_kubectl }} -n $ns"
+        for w in {{ store_unit_writers | join(' ') }}; do
+          read -r want have <<< "$($k get deploy $ns-$w -o jsonpath='{.spec.replicas} {.status.availableReplicas}')"
+          [ "${want:-0}" != 0 ] && [ "${have:-0}" = "$want" ] || { echo "$ns-$w: $want wanted, ${have:-0} available"; exit 1; }
+          echo "$ns-$w: $have of $want"
+        done
+      args: { executable: /bin/bash }
+      delegate_to: "{{ store_unit_ten }}"
+      become: true
+      register: _back
+      until: _back.rc == 0
+      retries: 30
+      delay: 10
       changed_when: false

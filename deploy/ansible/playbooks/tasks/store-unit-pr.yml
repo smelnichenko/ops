@@ -9,8 +9,8 @@
     headers: { Authorization: "token {{ store_unit_token }}" }
     return_content: true
   register: _pr
-  # Forgejo works mergeable out again after main moves: null at first
-  until: _pr.json.mergeable is not none
+  # Forgejo tests an open pull request again when main moves (another's merge): false meanwhile, not null
+  until: _pr.json.mergeable | bool
   retries: 10
   delay: 6
 
@@ -29,10 +29,11 @@
   ansible.builtin.assert:
     that:
       - _pr.json.state == 'open'
+      - _pr.json.base.ref == 'main'
       - _pr.json.mergeable | bool
       # none read is [] - refused as surely as a red one
       - _ci | unique == ['success']
-    fail_msg: "{{ pr }} is not ready: state {{ _pr.json.state }}, mergeable {{ _pr.json.mergeable }}, ci/ {{ _ci }}"
+    fail_msg: "{{ pr }} is not ready: state {{ _pr.json.state }}, base {{ _pr.json.base.ref }}, mergeable {{ _pr.json.mergeable }}, ci/ {{ _ci }}"
     quiet: true
 
 - name: "Merged at the head read: {{ pr }}"

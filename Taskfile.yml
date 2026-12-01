@@ -1376,17 +1376,17 @@ tasks:
   # store's baseline, the snapshot, the unit, the store checked, the unfreeze); then the verify's hour, its progress on
   # the console; then the snapshot removed. A step that fails stops the run there (the playbook's header says what then).
   deploy:store-unit:
-    desc: "PRODUCTION: a store unit, plan 132's order - UNIT=<name> STORE=scylla FREEZE_PR=infra#N UNFREEZE_PR=infra#N UNIT_PRS=<repo>#N[,<repo>#N]; merges as the bot"
+    desc: "PRODUCTION: a store unit (ScyllaDB), plan 132's order - UNIT=<name> FREEZE_PR=infra#N UNFREEZE_PR=infra#N UNIT_PRS=<repo>#N[,<repo>#N]; merges as the bot; each wait prints when it ends"
     dir: deploy/ansible
     deps: [deploy:install]
     requires:
-      vars: [UNIT, STORE, FREEZE_PR, UNFREEZE_PR, UNIT_PRS]
+      vars: [UNIT, FREEZE_PR, UNFREEZE_PR, UNIT_PRS]
     vars:
       STARTED:
         sh: date -u +%Y-%m-%dT%H:%M:%SZ
     prompt: "Run a store unit in production (the apps stopped while it runs)?"
     cmds:
-      - venv/bin/ansible-playbook -i inventory/production.yml playbooks/store-unit.yml -e unit={{.UNIT}} -e store={{.STORE}} -e freeze_pr={{.FREEZE_PR}} -e unfreeze_pr={{.UNFREEZE_PR}} -e unit_prs={{.UNIT_PRS}}
+      - venv/bin/ansible-playbook -i inventory/production.yml playbooks/store-unit.yml -e unit={{.UNIT}} -e freeze_pr={{.FREEZE_PR}} -e unfreeze_pr={{.UNFREEZE_PR}} -e unit_prs={{.UNIT_PRS}}
       - cmd: cd ../.. && UPGRADE_VERIFY_JOBS_FROM={{.STARTED}} scripts/upgrade-verify.sh
       - venv/bin/ansible-playbook -i inventory/production.yml playbooks/volumes-snapshot.yml -e action=remove -e name=pre-{{.UNIT}}
 
