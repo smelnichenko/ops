@@ -341,7 +341,7 @@ PROVEN = {  # the keys each playbook's branch in copy-unit.sh accepts, read from
     "deploy/ansible/playbooks/setup-kubeadm.yml": pyset("FOLLOW") | pyset("KUBEADM_PACKAGES") | set(re.findall(r'k == "(\w+)"', kubeadm_branch)),
     "deploy/ansible/playbooks/setup-istio.yml": pyset("FOLLOW"),
     "deploy/ansible/playbooks/setup-argocd.yml": pyset("ARGOCD"),
-    "deploy/ansible/playbooks/setup-host-hardening.yml": pyset("NODE_EXPORTER"),
+    "deploy/ansible/playbooks/setup-host-hardening.yml": pyset("NODE_EXPORTER") | pyset("SMARTCTL_EXPORTER"),
     "deploy/ansible/playbooks/setup-caddy.yml": pyset("CADDY"),
     "deploy/ansible/playbooks/setup-consul.yml": pyset("CONSUL"),
     "deploy/ansible/playbooks/setup-pi-restore-check.yml": pyset("PI_RESTORE"),

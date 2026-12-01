@@ -54,6 +54,8 @@ cat > "$W/src/ops/deploy/ansible/playbooks/setup-host-hardening.yml" <<'Y'
     node_exporter_version: "1.12.1"
     node_exporter_sha256: "b51d8a76aa2a9156a55d501aca6276fae09e262259a5e4e831d2c2222f084e63"
     node_exporter_port: 9100
+    smartctl_exporter_version: "0.14.0"
+    smartctl_exporter_sha256: "875983cd27affc5a682401930e5a8eea3f06c325fe6d6a7228c5547d882685b3"
   tasks: []
 Y
 cat > "$W/src/ops/deploy/ansible/playbooks/setup-caddy.yml" <<'Y'
@@ -157,6 +159,8 @@ unit ops argocd-tasks 's/tasks: \[\]/tasks: [{debug: {msg: x}}]/' deploy/ansible
 unit ops argocd-bad 's/"10.9.7"/"10.18.0 -e x=y"/' deploy/ansible/playbooks/setup-argocd.yml
 unit ops node-exporter 's/"1.12.1"/"1.13.0"/; s/b51d8a76aa2a9156a55d501aca6276fae09e262259a5e4e831d2c2222f084e63/'"$(printf 'ab%.0s' $(seq 32))"'/' deploy/ansible/playbooks/setup-host-hardening.yml
 unit ops node-exporter-port 's/node_exporter_port: 9100/node_exporter_port: 9101/' deploy/ansible/playbooks/setup-host-hardening.yml
+unit ops smartctl-exporter 's/"0.14.0"/"0.15.0"/; s/875983cd27affc5a682401930e5a8eea3f06c325fe6d6a7228c5547d882685b3/'"$(printf 'cd%.0s' $(seq 32))"'/' deploy/ansible/playbooks/setup-host-hardening.yml
+unit ops smartctl-exporter-bad 's/"0.14.0"/"{{ lookup(1) }}"/' deploy/ansible/playbooks/setup-host-hardening.yml
 unit infra pi-pin "s/$PGA/$PGB/" clusters/production/schnappy-production-data/values.yaml
 unit ops pi-pin "s/$PGA/$PGB/" deploy/ansible/playbooks/setup-pi-restore-check.yml
 unit ops pi-pin-lag "s/$PGA/$PGC/" deploy/ansible/playbooks/setup-pi-restore-check.yml
@@ -335,6 +339,12 @@ for u in vault-list-jinja vault-nested-jinja; do
   out=$(plan "$u"); rc=$?
   check "  $u: a template inside a list / inside a nested value: refused" "$rc $(grep -c '^REFUSED' <<< "$out")" "1 1"
 done
+out=$(plan smartctl-exporter); f=$(vars_of setup-host-hardening.yml "$out")
+check "smartctl_exporter's version and its hash: production's setup-host-hardening on the copy, the branch's two handed to it" \
+  "$(sed "s|@$f|@VARS|" <<< "$out") | $( [ -n "$f" ] && tr '\n' ' ' < "$f")" \
+  "test:copy:playbook PLAYBOOK=setup-host-hardening.yml ARGS='-e @VARS' | smartctl_exporter_sha256: $(printf 'cd%.0s' $(seq 32)) smartctl_exporter_version: 0.15.0 "
+out=$(plan smartctl-exporter-bad); rc=$?
+check "  its version no version (a template): refused" "$rc $(grep -c '^REFUSED' <<< "$out")" "1 1"
 out=$(plan node-exporter-port); rc=$?
 check "  another of its values (its port): refused, no known proof" "$rc $(grep -c 'node_exporter_port' <<< "$out")" "1 1"
 out=$(plan caddy); f=$(vars_of setup-caddy.yml "$out")

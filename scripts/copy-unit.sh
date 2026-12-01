@@ -241,8 +241,11 @@ VARS_FILES = {  # a vars file -> its playbook and the arguments production's tas
 ORDER = {"upgrade-kubeadm.yml": 0, "setup-kubeadm.yml": 1, "setup-argocd.yml": 2, "upgrade-patroni.yml": 3,
          "upgrade-consul.yml": 4, "upgrade-vault.yml": 5, "upgrade-forgejo.yml": 6, "setup-host-hardening.yml": 7,
          "setup-caddy.yml": 8, "upgrade-keycloak.yml": 9}
-# node_exporter on ten: its version and the hash that moves with it - production's setup-host-hardening.yml on the copy
+# node_exporter and smartctl_exporter on ten: each one's version and the hash that moves with it - production's
+# setup-host-hardening.yml on the copy, which checks each download against its hash and each binary's version
 NODE_EXPORTER = {"node_exporter_version", "node_exporter_sha256"}
+SMARTCTL_EXPORTER = {"smartctl_exporter_version", "smartctl_exporter_sha256"}
+HOST_EXPORTERS = NODE_EXPORTER | SMARTCTL_EXPORTER
 # the Pis' restore check: the Postgres image it restores production's backups in - production's own, moved with it (its
 # data cluster's cnpg.imageName at the unit's infra head), proven by the copy's own restore check run in it on the Pis
 # (test:pi-restore-check: the copy's real base backups and WAL restored), installed on production's Pis after the merge
@@ -317,10 +320,11 @@ for path in changed:
         moved = sorted(k for k in set(old) | set(new) if old.get(k) != new.get(k))
         if without_vars(show("main", path)) != without_vars(show(BRANCH, path)):
             refused.append(f"{path} (its tasks)")
-        elif not moved or set(moved) - NODE_EXPORTER:
-            refused.append(f"{path} {' '.join(sorted(set(moved) - NODE_EXPORTER)) or '(its tasks)'}")
+        elif not moved or set(moved) - HOST_EXPORTERS:
+            refused.append(f"{path} {' '.join(sorted(set(moved) - HOST_EXPORTERS)) or '(its tasks)'}")
         else:
-            version(new["node_exporter_version"])
+            for k in sorted(set(moved) & {"node_exporter_version", "smartctl_exporter_version"}):
+                version(new[k])
             moved_values = {k: new[k] for k in moved if k in new}
             refused += pins({k: old.get(k) for k in moved}, moved_values, path)
             steps.append(("setup-host-hardening.yml", f"-e @{vars_file(moved_values, 'setup-host-hardening-vars.yml')}", False))
