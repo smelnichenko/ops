@@ -5,7 +5,7 @@ AppArmor and seccomp profiles of our own and a BuildKit image whose subuid range
 (architecture pass) and corrected; then, by the operator's decision the same evening, the steps given a seccomp profile
 of their own and an admission rule added that keeps any other pod from naming a Localhost AppArmor or seccomp profile. The first
 version was held: both of its tries fail on ten (Facts). Until each repo moves, Google's archived Kaniko keeps building
-it. Turning seccomp on for every other pod is plan 135.
+it. Turning seccomp on for every other pod is plan 135 (docs/plans/135-seccomp-default.md).
 
 ## Why
 
@@ -96,12 +96,16 @@ Four pieces, then one step replaces another, repo by repo.
    namespaces only).
 3. **The image.** ci-tools gains `buildkit/Dockerfile`, COPY lines only, so upstream's numeric `USER 1000:1000` stays:
    `FROM moby/buildkit:v0.35.1-rootless`; `/etc/subuid` and `/etc/subgid` with the two ranges `user:1001:64535` and
-   `user:1:999`; `/home/user/.config/buildkit/buildkitd.toml` with Docker Hub mirrored through Nexus over HTTP;
-   `ENV BUILDKITD_FLAGS=--oci-worker-no-process-sandbox`. ci-tools' CI builds it without a push. Its CD pushes
-   `git.pmon.dev/schnappy/buildkit:<sha>` (with the `org.opencontainers.image.revision` label `ci-promote-latest`
-   wants); checks it by running a real build with it (must-have 4's, once that has passed; Kaniko's check until then);
-   and moves `:latest`, as it does for ci-tools' own image. Renovate tracks the `FROM` line: the one place that holds
-   the BuildKit version.
+   `user:1:999`; `/etc/buildkit/buildkitd.toml` with Docker Hub mirrored through Nexus over HTTP, named by `--config`
+   (a missing or broken file stops buildkitd, where the user config path is silently skipped);
+   `ENV BUILDKITD_FLAGS="--oci-worker-no-process-sandbox --config /etc/buildkit/buildkitd.toml"` and
+   `BUILDCTL_CONNECT_RETRIES_MAX=50` (a step pod's CPU share is small). On a pull request ci-tools' CI pushes
+   `git.pmon.dev/schnappy/buildkit:<sha>` and runs the smoke on it; after the merge its CD does the same, then moves
+   `:latest` (the `org.opencontainers.image.revision` label `ci-promote-latest` wants), the chain starting after
+   ci-tools' own promote (in Woodpecker a failed step skips every later one). The smoke runs the image as the steps
+   will - uid 1000 under both profiles - on a real build of ci-tools' Dockerfile, then builds the BuildKit image by
+   itself and pushes it to `buildkit:smoke` (the login, git.pmon.dev's certificate, a push). Renovate tracks the `FROM`
+   line - the one place that holds the BuildKit version - and a bump can automerge only after that smoke.
 4. **The step.** Image `git.pmon.dev/schnappy/buildkit:latest`, with
    `backend_options.kubernetes.securityContext: {runAsNonRoot: true, runAsUser: 1000, runAsGroup: 1000,
    apparmorProfile: {type: Localhost, localhostProfile: ci-buildkit}, seccompProfile: {type: Localhost,
@@ -129,17 +133,20 @@ Four pieces, then one step replaces another, repo by repo.
    is rebuilt and cold-booted, and its check is `ci-buildkit (enforce)` loaded after the cold boot with no Ansible run
    since (shown 2026-12-01: the file written 19:51, the VM booted 19:55, the profile loaded); then `configure-node.yml`
    applied to the copy twice, the second run changing nothing (shown the same evening, every copy check green). (The
-   copy has no Woodpecker; it proves the tasks and the loads, not a build.) Then on ten: `task deploy:node-config -- --check --diff`, then the run. Check:
-   `ci-buildkit (enforce)` loaded, `/var/lib/kubelet/seccomp/ci-buildkit.json` there, no pod restarted.
+   copy has no Woodpecker; it proves the tasks and the loads, not a build.) Then on ten: `task deploy:node-config --
+   --check --diff`, then the run. Check: `ci-buildkit (enforce)` loaded, `/var/lib/kubelet/seccomp/ci-buildkit.json`
+   there, no pod restarted. Done 2026-12-01 23:25 (ops #143): the kubelet not restarted, restarts 116 before and after.
 2. **The admission rule.** An infra PR, applied to the same copy (`test:copy:change`) and checked by server-side dry
    runs: a pod naming `busybox` refused; `ci-buildkit` or `ci-buildkit.json` outside `woodpecker` refused; both in
    `woodpecker` allowed; a pod naming none allowed - and the copy's checks see every pod start. In production the same
-   dry runs.
-3. **The image.** A ci-tools PR; merged, its CD pushes `buildkit:<sha>` and `:latest`, built by Kaniko until ci-tools
-   moves. ci-tools' CLAUDE.md gains the image under Rollback (copy a good `:<sha>` to `:latest`) and the `FROM` line as
-   its one pinned version.
-4. **Proof on ten before any repo moves.** On a ci-tools branch, its CI's build check (it pushes nothing) runs the new
-   step for ci-tools' own image. If it fails on ten, nothing moves on and the operator decides.
+   dry runs. Done 2026-12-01 23:26 (infra #100): before it, on production, the five that must be refused were allowed;
+   after it all eight cases as expected, and no real pod refused.
+3. **The image.** A ci-tools PR (Design 3), built by Kaniko until ci-tools moves. ci-tools' CLAUDE.md gains the image
+   under Rollback (copy a good `:<sha>` to `:latest`, then revert the `FROM` line) and the `FROM` line as its one
+   pinned version.
+4. **Proof on ten before any repo moves:** that PR's own smoke - the first build on ten under both profiles, in a user-
+   namespaced step pod (`newuidmap`, the nested user namespace). A red pull request pages no one. If it fails on ten,
+   nothing moves on and the operator decides.
 5. **The same image as before.** For each deployed app's first BuildKit image: its config (entrypoint, cmd, user, env,
    workdir, exposed ports, labels) and its file listing (`crane export <image> - | tar tvf - | sort`: path, mode,
    owner) compared with its last Kaniko image's. Any difference is explained before it is promoted.
