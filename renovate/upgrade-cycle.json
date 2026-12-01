@@ -53,7 +53,7 @@
   "customManagers": [
     {
       "customType": "regex",
-      "description": "Ansible version vars, each annotated on the line above it: '# renovate: datasource=<ds> depName=<name> [registryUrl=<url>] [versioning=<v>]' - a registry or git-tags where the project publishes there (no token: Renovate refuses GitHub's API without one), versioning=semver where a registry's tags include bare minors (vault:1.22) - a value restating an Argo chart takes the chart's own datasource, name and repository, so its unit's branch is the one infra's chart gets",
+      "description": "Ansible version vars, each annotated on the line above it: '# renovate: datasource=<ds> depName=<name> [registryUrl=<url>] [versioning=<v>]' - a registry, or the project's GitHub releases (github-releases - where a binary and its checksum come from: one source; Renovate's GitHub read token, RENOVATE_GITHUB_TOKEN, gives their dates to the 3-day rule), versioning=semver where a registry's tags include bare minors (vault:1.22) - a value restating an Argo chart takes the chart's own datasource, name and repository, so its unit's branch is the one infra's chart gets",
       "managerFilePatterns": [
         "/^deploy/ansible/.+\\.ya?ml$/"
       ],

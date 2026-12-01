@@ -54,7 +54,7 @@
   gather_facts: false
 
   vars:
-    # renovate: datasource=docker depName=prometheuscommunity/smartctl-exporter versioning=semver
+    # renovate: datasource=github-releases depName=prometheus-community/smartctl_exporter versioning=semver
     smartctl_exporter_version: "0.15.0"
     # the release's sha256sums.txt line - TLS alone, prometheus-community signs no release (scripts/renovate-checksums.py
     # verifies it, and moves it with the version)
@@ -70,7 +70,7 @@
     # disk (the kubelet evicts pods at 15 % free on /, where containerd's images are, and no alert said so before). Bound like smartctl's, scraped by the
     # schnappy-observability chart's ScrapeConfig. node_exporter_sha256: the release's sha256sums.txt line - TLS alone,
     # Prometheus signs no release (scripts/renovate-checksums.py - moved with the version, never by hand)
-    # renovate: datasource=docker depName=prom/node-exporter versioning=semver
+    # renovate: datasource=github-releases depName=prometheus/node_exporter versioning=semver
     node_exporter_version: "1.13.1"
     node_exporter_sha256: "5c00c5234f1ee45900b25539a5a0ab82146a098c15c16a4ec3bc855b597a6477"
     node_exporter_port: 9100

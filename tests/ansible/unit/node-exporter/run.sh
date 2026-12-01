@@ -95,9 +95,12 @@ check("  after the move into place, in a run that changes things (a preview move
 check("  read with the same command the play reads the installed version with",
       inst["ansible.builtin.shell"].strip().splitlines()[-1] == tasks["Check installed smartctl_exporter version"]["ansible.builtin.shell"].strip().splitlines()[-1],
       True)
-check("smartctl_exporter's version tracked by Renovate (its image's tags, as node_exporter's)",
-      "# renovate: datasource=docker depName=prometheuscommunity/smartctl-exporter versioning=semver\n    smartctl_exporter_version:"
-      in open("deploy/ansible/playbooks/setup-host-hardening.yml").read(), True)
+play = open("deploy/ansible/playbooks/setup-host-hardening.yml").read()
+check("both exporters' versions tracked by Renovate from their GitHub releases (where the binary and its checksum come from)",
+      ["# renovate: datasource=github-releases depName=%s versioning=semver\n    %s_version:" % (dep, var) in play
+       for dep, var in (("prometheus-community/smartctl_exporter", "smartctl_exporter"),
+                        ("prometheus/node_exporter", "node_exporter"))],
+      [True, True])
 dl = [tasks[n] for n in ("Download node_exporter, its checksum checked", "Download smartctl_exporter, its checksum checked")]
 check("both downloads retried until they succeed (a bounded number of times)",
       [(t.get("retries", 0) >= 1, t.get("delay", 0) >= 1, t.get("until", "").endswith("is succeeded"),
