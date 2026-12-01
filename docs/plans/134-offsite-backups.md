@@ -1,7 +1,7 @@
 # Plan 134: backups that survive the house and a stolen key
 
-Status: proposed 2026-12-01, for the operator to weigh the effort. This is the minimum plan: the must-haves only,
-with the could-adds listed last.
+Status: ON HOLD (the operator, 2026-12-01), while the operator weighs the effort. This is the minimum plan: the
+must-haves only, with the could-adds listed last.
 
 ## Why
 
