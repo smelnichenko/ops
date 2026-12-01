@@ -48,8 +48,24 @@ replacement).
     namespace holds.
 
   The flag lifts neither block. Step pods on ten already run with no seccomp filter (kubelet `seccompDefault: false`;
-  Woodpecker sets no profile), so the blocks there are AppArmor's `deny mount`, then the ID range. Baseline allows a
-  `Localhost` AppArmor profile; whether Woodpecker can set one on a step is not checked.
+  Woodpecker sets no profile), so the blocks there are AppArmor's `deny mount`, then the ID range.
+- **A road that keeps baseline, tested the same day on the workstation:** rootless BuildKit with the flag and no
+  seccomp filter built a RUN step on each of the eight bases our Dockerfiles use (eclipse-temurin jre and jdk,
+  node:26-alpine, nginx:alpine, keycloak, debian:13-slim, node:22-bookworm-slim, hyperfoil) with two changes:
+  - **an AppArmor profile of our own:** containerd v2.3.6's default (`contrib/apparmor/template.go`, as rendered on
+    Debian 13), named `ci-buildkit`, with `deny mount,` replaced by `mount, remount, pivot_root,`. Baseline allows a
+    `Localhost` profile, and Woodpecker v3.21 sets one on a step's pod:
+    `backend_options.kubernetes.securityContext.apparmorProfile: {type: Localhost, localhostProfile: ci-buildkit}`.
+    The cost: a build step may mount, within its own user namespace;
+  - **a subuid range inside a step pod's 65536 IDs:** the image's `/etc/subuid` and `/etc/subgid` set to
+    `user:1001:64535`. The RUN step's map then ends at 65535. IDs 64536-65535 (`nobody`, 65534) are left unmapped, so a
+    Dockerfile that chowns to one fails; none of ours does. The kubelet's `userNamespaces.idsPerPod` would instead
+    widen every user-namespaced pod on ten, needs `kubelet` entries in `/etc/subuid` and `/etc/subgid` (ten has none),
+    and may recreate every container.
+
+  Not proven on ten: the setuid `newuidmap` and the nested user namespace inside a user-namespaced step pod. What it
+  adds: the profile loaded on ten by Ansible, a derived BuildKit image built in ci-tools, and the `backend_options` line
+  in each repo's build step. The Kaniko fork is an image swap.
 - **BuildKit v0.35.1** is the latest release (2026-11-19); its image is `moby/buildkit:v0.35.1-rootless`.
 
 ## Design
