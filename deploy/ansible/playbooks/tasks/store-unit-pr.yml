@@ -30,7 +30,7 @@
     that:
       - _pr.json.state == 'open'
       - _pr.json.mergeable | bool
-      - _ci | length > 0
+      # none read is [] - refused as surely as a red one
       - _ci | unique == ['success']
     fail_msg: "{{ pr }} is not ready: state {{ _pr.json.state }}, mergeable {{ _pr.json.mergeable }}, ci/ {{ _ci }}"
     quiet: true

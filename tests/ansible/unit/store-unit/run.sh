@@ -1,10 +1,18 @@
 #!/bin/bash
-# store-unit.yml (plan 132's store unit in one run): the order (the pull requests read before any merges; the freeze, the
-# baseline, the snapshot, the unit, the store's check, the unfreeze; the Taskfile's verify and removal after); a pull
-# request green only on each ci/ context's latest status; and the playbook's own shell steps, as rendered, against a
-# stub kubectl: no pod of a frozen app left (a terminating one counts), ScyllaDB's row counts (the system keyspaces
-# left out, a count not read refused), ScyllaDB's check (its version, every node UN, one schema version, its cluster
-# settled).
+# store-unit.yml (plan 132's store unit in one run), each production-merging mechanism evaluated, not pinned as text:
+# - the order: every pull request read before any merges; the freeze, the baseline, the snapshot, the unit, the store's
+#   check, the unfreeze; the Taskfile's verify (its hour) and the snapshot's removal after
+# - which steps merge: the read pass none, the freeze, the unit and the unfreeze each; a pull request merged only open,
+#   mergeable and green on each ci/ context's latest status, at the head it read; the merge commit recorded, and the
+#   revisions each verify waits for built from it
+# - the arguments and the start hours (never 01:00-05:00 UTC); each wait's retries; nothing that can fail ignored
+# - the playbook's own shell steps, as rendered, against a stub kubectl: every writer at 0 and none of its pods left;
+#   ScyllaDB's row counts (the system and audit keyspaces left out, a count not read refused); ScyllaDB's check on every
+#   node (the unit's version, UN, one schema version, the cluster settled)
+# NOT COVERED here (the copy rehearsal runs it end to end before its first production use): Forgejo's real answers (the
+# mergeable window, a refused head_commit_id, the statuses page), Argo's and upgrade-verify.sh's own behaviour with the
+# revisions given, kubectl/cqlsh/nodetool's real output beyond the samples here, volumes-snapshot.yml's take and remove
+# (its own harness), go-task's prompt and STARTED.
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 PY=python3
@@ -22,64 +30,137 @@ def check(name, got, want):
         fails += 1
 
 plays = yaml.safe_load(open("deploy/ansible/playbooks/store-unit.yml"))
+pr = yaml.safe_load(open("deploy/ansible/playbooks/tasks/store-unit-pr.yml"))
+tasks = [(i, t) for i, p in enumerate(plays) for t in p.get("tasks", [])]
+T = lambda prefix: next(t for _, t in tasks if t["name"].startswith(prefix))
 steps = []
 for p in plays:
     if "ansible.builtin.import_playbook" in p:
         steps.append("import " + p["ansible.builtin.import_playbook"] + " " + p["vars"]["action"])
-    for t in p.get("tasks", []):
-        steps.append(t["name"])
-idx = lambda s: next(i for i, n in enumerate(steps) if n.startswith(s))
+    steps += [t["name"] for t in p.get("tasks", [])]
+# a step by its full name, else by the start of it
+pos = lambda s: [i for i, n in enumerate(steps) if n == s] or [i for i, n in enumerate(steps) if n.startswith(s)]
 order = ["Every pull request ready", "The freeze merged", "Argo runs the freeze", "Every writer at 0",
          "ScyllaDB's row counts", "import volumes-snapshot.yml take", "The unit merged", "Argo runs the unit",
          "ScyllaDB on the unit's version", "ScyllaDB's row counts as frozen", "The unfreeze merged", "Argo runs the unfreeze"]
-check("the playbook's order: everything read, freeze, baseline, snapshot, unit, its check, unfreeze",
-      [idx(s) for s in order] == sorted(idx(s) for s in order), True)
+found = [pos(s) for s in order]
+check("the playbook's order: everything read, freeze, baseline, snapshot, unit, its check, unfreeze (each step once)",
+      [len(f) for f in found] == [1] * len(order) and [f[0] for f in found] == sorted(f[0] for f in found), True)
 snap = [p for p in plays if "ansible.builtin.import_playbook" in p]
 check("the snapshot taken unconditionally, under the unit's name (one import, nothing but its arguments)",
       [{k: v for k, v in p.items() if k != "name"} for p in snap],
       [{"ansible.builtin.import_playbook": "volumes-snapshot.yml", "vars": {"action": "take", "name": "pre-{{ unit }}"}}])
-task = yaml.safe_load(open("Taskfile.yml"))["tasks"]["deploy:store-unit"]
-cmds = [c if isinstance(c, str) else c["cmd"] for c in task["cmds"]]
-check("the Taskfile: the playbook, then the verify's hour, then the snapshot removed",
-      ["store-unit.yml" in cmds[0], "scripts/upgrade-verify.sh" in cmds[1] and "HOLD" not in cmds[1],
-       "volumes-snapshot.yml -e action=remove -e name=pre-{{.UNIT}}" in cmds[2], len(cmds)], [True, True, True, 3])
-check("  asked before it runs", "prompt" in task, True)
-first = next(t for t in plays[0]["tasks"] if t["name"] == "The run's arguments")["ansible.builtin.assert"]["that"]
-args = dict(unit="scylladb-2026.3", store="scylla", freeze_pr="infra#100", unfreeze_pr="infra#101", unit_prs="infra#49,platform#69")
-ok = lambda **kw: condition([x for x in first if "date -u" not in x], **{**args, **kw})
-check("the arguments: taken as given; a unit PR outside infra and platform, a freeze outside infra, another store refused",
-      [ok(), ok(unit_prs="ops#3"), ok(freeze_pr="platform#1"), ok(store="postgres"), ok(unit_prs="infra#49,")],
-      [True, False, False, False, False])
-check("  never between 01:00 and 05:00 UTC (the stores' jobs, the load the thaw would start)",
-      any("date -u +%H" in x and "[1, 2, 3, 4]" in x for x in first), True)
 
-# a pull request's ci/ contexts: each one's LATEST status (Forgejo lists newest first), the rest ignored
-pr = yaml.safe_load(open("deploy/ansible/playbooks/tasks/store-unit-pr.yml"))
+# the arguments and the hours
+first = T("The run's arguments")["ansible.builtin.assert"]["that"]
+args = dict(unit="scylladb-2026.3", store="scylla", freeze_pr="infra#100", unfreeze_pr="infra#101", unit_prs="infra#49,platform#69")
+hour = [x for x in first if "date -u +%H" in x]
+plain = [x for x in first if "date -u" not in x]
+ok = lambda **kw: condition(plain, **{**args, **kw})
+check("the arguments: taken as given; a unit PR outside infra and platform, a freeze outside infra, another store, an"
+      " empty PR refused", [ok(), ok(unit_prs="ops#3"), ok(freeze_pr="platform#1"), ok(store="postgres"), ok(unit_prs="infra#49,")],
+      [True, False, False, False, False])
+at = lambda hh: condition([hour[0].replace("lookup('ansible.builtin.pipe', 'date -u +%H')", "hh")], hh=hh)
+check("  started at 00, 05, 08 UTC; refused at 01 and 04 (the stores' jobs, the load the thaw would start)",
+      [len(hour), at("00"), at("01"), at("04"), at("05"), at("08")], [1, True, False, False, True, True])
+
+# which steps merge, and when a pull request may
+inc = [(t["name"], t.get("vars", {}).get("pr_merge"), t.get("vars", {}).get("pr"), t.get("loop"))
+       for _, t in tasks if t.get("ansible.builtin.include_tasks") == "tasks/store-unit-pr.yml"]
+check("the read pass merges nothing (every PR, in order); the freeze, the unit's and the unfreeze each merged",
+      [(n.split(" ")[1] if n.startswith("The ") else n[:5], m, p, l) for n, m, p, l in inc],
+      [("Every", False, None, "{{ store_unit_prs }}"), ("freeze", True, "{{ freeze_pr }}", None),
+       ("unit", True, None, "{{ unit_prs.split(',') }}"), ("unfreeze", True, "{{ unfreeze_pr }}", None)])
+prs = render(T("The bot's token")["ansible.builtin.set_fact"]["store_unit_prs"], **args)
+check("  the read pass reads the freeze, the unit's and the unfreeze", prs, ["infra#100", "infra#49", "platform#69", "infra#101"])
+block = next(t for t in pr if t["name"].startswith("Merged at the head read"))
+check("  merged only when asked (pr_merge true; false and the string \"false\" merge nothing)",
+      [condition([block["when"]], pr_merge=v) for v in (True, False, "false")], [True, False, False])
 ready = next(t for t in pr if t["name"].startswith("Open, mergeable and green"))
+G = (("ci/woodpecker/push/ci", "success"),)
+def is_ready(state="open", mergeable=True, statuses=G):
+    st = {"json": [{"context": c, "status": s} for c, s in statuses]}
+    return condition(ready["ansible.builtin.assert"]["that"], _pr={"json": {"state": state, "mergeable": mergeable}},
+                     _ci=render(ready["vars"]["_ci"], _st=st))
+check("a pull request merged only open, mergeable and green: refused red, pending, with no ci/ context, closed,"
+      " unmergeable",
+      [is_ready(), is_ready(statuses=(("ci/woodpecker/push/ci", "failure"),)),
+       is_ready(statuses=(("ci/woodpecker/push/ci", "pending"), ("ci/woodpecker/push/ci", "success"))),
+       is_ready(statuses=(("renovate/stability-days", "success"),)), is_ready(state="closed"), is_ready(mergeable=False),
+       is_ready(mergeable="false")],
+      [True, False, False, False, False, False, False])
 ci = lambda statuses: render(ready["vars"]["_ci"], _st={"json": [{"context": c, "status": s} for c, s in statuses]})
-check("green: ci/'s latest success after an older failure; red: a failure after a success; another context ignored",
+check("  green: ci/'s latest success after an older failure; red: a failure after a success; another context ignored",
       [ci([("ci/woodpecker/push/ci", "success"), ("ci/woodpecker/push/ci", "failure")]),
        ci([("ci/woodpecker/push/ci", "failure"), ("ci/woodpecker/push/ci", "success")]),
        ci([("renovate/stability-days", "pending"), ("ci/woodpecker/push/ci", "success")])],
       [["success"], ["failure"], ["success"]])
-merge = next(t for t in pr if t["name"].startswith("Merged at the head read"))["block"][0]["ansible.builtin.uri"]
-check("merged at the head it read, as a merge commit", (merge["body"]["head_commit_id"], merge["body"]["Do"]),
-      ("{{ _pr.json.head.sha }}", "merge"))
+merge, commit, record = block["block"]
+body = merge["ansible.builtin.uri"].get("body", {})
+check("  merged at the head it read, as a merge commit (a POST)",
+      (body.get("head_commit_id"), body.get("Do"), merge["ansible.builtin.uri"].get("method")), ("{{ _pr.json.head.sha }}", "merge", "POST"))
+fw = lambda merged, sha: condition([commit["failed_when"]], _merged={"json": {"merged": merged, "merge_commit_sha": sha}})
+check("  the merge confirmed: not merged, or no merge commit - failed", [fw(True, "m1"), fw(False, "m1"), fw(True, None)], [False, True, True])
+rec = render(record["ansible.builtin.set_fact"]["store_unit_merged"], pr="infra#98", store_unit_merged={"platform": "p1"},
+             _merged={"json": {"merge_commit_sha": "m1"}}, _pr={"json": {"head": {"sha": "h1"}}})
+check("  the merge commit recorded under its repo (not the head, the others kept)", rec, {"platform": "p1", "infra": "m1"})
+merged = {"infra": "a1", "platform": "b2"}
+env = lambda prefix: {k: render(v, store_unit_merged=merged) for k, v in T(prefix)["environment"].items()}
+check("each verify waits for the merge commits, settles, holds nothing (the hour is the Taskfile's)",
+      [env("Argo runs the freeze"), env("Argo runs the unit"), env("Argo runs the unfreeze")],
+      [{"UPGRADE_VERIFY_SETTLE": "30", "UPGRADE_VERIFY_HOLD": "0", "UPGRADE_VERIFY_REVISIONS": "infra=a1"},
+       {"UPGRADE_VERIFY_SETTLE": "30", "UPGRADE_VERIFY_HOLD": "0", "UPGRADE_VERIFY_REVISIONS": "infra=a1 platform=b2"},
+       {"UPGRADE_VERIFY_SETTLE": "30", "UPGRADE_VERIFY_HOLD": "0", "UPGRADE_VERIFY_REVISIONS": "infra=a1 platform=b2"}])
 
-# the shell steps, rendered, against a stub kubectl (its answers in STUB_* variables)
+# the waits, and nothing that fails let through
+w = lambda prefix: {k: T(prefix).get(k) for k in ("until", "retries", "delay", "when")}
+check("the waits: every writer at 0 (5 min), ScyllaDB settled (10 min); the ScyllaDB steps for store scylla alone",
+      [w("Every writer at 0"), w("ScyllaDB on the unit's version"), T("ScyllaDB's row counts").get("when"),
+       T("ScyllaDB's row counts as frozen").get("when")],
+      [{"until": "_frozen.rc == 0", "retries": 30, "delay": 10, "when": None},
+       {"until": "_scylla.rc == 0", "retries": 30, "delay": 20, "when": "store == 'scylla'"}, "store == 'scylla'", "store == 'scylla'"])
+def loose(t):
+    out = []
+    for k in ("ignore_errors", "failed_when"):
+        if k in t and (t[k] is True or t[k] is False or str(t[k]).strip() in ("true", "false", "False", "True")):
+            out.append(k)
+    return out + [x for b in t.get("block", []) for x in loose(b)]
+check("nothing that fails ignored (no ignore_errors, no failed_when true/false) in the playbook or its PR tasks",
+      [n for n in [t["name"] for _, t in tasks if loose(t)] + [t["name"] for t in pr if loose(t)]], [])
+after = T("ScyllaDB's row counts as frozen")
+check("the counts after the unit compared with the frozen baseline",
+      [condition([after["failed_when"]], _after={"rc": rc, "stdout_lines": a}, _baseline={"stdout_lines": ["x 1"]})
+       for rc, a in ((0, ["x 1"]), (0, ["x 2"]), (1, ["x 1"]))], [False, True, True])
+
+# the Taskfile: the playbook with every argument it asserts, then the hour, then the removal
+task = yaml.safe_load(open("Taskfile.yml"))["tasks"]["deploy:store-unit"]
+cmds = [c if isinstance(c, str) else c["cmd"] for c in task["cmds"]]
+check("the Taskfile: the playbook with its five arguments, then the verify's hour (its Jobs judged from the start),"
+      " then the snapshot removed; asked first; nothing optional",
+      [len(cmds), "playbooks/store-unit.yml" in cmds[0],
+       [a for a in ("unit", "store", "freeze_pr", "unfreeze_pr", "unit_prs") if f" -e {a}={{{{.{a.upper()}}}}}" not in cmds[0]],
+       "scripts/upgrade-verify.sh" in cmds[1] and "HOLD" not in cmds[1] and "UPGRADE_VERIFY_JOBS_FROM={{.STARTED}}" in cmds[1],
+       task["vars"]["STARTED"]["sh"].startswith("date -u "),
+       cmds[2].endswith("playbooks/volumes-snapshot.yml -e action=remove -e name=pre-{{.UNIT}}"),
+       "prompt" in task, task["requires"]["vars"]],
+      [3, True, [], True, True, True, True, ["UNIT", "STORE", "FREEZE_PR", "UNFREEZE_PR", "UNIT_PRS"]])
+
+# the shell steps, rendered, against a stub kubectl (its answers in STUB_* variables; per pod: STUB_<WHAT>_<pod>)
 stub = tempfile.mkdtemp()
 open(os.path.join(stub, "kubectl"), "w").write(r'''#!/bin/bash
+pv() { local v="STUB_$1_${2//-/_}"; local d="STUB_$1"; printf '%s\n' "${!v:-${!d}}"; }
 case "$*" in
   *"get deploy "*) v=STUB_R_${5##*-}; printf '%s' "${!v:-0}" ;;
-  *"get pods -l scylla/cluster"*) printf '%s' "${STUB_SCYLLA_PODS:-c-0}" ;;
+  *"get pods -l scylla/cluster"*'items[*]'*) printf '%s' "${STUB_SCYLLA_PODS:-c-0}" ;;
+  *"get pods -l scylla/cluster"*'items[0]'*) set -- ${STUB_SCYLLA_PODS:-c-0}; printf '%s' "$1" ;;
   *"get pods"*) printf '%s' "$STUB_PODS" ;;
   *"get scyllacluster"*"spec.version"*) printf '%s' "$STUB_WANT" ;;
   *"get scyllacluster"*'type=="Available"'*) printf '%s' "${STUB_AVAILABLE:-True}" ;;
   *"get scyllacluster"*'type=="Degraded"'*) printf '%s' "${STUB_DEGRADED:-False}" ;;
   *"get scyllacluster"*'type=="Progressing"'*) printf '%s' "${STUB_PROGRESSING:-False}" ;;
-  *"scylla --version"*) printf '%s\n' "$STUB_VERSION" ;;
-  *"nodetool status"*) printf '%s\n' "$STUB_STATUS" ;;
-  *"nodetool describecluster"*) printf '%s\n' "$STUB_DESCRIBE" ;;
+  *"scylla --version"*) pv VERSION "$4" ;;
+  *"nodetool status"*) pv STATUS "$4" ;;
+  *"nodetool describecluster"*) pv DESCRIBE "$4" ;;
   *"system_schema.tables"*) printf '%s\n' "$STUB_TABLES" ;;
   *"count(*) FROM chat.messages"*) [ -n "${STUB_NOCOUNT:-}" ] || printf '\n count\n-------\n     5\n\n(1 rows)\n' ;;
   *"count(*) FROM"*) printf '\nWarnings :\nAggregation query used without partition key\n\n count\n-------\n     0\n\n(1 rows)\n' ;;
@@ -92,8 +173,8 @@ def sh(script, **env):
     r = subprocess.run(["bash", "-c", script], env=e, capture_output=True, text=True)
     return r.returncode, r.stdout
 vars0 = plays[0]["vars"]
-gone = render(next(t for t in plays[0]["tasks"] if t["name"].startswith("Every writer at 0"))["ansible.builtin.shell"],
-              store_unit_ns=vars0["store_unit_ns"], store_unit_writers=vars0["store_unit_writers"])
+gone = render(T("Every writer at 0")["ansible.builtin.shell"], store_unit_ns=vars0["store_unit_ns"],
+              store_unit_writers=vars0["store_unit_writers"])
 check("the writers frozen are the five that write to a store", vars0["store_unit_writers"], ["monitor", "admin", "chat", "chess", "masi"])
 P = lambda *pods: "".join(f"{rs} {p}\n" for rs, p in pods)
 check("frozen: every writer at 0, none of its pods left - passed; one still at 1 (the freeze half applied) - waited for;"
@@ -105,24 +186,24 @@ check("frozen: every writer at 0, none of its pods left - passed; one still at 1
       [0, 1, 1, 0])
 sv = plays[1]["vars"]
 counts = render(sv["store_unit_scylla_counts"], **sv)
-T = " keyspace_name | table_name\n---------------+------------\n system | local\n audit | audit_log\n chat | messages\n chat | reactions\n\n(4 rows)"
-check("the row counts: each user table's, the system and audit keyspaces left out, read past cqlsh's warning",
-      sh(counts, STUB_TABLES=T), (0, "chat.messages 5\nchat.reactions 0\n"))
-check("  a count not read: refused", sh(counts, STUB_TABLES=T, STUB_NOCOUNT="1")[0] != 0, True)
-scylla = render(next(t for t in plays[3]["tasks"] if t["name"].startswith("ScyllaDB on the unit's version"))["ansible.builtin.shell"], **sv)
-good = dict(STUB_WANT="2026.3.6", STUB_VERSION="2026.3.6-0.20261201.abc",
+TB = (" keyspace_name | table_name\n---------------+------------\n system | local\n system_schema | tables\n system_auth | roles\n"
+      " system_traces | events\n system_distributed | cdc\n audit | audit_log\n chat | messages\n chat | reactions\n\n(8 rows)")
+check("the row counts: each user table's, every system_* and the audit keyspace left out, read past cqlsh's warning",
+      sh(counts, STUB_TABLES=TB), (0, "chat.messages 5\nchat.reactions 0\n"))
+check("  a count not read: refused", sh(counts, STUB_TABLES=TB, STUB_NOCOUNT="1")[0] != 0, True)
+scylla = render(T("ScyllaDB on the unit's version")["ansible.builtin.shell"], **sv)
+good = dict(STUB_WANT="2026.3.6", STUB_VERSION="2026.3.6-0.20261201.abc", STUB_SCYLLA_PODS="c-0 c-1",
             STUB_STATUS="Datacenter: datacenter1\nUN 10.0.0.1 900 KB 256 ? id rack1",
             STUB_DESCRIBE="Cluster Information:\n\tSchema versions:\n\t\t7bd3-x: [10.0.0.1]\n")
 run = lambda **kw: sh(scylla, **{**good, **kw})[0]
-check("ScyllaDB checked: passed as set; the old version, a node DN, two schema versions, the cluster Degraded or still"
-      " Progressing - refused",
-      [run(), run(STUB_VERSION="2026.2.11-0.20261110.13f"), run(STUB_STATUS="UN 10.0.0.1 x\nDN 10.0.0.2 y"),
+check("ScyllaDB checked on every node: passed as set; refused the old version, a version that only starts alike, no"
+      " version set, a second node on the old one, a node DN, two schema versions, the cluster Degraded or Progressing",
+      [run(), run(STUB_VERSION="2026.2.11-0.20261110.13f"), run(STUB_WANT="2026.3", STUB_VERSION="2026.30.1-0.x"),
+       run(STUB_WANT=""), run(STUB_VERSION_c_1="2026.2.11-0.20261110.13f"),
+       run(STUB_STATUS_c_1="UN 10.0.0.1 x\nDN 10.0.0.2 y"),
        run(STUB_DESCRIBE="\tSchema versions:\n\t\ta: [10.0.0.1]\n\t\tb: [10.0.0.2]\n"), run(STUB_DEGRADED="True"),
        run(STUB_PROGRESSING="True")],
-      [0, 1, 1, 1, 1, 1])
-after = next(t for t in plays[3]["tasks"] if t["name"] == "ScyllaDB's row counts as frozen")
-check("the counts after the unit compared with the frozen baseline", after["failed_when"],
-      "_after.rc != 0 or _after.stdout_lines != _baseline.stdout_lines")
+      [0, 1, 1, 1, 1, 1, 1, 1, 1])
 print("store-unit: " + ("ALL-PASS" if fails == 0 else f"{fails} FAILED"))
 sys.exit(1 if fails else 0)
 PY_STOREUNIT
