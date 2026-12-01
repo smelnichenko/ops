@@ -152,7 +152,7 @@ helm argocd/argocd argo-cd-10.20.0 v3.6.3
 helm kube-system/cilium cilium-1.20.5 1.20.5
 image alpine 3.24
 image alpine/k8s 1.36.6
-image amazon/aws-cli 2.42.7
+image amazon/aws-cli 2.43.0
 image apache/kafka 4.3.1
 image busybox 1.38
 image centrifugo/centrifugo v6.10.3
@@ -164,7 +164,7 @@ image docker.io/istio/pilot 1.32.0
 image docker.io/istio/proxyv2 1.32.0
 image docker.io/library/postgres 18.3-alpine
 image docker.io/rancher/local-path-provisioner v0.0.37
-image docker.io/scylladb/scylla 2026.1.16
+image docker.io/scylladb/scylla 2026.2.11
 image docker.io/scylladb/scylla-manager-agent 3.12.1
 image docker.io/velero/velero v1.18.4
 image docker.io/woodpeckerci/woodpecker-agent v3.21.0
@@ -175,15 +175,15 @@ image ghcr.io/cloudnative-pg/cloudnative-pg 1.30.2
 image ghcr.io/cloudnative-pg/postgresql 18.7-system-trixie
 image ghcr.io/external-secrets/external-secrets v2.15.0
 image ghcr.io/versity/versitygw v1.11.0
-image git.pmon.dev/schnappy/admin 84c93e8
+image git.pmon.dev/schnappy/admin 86938bd
 image git.pmon.dev/schnappy/apt-cacher-ng 7b46aea
-image git.pmon.dev/schnappy/chat e2eb23a
-image git.pmon.dev/schnappy/chess 5d6630a
-image git.pmon.dev/schnappy/game-scp 216c611
+image git.pmon.dev/schnappy/chat e277e7a
+image git.pmon.dev/schnappy/chess d55d04f
+image git.pmon.dev/schnappy/game-scp d1a93a2
 image git.pmon.dev/schnappy/hyperfoil latest
-image git.pmon.dev/schnappy/masi 8886de0
-image git.pmon.dev/schnappy/monitor 5eca586
-image git.pmon.dev/schnappy/site 2a9218f
+image git.pmon.dev/schnappy/masi c67ace9
+image git.pmon.dev/schnappy/monitor 61e8d8e
+image git.pmon.dev/schnappy/site 33e424c
 image grafana/grafana 13.3.2
 image grafana/k6 2.4.0
 image grafana/mimir 3.2.6
@@ -218,7 +218,7 @@ image registry.k8s.io/kube-controller-manager v1.36.7
 image registry.k8s.io/kube-scheduler v1.36.7
 image registry.k8s.io/kube-state-metrics/kube-state-metrics v2.20.0
 image registry.k8s.io/metrics-server/metrics-server v0.9.0
-image scylladb/scylla 2026.1.16
+image scylladb/scylla 2026.2.11
 image scylladb/scylla 2026.2.5
 image scylladb/scylla-manager 3.12.1
 image scylladb/scylla-manager-agent 3.12.1
@@ -227,7 +227,7 @@ image sonarqube 26.11.0.134175-community
 image talinx/cert-manager-webhook-porkbun 1.0.0
 image valkey/valkey 9.2.1-alpine
 image velero/velero-plugin-for-aws v1.14.4
-image-digest amazon/aws-cli 2.42.7 ada60c3
+image-digest amazon/aws-cli 2.43.0 6e08ed8
 image-digest curlimages/curl 8.23.0 3fb7e13
 image-digest ghcr.io/browserless/chromium v2.64.4 cee2fee
 image-digest ghcr.io/cloudnative-pg/postgresql 18.7-system-trixie bd21f0f
