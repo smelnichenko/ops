@@ -63,7 +63,7 @@ disk and nothing is restored. The Pi-store backups stay what they are: the answe
    - **Snapshot discipline:**
      - only store-touching units take one;
      - none is taken when the pool is over 50% full;
-     - each is removed within a day of the unit being verified.
+     - each is removed within 24 hours of being taken (the operator, 2026-12-01; LvmThinSnapshotOld fires at 24 h).
 
      Removing the snapshot is also the relief valve: it frees everything its changes used.
    - **Errors, not hangs:** `--errorwhenfull y`, so a full pool fails writes at once. Otherwise LVM queues them for 60
@@ -75,13 +75,13 @@ disk and nothing is restored. The Pi-store backups stay what they are: the answe
      hours, and the readings themselves stale or missing while the LV is mounted. The usage is exported through
      node_exporter's textfile collector. A blank reading is left out, never written as 0.
 4. **The upgrade procedure for a unit that touches a store** (the stores in `scripts/upgrade-stores.json`):
-   1. Stop writes: the apps' replicas to 0 through git, and their CronJobs suspended.
+   1. Stop writes: the apps' replicas to 0 through git, and their CronJobs suspended (decided 2026-12-01).
    2. Take the snapshot: `task deploy:volumes:snapshot -- -e action=take -e name=pre-<unit>`. One `lvcreate`, and it
       takes milliseconds. It is refused if any CNPG cluster could not be undone: one archiving through a plugin, or one
       someone else fenced. It prints each archiving CNPG cluster's serverName for after a merge. That name is the
       old one plus `-<snapshot>-<the snapshot's UTC minute>`, so it has never been used before.
    3. Apply the unit and check the store.
-   4. If it's good: bring the apps back, and remove the snapshot the next day.
+   4. If it's good: bring the apps back, and remove the snapshot within 24 hours of taking it.
    5. If it's bad:
       1. Put the old version back in git, and let Argo sync it. etcd is not on the volumes, so the new version must
          not start again on the old data.
@@ -209,9 +209,11 @@ disk and nothing is restored. The Pi-store backups stay what they are: the answe
 
 ## Decisions for the operator
 
-1. The write freeze during a store unit: the apps are down for the unit's duration, usually minutes. That is the
+All taken on 2026-12-01:
+
+1. The write freeze during a store unit: yes. The apps are down for the unit's length, usually minutes. That is the
    price of the guarantee.
-2. When the migration window is - done: 2026-12-01, 11:01-11:14 EET.
-3. The snapshot alert at 24 hours after the snapshot is taken, against step 4.4's removal the day after the unit is
-   verified. Following the procedure can trip the alert. Either the procedure says within 24 hours of taking it, or the
-   alert waits longer (36 hours, say).
+2. The migration window: done on 2026-12-01, 11:01-11:14 EET.
+3. The snapshot alert at 24 hours against the removal timing: a snapshot is removed within 24 hours of being taken,
+   and the alert stays at 24 hours.
+4. The old directory, `/opt/local-path-provisioner.pre-lvm`: deleted after a day of production running clean on the LV.

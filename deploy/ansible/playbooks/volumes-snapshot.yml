@@ -6,7 +6,7 @@
 #           for the snapshot's changes), another snapshot exists (one at a time), a merge is unfinished, or a CNPG
 #           cluster could not be undone (it archives through a plugin, or someone fenced it). Prints the serverName
 #           each archiving CNPG cluster would need after a merge of this snapshot.
-#   remove  the unit verified: the snapshot dropped, within a day.
+#   remove  the unit verified: the snapshot dropped - within 24 hours of the take (platform's LvmThinSnapshotOld fires then).
 #   merge   the unit failed: the volumes back exactly as they were at `take`. Refused unless the unit is reverted in git
 #           first (-e unit_reverted=true): etcd is not on the volumes, so the unit's new version must not start again on
 #           the old data. Every CNPG cluster that archives to a store is fenced first (PostgreSQL shut down; recorded on
