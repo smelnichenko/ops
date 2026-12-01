@@ -29,7 +29,7 @@ for p in plays:
     for t in p.get("tasks", []):
         steps.append(t["name"])
 idx = lambda s: next(i for i, n in enumerate(steps) if n.startswith(s))
-order = ["Every pull request ready", "The freeze merged", "Argo runs the freeze", "No pod of a frozen app left",
+order = ["Every pull request ready", "The freeze merged", "Argo runs the freeze", "Every writer at 0",
          "ScyllaDB's row counts", "import volumes-snapshot.yml take", "The unit merged", "Argo runs the unit",
          "ScyllaDB on the unit's version", "ScyllaDB's row counts as frozen", "The unfreeze merged", "Argo runs the unfreeze"]
 check("the playbook's order: everything read, freeze, baseline, snapshot, unit, its check, unfreeze",
@@ -50,7 +50,8 @@ ok = lambda **kw: condition([x for x in first if "date -u" not in x], **{**args,
 check("the arguments: taken as given; a unit PR outside infra and platform, a freeze outside infra, another store refused",
       [ok(), ok(unit_prs="ops#3"), ok(freeze_pr="platform#1"), ok(store="postgres"), ok(unit_prs="infra#49,")],
       [True, False, False, False, False])
-check("  never between 02:00 and 05:00 UTC", any("date -u +%H" in x and "[2, 3, 4]" in x for x in first), True)
+check("  never between 01:00 and 05:00 UTC (the stores' jobs, the load the thaw would start)",
+      any("date -u +%H" in x and "[1, 2, 3, 4]" in x for x in first), True)
 
 # a pull request's ci/ contexts: each one's LATEST status (Forgejo lists newest first), the rest ignored
 pr = yaml.safe_load(open("deploy/ansible/playbooks/tasks/store-unit-pr.yml"))
@@ -69,7 +70,7 @@ check("merged at the head it read, as a merge commit", (merge["body"]["head_comm
 stub = tempfile.mkdtemp()
 open(os.path.join(stub, "kubectl"), "w").write(r'''#!/bin/bash
 case "$*" in
-  *"get deploy"*) printf '%s' "$STUB_DEPLOY" ;;
+  *"get deploy "*) v=STUB_R_${5##*-}; printf '%s' "${!v:-0}" ;;
   *"get pods -l scylla/cluster"*) printf '%s' "${STUB_SCYLLA_PODS:-c-0}" ;;
   *"get pods"*) printf '%s' "$STUB_PODS" ;;
   *"get scyllacluster"*"spec.version"*) printf '%s' "$STUB_WANT" ;;
@@ -91,17 +92,17 @@ def sh(script, **env):
     r = subprocess.run(["bash", "-c", script], env=e, capture_output=True, text=True)
     return r.returncode, r.stdout
 vars0 = plays[0]["vars"]
-gone = render(next(t for t in plays[0]["tasks"] if t["name"].startswith("No pod of a frozen app"))["ansible.builtin.shell"],
-              store_unit_ns=vars0["store_unit_ns"])
-D = "schnappy-production-monitor\nschnappy-production-masi\n"
+gone = render(next(t for t in plays[0]["tasks"] if t["name"].startswith("Every writer at 0"))["ansible.builtin.shell"],
+              store_unit_ns=vars0["store_unit_ns"], store_unit_writers=vars0["store_unit_writers"])
+check("the writers frozen are the five that write to a store", vars0["store_unit_writers"], ["monitor", "admin", "chat", "chess", "masi"])
 P = lambda *pods: "".join(f"{rs} {p}\n" for rs, p in pods)
-check("frozen apps: none of their pods left - passed; a terminating one - waited for; another app's pod (masi's browser)"
-      " - passed; nothing frozen - waited for",
-      [sh(gone, STUB_DEPLOY=D, STUB_PODS=P(("schnappy-production-site-946d944d8", "site-1")))[0],
-       sh(gone, STUB_DEPLOY=D, STUB_PODS=P(("schnappy-production-masi-6c9f7d8b5", "masi-x")))[0],
-       sh(gone, STUB_DEPLOY=D, STUB_PODS=P(("schnappy-production-masi-browser-645665bb4", "b-1")))[0],
-       sh(gone, STUB_DEPLOY="", STUB_PODS="")[0]],
-      [0, 1, 0, 1])
+check("frozen: every writer at 0, none of its pods left - passed; one still at 1 (the freeze half applied) - waited for;"
+      " a terminating writer's pod - waited for; another app's pod (masi's browser, the site) - passed",
+      [sh(gone, STUB_PODS=P(("schnappy-production-site-946d944d8", "site-1")))[0],
+       sh(gone, STUB_R_chat="1", STUB_PODS="")[0],
+       sh(gone, STUB_PODS=P(("schnappy-production-masi-6c9f7d8b5", "masi-x")))[0],
+       sh(gone, STUB_PODS=P(("schnappy-production-masi-browser-645665bb4", "b-1"), ("schnappy-production-site-1", "s")))[0]],
+      [0, 1, 1, 0])
 sv = plays[1]["vars"]
 counts = render(sv["store_unit_scylla_counts"], **sv)
 T = " keyspace_name | table_name\n---------------+------------\n system | local\n audit | audit_log\n chat | messages\n chat | reactions\n\n(4 rows)"

@@ -119,8 +119,13 @@ disk and nothing is restored. The Pi-store backups stay what they are: the answe
          `task deploy:pi-restore-check`, and the apps back.
 
       The volumes are exactly as they were at step 2, and nothing written to the volumes since is wanted. Writes
-      stopped at step 4.1, except CI, SonarQube and Grafana's own: what they wrote during the unit is lost, and
-      Woodpecker numbers its next pipelines again from where the snapshot left it.
+      stopped at step 4.1, except these, which keep writing to ten's volumes and lose what they wrote during the unit:
+      - CI, SonarQube and Grafana. Woodpecker numbers its next pipelines again from where the snapshot left it.
+      - The observability stack: logs (fluent-bit into ClickHouse), metrics (Prometheus, Mimir, the pushgateway),
+        traces (Tempo), Alertmanager's state, s3gw, and ScyllaDB Manager's own ScyllaDB. A ClickHouse unit's store
+        keeps receiving logs throughout.
+      - The test environment: its apps keep writing to their own Postgres, ScyllaDB and Kafka on the same volumes.
+      A merge back also erases the logs and metrics that show why the unit failed: note them before merging.
 
       The backup store is not on the volumes, though. Whatever it received since step 2 is a backup of the history
       the merge undid:

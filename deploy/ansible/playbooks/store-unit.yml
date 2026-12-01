@@ -4,8 +4,9 @@
 # on the console), then the snapshot's removal. Each step is what the hand run did; one that fails stops the run there:
 #   1. every pull request read - the freeze (infra: writeFreeze true), the unit's (infra and/or platform), the unfreeze
 #      (the freeze's revert): open, mergeable, green; nothing merged unless all are
-#   2. the freeze merged; the verify's look (settle, no hold) until Argo runs it, every app Synced and Healthy; then no
-#      pod of a frozen app left (a terminating one still writes)
+#   2. the freeze merged; the verify's look (settle, no hold) until Argo runs it, every app Synced and Healthy; then
+#      every writer (monitor, admin, chat, chess, masi) at 0 and no pod of one left: Argo reads a Deployment at 0
+#      Healthy while its pods still shut down - and write
 #   3. the store's baseline (ScyllaDB: each table's row count outside the system keyspaces)
 #   4. the snapshot taken (volumes-snapshot.yml take, with its own refusals)
 #   5. the unit merged; the verify's look until Argo runs it
@@ -15,7 +16,8 @@
 # Stopped at 5 or 6: the unit is bad - its merge back is by hand (volumes-snapshot.yml merge and finish, with the names
 # take printed). Stopped before 4: nothing to undo but the freeze (merge the unfreeze). The snapshot is removed after the
 # hour's verify; stopped there, remove it within 24 hours of the take once the verify is understood.
-# Never started between 02:00 and 05:00 UTC: the stores' own jobs run then (Kafka's backup, ScyllaDB's backup and repair).
+# Never started between 01:00 and 05:00 UTC: the stores' own jobs run 02:30-04:00 (Kafka's backup, ScyllaDB's backup and
+# repair), and the hyperfoil load at 03:00 - suspended by the freeze, it would start at the thaw beside the k6 test.
 #
 # Usage: task --yes deploy:store-unit UNIT=scylladb-2026.3 STORE=scylla FREEZE_PR=infra#100 UNFREEZE_PR=infra#101 \
 #          UNIT_PRS=infra#49,platform#69
@@ -27,6 +29,8 @@
     store_unit_api: https://git.pmon.dev/api/v1
     store_unit_ns: schnappy-production
     store_unit_ops: "{{ playbook_dir }}/../../.."
+    # the apps that write to a store, as platform's writeFreeze stops them
+    store_unit_writers: [monitor, admin, chat, chess, masi]
   tasks:
     - name: The run's arguments
       ansible.builtin.assert:
@@ -37,10 +41,10 @@
           - unfreeze_pr is match('^infra#[0-9]+$')
           - unit_prs.split(',') | length > 0
           - unit_prs.split(',') | reject('match', '^(infra|platform)#[0-9]+$') | list | length == 0
-          - lookup('ansible.builtin.pipe', 'date -u +%H') | int not in [2, 3, 4]
+          - lookup('ansible.builtin.pipe', 'date -u +%H') | int not in [1, 2, 3, 4]
         fail_msg: >-
           usage: -e unit=<name> -e store=scylla -e freeze_pr=infra#N -e unfreeze_pr=infra#N
-          -e unit_prs=<repo>#N[,<repo>#N] (infra or platform), never 02:00-05:00 UTC
+          -e unit_prs=<repo>#N[,<repo>#N] (infra or platform), never 01:00-05:00 UTC
         quiet: true
 
     - name: The bot's token (ops/.env RENOVATE_TOKEN - it merges as the bot, never an admin)
@@ -74,16 +78,18 @@
         UPGRADE_VERIFY_REVISIONS: "infra={{ store_unit_merged.infra }}"
       changed_when: false
 
-    - name: No pod of a frozen app left (a terminating one still writes)
+    - name: Every writer at 0 and none of its pods left (a terminating one still writes)
       ansible.builtin.shell: |
         set -euo pipefail
-        frozen=$(kubectl -n {{ store_unit_ns }} get deploy -o jsonpath='{range .items[?(@.spec.replicas==0)]}{.metadata.name}{"\n"}{end}')
-        echo "frozen: $(echo $frozen)"
-        [ -n "$frozen" ] || exit 1
-        left=$(kubectl -n {{ store_unit_ns }} get pods -o jsonpath='{range .items[*]}{.metadata.ownerReferences[0].name} {.metadata.name}{"\n"}{end}' \
-          | while read -r rs pod; do for d in $frozen; do if [ "${rs%-*}" = "$d" ]; then echo "$pod"; fi; done; done)
-        echo "left: $(echo $left)"
-        [ -z "$left" ]
+        ns={{ store_unit_ns }}
+        for w in {{ store_unit_writers | join(' ') }}; do
+          n=$(kubectl -n $ns get deploy $ns-$w -o jsonpath='{.spec.replicas}')
+          [ "$n" = 0 ] || { echo "$ns-$w at $n replicas"; exit 1; }
+        done
+        left=$(kubectl -n $ns get pods -o jsonpath='{range .items[*]}{.metadata.ownerReferences[0].name} {.metadata.name}{"\n"}{end}' \
+          | while read -r rs pod; do for w in {{ store_unit_writers | join(' ') }}; do if [ "${rs%-*}" = "$ns-$w" ]; then echo "$pod"; fi; done; done)
+        [ -z "$left" ] || { echo "still running: $(echo $left)"; exit 1; }
+        echo "frozen: {{ store_unit_writers | join(' ') }}"
       args: { executable: /bin/bash }
       register: _frozen
       until: _frozen.rc == 0
