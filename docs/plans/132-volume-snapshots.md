@@ -75,6 +75,11 @@ disk and nothing is restored. The Pi-store backups stay what they are: the answe
      hours, and the readings themselves stale or missing while the LV is mounted. The usage is exported through
      node_exporter's textfile collector. A blank reading is left out, never written as 0.
 4. **The upgrade procedure for a unit that touches a store** (the stores in `scripts/upgrade-stores.json`):
+   One command runs steps 1 to 4 in this order (the operator, 2026-12-01):
+   `task --yes deploy:store-unit UNIT=<unit> STORE=scylla FREEZE_PR=infra#N UNFREEZE_PR=infra#N UNIT_PRS=<repo>#N,...`.
+   The freeze is platform's `writeFreeze: true` in infra's production apps values, and the unfreeze is its revert.
+   It merges as the bot, checks ScyllaDB against its frozen row counts, and stops at the first failed step;
+   step 5, the merge back, stays by hand.
    1. Stop writes: the apps' replicas to 0 through git, and their CronJobs suspended (decided 2026-12-01).
    2. Take the snapshot: `task deploy:volumes:snapshot -- -e action=take -e name=pre-<unit>`. One `lvcreate`, and it
       takes milliseconds. It is refused if any CNPG cluster could not be undone: one archiving through a plugin, or one

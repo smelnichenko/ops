@@ -1372,6 +1372,24 @@ tasks:
     cmds:
       - venv/bin/ansible-playbook -i inventory/production.yml playbooks/volumes-snapshot.yml {{.CLI_ARGS}}
 
+  # plan 132's store unit in production's order (playbooks/store-unit.yml: the pull requests ready, the freeze, the
+  # store's baseline, the snapshot, the unit, the store checked, the unfreeze); then the verify's hour, its progress on
+  # the console; then the snapshot removed. A step that fails stops the run there (the playbook's header says what then).
+  deploy:store-unit:
+    desc: "PRODUCTION: a store unit, plan 132's order - UNIT=<name> STORE=scylla FREEZE_PR=infra#N UNFREEZE_PR=infra#N UNIT_PRS=<repo>#N[,<repo>#N]; merges as the bot"
+    dir: deploy/ansible
+    deps: [deploy:install]
+    requires:
+      vars: [UNIT, STORE, FREEZE_PR, UNFREEZE_PR, UNIT_PRS]
+    vars:
+      STARTED:
+        sh: date -u +%Y-%m-%dT%H:%M:%SZ
+    prompt: "Run a store unit in production (the apps stopped while it runs)?"
+    cmds:
+      - venv/bin/ansible-playbook -i inventory/production.yml playbooks/store-unit.yml -e unit={{.UNIT}} -e store={{.STORE}} -e freeze_pr={{.FREEZE_PR}} -e unfreeze_pr={{.UNFREEZE_PR}} -e unit_prs={{.UNIT_PRS}}
+      - cmd: cd ../.. && UPGRADE_VERIFY_JOBS_FROM={{.STARTED}} scripts/upgrade-verify.sh
+      - venv/bin/ansible-playbook -i inventory/production.yml playbooks/volumes-snapshot.yml -e action=remove -e name=pre-{{.UNIT}}
+
   deploy:pi-restore-check:
     desc: "PRODUCTION: the backups restored on the Pis, in turn every day - production's Postgres from its base backup and WAL, ten's etcd snapshot, the Pis' tier-0 backup (setup-pi-restore-check.yml; after deploy:pi-backups)"
     dir: deploy/ansible
