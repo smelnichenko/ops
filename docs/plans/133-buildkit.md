@@ -37,10 +37,19 @@ replacement).
   as uid 0 there, which is root only inside the pod's user namespace.
 - **Baseline forbids** a privileged container, extra capabilities such as SYS_ADMIN, and the `Unconfined` seccomp and
   AppArmor profiles.
-- **BuildKit's own Kubernetes examples** run rootless BuildKit with seccomp and AppArmor `Unconfined`. Its
-  `--oci-worker-no-process-sandbox` flag lets RUN steps share BuildKit's process namespace instead of getting one of
-  their own. Whether that, inside our user-namespaced pod, works under the default profiles is not known: no doc read
-  says either way. Step 1 finds out.
+- **BuildKit's own Kubernetes examples** run rootless BuildKit with seccomp and AppArmor `Unconfined`, and with
+  `--oci-worker-no-process-sandbox` (RUN steps share BuildKit's process namespace). Tested 2026-12-01 on the
+  workstation (ten's kernel, 6.12.118; Docker's default AppArmor profile has containerd's `deny mount` rule), BuildKit
+  v0.35.1 rootless with that flag, one RUN step:
+  - default seccomp: rootlesskit cannot make its user namespace (`fork/exec /proc/self/exe: operation not permitted`);
+  - no seccomp filter, default AppArmor: rootlesskit cannot make `/` shared (`failed to share mount point: /:
+    permission denied`), before any RUN step;
+  - both `Unconfined`: it builds, and the RUN step's uid map takes IDs 100000-165535, past the 65536 a step pod's user
+    namespace holds.
+
+  The flag lifts neither block. Step pods on ten already run with no seccomp filter (kubelet `seccompDefault: false`;
+  Woodpecker sets no profile), so the blocks there are AppArmor's `deny mount`, then the ID range. Baseline allows a
+  `Localhost` AppArmor profile; whether Woodpecker can set one on a step is not checked.
 - **BuildKit v0.35.1** is the latest release (2026-11-19); its image is `moby/buildkit:v0.35.1-rootless`.
 
 ## Design
