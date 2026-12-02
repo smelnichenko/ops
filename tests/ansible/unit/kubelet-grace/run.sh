@@ -167,9 +167,9 @@ names = [x.get("name") for x in t]
 check("node-config: read back after the kubelet's restart and the ConfigMap's patch",
       names.index(live["name"]) > max(names.index(restart["name"]), names.index(apply["name"])), True)
 check("node-config: not in a preview (the live value there is the one about to change)",
-      condition(live["when"], ansible_check_mode=True), False)
+      condition(live.get("when", "True"), ansible_check_mode=True), False)
 check("node-config: retried while a restarted kubelet comes back - a minute at least, until it answers",
-      (live["until"], live["retries"] * live["delay"] >= 60), ("_kubelet_configz.rc == 0", True))
+      (live.get("until"), live.get("retries", 0) * live.get("delay", 0) >= 60), ("_kubelet_configz.rc == 0", True))
 check("node-config: the kubelet's own configz, through the API server", "proxy/configz" in live["ansible.builtin.shell"], True)
 def live_fails(rc, conf):
     return condition(live["failed_when"], _kubelet_configz={"rc": rc, "stdout": json.dumps(conf) if conf is not None else ""},
