@@ -108,21 +108,30 @@ check("node-config: image GC at the kubelet's defaults (85 / 80) patched",
       "shutdownGracePeriod: 3m0s\nshutdownGracePeriodCriticalPods: 30s\n" + GC + SC)
 # the file: each threshold set or added by its own key (lineinfile), the others kept - ten's file holds imageMinimumGCAge
 li = next(x for x in t if x.get("register") == "_kubelet_image_gc_file")
+import json, os, re, subprocess, tempfile
+def lineinfile(text, regexp, line):
+    """ansible.builtin.lineinfile itself - the module run as a script on a copy of the text: (the file after, changed)"""
+    with tempfile.TemporaryDirectory() as d:
+        path, args = os.path.join(d, "config.yaml"), os.path.join(d, "args.json")
+        open(path, "w").write(text)
+        json.dump({"ANSIBLE_MODULE_ARGS": {"path": path, "regexp": regexp, "line": line}}, open(args, "w"))
+        out = json.loads(subprocess.run([sys.executable, "-m", "ansible.modules.lineinfile", args],
+                                        capture_output=True, text=True).stdout)
+        if out.get("failed"):
+            print("kubelet-grace: lineinfile failed: " + str(out.get("msg"))); sys.exit(1)
+        return open(path).read(), out["changed"]
 def to_file(text):
-    lines = text.splitlines()
+    changed = False
     for key, value in gc.items():
-        rx = render(li["ansible.builtin.lineinfile"]["regexp"], item={"key": key, "value": value})
-        line = render(li["ansible.builtin.lineinfile"]["line"], item={"key": key, "value": value})
-        hits = [i for i, x in enumerate(lines) if re.search(rx, x)]
-        if hits:
-            lines[hits[-1]] = line
-        else:
-            lines.append(line)
-    return "\n".join(lines) + "\n"
-import re
+        text, c = lineinfile(text, render(li["ansible.builtin.lineinfile"]["regexp"], item={"key": key, "value": value}),
+                             render(li["ansible.builtin.lineinfile"]["line"], item={"key": key, "value": value}))
+        changed = changed or c
+    return text, changed
+GC_CASES = ["imageMinimumGCAge: 0s\n", "imageGCHighThresholdPercent: 85\n", "a: 1\n" + GC]
 check("node-config: the file - thresholds added beside imageMinimumGCAge, a default replaced, set ones left as they are",
-      [to_file("imageMinimumGCAge: 0s\n"), to_file("imageGCHighThresholdPercent: 85\n"), to_file("a: 1\n" + GC)],
-      ["imageMinimumGCAge: 0s\n" + GC, GC, "a: 1\n" + GC])
+      [to_file(x)[0] for x in GC_CASES], ["imageMinimumGCAge: 0s\n" + GC, GC, "a: 1\n" + GC])
+check("node-config: the thresholds' second run changes nothing (no restart)", [to_file(to_file(x)[0])[1] for x in GC_CASES],
+      [False, False, False])
 # the seccomp default's own line in the file: set or added, as the kubelet reads it
 # found by the register the restart reads, in the kubelet's own file, written (never removed)
 registers = {x.get("register") for x in t}
@@ -136,17 +145,12 @@ check("node-config: the seccomp line in the kubelet's file, present", (sl.get("p
 if not sl:
     print("kubelet-grace: no task registers _kubelet_seccomp_file"); sys.exit(1)
 def seccomp_file(text):
-    rx, line = render(sl["regexp"], _kubelet_seccomp=sc), render(sl["line"], _kubelet_seccomp=sc)
-    lines = text.splitlines()
-    hits = [i for i, x in enumerate(lines) if re.search(rx, x)]
-    if hits:
-        lines[hits[-1]] = line
-    else:
-        lines.append(line)
-    return "\n".join(lines) + "\n"
+    return lineinfile(text, render(sl["regexp"], _kubelet_seccomp=sc), render(sl["line"], _kubelet_seccomp=sc))
+SC_CASES = ["a: 1\n", "seccompDefault: false\n", "a: 1\n" + SC]
 check("node-config: the file - seccomp default added, a false replaced, a true left as it is (no restart)",
-      [seccomp_file("a: 1\n"), seccomp_file("seccompDefault: false\n"), seccomp_file("a: 1\n" + SC)],
-      ["a: 1\n" + SC, SC, "a: 1\n" + SC])
+      [seccomp_file(x) for x in SC_CASES], [("a: 1\n" + SC, True), (SC, True), ("a: 1\n" + SC, False)])
+check("node-config: the seccomp line's second run changes nothing", [seccomp_file(seccomp_file(x)[0])[1] for x in SC_CASES],
+      [False, False, False])
 restarts = lambda **changed: condition(restart["when"], **{k: {"changed": v} for k, v in changed.items()})
 check("node-config: the kubelet restarted for a changed threshold or seccomp default, not for nothing",
       [restarts(_kubelet_grace=False, _kubelet_grace_critical=False, _kubelet_image_gc_file=True, _kubelet_seccomp_file=False),
