@@ -120,6 +120,11 @@ any pre-reboot live hotfix will get reverted, by design).
   changed - pods keep running - and the image build steps' AppArmor and seccomp
   profiles; last, it reads the kubelet's live settings back and fails when they differ
   from its file: then `task deploy:node-config -- -e kubelet_restart=true`).
+  A kubelet restart leaves the containers running, but it re-runs every pod's startup
+  probe and blips readiness while it does (a Service drops the pod for those seconds);
+  count the restarts before and after (`kubectl get pods -A -o
+  jsonpath='{range .items[*]}{.metadata.namespace}/{.metadata.name} {range .status.containerStatuses[*]}{.restartCount} {end}{"\n"}{end}'`)
+  - a count that moved is a container that did restart, never the kubelet's own.
   NOT via `task deploy:kubeadm`: that one-shot bootstrap is not re-runnable
   (it fails at `kubeadm init` preflight). Until applied, the live cap is 60s/15s →
   45s for normal pods, so do the §2.3 flushes for a fully clean reboot.
