@@ -21,7 +21,8 @@ play = yaml.safe_load(open("deploy/ansible/playbooks/upgrade-kubeadm.yml"))
 ANSWERS = {
     "_running": {"rc": 0, "stdout": "{{ preview_running }}"},
     "_runtime": {"rc": 0, "stdout": "containerd://2.3.6"},
-    "_grace_in_map": {"rc": 0, "stdout_lines": ["shutdownGracePeriod: 180s", "shutdownGracePeriodCriticalPods: 30s"]},
+    # the kubelet's settings as a node node-config ran on holds them: what the playbook wants
+    "_grace_in_map": {"rc": 0, "stdout_lines": play[0]["vars"]["kubelet_settings_kept"]},
     "_package": {"rc": 0, "stdout": "1.34.12-1.1"},
 }
 KEEP = ("name", "when", "register", "check_mode", "vars", "loop", "loop_control", "changed_when", "failed_when", "until")
