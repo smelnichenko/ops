@@ -1,7 +1,8 @@
 # Plan 135: seccomp on for every pod
 
 Status: written 2026-12-01 at the operator's decision the same evening (with plan 133's own profiles and admission
-rule), reviewed (architecture pass) and cut to the minimum; not started.
+rule), reviewed (architecture pass) and cut to the minimum; implementing 2026-12-02 (ops #147): must-have 1 done
+2026-12-02 (below), must-have 2 next.
 
 ## Why
 
@@ -35,9 +36,11 @@ container containerd's `RuntimeDefault` profile - the profile most of the cluste
 ## Design
 
 `seccompDefault: "true"` in node-config.yml's kubelet settings (the file and the ConfigMap, under a key of its own - a
-string, as kubeadm writes it back, so a later run does not flip it), and the kubelet-grace harness's cases for it
-(true, "true", false). Every workload then switches on its own next start: a deploy, a crash, a node reboot (ten
-reboots after unattended upgrades). Nothing is recreated for it.
+string: the ConfigMap's patch compares text, and a YAML bool would reach it as Python's True and patch on every run).
+upgrade-kubeadm.yml's checks before and after an upgrade want it with the other settings node-config keeps (the grace,
+the image GC thresholds), so no kubeadm upgrade drops it. The kubelet-grace harness: the ConfigMap's true kept and false
+patched, the file's line added, replaced or kept, both upgrade checks. Every workload then switches on its own next
+start: a deploy, a crash, a node reboot (ten reboots after unattended upgrades). Nothing is recreated for it.
 
 ## Must-haves
 
@@ -45,18 +48,29 @@ reboots after unattended upgrades). Nothing is recreated for it.
    the setting; every copy check green, and the setting read back - `seccompDefault: true` in the kubelet's live config
    (`/api/v1/nodes/<node>/proxy/configz`), and `Seccomp: 2` in a ScyllaDB process's `/proc/<pid>/status`. A workload
    that fails under it is named with its own error before production.
-2. **ten.** `task deploy:node-config -- --check --diff`, then the run (the kubelet restarted once); `seccompDefault:
-   true` in its live config. Then the pods the copy cannot run: Woodpecker's server and agent restarted once, between
-   pipelines, and one ci-tools pull request's CI green (its Kaniko builds, apt steps among them, under
-   `RuntimeDefault` - a red pull request pages no one) before any repo's CD runs.
+   *Done 2026-12-02 (04:30-05:40 EET):* base built from nothing, every copy check green, inventories match. Read back:
+   configz, the file and the ConfigMap `seccompDefault: true`; of the 104 running containers 103 at `Seccomp: 2`, both
+   ScyllaDB processes among them - the one at 0 is cilium-agent (privileged). upgrade-kubeadm's two checks, run on the
+   copy node, read back exactly the settings they want.
+2. **ten.** Outside the nightly pipelines (depcheck 02:00 UTC, pitest 03:30 UTC: a red one on main pages), with no
+   merge until this step ends. `task deploy:node-config -- --check --diff`, then the run (the kubelet restarted once);
+   `seccompDefault: true` in its live config - a run cut short between the file and the restart leaves the file
+   written and the kubelet on the old value (a re-run sees the file unchanged): configz disagreeing with the file means
+   `systemctl restart kubelet`. Every new CI step pod runs under the default from that restart. Then the pods the copy
+   cannot run: Woodpecker's server and agent restarted once, between pipelines, and one pull request pipeline re-run in
+   each repo with step images of its own - ops, platform, infra, masi, site, monitor, radar, game-scp (a red pull
+   request pages no one; the BuildKit builds keep their own profile) - each green before the merges resume.
 
 ## The way back
 
 A forward change: `seccompDefault: "false"` in node-config.yml, then `task deploy:node-config` (the file and the
-ConfigMap written, the kubelet restarted), and the broken workload restarted. A revert would not do it - node-config
-writes only the keys it lists, so a removed key keeps its value. For one workload alone: `seccompProfile:
-{type: Unconfined}` in its values, what it runs with today (Pod Security admits it outside the baseline namespaces,
-argocd and woodpecker).
+ConfigMap written, the kubelet restarted), configz read back (`false`), and the broken workload restarted. It runs from
+the change's branch, before its merge: ops merges wait for CI, which runs on ten's Woodpecker - the thing that may be
+broken. A revert would not do it - node-config writes only the keys it lists, so a removed key keeps its value. For
+one workload alone: `seccompProfile: {type: Unconfined}` in its values, what it runs with today (Pod Security admits
+it outside the baseline namespaces, argocd and woodpecker). Only the node-wide way back exists for Woodpecker and CI's
+steps (woodpecker is a baseline namespace), ScyllaDB (its ScyllaCluster has no securityContext field) and coredns
+(kubeadm owns its Deployment).
 
 ## Risks
 
@@ -64,3 +78,6 @@ argocd and woodpecker).
   SonarQube's Jobs, the test environment). Must-have 2's CI run covers the steps; the others switch on their next
   start and fail loudly if they do.
 - **The kubelet restart** on ten: seconds; running pods untouched.
+- **A failure days later.** The workloads not restarted switch at their next start - most likely all at once, at an
+  unattended-upgrades reboot. A workload failing at its first start after must-have 2 is this plan's until shown
+  otherwise (its error read for a refused call), whatever else moved with it.

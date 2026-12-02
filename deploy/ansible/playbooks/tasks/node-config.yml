@@ -43,17 +43,36 @@
   loop: "{{ _kubelet_image_gc | dict2items }}"
   register: _kubelet_image_gc_file
 
+# Every container that names no seccomp profile gets containerd's RuntimeDefault: without it such a container runs with
+# no filter at all, which Pod Security baseline lets pass. A string: the ConfigMap's patch below compares text, and
+# kubeadm writes the value back as true - a YAML bool would reach it as Python's True and patch the ConfigMap on every
+# run. The way back is "false" here, never the key removed (only the keys listed are written - a removed one keeps its
+# value). Containers switch when they start; running ones never. upgrade-kubeadm.yml checks the ConfigMap holds it.
+- name: The kubelet's seccomp default
+  ansible.builtin.set_fact:
+    _kubelet_seccomp:
+      seccompDefault: "true"
+
+- name: The seccomp default in the kubelet's file
+  ansible.builtin.lineinfile:
+    path: /var/lib/kubelet/config.yaml
+    regexp: '^seccompDefault:'
+    line: 'seccompDefault: {{ _kubelet_seccomp.seccompDefault }}'
+  register: _kubelet_seccomp_file
+
 - name: Restart kubelet to apply its config (only when changed)
   ansible.builtin.systemd_service:
     name: kubelet
     state: restarted
-  when: _kubelet_grace is changed or _kubelet_grace_critical is changed or _kubelet_image_gc_file is changed
+  when: >-
+    _kubelet_grace is changed or _kubelet_grace_critical is changed or _kubelet_image_gc_file is changed
+    or _kubelet_seccomp_file is changed
 
 # kubeadm rewrites /var/lib/kubelet/config.yaml from the kube-system/kubelet-config ConfigMap on every `kubeadm
 # upgrade`: edited only in the file, both settings went back to 0s - the next reboot then gave Kafka, ClickHouse and
 # Postgres no time to flush (ten 2026-10-04: file 180s/30s, ConfigMap 0s/0s). So they go into the
-# ConfigMap too, and the image GC thresholds with them. A switch, so the Vagrant copy's baseline can stay as ten is until the upgrade step that sets it.
-- name: The kubelet-config ConfigMap's shutdown grace and image GC - the patch it needs, if any (read-only, so the preview shows it)
+# ConfigMap too, and the image GC thresholds and the seccomp default with them.
+- name: The kubelet-config ConfigMap's shutdown grace, image GC and seccomp default - the patch it needs, if any (read-only, so the preview shows it)
   check_mode: false
   ansible.builtin.shell: |
     set -euo pipefail
@@ -80,14 +99,14 @@
             new = new.rstrip("\n") + "\n" + key + ": " + value + "\n"
     if new != data:
         print(json.dumps({"data": {"kubelet": new}}))
-    ' {{ _kubelet_image_gc | to_json | quote }} > "$patch"
+    ' {{ _kubelet_image_gc | combine(_kubelet_seccomp) | to_json | quote }} > "$patch"
     cat "$patch"
   args:
     executable: /bin/bash
   register: _kubelet_config_patch
   changed_when: false
 
-- name: Keep the shutdown grace and image GC across kubeadm upgrades - in the kubelet-config ConfigMap
+- name: Keep the shutdown grace, image GC and seccomp default across kubeadm upgrades - in the kubelet-config ConfigMap
   ansible.builtin.command:
     argv: [kubectl, --kubeconfig, /etc/kubernetes/admin.conf, -n, kube-system, patch, configmap, kubelet-config,
            --type, merge, -p, "{{ _kubelet_config_patch.stdout }}"]
@@ -98,7 +117,7 @@
   ansible.builtin.debug:
     msg: >-
       PREVIEW: {{ ('kubelet-config would be patched: ' ~ _kubelet_config_patch.stdout)
-      if _kubelet_config_patch.stdout | length > 0 else 'kubelet-config holds the shutdown grace and image GC already' }}
+      if _kubelet_config_patch.stdout | length > 0 else 'kubelet-config holds the shutdown grace, image GC and seccomp default already' }}
   when: ansible_check_mode
 
 # The profiles the image build steps run under (rootless BuildKit): containerd's own AppArmor and seccomp defaults,
