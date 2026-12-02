@@ -48,9 +48,9 @@
       - client_id: k6-smoke
         roles: [PLAY, CHAT, EMAIL, METRICS, JOBS]
     # Claude Code's sign-in to masi's MCP endpoint (tasks/keycloak-masi-mcp-client.yml): public, code + PKCE to the one
-    # loopback redirect Claude Code listens on (its oauth.callbackPort), its tokens JOBS alone, offline ones capped. The way back: enabled false
-    # here, then this play (deleted by hand, the client comes back on the next run). Attribute values are strings, as
-    # Keycloak keeps them - a YAML bool would differ on every run.
+    # loopback redirect Claude Code listens on (its oauth.callbackPort), its tokens JOBS alone, offline ones capped. The
+    # way back: enabled false here, then this play (deleted by hand, the client comes back on the next run). Attribute
+    # values are strings, as Keycloak keeps them - a YAML bool would differ on every run.
     masi_mcp_client:
       clientId: masi-mcp
       name: masi from Claude Code (MCP)
