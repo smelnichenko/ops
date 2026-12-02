@@ -61,7 +61,12 @@ gc = next(x for x in t if "ansible.builtin.set_fact" in x)["ansible.builtin.set_
 check("node-config: image GC high 70 / low 60 (below the 80% disk alert, low under high)",
       (gc["imageGCHighThresholdPercent"], gc["imageGCLowThresholdPercent"]), (70, 60))
 # the whole command as the playbook holds it, run with a kubectl stub answering the ConfigMap as the test's JSON
-cmd = render(next(x for x in t if "ConfigMap" in x.get("name", ""))["ansible.builtin.shell"], _kubelet_image_gc=gc)
+sc = next(x for x in t if "_kubelet_seccomp" in (x.get("ansible.builtin.set_fact") or {}))["ansible.builtin.set_fact"]["_kubelet_seccomp"]
+# a string: a YAML true reached the script as Python's True, written "True" - kubeadm writes "true" back, and every later
+# run would patch the ConfigMap again and flip the file (the review of plan 135)
+check("node-config: the seccomp default on, as the string kubeadm writes", sc, {"seccompDefault": "true"})
+cmd = render(next(x for x in t if "ConfigMap" in x.get("name", ""))["ansible.builtin.shell"], _kubelet_image_gc=gc,
+             _kubelet_seccomp=sc)
 cm_json = os.path.join(work, "cm.json")
 with open(os.path.join(work, "kubectl"), "w") as f:
     f.write("#!/bin/sh\ncat %s\n" % cm_json)
@@ -72,16 +77,20 @@ def patch(kubelet):
     assert r.returncode == 0, r.stderr
     return json.loads(r.stdout)["data"]["kubelet"] if r.stdout.strip() else None
 GC = "imageGCHighThresholdPercent: 70\nimageGCLowThresholdPercent: 60\n"
-check("node-config: 3m0s is the value, the image GC set - no patch",
-      patch("a: 1\nshutdownGracePeriod: 3m0s\nshutdownGracePeriodCriticalPods: 30s\n" + GC), None)
+SC = "seccompDefault: true\n"
+check("node-config: 3m0s is the value, the image GC and seccomp default set - no patch",
+      patch("a: 1\nshutdownGracePeriod: 3m0s\nshutdownGracePeriodCriticalPods: 30s\n" + GC + SC), None)
 check("node-config: 0s patched to 180s / 30s",
-      patch("a: 1\nshutdownGracePeriod: 0s\nshutdownGracePeriodCriticalPods: 0s\n" + GC),
-      "a: 1\nshutdownGracePeriod: 180s\nshutdownGracePeriodCriticalPods: 30s\n" + GC)
-check("node-config: missing added", patch("a: 1\n"), "a: 1\nshutdownGracePeriod: 180s\nshutdownGracePeriodCriticalPods: 30s\n" + GC)
+      patch("a: 1\nshutdownGracePeriod: 0s\nshutdownGracePeriodCriticalPods: 0s\n" + GC + SC),
+      "a: 1\nshutdownGracePeriod: 180s\nshutdownGracePeriodCriticalPods: 30s\n" + GC + SC)
+check("node-config: missing added", patch("a: 1\n"), "a: 1\nshutdownGracePeriod: 180s\nshutdownGracePeriodCriticalPods: 30s\n" + GC + SC)
+check("node-config: seccomp default false patched to true, in place",
+      patch("shutdownGracePeriod: 3m0s\nshutdownGracePeriodCriticalPods: 30s\nseccompDefault: false\n" + GC),
+      "shutdownGracePeriod: 3m0s\nshutdownGracePeriodCriticalPods: 30s\n" + SC + GC)
 # a number is no duration: read as one (secs) 85 and 70 are both 0 - the kubelet's defaults would pass as set
 check("node-config: image GC at the kubelet's defaults (85 / 80) patched",
-      patch("shutdownGracePeriod: 3m0s\nshutdownGracePeriodCriticalPods: 30s\nimageGCHighThresholdPercent: 85\nimageGCLowThresholdPercent: 80\n"),
-      "shutdownGracePeriod: 3m0s\nshutdownGracePeriodCriticalPods: 30s\n" + GC)
+      patch("shutdownGracePeriod: 3m0s\nshutdownGracePeriodCriticalPods: 30s\nimageGCHighThresholdPercent: 85\nimageGCLowThresholdPercent: 80\n" + SC),
+      "shutdownGracePeriod: 3m0s\nshutdownGracePeriodCriticalPods: 30s\n" + GC + SC)
 # the file: each threshold set or added by its own key (lineinfile), the others kept - ten's file holds imageMinimumGCAge
 li = next(x for x in t if "ansible.builtin.lineinfile" in x)
 def to_file(text):
@@ -99,13 +108,28 @@ import re
 check("node-config: the file - thresholds added beside imageMinimumGCAge, a default replaced",
       [to_file("imageMinimumGCAge: 0s\n"), to_file("imageGCHighThresholdPercent: 85\n")],
       ["imageMinimumGCAge: 0s\n" + GC, GC])
+# the seccomp default's own line in the file: set or added, as the kubelet reads it
+sl = [x for x in t if "ansible.builtin.lineinfile" in x][1]["ansible.builtin.lineinfile"]
+def seccomp_file(text):
+    rx, line = render(sl["regexp"], _kubelet_seccomp=sc), render(sl["line"], _kubelet_seccomp=sc)
+    lines = text.splitlines()
+    hits = [i for i, x in enumerate(lines) if re.search(rx, x)]
+    if hits:
+        lines[hits[-1]] = line
+    else:
+        lines.append(line)
+    return "\n".join(lines) + "\n"
+check("node-config: the file - seccomp default added, a false replaced",
+      [seccomp_file("a: 1\n"), seccomp_file("seccompDefault: false\n")], ["a: 1\n" + SC, SC])
 restart = next(x for x in t if "ansible.builtin.systemd_service" in x)
 restarts = lambda **changed: condition(restart["when"], **{k: {"changed": v} for k, v in changed.items()})
-check("node-config: the kubelet restarted for a changed threshold, not for nothing",
-      [restarts(_kubelet_grace=False, _kubelet_grace_critical=False, _kubelet_image_gc_file=True),
-       restarts(_kubelet_grace=False, _kubelet_grace_critical=False, _kubelet_image_gc_file=False)], [True, False])
+check("node-config: the kubelet restarted for a changed threshold or seccomp default, not for nothing",
+      [restarts(_kubelet_grace=False, _kubelet_grace_critical=False, _kubelet_image_gc_file=True, _kubelet_seccomp_file=False),
+       restarts(_kubelet_grace=False, _kubelet_grace_critical=False, _kubelet_image_gc_file=False, _kubelet_seccomp_file=True),
+       restarts(_kubelet_grace=False, _kubelet_grace_critical=False, _kubelet_image_gc_file=False, _kubelet_seccomp_file=False)],
+      [True, True, False])
 # the patch applied only when there is one: an empty one (the ConfigMap right already) went to `kubectl patch -p ''`
-apply = next(x for x in t if x.get("name", "").startswith("Keep the shutdown grace and image GC across kubeadm upgrades"))
+apply = next(x for x in t if x.get("name", "").startswith("Keep the shutdown grace, image GC and seccomp default across kubeadm upgrades"))
 applies = lambda out: condition(apply["when"], _kubelet_config_patch={"stdout": out})
 check("node-config: the ConfigMap right already - nothing applied", applies(""), False)
 check("node-config: a patch - applied", applies('{"data": {"kubelet": "x"}}'), True)

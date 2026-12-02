@@ -1,7 +1,8 @@
 # Plan 135: seccomp on for every pod
 
 Status: written 2026-12-01 at the operator's decision the same evening (with plan 133's own profiles and admission
-rule), reviewed (architecture pass) and cut to the minimum; not started.
+rule), reviewed (architecture pass) and cut to the minimum; implementing 2026-12-02 (branch feat/seccomp-default),
+must-have 1 next.
 
 ## Why
 
@@ -47,8 +48,8 @@ reboots after unattended upgrades). Nothing is recreated for it.
    that fails under it is named with its own error before production.
 2. **ten.** `task deploy:node-config -- --check --diff`, then the run (the kubelet restarted once); `seccompDefault:
    true` in its live config. Then the pods the copy cannot run: Woodpecker's server and agent restarted once, between
-   pipelines, and one ci-tools pull request's CI green (its Kaniko builds, apt steps among them, under
-   `RuntimeDefault` - a red pull request pages no one) before any repo's CD runs.
+   pipelines, and one ci-tools pull request's CI green (its test steps under `RuntimeDefault`, its BuildKit builds
+   under their own profile as before - a red pull request pages no one) before any repo's CD runs.
 
 ## The way back
 
