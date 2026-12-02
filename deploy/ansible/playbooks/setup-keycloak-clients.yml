@@ -5,6 +5,7 @@
 #    auth chart only applies to a FRESH realm import; a live realm gets new roles from here.
 # 2. Adds every app role to the "Admins" composite.
 # 3. Assigns realm roles to client service accounts (k6-smoke).
+# 3b. Keeps the masi-mcp client (Claude Code's sign-in to masi's MCP endpoint) as designed: JOBS alone, no offline token.
 # 4. FAILS when a listed role is absent afterwards. The old assignment task selected the
 #    roles it found and silently dropped the rest — "VIEW" was never a realm role and the
 #    smoke test 403'd for weeks.
@@ -15,7 +16,7 @@
 # Usage:
 #   task deploy:keycloak-clients
 
-- name: Configure Keycloak realm roles and client service accounts
+- name: Configure Keycloak realm roles, client service accounts and the masi-mcp client
   hosts: pis
   become: true
   gather_facts: false
@@ -46,6 +47,25 @@
       # PLAY (chess), METRICS, JOBS (/api/masi/jobs).
       - client_id: k6-smoke
         roles: [PLAY, CHAT, EMAIL, METRICS, JOBS]
+    # Claude Code's sign-in to masi's MCP endpoint (tasks/keycloak-masi-mcp-client.yml): public, code + PKCE to the one
+    # loopback redirect Claude Code listens on (its oauth.callbackPort), its tokens JOBS alone. The way back: enabled false
+    # here, then this play (deleted by hand, the client comes back on the next run). Attribute values are strings, as
+    # Keycloak keeps them - a YAML bool would differ on every run.
+    masi_mcp_client:
+      clientId: masi-mcp
+      name: masi from Claude Code (MCP)
+      enabled: true
+      publicClient: true
+      standardFlowEnabled: true
+      implicitFlowEnabled: false
+      directAccessGrantsEnabled: false
+      serviceAccountsEnabled: false
+      fullScopeAllowed: false
+      redirectUris: ["http://localhost:33418/callback"]
+      attributes:
+        pkce.code.challenge.method: S256
+        # the one other grant a public client could use, needing no loopback: off
+        oauth2.device.authorization.grant.enabled: "false"
 
   tasks:
     # on the Pi holding the VIP, whichever serves now (pinned to pi1, the play failed while pi1 was down; the root
@@ -153,6 +173,9 @@
       loop: "{{ clients_roles }}"
       loop_control:
         loop_var: client_config
+
+    - name: The masi-mcp client (Claude Code's sign-in to masi's MCP endpoint)
+      ansible.builtin.include_tasks: tasks/keycloak-masi-mcp-client.yml
 
     # Keycloak 26.8.2 (CVE-2026-19688): an Admin REST API token needs the kc-admin-api client scope; the upgrade gives it
     # to admin-cli and security-admin-console alone, so the admin service's client_credentials client (admin-service,
