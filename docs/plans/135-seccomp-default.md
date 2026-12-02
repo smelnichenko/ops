@@ -1,8 +1,8 @@
 # Plan 135: seccomp on for every pod
 
 Status: written 2026-12-01 at the operator's decision the same evening (with plan 133's own profiles and admission
-rule), reviewed (architecture pass) and cut to the minimum; implementing 2026-12-02 (ops #147): must-have 1 done
-2026-12-02 (below), must-have 2 next.
+rule), reviewed (architecture pass) and cut to the minimum. DONE 2026-12-02 (ops #147): both must-haves, below. The
+workloads not restarted since switch at their next start.
 
 ## Why
 
@@ -60,6 +60,14 @@ start: a deploy, a crash, a node reboot (ten reboots after unattended upgrades).
    cannot run: Woodpecker's server and agent restarted once, between pipelines, and one pull request pipeline re-run in
    each repo with step images of its own - ops, platform, infra, masi, site, monitor, radar, game-scp (a red pull
    request pages no one; the BuildKit builds keep their own profile) - each green before the merges resume.
+   *Done 2026-12-02 (04:53 UTC, after the nightly pipelines and both main CIs, Woodpecker idle):* the preview showed
+   the file's line, one kubelet restart and the ConfigMap's one line; the run changed those three. configz, the file
+   and the ConfigMap `true`; upgrade-kubeadm's two checks, run on ten, read back exactly the kept list; restarts 115
+   before and after. Of 146 containers 108 filtered, 38 not yet (the Facts' owners, and the cilium agent -
+   privileged). Woodpecker's server and agent restarted (their pods deleted, so Argo sees no drift) and filtered
+   since. CI under the default, all green: masi 1428, site 371, monitor 227, radar 2192 (pull request pipelines re-run),
+   ops 1392, platform 964, infra 1439 (an empty commit on a throwaway branch, deleted after), game-scp 22 (a manual
+   run on such a branch: an image tag nothing runs).
 
 ## The way back
 
