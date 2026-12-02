@@ -1,10 +1,14 @@
 ---
 # The masi-mcp client: Claude Code's sign-in to masi's MCP endpoint (/api/masi/mcp). Public, the authorization code flow
 # with PKCE (S256) to one loopback redirect; its tokens carry the realm role JOBS and nothing else (fullScopeAllowed off,
-# a scope mapping of JOBS alone); no password grant, implicit flow, device grant, service account or offline token. masi
+# a scope mapping of JOBS alone); no password grant, implicit flow, device grant or service account. Offline tokens: yes
+# - Claude Code asks for offline_access whenever Keycloak offers it, so a client without it cannot sign in - optional
+# (never default), capped by the client's own limits (masi_mcp_client's attributes: Keycloak applies a client's offline
+# maximum whether or not the realm limits offline sessions, and the shorter of its idle limit and the realm's). masi
 # refuses its tokens on every other path - and no other service checks a token's client, so what its token carries is
-# proven here: Keycloak's own example token for a user holding many roles (k6-smoke's service account) carries JOBS
-# alone, no client role and no other audience. Created when absent, converged on every run, proven at the end.
+# proven here: Keycloak's own example tokens for a user holding many roles (k6-smoke's service account) carry JOBS and
+# nothing else (offline_access too where asked for and the user holds it), no client role and no other audience.
+# Created when absent, converged on every run, proven at the end; the realm itself is read, never written.
 # The way back: masi_mcp_client.enabled false, then this play (a client deleted by hand comes back on the next run).
 # Expects: masi_mcp_client, _kc_pw, keycloak_url, realm
 
@@ -119,8 +123,7 @@
   when: _mcp_scope.json | rejectattr('name', 'equalto', 'JOBS') | list | length > 0
   changed_when: true
 
-# No offline token: a new client is given the realm's offline_access scope (optional; default where a realm makes it
-# so) - taken away from both
+# offline_access: optional, never default (a token asks for it, it is never given unasked)
 - name: Read the masi-mcp client's optional and default scopes
   no_log: true  # a token in its headers: the module logs its arguments on its host
   ansible.builtin.uri:
@@ -131,18 +134,50 @@
   loop: [optional-client-scopes, default-client-scopes]
   register: _mcp_kinds
 
-- name: Its optional and default scopes lose offline_access
+- name: Read the realm's client scopes
   no_log: true  # a token in its headers: the module logs its arguments on its host
   ansible.builtin.uri:
     follow_redirects: none
-    url: "{{ keycloak_url }}/admin/realms/{{ realm }}/clients/{{ _mcp_client.json[0].id }}/{{ item.0.item }}/{{ item.1.id }}"
+    url: "{{ keycloak_url }}/admin/realms/{{ realm }}/client-scopes"
+    headers:
+      Authorization: "Bearer {{ kc_token.json.access_token }}"
+  register: _mcp_realm_scopes
+
+- name: Its default scopes lose offline_access
+  no_log: true  # a token in its headers: the module logs its arguments on its host
+  ansible.builtin.uri:
+    follow_redirects: none
+    url: "{{ keycloak_url }}/admin/realms/{{ realm }}/clients/{{ _mcp_client.json[0].id }}/default-client-scopes/{{ item.id }}"
     method: DELETE
     headers:
       Authorization: "Bearer {{ kc_token.json.access_token }}"
     status_code: [204]
-  loop: "{{ _mcp_kinds.results | subelements('json') | selectattr('1.name', 'equalto', 'offline_access') | list }}"
+  loop: >-
+    {{ (_mcp_kinds.results | selectattr('item', 'equalto', 'default-client-scopes') | first).json
+       | selectattr('name', 'equalto', 'offline_access') | list }}
   loop_control:
-    label: "{{ item.0.item }} {{ item.1.name }}"
+    label: "{{ item.name }}"
+  changed_when: true
+
+- name: The realm holds an offline_access client scope
+  ansible.builtin.assert:
+    that: _mcp_realm_scopes.json | selectattr('name', 'equalto', 'offline_access') | list | length == 1
+    fail_msg: "the realm has no offline_access client scope (Keycloak's own) - Claude Code's sign-in asks for it"
+
+- name: Its optional scopes gain offline_access
+  no_log: true  # a token in its headers: the module logs its arguments on its host
+  ansible.builtin.uri:
+    follow_redirects: none
+    url: >-
+      {{ keycloak_url }}/admin/realms/{{ realm }}/clients/{{ _mcp_client.json[0].id }}/optional-client-scopes/{{
+      _mcp_realm_scopes.json | selectattr('name', 'equalto', 'offline_access') | map(attribute='id') | first }}
+    method: PUT
+    headers:
+      Authorization: "Bearer {{ kc_token.json.access_token }}"
+    status_code: [204]
+  when: >-
+    'offline_access' not in ((_mcp_kinds.results | selectattr('item', 'equalto', 'optional-client-scopes') | first).json
+    | map(attribute='name'))
   changed_when: true
 
 - name: Read the masi-mcp client as it stands
@@ -164,8 +199,18 @@
   loop: [scope-mappings/realm, optional-client-scopes, default-client-scopes]
   register: _mcp_scopes_now
 
-# What a token of this client carries, as Keycloak would issue it: its example token for k6-smoke's service account
-# (which holds JOBS beside other roles) - every role, audience and client role its scopes and mappers would put there
+- name: Read the realm's offline idle limit
+  no_log: true  # a token in its headers: the module logs its arguments on its host
+  ansible.builtin.uri:
+    follow_redirects: none
+    url: "{{ keycloak_url }}/admin/realms/{{ realm }}"
+    headers:
+      Authorization: "Bearer {{ kc_token.json.access_token }}"
+  register: _mcp_realm_now
+
+# What a token of this client carries, as Keycloak would issue it: its example tokens for k6-smoke's service account
+# (which holds JOBS beside other roles) - every role, audience and client role its scopes and mappers would put there;
+# asked for openid alone, and with offline_access (what Claude Code asks for)
 - name: Look up k6-smoke's client
   no_log: true  # a token in its headers: the module logs its arguments on its host
   ansible.builtin.uri:
@@ -184,34 +229,48 @@
       Authorization: "Bearer {{ kc_token.json.access_token }}"
   register: _mcp_k6_user
 
-- name: The masi-mcp client's example token for that user
+- name: The masi-mcp client's example tokens for that user
   no_log: true  # a token in its headers: the module logs its arguments on its host
   ansible.builtin.uri:
     follow_redirects: none
     url: >-
       {{ keycloak_url }}/admin/realms/{{ realm }}/clients/{{ _mcp_client.json[0].id
-      }}/evaluate-scopes/generate-example-access-token?scope=openid&userId={{ _mcp_k6_user.json.id }}
+      }}/evaluate-scopes/generate-example-access-token?scope={{ item | urlencode }}&userId={{ _mcp_k6_user.json.id }}
     headers:
       Authorization: "Bearer {{ kc_token.json.access_token }}"
+  loop: [openid, openid offline_access]
   register: _mcp_example
 
-- name: The masi-mcp client is as designed - public, PKCE, its one redirect, its tokens JOBS alone, no offline token
+- name: The masi-mcp client is as designed - public, PKCE, its one redirect, its tokens JOBS alone, offline ones capped
   ansible.builtin.assert:
     that:
       - _mcp_now.json == (_mcp_now.json | combine(masi_mcp_client, recursive=true))
       - (_mcp_scopes_now.results[0].json | map(attribute='name') | list) == ['JOBS']
-      - "'offline_access' not in (_mcp_scopes_now.results[1].json | map(attribute='name'))"
+      - "'offline_access' in (_mcp_scopes_now.results[1].json | map(attribute='name'))"
       - "'offline_access' not in (_mcp_scopes_now.results[2].json | map(attribute='name'))"
-      - _mcp_example.json.azp == masi_mcp_client.clientId
-      - (_mcp_example.json.realm_access.roles | default([]) | sort) == ['JOBS']
-      - _mcp_example.json.resource_access | default({}) | length == 0
-      - ([_mcp_example.json.aud | default([])] | flatten | intersect(['centrifugo', 'account'])) | length == 0
+      # Keycloak takes the shorter of the client's idle limit and the realm's: the realm's must not cut the client's
+      - (_mcp_realm_now.json.offlineSessionIdleTimeout | int) >= (masi_mcp_client.attributes['client.offline.session.idle.timeout'] | int)
+      - (_mcp_example.results | map(attribute='item') | list) == ['openid', 'openid offline_access']
+      - _mcp_example.results[0].json.azp == masi_mcp_client.clientId
+      - _mcp_example.results[1].json.azp == masi_mcp_client.clientId
+      - (_mcp_example.results[0].json.realm_access.roles | default([]) | sort) == ['JOBS']
+      # offline_access is there only where the user holds it (k6-smoke's imported user does not): JOBS, nothing beyond
+      - "'JOBS' in (_mcp_example.results[1].json.realm_access.roles | default([]))"
+      - (_mcp_example.results[1].json.realm_access.roles | default([]) | difference(['JOBS', 'offline_access'])) == []
+      - _mcp_example.results[0].json.resource_access | default({}) | length == 0
+      - _mcp_example.results[1].json.resource_access | default({}) | length == 0
+      - ([_mcp_example.results[0].json.aud | default([])] | flatten | intersect(['centrifugo', 'account'])) | length == 0
+      - ([_mcp_example.results[1].json.aud | default([])] | flatten | intersect(['centrifugo', 'account'])) | length == 0
     fail_msg: >-
       masi-mcp is not as designed - the client's listed fields as they stand:
       {{ _mcp_now.json | dict2items | selectattr('key', 'in', masi_mcp_client.keys() | list) | items2dict | to_json }};
       its realm-role scope: {{ _mcp_scopes_now.results[0].json | map(attribute='name') | list | to_json }};
       optional scopes: {{ _mcp_scopes_now.results[1].json | map(attribute='name') | list | to_json }};
       default scopes: {{ _mcp_scopes_now.results[2].json | map(attribute='name') | list | to_json }};
-      its example token's roles {{ _mcp_example.json.realm_access.roles | default([]) | to_json }},
-      client roles {{ (_mcp_example.json.resource_access | default({})).keys() | list | to_json }},
-      audience {{ _mcp_example.json.aud | default([]) | to_json }}
+      the realm's offline idle limit: {{ _mcp_realm_now.json.offlineSessionIdleTimeout | default('unset') }} s;
+      its example tokens - asked for openid: roles {{ _mcp_example.results[0].json.realm_access.roles | default([]) | to_json }},
+      client roles {{ (_mcp_example.results[0].json.resource_access | default({})).keys() | list | to_json }},
+      audience {{ _mcp_example.results[0].json.aud | default([]) | to_json }}; asked for openid offline_access: roles
+      {{ _mcp_example.results[1].json.realm_access.roles | default([]) | to_json }},
+      client roles {{ (_mcp_example.results[1].json.resource_access | default({})).keys() | list | to_json }},
+      audience {{ _mcp_example.results[1].json.aud | default([]) | to_json }}
