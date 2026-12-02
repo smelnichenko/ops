@@ -107,7 +107,7 @@ for field, bad in (("publicClient", False), ("directAccessGrantsEnabled", True),
 check("assert: PKCE method missing fails", holds(client={**ASIS, "attributes": {}}), False)
 check("assert: the device grant switched on fails",
       holds(client={**ASIS, "attributes": {**ASIS["attributes"], "oauth2.device.authorization.grant.enabled": "true"}}), False)
-check("assert: the scope lists read in another order fails (results[n] is read by position)", holds(kinds=KINDS[::-1]), False)
+check("assert: the scope lists read in another order fails (results[0] must be the realm-role scope)", holds(kinds=KINDS[::-1]), False)
 for label, token in (("another realm role", {**TOKEN, "realm_access": {"roles": ["JOBS", "CHAT"]}}),
                      ("no JOBS", {**TOKEN, "realm_access": {"roles": []}}),
                      ("a client role", {**TOKEN, "resource_access": {"account": {"roles": ["view-profile"]}}}),

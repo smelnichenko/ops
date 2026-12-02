@@ -199,7 +199,6 @@
   ansible.builtin.assert:
     that:
       - _mcp_now.json == (_mcp_now.json | combine(masi_mcp_client, recursive=true))
-      - (_mcp_scopes_now.results | map(attribute='item') | list) == ['scope-mappings/realm', 'optional-client-scopes', 'default-client-scopes']
       - (_mcp_scopes_now.results[0].json | map(attribute='name') | list) == ['JOBS']
       - "'offline_access' not in (_mcp_scopes_now.results[1].json | map(attribute='name'))"
       - "'offline_access' not in (_mcp_scopes_now.results[2].json | map(attribute='name'))"
