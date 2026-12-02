@@ -1,11 +1,12 @@
 # Plan 133: image builds move from Kaniko to BuildKit
 
-Status: rewritten 2026-12-01 for the road the operator chose the same day - rootless BuildKit kept under baseline by
-AppArmor and seccomp profiles of our own and a BuildKit image whose subuid ranges fit a step pod - reviewed
-(architecture pass) and corrected; then, by the operator's decision the same evening, the steps given a seccomp profile
-of their own and an admission rule added that keeps any other pod from naming a Localhost AppArmor or seccomp profile. The first
-version was held: both of its tries fail on ten (Facts). Until each repo moves, Google's archived Kaniko keeps building
-it. Turning seccomp on for every other pod is plan 135 (docs/plans/135-seccomp-default.md).
+Status: DONE 2026-12-02. Every image build of the 13 pipelines runs rootless BuildKit under the node's `ci-buildkit`
+AppArmor and seccomp profiles, admitted by an allowlist that keeps every other pod from naming a Localhost profile;
+Kaniko is gone (ops #143, infra #100, ci-tools #11 #12 #13 #14, sonar-scanner #12, keycloak-theme #4 #5, platform #99,
+hyperfoil #12, game-scp #6, chess #31, chat #38, admin #40, monitor #52, site #92 #93 #94, masi #290, ansible-lint
+#20). Each deployed app's first image matched its last Kaniko image, config and files (chess's but for setgid on two
+directories - fixed in the BuildKit image the same night, below). What the move found is under Lessons.
+Turning seccomp on for every other pod is plan 135 (docs/plans/135-seccomp-default.md).
 
 ## Why
 
@@ -94,7 +95,8 @@ Four pieces, then one step replaces another, repo by repo.
    (`container.apparmor.security.beta.kubernetes.io/*`, `seccomp.security.alpha.kubernetes.io/pod`,
    `container.seccomp.security.alpha.kubernetes.io/*`). `Unconfined` stays as Pod Security has it (privileged
    namespaces only).
-3. **The image.** ci-tools gains `buildkit/Dockerfile`, COPY lines only, so upstream's numeric `USER 1000:1000` stays:
+3. **The image.** ci-tools gains `buildkit/Dockerfile` (one RUN clears setgid from upstream's /home/user, below; USER set
+   back to upstream's numeric `1000:1000`):
    `FROM moby/buildkit:v0.35.1-rootless`; `/etc/subuid` and `/etc/subgid` with the two ranges `user:1001:64535` and
    `user:1:999`; `/etc/buildkit/buildkitd.toml` with Docker Hub mirrored through Nexus over HTTP, named by `--config`
    (a missing or broken file stops buildkitd, where the user config path is silently skipped);
@@ -164,6 +166,26 @@ Four pieces, then one step replaces another, repo by repo.
    and Healthy and the k6 smoke test passed; for a CI image, the next CI that uses it green. The first app's build log
    is read for the snapshotter BuildKit chose.
 8. **The nine fork PRs closed** with a comment naming this plan. Renovate does not open a closed PR again.
+
+## Lessons (2026-12-02)
+
+- **Prove a repo's change before its merge, without deploying.** Each CD gained a manual event: the build (and its
+  smoke, or the tests) on a branch, with sonar and every deploy step on a push to main only. A step may not depend on a
+  step filtered out by its conditions (Woodpecker refuses the pipeline), so an image step that waited for sonar now
+  follows the tests, and the deploy waits for both.
+- **That reorder made a race in site:** its build step began with `npm ci` and ran beside sonar, which read
+  `node_modules` - main went red (pipeline 366, paged), reverted, re-applied with the build on the tests'
+  `node_modules`. The Java apps were safe: BuildKit takes only the paths their `COPY` lines name, and sonar writes
+  `build/`. Parallelising steps means checking every writer of the shared workspace first.
+- **Upstream's rootless image creates /home/user setgid,** and BuildKit's snapshots live under it, so every directory a
+  build made inherited the bit (chess's `/app`). Cleared in the BuildKit image (ci-tools #13).
+- **A cache write can fail where the image push succeeds** (Forgejo refused a blob both wrote at once): every cache
+  export carries `ignore-error=true`.
+- **Images that push `:latest` themselves** (sonar-scanner, hyperfoil, ansible-lint) now push `:<sha>`, smoke it, and
+  promote with `ci-promote-latest` - which had to learn that a base image's revision label ("ubi9") is no commit
+  (ci-tools #12).
+- **Found, not caused:** hyperfoil's nightly CronJob pulls `:latest` with `IfNotPresent`, so ten runs whichever
+  `:latest` it cached; a separate fix.
 
 ## The way back
 
