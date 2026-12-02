@@ -72,13 +72,13 @@ start: a deploy, a crash, a node reboot (ten reboots after unattended upgrades).
 ## The way back
 
 A forward change: `seccompDefault: "false"` in node-config.yml, then `task deploy:node-config` (the file and the
-ConfigMap written, the kubelet restarted), configz read back (`false`), and the broken workload restarted. It runs from
-the change's branch, before its merge: ops merges wait for CI, which runs on ten's Woodpecker - the thing that may be
-broken. A revert would not do it - node-config writes only the keys it lists, so a removed key keeps its value. For
-one workload alone: `seccompProfile: {type: Unconfined}` in its values, what it runs with today (Pod Security admits
-it outside the baseline namespaces, argocd and woodpecker). Only the node-wide way back exists for Woodpecker and CI's
-steps (woodpecker is a baseline namespace), ScyllaDB (its ScyllaCluster has no securityContext field) and coredns
-(kubeadm owns its Deployment).
+ConfigMap written, the kubelet restarted, its live value read back by the run itself), and the broken workload
+restarted. It runs from the change's branch, before its merge: ops merges wait for CI, which runs on ten's Woodpecker -
+the thing that may be broken. A revert would not do it - node-config writes only the keys it lists, so a removed key
+keeps its value. For one workload alone: `seccompProfile: {type: Unconfined}` in its values, what it runs with today
+(Pod Security admits it outside the baseline namespaces, argocd and woodpecker). Only the node-wide way back exists for
+Woodpecker and CI's steps (woodpecker is a baseline namespace), ScyllaDB (its ScyllaCluster has no securityContext
+field) and coredns (kubeadm owns its Deployment).
 
 ## Risks
 

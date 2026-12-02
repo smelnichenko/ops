@@ -114,9 +114,13 @@ any pre-reboot live hotfix will get reverted, by design).
 - **Kubelet shutdown grace:** set to `shutdownGracePeriod=180s` /
   `shutdownGracePeriodCriticalPods=30s` (→ 150s for normal pods, enough for the
   120s-grace stores). Apply to a live node with **`task deploy:node-config`**
-  (idempotent; the kubelet config and its kubelet-config ConfigMap, restarting
-  kubelet only when its config changed — pods keep running — and the image build
-  steps' AppArmor and seccomp profiles). NOT via `task deploy:kubeadm`: that one-shot bootstrap is not re-runnable
+  (idempotent; the kubelet config and its kubelet-config ConfigMap - the grace, the
+  image GC thresholds and the seccomp default, RuntimeDefault for every container
+  naming no profile, taken at its next start - restarting kubelet only when its config
+  changed - pods keep running - and the image build steps' AppArmor and seccomp
+  profiles; last, it reads the kubelet's live settings back and fails when they differ
+  from its file: then `task deploy:node-config -- -e kubelet_restart=true`).
+  NOT via `task deploy:kubeadm`: that one-shot bootstrap is not re-runnable
   (it fails at `kubeadm init` preflight). Until applied, the live cap is 60s/15s →
   45s for normal pods, so do the §2.3 flushes for a fully clean reboot.
 - **Automatic upgrades and reboots** (`setup-host-hardening.yml`, `tasks/auto-upgrades.yml`,

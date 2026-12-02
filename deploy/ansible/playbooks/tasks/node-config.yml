@@ -64,9 +64,10 @@
   ansible.builtin.systemd_service:
     name: kubelet
     state: restarted
+  # kubelet_restart=true: the way out the read-back below names - a kubelet whose file changed without its restart
   when: >-
     _kubelet_grace is changed or _kubelet_grace_critical is changed or _kubelet_image_gc_file is changed
-    or _kubelet_seccomp_file is changed
+    or _kubelet_seccomp_file is changed or (kubelet_restart | default(false) | bool)
 
 # kubeadm rewrites /var/lib/kubelet/config.yaml from the kube-system/kubelet-config ConfigMap on every `kubeadm
 # upgrade`: edited only in the file, both settings went back to 0s - the next reboot then gave Kafka, ClickHouse and
@@ -113,33 +114,6 @@
   changed_when: true
   when: _kubelet_config_patch.stdout | length > 0
 
-# The kubelet runs what its file says, read back from the kubelet itself (its configz, through the API server): a run
-# cut short between the file and the restart leaves the file written and the kubelet on the old value, and a re-run,
-# finding the file unchanged, restarts nothing - this fails it instead (then: systemctl restart kubelet). Retried while
-# a kubelet restarted above comes back; after the ConfigMap's patch, which needs the API server too. Not in a preview,
-# where the live value is the one about to change. The settings that compare as they are: the image GC thresholds and
-# the seccomp default.
-- name: The kubelet runs the image GC thresholds and seccomp default its file holds
-  when: not ansible_check_mode
-  ansible.builtin.shell: |
-    set -euo pipefail
-    kubectl --kubeconfig /etc/kubernetes/admin.conf get --raw "/api/v1/nodes/$(hostname | tr '[:upper:]' '[:lower:]')/proxy/configz"
-  args:
-    executable: /bin/bash
-  register: _kubelet_configz
-  changed_when: false
-  retries: 24
-  delay: 5
-  until: _kubelet_configz.rc == 0
-  failed_when: >-
-    _kubelet_configz.rc != 0
-    or ((_kubelet_configz.stdout | from_json).kubeletconfig.seccompDefault | default(false) | string | lower)
-    != _kubelet_seccomp.seccompDefault
-    or ((_kubelet_configz.stdout | from_json).kubeletconfig.imageGCHighThresholdPercent | default(0) | int)
-    != _kubelet_image_gc.imageGCHighThresholdPercent
-    or ((_kubelet_configz.stdout | from_json).kubeletconfig.imageGCLowThresholdPercent | default(0) | int)
-    != _kubelet_image_gc.imageGCLowThresholdPercent
-
 - name: The preview - what the ConfigMap would get
   ansible.builtin.debug:
     msg: >-
@@ -184,3 +158,53 @@
     owner: root
     group: root
     mode: "0644"
+
+# The kubelet runs what its file says, read back from the kubelet itself (its configz, through the API server): a run
+# cut short between the file and the restart leaves the file written and the kubelet on the old value, and a re-run,
+# finding the file unchanged, restarts nothing - this fails it, naming each setting and the way out (the restart above,
+# by kubelet_restart=true). Retried while a kubelet restarted above comes back; last, so a failure here skips none of
+# the node's own setup; after the ConfigMap's patch, which needs the API server too. Not in a preview, where the live
+# value is the one about to change.
+- name: The kubelet's live settings - its own configz, through the API server
+  when: not ansible_check_mode
+  ansible.builtin.shell: |
+    set -euo pipefail
+    kubectl --kubeconfig /etc/kubernetes/admin.conf --request-timeout=10s \
+      get --raw "/api/v1/nodes/$(hostname | tr '[:upper:]' '[:lower:]')/proxy/configz"
+  args:
+    executable: /bin/bash
+  register: _kubelet_configz
+  changed_when: false
+  retries: 24
+  delay: 5
+  until: _kubelet_configz.rc == 0
+  failed_when: _kubelet_configz.rc != 0
+
+# Each setting node-config keeps, as the kubelet runs it: a duration by value (it answers 180s as 3m0s), anything else
+# by its text
+- name: The kubelet runs the settings its file holds
+  when: not ansible_check_mode
+  ansible.builtin.shell: |
+    set -euo pipefail
+    python3 -c '
+    import json, re, sys
+    secs = lambda d: sum(float(n) * {"h": 3600, "m": 60, "s": 1}[u] for n, u in re.findall(r"([0-9.]+)(h|m|s)", d))
+    value_of = lambda v: secs(v) if re.fullmatch(r"([0-9.]+[hms])+", v) else v.lower()
+    want = json.loads(sys.argv[1])
+    try:
+        live = json.load(sys.stdin)["kubeletconfig"]
+    except (ValueError, KeyError, TypeError) as e:
+        sys.exit("the kubelet answered no configz: %r" % e)
+    off = ["%s: running %s, its file %s" % (k, live.get(k, "unset"), v) for k, v in want.items()
+           if value_of(str(live.get(k, ""))) != value_of(str(v))]
+    if off:
+        sys.exit("the kubelet does not run what its file holds - " + "; ".join(off) + ". Its file changed and it was"
+                 " not restarted: re-run with -e kubelet_restart=true (task deploy:node-config -- -e kubelet_restart=true)."
+                 " If that does not clear it, a kubelet flag overrides the file (/etc/default/kubelet,"
+                 " /var/lib/kubelet/kubeadm-flags.env)")
+    ' {{ {"shutdownGracePeriod": "180s", "shutdownGracePeriodCriticalPods": "30s"}
+         | combine(_kubelet_image_gc, _kubelet_seccomp) | to_json | quote }}
+  args:
+    executable: /bin/bash
+    stdin: "{{ _kubelet_configz.stdout }}"
+  changed_when: false
