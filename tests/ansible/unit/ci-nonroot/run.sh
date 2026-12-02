@@ -1,8 +1,8 @@
 #!/bin/bash
 # ops' own CI runs nothing as root (operator 2026-11-20: no CI as root): every clone
-# and step in .woodpecker/*.yaml sets a security context that is non-root - runAsNonRoot and a uid other than 0 - but a
-# Kaniko image build, the one exception, which says so (uid 0, runAsNonRoot false); and run inside Woodpecker, this very
-# step is not uid 0.
+# and step in .woodpecker/*.yaml sets a security context that is non-root - runAsNonRoot and a uid other than 0, with no
+# exception (Kaniko's image builds ran as root; rootless BuildKit replaced them, plan 133); and run inside Woodpecker,
+# this very step is not uid 0.
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 fails=0
@@ -11,7 +11,7 @@ check() {  # name got want
 }
 PY=python3
 "$PY" -c 'import yaml' 2> /dev/null || PY=deploy/ansible/venv/bin/python3
-check "every clone and step in ops' pipelines non-root (a Kaniko build the one exception, said)" "$("$PY" - <<'PYNONROOT'
+check "every clone and step in ops' pipelines non-root, no exception" "$("$PY" - <<'PYNONROOT'
 import glob, yaml
 bad = []
 for path in sorted(glob.glob(".woodpecker/*.yaml") + glob.glob(".woodpecker/*.yml")):
@@ -22,11 +22,7 @@ for path in sorted(glob.glob(".woodpecker/*.yaml") + glob.glob(".woodpecker/*.ym
             items = [dict(v, name=k) for k, v in items.items()]
         for step in items:
             sc = ((step.get("backend_options") or {}).get("kubernetes") or {}).get("securityContext") or {}
-            kaniko = "kaniko-project/executor" in str(step.get("image", ""))
-            if kaniko:
-                ok = sc.get("runAsUser") == 0 and sc.get("runAsNonRoot") is False
-            else:
-                ok = sc.get("runAsNonRoot") is True and isinstance(sc.get("runAsUser"), int) and sc["runAsUser"] != 0
+            ok = sc.get("runAsNonRoot") is True and isinstance(sc.get("runAsUser"), int) and sc["runAsUser"] != 0
             if not ok:
                 bad.append(f"{path} {kind}/{step.get('name')}")
 print(bad)
