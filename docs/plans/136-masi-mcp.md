@@ -1,6 +1,8 @@
 # Plan 136: masi's registry readable from Claude Code (MCP)
 
-Status: written 2026-12-02 at the operator's request, reviewed (architecture pass) and corrected; to be approved.
+Status: written 2026-12-02 at the operator's request, reviewed (architecture pass) and corrected; approved the same
+day. Must-haves 1 (masi #292) and 2 (ops #150) done; the first sign-in found Claude Code asking for offline_access, and
+the operator chose capped offline tokens (design 3, below; ops: this change); must-have 3 next.
 
 ## Why
 
@@ -50,7 +52,12 @@ data instead, under the operator's own login.
 3. **The Keycloak client `masi-mcp`**, created and kept by ops' `setup-keycloak-clients.yml` (new tasks: look it up,
    create it, converge it on a re-run, assert it): public, authorization code with PKCE (S256), the one redirect
    `http://localhost:<port>/callback`; `fullScopeAllowed` off and a scope mapping of `JOBS` alone, so its tokens carry
-   `JOBS` and nothing else; password grants, implicit flow, service accounts and offline access off.
+   `JOBS` and nothing else; password grants, implicit flow, the device grant and service accounts off. Offline tokens
+   on, capped: Claude Code asks for `offline_access` whenever Keycloak offers it (the first sign-in failed
+   `invalid_scope` without it), so the scope is optional (never default) and the client's offline sessions end after 7
+   days unused or 30 days at most - the realm's offline-session limit switched on so the client's own caps count (no
+   other client asks for offline tokens). Proven by Keycloak's example tokens: asked for `openid`, roles `[JOBS]`; with
+   `offline_access`, `[JOBS, offline_access]`; no client role, no other audience.
 4. **Claude Code, in a directory of its own** (not user scope: those sessions run shell commands unasked): the server
    added at local scope with `claude mcp add-json` (`clientId: masi-mcp`, the callback port,
    `oauth.authServerMetadataUrl: https://auth.pmon.dev/realms/schnappy/.well-known/openid-configuration`), signed in
@@ -66,8 +73,8 @@ data instead, under the operator's own login.
 2. **ops PR:** the client tasks. A copy run (Keycloak on the Pis); check: the client exists as designed, a re-run
    changes nothing.
 3. **Production:** the ops run; then on the workstation the sign-in, a token decoded (`azp` `masi-mcp`, roles exactly
-   `[JOBS]`, its refresh token not offline), that token refused by admin's API (403), and each tool called once with the
-   answer compared with the UI's.
+   `[JOBS, offline_access]`, its refresh token offline), that token refused by an admin path that needs a permission
+   (`/api/admin/users`, 403), and each tool called once with the answer compared with the UI's.
 
 ## Could-add later
 
@@ -85,5 +92,7 @@ masi`. The endpoint without a `masi-mcp` token is one more `JOBS` read of data t
   edits and the web denied, it can read masi and nothing else - steered text has no tool to act with.
 - **Keycloak and Claude Code's OAuth together are unproven** (the `resource` parameter, the scopes requested): must-have
   3's sign-in is the proof.
-- **Frequent sign-ins:** Keycloak's 30-minute idle and 10-hour session apply; `claude mcp login` again. Not fixed with
-  offline tokens or longer sessions.
+- **A stolen offline token** works for up to 7 days unused, 30 at most (not 30 minutes): it reads masi's four tools and
+  nothing else - masi refuses it elsewhere, it carries `JOBS` alone, and no other service gives it more than a login.
+  This workstation already holds far stronger keys. Revoked by `claude mcp logout masi`, Keycloak's sessions, or
+  `enabled: false` through the playbook.
