@@ -508,6 +508,12 @@ print([branch(p, k, preset=d) for p, k in cases],
       any("branchTopic" in (r.get("group") or {}) for r in d["packageRules"]))
 PYAPPWAVE
 )" "['app-wave', 'app-wave', 'app-wave', 'app-wave', 'app-wave', 'app-wave', 'app-wave', 'spring-boot', 'major-spring-boot', 'major-app-majors', 'java', 'node', 'playwright', 'major-app-majors', 'major-java', 'major-node', 'major-playwright'] ['base-image-digests', 'base-image-digests', 'app-wave'] [True, False] False"
+# An automerged update is merged by Renovate itself, in its own run, after it reads the branch's status - never by
+# Forgejo's "merge when checks succeed" (platformAutomerge): the app repos' main has no branch protection naming a
+# required check, so Forgejo merged a red pull request on the next re-check (site #95, 2026-12-02: npm 404 in its CI,
+# merged ten seconds after the pull request beside it; main red, WoodpeckerBuildFailed)
+check "the apps preset: no platform automerge - Renovate merges an automerged update after reading its status" \
+  "$("$PY" -c 'import json; print(json.load(open("renovate/apps.json")).get("platformAutomerge"))')" "False"
 # target-scorer's Python minor and its locked torch/torchvision move only with a re-lock (its pip-compile lock is for
 # one Python; a Python 3.15 image over the 3.13 lock was CI red, #48): not proposed there - patches still - and another
 # repo's Python minor still in its wave
