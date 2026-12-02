@@ -667,20 +667,21 @@ namespace.
 # in ClickHouse logs.podlogs, container='k6'); re-trigger via an Argo sync
 kubectl logs job/schnappy-production-k6-smoke -n schnappy-production -c k6
 
-# Hyperfoil load test (direct to backends, daily at 3 AM)
+# Hyperfoil load test (direct to backends; the CronJob runs it daily at 03:00 UTC)
 task test:hyperfoil:load
 
 # Hyperfoil stress / spike / soak (manual)
 task test:hyperfoil:stress
 ```
 
-- **Hyperfoil image:** `quay.io/hyperfoil/hyperfoil:0.28.0` (standalone mode, `/deployment/bin/run.sh`)
+- **Hyperfoil image:** `git.pmon.dev/schnappy/hyperfoil:latest` - the hyperfoil repo's build of `quay.io/hyperfoil/hyperfoil:0.30.0` plus rclone (for the report upload), moved to `:latest` only after its smoke test; standalone mode, `/deployment/bin/run.sh`
 - **Multi-host:** monitor:8080, chat:8080, chess:8080 — `authority` header selects target per request
 - **Load profile:** open-model, ramp 5→50 users/s (1m) + sustained 50 users/s (3m) = 5min
 - **Stress profile:** closed-model (`always` phase), 200→500→1000→2000 concurrent users, 90s each = 6min
 - **Auth:** Service account `k6-smoke` (client_credentials grant), JWT decoded in shell for X-User-UUID/X-User-Email headers (Hyperfoil sends these itself because it bypasses the gateway's JWT-to-header mapping)
-- **JVM:** `-Xmx256m -XX:+UseZGC` (load), `-Xmx512m -XX:+UseZGC` (stress) via JAVA_OPTS env var
-- **Reports:** HTML report generated to `/tmp/report/` inside the pod
+- **JVM:** `-Xmx256m` (load), `-Xmx1g` (stress), both `-XX:+UseZGC -Dio.hyperfoil.cpu.usage.threshold=99`, via the JAVA_OPTS env var
+- **Reports:** the HTML report uploaded with rclone to s3gw's `hyperfoil-reports` bucket (with an index page) and served at `reports.pmon.dev` (LAN only) - `load/<date>_<time>`; a report not written or not uploaded fails the Job
+- **Schedule and limits (load):** CronJob daily 03:00 UTC, `concurrencyPolicy: Forbid`, `startingDeadlineSeconds: 3600`, `activeDeadlineSeconds: 1800`
 - **Network policies:** Hyperfoil pods have egress to backend services + Keycloak; backend NPs (app, admin, chat, chess) + Keycloak NP allow ingress from hyperfoil-load/stress pods
 - **Prometheus integration:** Not yet — Hyperfoil lacks native remote write. Future: pushgateway or custom exporter
 
