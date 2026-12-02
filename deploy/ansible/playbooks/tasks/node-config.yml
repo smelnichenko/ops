@@ -113,6 +113,33 @@
   changed_when: true
   when: _kubelet_config_patch.stdout | length > 0
 
+# The kubelet runs what its file says, read back from the kubelet itself (its configz, through the API server): a run
+# cut short between the file and the restart leaves the file written and the kubelet on the old value, and a re-run,
+# finding the file unchanged, restarts nothing - this fails it instead (then: systemctl restart kubelet). Retried while
+# a kubelet restarted above comes back; after the ConfigMap's patch, which needs the API server too. Not in a preview,
+# where the live value is the one about to change. The settings that compare as they are: the image GC thresholds and
+# the seccomp default.
+- name: The kubelet runs the image GC thresholds and seccomp default its file holds
+  when: not ansible_check_mode
+  ansible.builtin.shell: |
+    set -euo pipefail
+    kubectl --kubeconfig /etc/kubernetes/admin.conf get --raw "/api/v1/nodes/$(hostname | tr '[:upper:]' '[:lower:]')/proxy/configz"
+  args:
+    executable: /bin/bash
+  register: _kubelet_configz
+  changed_when: false
+  retries: 24
+  delay: 5
+  until: _kubelet_configz.rc == 0
+  failed_when: >-
+    _kubelet_configz.rc != 0
+    or ((_kubelet_configz.stdout | from_json).kubeletconfig.seccompDefault | default(false) | string | lower)
+    != _kubelet_seccomp.seccompDefault
+    or ((_kubelet_configz.stdout | from_json).kubeletconfig.imageGCHighThresholdPercent | default(0) | int)
+    != _kubelet_image_gc.imageGCHighThresholdPercent
+    or ((_kubelet_configz.stdout | from_json).kubeletconfig.imageGCLowThresholdPercent | default(0) | int)
+    != _kubelet_image_gc.imageGCLowThresholdPercent
+
 - name: The preview - what the ConfigMap would get
   ansible.builtin.debug:
     msg: >-

@@ -158,6 +158,31 @@ apply = next(x for x in t if x.get("name", "").startswith("Keep the shutdown gra
 applies = lambda out: condition(apply["when"], _kubelet_config_patch={"stdout": out})
 check("node-config: the ConfigMap right already - nothing applied", applies(""), False)
 check("node-config: a patch - applied", applies('{"data": {"kubelet": "x"}}'), True)
+# the kubelet's live settings read back: its configz judged by the task's own failed_when, as the kubelet answers it
+live = next((x for x in t if x.get("register") == "_kubelet_configz"), None)
+check("node-config: the kubelet's live settings read back (a task registers _kubelet_configz)", live is not None, True)
+if live is None:
+    print("kubelet-grace: 1+ FAILED"); sys.exit(1)
+names = [x.get("name") for x in t]
+check("node-config: read back after the kubelet's restart and the ConfigMap's patch",
+      names.index(live["name"]) > max(names.index(restart["name"]), names.index(apply["name"])), True)
+check("node-config: not in a preview (the live value there is the one about to change)",
+      condition(live["when"], ansible_check_mode=True), False)
+check("node-config: retried while a restarted kubelet comes back - a minute at least, until it answers",
+      (live["until"], live["retries"] * live["delay"] >= 60), ("_kubelet_configz.rc == 0", True))
+check("node-config: the kubelet's own configz, through the API server", "proxy/configz" in live["ansible.builtin.shell"], True)
+def live_fails(rc, conf):
+    return condition(live["failed_when"], _kubelet_configz={"rc": rc, "stdout": json.dumps(conf) if conf is not None else ""},
+                     _kubelet_seccomp=sc, _kubelet_image_gc=gc)
+ok = {"seccompDefault": True, "imageGCHighThresholdPercent": 70, "imageGCLowThresholdPercent": 60, "shutdownGracePeriod": "3m0s"}
+check("node-config: the kubelet runs what its file holds - passes; seccomp off, unset, a threshold off, no answer - fails",
+      [live_fails(0, {"kubeletconfig": ok}),
+       live_fails(0, {"kubeletconfig": {**ok, "seccompDefault": False}}),
+       live_fails(0, {"kubeletconfig": {k: v for k, v in ok.items() if k != "seccompDefault"}}),
+       live_fails(0, {"kubeletconfig": {**ok, "imageGCHighThresholdPercent": 85}}),
+       live_fails(0, {"kubeletconfig": {**ok, "imageGCLowThresholdPercent": 80}}),
+       live_fails(1, None)],
+      [False, True, True, True, True, True])
 print("kubelet-grace: " + ("ALL-PASS" if not fails else f"{fails} FAILED"))
 sys.exit(1 if fails else 0)
 PY
