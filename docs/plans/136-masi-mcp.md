@@ -1,8 +1,10 @@
 # Plan 136: masi's registry readable from Claude Code (MCP)
 
-Status: written 2026-12-02 at the operator's request, reviewed (architecture pass) and corrected; approved the same
-day. Must-haves 1 (masi #292) and 2 (ops #150) done; the first sign-in found Claude Code asking for offline_access, and
-the operator chose capped offline tokens (design 3, below; ops: this change); must-have 3 next.
+Status: DONE 2026-12-02. Written at the operator's request, reviewed (architecture pass), corrected and approved the
+same day. Must-haves 1 (masi #292) and 2 (ops #150) done; the first sign-in found Claude Code asking for offline_access,
+and the operator chose capped offline tokens (design 3; ops #151); must-have 3 done in production (results below). Then
+the operator's decisions: more tools yes, claude.ai and the phone no, the endpoint LAN-only for now (platform #102,
+infra #101). A user's how-to: masi's `docs/mcp.md` (masi #293).
 
 ## Why
 
@@ -62,8 +64,9 @@ data instead, under the operator's own login.
 4. **Claude Code, in a directory of its own** (not user scope: those sessions run shell commands unasked): the server
    added at local scope with `claude mcp add-json` (`clientId: masi-mcp`, the callback port,
    `oauth.authServerMetadataUrl: https://auth.pmon.dev/realms/schnappy/.well-known/openid-configuration`), signed in
-   with `claude mcp login masi`; its `.claude/settings.local.json` denies Bash, Edit, Write, NotebookEdit, WebFetch and
-   WebSearch and allows `mcp__masi__*`.
+   with `claude mcp login masi` (in a terminal: it refuses without one); its `.claude/settings.local.json` allows
+   `mcp__masi__*` and denies Bash, Edit, Write, NotebookEdit, WebFetch, WebSearch, Read, Glob, Grep, Agent, Artifact and
+   every other MCP server loaded for all projects (by name - `/mcp disable <server>` does the same per directory).
 
 ## Must-haves
 
@@ -78,26 +81,49 @@ data instead, under the operator's own login.
    that token refused by an admin path that needs a permission
    (`/api/admin/users`, 403), and each tool called once with the answer compared with the UI's.
 
-## Could-add later
+   Done 2026-12-02, with the operator's own token (read from Claude Code's store, never printed): `azp` `masi-mcp`,
+   roles exactly `[JOBS, offline_access]`, no client role, no audience, access tokens 300 s; the refresh token `typ`
+   `Offline`, `exp - iat` 604800 s - the client's 7 days with the realm untouched. `/api/admin/users` 403, and masi's own
+   `/api/masi/jobs` 403 (the guard). `tools/list` the four; each tool answered, 50 a page: 2101 jobs, 16 packages, 620
+   sources; a bad id an error result, a bad argument refused by the schema. Compared with masi's own figures instead of
+   by eye: the sources by state (599 OK, 1 DEGRADED, 0 FAILING, 7 DISABLED_AUTO) equal `masi_source_health` on both
+   production pods.
 
-- More tools (companies, calendar, reports, CV); claude.ai or the phone (a separate decision).
+## Decided after (2026-12-02, the operator)
+
+- **More tools: yes** - each a small change of its own, read-only like the four: companies (never recruiters' contacts
+  to the model), the calendar, reports, the CV.
+- **claude.ai and the phone: no** - they reach masi from Anthropic's servers, outside the home network.
+- **The endpoint answers the home network alone, for now.** platform's `gateway-paths-lan-only.yaml` (a gateway DENY for
+  `gatewayLanOnly.paths` from outside `allowedCidrs`), infra's `paths: [/api/masi/mcp*]`, probed from a pod
+  (LanOnlyHostReachable). The prefix covers every form masi serves: Istio decodes a letter's %-escape and resolves ./
+  and ../ first; a doubled slash passes it, and masi refuses that (Spring Security's firewall; exact routes). The same
+  change dropped the dead WireGuard range from the LAN-only rules (the gateway's log: the router keeps outside clients'
+  addresses). Live 2026-12-02 18:16 EET: from a pod `/api/masi/mcp` 403 (the gateway's log names the new policy), from
+  the LAN masi answers (the operator's token works); the probe's new target succeeds, LanOnlyHostReachable quiet.
+- Open: a permission for Claude Code alone (`JOBS` opens masi's web UI too).
 
 ## The way back
 
 The client `enabled: false` through the same playbook (tokens already issued live up to 300 s; its offline sessions end
-with it), and `claude mcp remove masi`. The endpoint without a `masi-mcp` token is one more `JOBS` read of data the site
-already reads.
+with it), and `claude mcp logout masi`, then `claude mcp remove masi`. The endpoint without a `masi-mcp` token is one
+more `JOBS` read of data the site already reads. The LAN-only rule: infra's probe URL first, then the path, then
+`kubectl -n schnappy-infra delete authorizationpolicy schnappy-infra-gateway-paths-lan-only` (the mesh apps never prune).
 
 ## Risks
 
 - **Untrusted text in the session.** Postings, company names and sources' errors are written by anyone on the web; a
-  tool's answer lands in the Claude session that asked. The control is that session: in its own directory, with shell,
-  edits and the web denied, it can read masi and nothing else - steered text has no tool to act with.
-- **Keycloak and Claude Code's OAuth together are unproven** (the `resource` parameter, the scopes requested): must-have
-  3's sign-in is the proof.
+  tool's answer lands in the Claude session that asked. The control is that session: in its own directory, with the
+  shell, files, sub-agents, artifacts, the web and every other MCP server denied, it can read masi and nothing else.
+  (The first deny list left files and other servers open: found in review, closed 2026-12-02.)
+- **Keycloak and Claude Code's OAuth together were unproven** (the `resource` parameter, the scopes requested): proven by
+  must-have 3's sign-in (Keycloak takes the `resource` parameter; Claude Code adds `offline_access` because Keycloak
+  advertises it).
 - **A stolen offline token** works for up to 7 days unused, 30 at most (not 30 minutes): it reads masi's four tools and
   nothing else - masi refuses it elsewhere, it carries `JOBS` alone, and no other service gives it more than a login.
-  A public client's refresh token is a bearer key: a copy works from any host that reaches auth.pmon.dev and masi, beside
-  the real one, and nothing notices the reuse - the caps are the limit. This workstation already holds far stronger
-  keys. Revoked at Keycloak only: the user's offline session for `masi-mcp` (its admin console), or `enabled: false`
-  through the playbook; `claude mcp logout masi` clears the local copy alone.
+  A public client's refresh token is a bearer key: a copy works beside the real one and nothing notices the reuse - the
+  caps are the limit, and since the LAN-only rule the tools answer the home network alone (outside it, a copy reaches
+  Keycloak and the login-only endpoints, not masi). This workstation already holds far stronger keys. Revoked: `claude
+  mcp logout masi` asks Keycloak to revoke the tokens (RFC 7009, best effort - Claude Code 2.1.308's logout), then clears
+  the local copy; the user's offline session for `masi-mcp` in Keycloak's admin console is the check, and ends it too;
+  `enabled: false` through the playbook ends them all.
