@@ -1,9 +1,38 @@
 ---
 # The masi-mcp client: Claude Code's sign-in to masi's MCP endpoint (/api/masi/mcp). Public, the authorization code flow
 # with PKCE (S256) to one loopback redirect; its tokens carry the realm role JOBS and nothing else (fullScopeAllowed off,
-# a scope mapping of JOBS alone); no password grant, implicit flow, service account or offline token. masi refuses its
-# tokens on every other path. Created when absent, converged on every run, proven at the end.
-# Expects: masi_mcp_client, kc_token, kc_roles (the realm's roles), keycloak_url, realm
+# a scope mapping of JOBS alone); no password grant, implicit flow, device grant, service account or offline token. masi
+# refuses its tokens on every other path - and no other service checks a token's client, so what its token carries is
+# proven here: Keycloak's own example token for a user holding many roles (k6-smoke's service account) carries JOBS
+# alone, no client role and no other audience. Created when absent, converged on every run, proven at the end.
+# The way back: masi_mcp_client.enabled false, then this play (a client deleted by hand comes back on the next run).
+# Expects: masi_mcp_client, _kc_pw, keycloak_url, realm
+
+# A token of its own: Keycloak's admin tokens live a minute, and the play has used its first one for the roles and
+# k6-smoke's service account already
+- name: A fresh Keycloak admin token
+  ansible.builtin.uri:
+    follow_redirects: none
+    url: "{{ keycloak_url }}/realms/master/protocol/openid-connect/token"
+    method: POST
+    body_format: form-urlencoded
+    body:
+      client_id: admin-cli
+      username: admin
+      password: "{{ _kc_pw.stdout | trim }}"
+      grant_type: password
+    validate_certs: true
+  register: kc_token
+  no_log: true
+
+- name: Look up the JOBS realm role
+  no_log: true  # a token in its headers: the module logs its arguments on its host
+  ansible.builtin.uri:
+    follow_redirects: none
+    url: "{{ keycloak_url }}/admin/realms/{{ realm }}/roles/JOBS"
+    headers:
+      Authorization: "Bearer {{ kc_token.json.access_token }}"
+  register: _mcp_jobs_role
 
 - name: Look up the masi-mcp client
   no_log: true  # a token in its headers: the module logs its arguments on its host
@@ -37,7 +66,8 @@
       Authorization: "Bearer {{ kc_token.json.access_token }}"
   register: _mcp_client
 
-# Converged: every field listed set as listed (a re-run writes nothing when they hold)
+# Converged: every field listed set as listed (a re-run writes nothing when they hold). An update leaves the client's
+# default and optional scopes as they are (Keycloak applies those by their own calls, below).
 - name: The masi-mcp client as designed
   no_log: true  # a token in its headers: the module logs its arguments on its host
   ansible.builtin.uri:
@@ -70,7 +100,7 @@
     headers:
       Authorization: "Bearer {{ kc_token.json.access_token }}"
     body_format: json
-    body: "{{ kc_roles.json | selectattr('name', 'equalto', 'JOBS') | list }}"
+    body: "{{ [_mcp_jobs_role.json] }}"
     status_code: [204]
   when: "'JOBS' not in (_mcp_scope.json | map(attribute='name'))"
   changed_when: true
@@ -89,28 +119,30 @@
   when: _mcp_scope.json | rejectattr('name', 'equalto', 'JOBS') | list | length > 0
   changed_when: true
 
-# No offline token: a new client is given the realm's optional offline_access scope - taken away
-- name: Read the masi-mcp client's optional scopes
+# No offline token: a new client is given the realm's offline_access scope (optional; default where a realm makes it
+# so) - taken away from both
+- name: Read the masi-mcp client's optional and default scopes
   no_log: true  # a token in its headers: the module logs its arguments on its host
   ansible.builtin.uri:
     follow_redirects: none
-    url: "{{ keycloak_url }}/admin/realms/{{ realm }}/clients/{{ _mcp_client.json[0].id }}/optional-client-scopes"
+    url: "{{ keycloak_url }}/admin/realms/{{ realm }}/clients/{{ _mcp_client.json[0].id }}/{{ item }}"
     headers:
       Authorization: "Bearer {{ kc_token.json.access_token }}"
-  register: _mcp_optional
+  loop: [optional-client-scopes, default-client-scopes]
+  register: _mcp_kinds
 
-- name: Its optional scopes lose offline_access
+- name: Its optional and default scopes lose offline_access
   no_log: true  # a token in its headers: the module logs its arguments on its host
   ansible.builtin.uri:
     follow_redirects: none
-    url: "{{ keycloak_url }}/admin/realms/{{ realm }}/clients/{{ _mcp_client.json[0].id }}/optional-client-scopes/{{ item.id }}"
+    url: "{{ keycloak_url }}/admin/realms/{{ realm }}/clients/{{ _mcp_client.json[0].id }}/{{ item.0.item }}/{{ item.1.id }}"
     method: DELETE
     headers:
       Authorization: "Bearer {{ kc_token.json.access_token }}"
     status_code: [204]
-  loop: "{{ _mcp_optional.json | selectattr('name', 'equalto', 'offline_access') | list }}"
+  loop: "{{ _mcp_kinds.results | subelements('json') | selectattr('1.name', 'equalto', 'offline_access') | list }}"
   loop_control:
-    label: "{{ item.name }}"
+    label: "{{ item.0.item }} {{ item.1.name }}"
   changed_when: true
 
 - name: Read the masi-mcp client as it stands
@@ -122,7 +154,7 @@
       Authorization: "Bearer {{ kc_token.json.access_token }}"
   register: _mcp_now
 
-- name: Read its scope and optional scopes as they stand
+- name: Read its scope, optional and default scopes as they stand
   no_log: true  # a token in its headers: the module logs its arguments on its host
   ansible.builtin.uri:
     follow_redirects: none
@@ -132,14 +164,55 @@
   loop: [scope-mappings/realm, optional-client-scopes, default-client-scopes]
   register: _mcp_scopes_now
 
-- name: The masi-mcp client is as designed - public, PKCE, its one redirect, JOBS alone, no offline token
+# What a token of this client carries, as Keycloak would issue it: its example token for k6-smoke's service account
+# (which holds JOBS beside other roles) - every role, audience and client role its scopes and mappers would put there
+- name: Look up k6-smoke's client
+  no_log: true  # a token in its headers: the module logs its arguments on its host
+  ansible.builtin.uri:
+    follow_redirects: none
+    url: "{{ keycloak_url }}/admin/realms/{{ realm }}/clients?clientId=k6-smoke"
+    headers:
+      Authorization: "Bearer {{ kc_token.json.access_token }}"
+  register: _mcp_k6
+
+- name: Look up k6-smoke's service-account user
+  no_log: true  # a token in its headers: the module logs its arguments on its host
+  ansible.builtin.uri:
+    follow_redirects: none
+    url: "{{ keycloak_url }}/admin/realms/{{ realm }}/clients/{{ _mcp_k6.json[0].id }}/service-account-user"
+    headers:
+      Authorization: "Bearer {{ kc_token.json.access_token }}"
+  register: _mcp_k6_user
+
+- name: The masi-mcp client's example token for that user
+  no_log: true  # a token in its headers: the module logs its arguments on its host
+  ansible.builtin.uri:
+    follow_redirects: none
+    url: >-
+      {{ keycloak_url }}/admin/realms/{{ realm }}/clients/{{ _mcp_client.json[0].id
+      }}/evaluate-scopes/generate-example-access-token?scope=openid&userId={{ _mcp_k6_user.json.id }}
+    headers:
+      Authorization: "Bearer {{ kc_token.json.access_token }}"
+  register: _mcp_example
+
+- name: The masi-mcp client is as designed - public, PKCE, its one redirect, its tokens JOBS alone, no offline token
   ansible.builtin.assert:
     that:
       - _mcp_now.json == (_mcp_now.json | combine(masi_mcp_client, recursive=true))
+      - (_mcp_scopes_now.results | map(attribute='item') | list) == ['scope-mappings/realm', 'optional-client-scopes', 'default-client-scopes']
       - (_mcp_scopes_now.results[0].json | map(attribute='name') | list) == ['JOBS']
       - "'offline_access' not in (_mcp_scopes_now.results[1].json | map(attribute='name'))"
       - "'offline_access' not in (_mcp_scopes_now.results[2].json | map(attribute='name'))"
+      - _mcp_example.json.azp == masi_mcp_client.clientId
+      - (_mcp_example.json.realm_access.roles | default([]) | sort) == ['JOBS']
+      - _mcp_example.json.resource_access | default({}) | length == 0
+      - ([_mcp_example.json.aud | default([])] | flatten | intersect(['centrifugo', 'account'])) | length == 0
     fail_msg: >-
       masi-mcp is not as designed - the client's listed fields as they stand:
       {{ _mcp_now.json | dict2items | selectattr('key', 'in', masi_mcp_client.keys() | list) | items2dict | to_json }};
-      its realm-role scope: {{ _mcp_scopes_now.results[0].json | map(attribute='name') | list | to_json }}
+      its realm-role scope: {{ _mcp_scopes_now.results[0].json | map(attribute='name') | list | to_json }};
+      optional scopes: {{ _mcp_scopes_now.results[1].json | map(attribute='name') | list | to_json }};
+      default scopes: {{ _mcp_scopes_now.results[2].json | map(attribute='name') | list | to_json }};
+      its example token's roles {{ _mcp_example.json.realm_access.roles | default([]) | to_json }},
+      client roles {{ (_mcp_example.json.resource_access | default({})).keys() | list | to_json }},
+      audience {{ _mcp_example.json.aud | default([]) | to_json }}
