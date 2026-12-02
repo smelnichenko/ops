@@ -35,6 +35,14 @@
     # pkgs.k8s.io's signing key, every minor's repository (read 2026-10-09: 1.34, 1.35, 1.36)
     k8s_apt_key_fingerprint: DE15B14486CD377B9E876E1A234654DA9A296436
     control_plane: [kube-apiserver, kube-controller-manager, kube-scheduler]
+    # what node-config.yml keeps in the kubelet's file and the kubelet-config ConfigMap, as the checks below read it back
+    # (sorted; a duration in seconds) - the kubelet-grace harness holds the two equal
+    kubelet_settings_kept:
+      - "imageGCHighThresholdPercent: 70"
+      - "imageGCLowThresholdPercent: 60"
+      - "seccompDefault: true"
+      - "shutdownGracePeriod: 180s"
+      - "shutdownGracePeriodCriticalPods: 30s"
     # the CNI plugins and crictl each minor gets: its repository's newest when the upgrade was proven (pkgs.k8s.io,
     # read 2026-10-05) - a newer one published later would install what no run tested
     minor_packages:
@@ -118,25 +126,27 @@
         runtime_version: "{{ _runtime.stdout }}"
         running_minor: "{{ (_running.stdout | regex_replace('^v', '')).split('.')[:2] | join('.') }}"
 
-    # kubeadm upgrade rewrites the kubelet's config.yaml from this ConfigMap: without them there, the upgrade turns the
-    # graceful node shutdown off - configure-node.yml puts them there first
-    - name: The kubelet-config ConfigMap keeps the shutdown grace (180s / 30s)
+    # kubeadm upgrade rewrites the kubelet's config.yaml from this ConfigMap: a setting not there is gone after the upgrade
+    # - the graceful node shutdown, the image GC thresholds, the seccomp default (configure-node.yml puts them there)
+    - name: The kubelet-config ConfigMap keeps the kubelet's settings (shutdown grace, image GC, seccomp default)
       check_mode: false
       ansible.builtin.shell: |
         set -euo pipefail
         {{ kubectl }} -n kube-system get configmap kubelet-config -o jsonpath='{.data.kubelet}' \
-          | grep -E '^shutdownGracePeriod(CriticalPods)?:' | sort \
+          | grep -E '^(shutdownGracePeriod(CriticalPods)?|imageGC(High|Low)ThresholdPercent|seccompDefault):' | sort \
           | python3 -c 'import re, sys
-        for line in sys.stdin:  # a duration in seconds: kubeadm writes 180s back as 3m0s
-            key, value = line.split(":", 1)
-            print("%s: %gs" % (key, sum(float(n) * {"h": 3600, "m": 60, "s": 1}[u] for n, u in re.findall(r"([0-9.]+)(h|m|s)", value))))'
+        for line in sys.stdin:  # a duration in seconds (kubeadm writes 180s back as 3m0s), anything else as written
+            key, value = (x.strip() for x in line.split(":", 1))
+            if re.fullmatch(r"([0-9.]+[hms])+", value):
+                value = "%gs" % sum(float(n) * {"h": 3600, "m": 60, "s": 1}[u] for n, u in re.findall(r"([0-9.]+)(h|m|s)", value))
+            print("%s: %s" % (key, value))'
       args:
         executable: /bin/bash
       register: _grace_in_map
       changed_when: false
       failed_when: >-
         _grace_in_map.rc != 0
-        or _grace_in_map.stdout_lines != ['shutdownGracePeriod: 180s', 'shutdownGracePeriodCriticalPods: 30s']
+        or _grace_in_map.stdout_lines != kubelet_settings_kept
 
     - name: The upgrade - skipped when only its proofs are left
       when: not _proofs_only | bool
@@ -289,21 +299,23 @@
       delay: 10
       until: _node.rc == 0 and _node.stdout == 'v' ~ target
 
-    - name: The kubelet runs with the shutdown grace after the upgrade (180s / 30s)
+    - name: The kubelet's file keeps its settings after the upgrade (shutdown grace, image GC, seccomp default)
       ansible.builtin.shell: |
         set -euo pipefail
-        grep -E '^shutdownGracePeriod(CriticalPods)?:' /var/lib/kubelet/config.yaml | sort \
+        grep -E '^(shutdownGracePeriod(CriticalPods)?|imageGC(High|Low)ThresholdPercent|seccompDefault):' /var/lib/kubelet/config.yaml | sort \
         | python3 -c 'import re, sys
-        for line in sys.stdin:  # a duration in seconds: kubeadm writes 180s back as 3m0s
-            key, value = line.split(":", 1)
-            print("%s: %gs" % (key, sum(float(n) * {"h": 3600, "m": 60, "s": 1}[u] for n, u in re.findall(r"([0-9.]+)(h|m|s)", value))))'
+        for line in sys.stdin:  # a duration in seconds (kubeadm writes 180s back as 3m0s), anything else as written
+            key, value = (x.strip() for x in line.split(":", 1))
+            if re.fullmatch(r"([0-9.]+[hms])+", value):
+                value = "%gs" % sum(float(n) * {"h": 3600, "m": 60, "s": 1}[u] for n, u in re.findall(r"([0-9.]+)(h|m|s)", value))
+            print("%s: %s" % (key, value))'
       args:
         executable: /bin/bash
       register: _grace_in_file
       changed_when: false
       failed_when: >-
         _grace_in_file.rc != 0
-        or _grace_in_file.stdout_lines != ['shutdownGracePeriod: 180s', 'shutdownGracePeriodCriticalPods: 30s']
+        or _grace_in_file.stdout_lines != kubelet_settings_kept
 
     - name: Every control-plane pod is Ready on the new version
       ansible.builtin.shell: |

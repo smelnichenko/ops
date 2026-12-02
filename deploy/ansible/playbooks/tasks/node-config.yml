@@ -44,9 +44,10 @@
   register: _kubelet_image_gc_file
 
 # Every container that names no seccomp profile gets containerd's RuntimeDefault: without it such a container runs with
-# no filter at all, which Pod Security baseline lets pass. A string, as kubeadm writes it back to the ConfigMap ("true"),
-# so the comparison below holds on the next run; the way back is "false" here, never the key removed (only the keys
-# listed are written - a removed one keeps its value). Containers switch when they start; running ones never.
+# no filter at all, which Pod Security baseline lets pass. A string: the ConfigMap's patch below compares text, and
+# kubeadm writes the value back as true - a YAML bool would reach it as Python's True and patch the ConfigMap on every
+# run. The way back is "false" here, never the key removed (only the keys listed are written - a removed one keeps its
+# value). Containers switch when they start; running ones never. upgrade-kubeadm.yml checks the ConfigMap holds it.
 - name: The kubelet's seccomp default
   ansible.builtin.set_fact:
     _kubelet_seccomp:
