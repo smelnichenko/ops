@@ -158,6 +158,59 @@ apply = next(x for x in t if x.get("name", "").startswith("Keep the shutdown gra
 applies = lambda out: condition(apply["when"], _kubelet_config_patch={"stdout": out})
 check("node-config: the ConfigMap right already - nothing applied", applies(""), False)
 check("node-config: a patch - applied", applies('{"data": {"kubelet": "x"}}'), True)
+# the kubelet's live settings read back: the read (its configz, bounded, retried until it answers), then the compare -
+# its script run as the playbook holds it, on configz as the kubelet answers it
+read = next((x for x in t if x.get("register") == "_kubelet_configz"), None)
+cmp_ = next((x for x in t if x.get("name") == "The kubelet runs the settings its file holds"), None)
+check("node-config: the kubelet's live settings read and compared (both tasks there)",
+      (read is not None, cmp_ is not None), (True, True))
+if read is None or cmp_ is None:
+    print("kubelet-grace: 1+ FAILED")
+    sys.exit(1)
+names = [x.get("name") for x in t]
+check("node-config: read back last - after the restart, the ConfigMap's patch and every other task",
+      (names.index(read["name"]) > max(names.index(restart["name"]), names.index(apply["name"])),
+       names.index(read["name"]), names.index(cmp_["name"])), (True, len(t) - 2, len(t) - 1))
+check("node-config: neither in a preview (the live value there is the one about to change)",
+      [condition(x.get("when", "True"), ansible_check_mode=True) for x in (read, cmp_)], [False, False])
+check("node-config: the read retried while a restarted kubelet comes back - a minute at least, until it answers",
+      (read.get("until"), read.get("retries", 0) * read.get("delay", 0) >= 60, read.get("failed_when")),
+      ("_kubelet_configz.rc == 0", True, "_kubelet_configz.rc != 0"))
+sh = read.get("ansible.builtin.shell", "")
+check("node-config: the kubelet's own configz, through the API server as admin, each attempt bounded",
+      ["proxy/configz" in sh, "--kubeconfig /etc/kubernetes/admin.conf" in sh, "--request-timeout=" in sh],
+      [True, True, True])
+check("node-config: reading and comparing change nothing", [read.get("changed_when"), cmp_.get("changed_when")],
+      [False, False])
+check("node-config: the compare reads what the read registered", (cmp_.get("args") or {}).get("stdin"),
+      "{{ _kubelet_configz.stdout }}")
+compare_cmd = render(cmp_["ansible.builtin.shell"], _kubelet_image_gc=gc, _kubelet_seccomp=sc)
+wanted = re.search(r"'(\{[^']*\})'\s*$", compare_cmd)
+grace_kept = dict(x.split(": ", 1) for x in grace)
+check("node-config: the compare wants every setting node-config keeps, at its value",
+      json.loads(wanted.group(1)) if wanted else None, {**grace_kept, **gc, **sc})
+def compare(conf):
+    r = subprocess.run(["bash", "-c", compare_cmd], input=conf if isinstance(conf, str) else json.dumps(conf),
+                       capture_output=True, text=True)
+    return r.returncode, r.stderr
+ok = {"seccompDefault": True, "imageGCHighThresholdPercent": 70, "imageGCLowThresholdPercent": 60,
+      "shutdownGracePeriod": "3m0s", "shutdownGracePeriodCriticalPods": "30s"}
+for label, conf, should_fail, named in (
+        ("the settings held (180s answered as 3m0s)", {"kubeletconfig": ok}, False, None),
+        ("seccomp off", {"kubeletconfig": {**ok, "seccompDefault": False}}, True, "seccompDefault"),
+        ("seccomp unset", {"kubeletconfig": {k: v for k, v in ok.items() if k != "seccompDefault"}}, True, "seccompDefault"),
+        ("a threshold off", {"kubeletconfig": {**ok, "imageGCHighThresholdPercent": 85}}, True, "imageGCHighThresholdPercent"),
+        ("the grace at 0s (a run cut short before the restart)", {"kubeletconfig": {**ok, "shutdownGracePeriod": "0s"}},
+         True, "shutdownGracePeriod"),
+        ("no configz (an error page)", "<html>502</html>", True, "no configz")):
+    rc, err = compare(conf)
+    check(f"node-config: the compare - {label}: {'fails, naming it' if should_fail else 'passes'}",
+          (rc != 0, named is None or named in err, not should_fail or "configz" in label or "kubelet_restart=true" in err),
+          (should_fail, True, True))
+check("node-config: the way out the compare names - kubelet_restart=true restarts a kubelet whose file is unchanged",
+      [condition(restart["when"], _kubelet_grace={"changed": False}, _kubelet_grace_critical={"changed": False},
+                 _kubelet_image_gc_file={"changed": False}, _kubelet_seccomp_file={"changed": False}, kubelet_restart=v)
+       for v in (True, "true", False)], [True, True, False])
 print("kubelet-grace: " + ("ALL-PASS" if not fails else f"{fails} FAILED"))
 sys.exit(1 if fails else 0)
 PY
