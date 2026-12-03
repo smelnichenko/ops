@@ -643,7 +643,7 @@ Located in the `schnappy/platform` repo under `helm/`. Split into 5 charts by li
 | `schnappy-data` | `helm/schnappy-data` | `schnappy-data` | Version bumps (monthly) — postgres, valkey, kafka, scylla, s3gw (versitygw), apt-cache |
 | `schnappy-auth` | `helm/schnappy-auth` | — | **TEST-ONLY** (Vagrant E2E). Production Keycloak is bare-metal on Pis via setup-pi-services.yml. |
 | `schnappy-observability` | `helm/schnappy-observability` | `schnappy-observability` | Dashboard/config (weekly) — ClickHouse+Fluent-bit logging, prometheus, grafana, alertmanager, kube-state-metrics |
-| `schnappy-sonarqube` | `helm/schnappy-sonarqube` | `schnappy-sonarqube` | QG/rule changes (rare) — sonarqube + sonarqube-postgres |
+| `schnappy-sonarqube` | `helm/schnappy-sonarqube` | `schnappy-sonarqube` | QG/rule changes (rare) — sonarqube + its CNPG cluster (schnappy-sonarqube-pg) |
 
 **Cross-chart design:** All pods have `app.kubernetes.io/part-of: schnappy` label. Network policies use `nameOverride`-derived selector labels for cross-chart pod references. Default-deny NP is a raw manifest in `cluster-config/` (namespace-wide `podSelector: {}`).
 
@@ -919,7 +919,7 @@ manifests, no pods; any recipe that queries Elasticsearch for logs is obsolete.
 - **Containers:** Run as non-root, drop all capabilities, `readOnlyRootFilesystem` on the app/frontend/valkey/postgres/s3gw/grafana/prometheus containers (the ClickHouse server container is writable; only its init container and init Job are read-only)
 - **Secrets:** All secrets in Vault KV v2 (`secret/schnappy/*`), synced to k8s Secrets via ESO ExternalSecrets; Helm `existingSecret` pattern skips inline secret creation; Forgejo + Woodpecker secrets also via Vault + ESO (ExternalSecrets in `clusters/production/cluster-config/`); containerd registry config populated via Ansible (`setup-kubeadm.yml`); `.env` only for initial Vault seeding; `.env` in `.gitignore`
 - **Network policies:** Default-deny ingress+egress for all pods; DNS (port 53) allowed for all; explicit ingress+egress rules per pod (app→postgres/valkey/s3gw/ES/external HTTPS, frontend→app, grafana→prometheus, etc.); app external egress blocks RFC1918 ranges; also applied to forgejo and velero namespaces
-- **Docker images:** `postgres:17-alpine` and `valkey/valkey:8.1-alpine` pinned (no mutable `:latest` tags)
+- **Docker images:** the stores pinned to a version, none on `:latest` (CNPG's postgresql and OpenSearch by tag and digest; Valkey, Kafka, ScyllaDB, versitygw by tag); `:latest` only on our own CI and load-test images, moved by their CD after a smoke run
 - **Frontend:** No `dangerouslySetInnerHTML`; postMessage origin validation on Game iframe; open redirect protection on login redirects
 - **Nginx:** Security headers (HSTS, CSP, X-Frame-Options, X-Content-Type-Options, Referrer-Policy, Permissions-Policy) on all locations including `/game/`
 
@@ -966,32 +966,18 @@ Optional end-to-end encryption for chat channels. When enabled, messages are enc
 
 ## SonarQube (Code Quality)
 
-Self-hosted SonarQube CE 26.3.0 at `https://sonar.pmon.dev/` for static analysis and code coverage.
+Self-hosted SonarQube CE (26.11, infra's `schnappy-sonarqube/values.yaml` pins the image) at `https://sonar.pmon.dev/` for static analysis and code coverage.
 
-- **Namespace:** `schnappy` (shared with the app)
-- **Feature-flagged:** `sonarqube.enabled` in Helm (disabled by default)
-- **Projects:** `schnappy-monitor`, `schnappy-admin`, `schnappy-chat`, `schnappy-chess`, `schnappy-masi`, `schnappy-gateway`, `schnappy-site`, `schnappy-infrastructure` `schnappy-radio-scheduler` and `schnappy-radio-scheduler-pr` (declared in infra's `schnappy-sonarqube/values.yaml`).
+- **Namespace:** `schnappy-infra` (Argo app `schnappy-sonarqube`, platform `helm/schnappy-sonarqube`); its database is its own CNPG cluster `schnappy-sonarqube-pg`, backed up daily to the Pi store
+- **Feature-flagged:** `sonarqube.enabled` in Helm (disabled by default); it needs `sonarqube.cnpg.enabled` and `vault.secretsEnabled`
+- **Projects:** one per service, plus a `-pr` project where pull requests analyse - declared in infra's `schnappy-sonarqube/values.yaml`.
 - **Coverage:**
   - Backend services: JaCoCo → XML report, excludes jOOQ generated code and config/dto/entity from coverage
   - Frontend: `@vitest/coverage-v8` → LCOV report
 - **Quality gates:**
   - `Service` (default) — 80% new code coverage, no new bugs/vulnerabilities
   - `Frontend` — 70% new code coverage (assigned to `schnappy-site`)
-- **Fresh deploy setup** (SQ has no persistent config — must be configured after each fresh deploy):
-  ```bash
-  # 1. Change default admin password
-  curl -X POST -u admin:admin "http://localhost:9000/api/users/change_password" \
-    -d "login=admin&previousPassword=admin&password=<from-vault>"
-  # 2. Generate analysis token
-  curl -X POST -u admin:<pw> "http://localhost:9000/api/user_tokens/generate" \
-    -d "name=ci&type=GLOBAL_ANALYSIS_TOKEN"
-  # 3. Create projects
-  for key in schnappy-monitor schnappy-admin schnappy-chat schnappy-chess schnappy-masi schnappy-gateway schnappy-site schnappy-infrastructure; do
-    curl -X POST -u admin:<pw> "http://localhost:9000/api/projects/create" -d "project=$key&name=$key"
-  done
-  # 4. Create quality gates (copy from Sonar way, rename, set coverage thresholds)
-  # 5. Update token in woodpecker-ci-secrets + Vault
-  ```
+- **Setup:** nothing by hand. The chart's setup Job (a sync hook running `files/setup.sh`) migrates the database, sets the admin password from Vault, makes the quality gates and the projects, and - when none exists - generates the `ci` analysis token and writes it to Vault (woodpecker-ci's `sonar_token`).
 - **CI integration:** Quality gate blocks CI (`sonar.qualitygate.wait=true`); CD runs analysis informational-only (`wait=false`)
 - **Secrets:** `SONAR_TOKEN` and `SONAR_HOST_URL` in Forgejo repository secrets
 - **Dedicated PostgreSQL:** Separate from app database
