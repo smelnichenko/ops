@@ -38,7 +38,7 @@ kubectl -n kube-system wait --for=condition=complete job/etcd-backup-manual --ti
 kubectl -n kube-system delete job etcd-backup-manual
 ```
 
-**2.2 Fresh CNPG backup** (prod Postgres is already hourly-backed-up to Pi MinIO):
+**2.2 Fresh CNPG backup** (prod Postgres is already backed up daily to the Pi store, its WAL archived continuously):
 ```bash
 kubectl cnpg backup schnappy-production-postgres -n schnappy-production
 ```
@@ -53,7 +53,6 @@ flush first:
 | `schnappy-production-scylla` | `kubectl exec -n schnappy-production schnappy-production-scylla-datacenter1-rack1-0 -- nodetool drain` |
 | `schnappy-production-s3gw` (versitygw, email-attachments, only copy) | `mc mirror <alias>/email-attachments <pi>/email-attachments-backup` |
 | `schnappy-infra-s3gw` (versitygw, Mimir+Tempo S3 backend) | mirror buckets, or accept loss of the most-recent un-shipped Mimir head block |
-| `schnappy-sonarqube-postgres` (no backup) | optional `pg_dump` if SQ history matters |
 
 **2.4 Pre-flight:**
 ```bash

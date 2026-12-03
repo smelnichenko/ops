@@ -1,7 +1,7 @@
 # Plan 121 - SonarQube's Postgres on CloudNativePG
 
-**Status: DONE 2026-11-18** (stages 1a-3, infra 597bbd75, ba035115, 479836ed, 47a79764). Operator's choice 2026-11-17:
-"a" - move it to CNPG. Reviewed twice (2026-11-17); the second review's findings are folded in below.
+**Status: DONE 2026-11-18** (stages 1a-3, infra 597bbd75, ba035115, 479836ed, 47a79764). The operator chose 2026-11-17
+to move it to CNPG. Reviewed twice (2026-11-17); the second review's findings are folded in below.
 - 02:51 1a: SonarQube stopped (its compute-engine queue empty), the counts unchanged after the stop.
 - 02:52 1b: schnappy-sonarqube-pg healthy in 60 s; the import's counts every one equal (projects 20, users 1,
   user_tokens 2, ce_activity 2292, issues 791, project_measures 42957, measures 3627, 164 tables - all sonarqube's) on
@@ -10,7 +10,9 @@
   pipeline 590 - two analyses in ce_activity, the newest SUCCESS).
 - 04:13 3: the import off, the old StatefulSet at 0 pods - its volume (data-schnappy-sonarqube-postgres-0) kept until its
   removal is decided (a stateful delete: the operator's OK).
-- Left: that volume's removal; the restore drill.
+- 2026-12-02: that volume found gone. 2026-12-03 (the operator's decision): the old StatefulSet left the chart (platform
+  #107; its Service, network policy and ServiceAccounts with it) and its objects were deleted by hand - Argo never prunes.
+- Left: the restore drill.
 
 ## Why
 
@@ -94,12 +96,11 @@ partial copies on ten's disk - local-path ignores the 5Gi).
    prefix through a reviewed playbook (never by hand on the store).
 4. Stage 1a and 1b again.
 
-## Back after stage 2
+## Back after stage 2 (historical)
 
-`database: statefulset` is one value but **not lossless** once SonarQube has written to CNPG: every analysis since
-stage 2 is dropped, and forward again does not re-import. Its Elasticsearch index (`schnappy-sonarqube-data`, `data/es8`)
-then reflects the newer database - delete `data/es8` to force a reindex. Prefer a fix forward, or a recovery from the
-cluster's own backups. A Running operation: "Argo, at any stage".
+Until 2026-12-03 `database: statefulset` was the way back - **not lossless** once SonarQube had written to CNPG. The
+StatefulSet and that value are gone since (platform #107): the only way back now is a recovery from the cluster's own
+backups (below).
 
 ## Recovery from its backups
 
@@ -110,7 +111,7 @@ CNPG reads `bootstrap` only when it creates a Cluster - flipping the values on a
 2. With the operator's OK: delete the ScheduledBackup and the Cluster (its PVC with it - the live data goes).
 3. `cnpg.recovery: true`, `recoveryServerName: schnappy-sonarqube-pg18` (the generation's archive), a NEW
    `backupServerName` (`schnappy-sonarqube-pg18-2`, ...: CNPG archives into an empty one only - the chart refuses the
-   same name); `import: false`.
+   same name).
 4. The Cluster healthy; the row counts; its first backup under the new name.
 5. SonarQube back to 1. The recovered database holds the `ci` token as it was at the backup: revoke it and let the setup
    Job make a new one into Vault's woodpecker-ci (`sonar_token`), or CI's Sonar steps fail on a token Vault no longer
@@ -129,7 +130,8 @@ database, owner, the -owner secret, the store's egress with backups off).
 
 ## Left after stage 3
 
-- The StatefulSet and its PVC removed - a stateful delete, the operator's OK first.
+- ~~The StatefulSet and its PVC removed~~ - done 2026-12-03 (its PVC found gone 12-02; the objects deleted with the
+  operator's OK).
 - The restore drill (above); DR-PROCEDURE's CNPG section names SonarQube's cluster. The one-way table's Postgres entry
   dropped SonarQube's missing part at stage 3: the cycle takes its base backup before a major
   (`scripts/upgrade-stores.json`), and CNPG's recovery is the path the copy rehearses on production's cluster every run.
