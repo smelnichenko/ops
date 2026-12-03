@@ -102,16 +102,27 @@ a = task("The masi-mcp client is as designed")
 TOKEN = {"azp": "masi-mcp", "realm_access": {"roles": ["JOBS"]}, "scope": "openid email profile"}
 OFFLINE = {**TOKEN, "realm_access": {"roles": ["JOBS", "offline_access"]}, "scope": "openid offline_access email profile"}
 KINDS = ["scope-mappings/realm", "optional-client-scopes", "default-client-scopes"]
+OFF_MAP = {"realmMappings": [{"id": "r-off", "name": "offline_access"}]}
 def state(client=ASIS, scope=(ROLES[0],), optional=(OFF,), default=(), token=TOKEN, offline=OFFLINE, kinds=KINDS,
-          asked=("openid", "openid offline_access"), realm_idle=2592000):
+          asked=("openid", "openid offline_access"), realm_idle=2592000, off_map=OFF_MAP):
     lists = dict(zip(KINDS, (list(scope), list(optional), list(default))))
-    return dict(masi_mcp_client=as_loaded(want), _mcp_now={"json": client},
+    return dict(masi_mcp_client=as_loaded(want), _mcp_now={"json": client}, _mcp_offline_mappings={"json": off_map},
                 _mcp_realm_now={"json": {"offlineSessionIdleTimeout": realm_idle}},
                 _mcp_example={"results": [{"item": asked[0], "json": token}, {"item": asked[1], "json": offline}]},
                 _mcp_scopes_now={"results": [{"item": k, "json": lists[k]} for k in kinds]})
 def holds(**kw):
     return condition(a["ansible.builtin.assert"]["that"], **state(**kw))
 check("assert: the designed state passes", holds(), True)
+# offline_access's role scope: the role offline_access alone (Keycloak's own); anything more reaches every offline token
+check("assert: offline_access's role scope with another realm role fails",
+      holds(off_map={"realmMappings": [{"name": "offline_access"}, {"name": "ADMIN"}]}), False)
+check("assert: offline_access's role scope with a client role fails",
+      holds(off_map={**OFF_MAP, "clientMappings": {"admin-service": {"mappings": [{"name": "x"}]}}}), False)
+check("assert: offline_access's role scope empty fails (Keycloak's own mapping gone)", holds(off_map={}), False)
+r = task("Read the offline_access client scope's role scope")
+check("the offline_access scope's role scope read by that scope's id",
+      render(r["ansible.builtin.uri"]["url"], keycloak_url="https://k", realm="r", _mcp_realm_scopes={"json": REALM_SCOPES}),
+      "https://k/admin/realms/r/client-scopes/s-off/scope-mappings")
 check("assert: the realm's offline idle shorter than the client's (3 days) fails", holds(realm_idle=3 * 86400), False)
 check("assert: the realm's offline idle equal to the client's (7 days) passes", holds(realm_idle=7 * 86400), True)
 check("assert: JOBS not added (empty scope) fails", holds(scope=()), False)

@@ -241,6 +241,20 @@
   loop: [openid, openid offline_access]
   register: _mcp_example
 
+# the realm's offline_access client scope's own role scope: the role offline_access alone. A role mapped there reaches
+# every offline token this client issues - and the example token above cannot show it (k6-smoke's imported user does not
+# hold offline_access)
+- name: Read the offline_access client scope's role scope
+  no_log: true  # a token in its headers: the module logs its arguments on its host
+  ansible.builtin.uri:
+    follow_redirects: none
+    url: >-
+      {{ keycloak_url }}/admin/realms/{{ realm }}/client-scopes/{{ (_mcp_realm_scopes.json
+      | selectattr('name', 'equalto', 'offline_access') | first).id }}/scope-mappings
+    headers:
+      Authorization: "Bearer {{ kc_token.json.access_token }}"
+  register: _mcp_offline_mappings
+
 - name: The masi-mcp client is as designed - public, PKCE, its one redirect, its tokens JOBS alone, offline ones capped
   ansible.builtin.assert:
     that:
@@ -261,6 +275,8 @@
       - _mcp_example.results[1].json.resource_access | default({}) | length == 0
       - ([_mcp_example.results[0].json.aud | default([])] | flatten | intersect(['centrifugo', 'account'])) | length == 0
       - ([_mcp_example.results[1].json.aud | default([])] | flatten | intersect(['centrifugo', 'account'])) | length == 0
+      - (_mcp_offline_mappings.json.realmMappings | default([]) | map(attribute='name') | list) == ['offline_access']
+      - _mcp_offline_mappings.json.clientMappings | default({}) | length == 0
     fail_msg: >-
       masi-mcp is not as designed - the client's listed fields as they stand:
       {{ _mcp_now.json | dict2items | selectattr('key', 'in', masi_mcp_client.keys() | list) | items2dict | to_json }};
@@ -273,4 +289,6 @@
       audience {{ _mcp_example.results[0].json.aud | default([]) | to_json }}; asked for openid offline_access: roles
       {{ _mcp_example.results[1].json.realm_access.roles | default([]) | to_json }},
       client roles {{ (_mcp_example.results[1].json.resource_access | default({})).keys() | list | to_json }},
-      audience {{ _mcp_example.results[1].json.aud | default([]) | to_json }}
+      audience {{ _mcp_example.results[1].json.aud | default([]) | to_json }}; offline_access's role scope: realm roles
+      {{ _mcp_offline_mappings.json.realmMappings | default([]) | map(attribute='name') | list | to_json }}, client roles
+      {{ (_mcp_offline_mappings.json.clientMappings | default({})).keys() | list | to_json }}
