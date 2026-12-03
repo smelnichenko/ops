@@ -92,5 +92,15 @@ sys.exit(0 if len(entry) == 1 and "grafana_password" in entry[0]["secrets"] and 
 PYGRAFANACH
 then echo "GRAFANA-CH  PASS clickhouse carries grafana_password (platform's clickhouse.grafanaUser)"
 else echo "GRAFANA-CH  FAIL clickhouse has no grafana_password"; rc_all=1; fi
+# s3gw-hyperfoil's generatable entry carries the key and secret platform reads for it: Hyperfoil's ExternalSecret
+# (hyperfoil.s3VaultPath) and the s3gw bucket hook's owner account (s3gw.bucketOwners vaultPath) - access_key, secret_key
+if "$PY" - "$PB" <<'PYS3HF'
+import sys, yaml
+play = yaml.safe_load(open(sys.argv[1]))[0]
+entry = [e for e in play["vars"]["generatable_secrets"] if e["path"] == "s3gw-hyperfoil"]
+sys.exit(0 if len(entry) == 1 and sorted(entry[0]["secrets"]) == ["access_key", "secret_key"] and not entry[0].get("static") else 1)
+PYS3HF
+then echo "S3GW-HF     PASS s3gw-hyperfoil carries access_key and secret_key (Hyperfoil's key, its bucket's owner account)"
+else echo "S3GW-HF     FAIL s3gw-hyperfoil is not one generatable entry of access_key and secret_key"; rc_all=1; fi
 echo "seed-vault-gate: $([ $rc_all -eq 0 ] && echo ALL-PASS || echo SOME-FAILED)"
 exit $rc_all
