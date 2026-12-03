@@ -97,7 +97,8 @@ data instead, under the operator's own login.
 - **The endpoint answers the home network alone, for now.** platform's `gateway-paths-lan-only.yaml` (a gateway DENY for
   `gatewayLanOnly.paths` from outside `allowedCidrs`), infra's `paths: [/api/masi/mcp*]`, probed from a pod
   (LanOnlyHostReachable). The prefix covers every form masi serves: Istio decodes a letter's %-escape and resolves ./
-  and ../ first; a doubled slash passes it, and masi refuses that (Spring Security's firewall; exact routes). The same
+  and ../ first; a doubled slash passed it then, and masi refused that (Spring Security's firewall; exact routes) - since
+  the mesh merges slashes (infra's istiod pathNormalization MERGE_SLASHES) the prefix meets it merged. The same
   change dropped the dead WireGuard range from the LAN-only rules (the gateway's log: the router keeps outside clients'
   addresses). Live 2026-12-02 18:16 EET: from a pod `/api/masi/mcp` 403 (the gateway's log names the new policy), from
   the LAN masi answers (the operator's token works); the probe's new target succeeds, LanOnlyHostReachable quiet.
