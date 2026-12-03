@@ -1,5 +1,8 @@
 ---
-# The mesh refusing what its policies forbid, asked from the refused side (scripts/mesh-enforced.py): in the copy's
+# The mesh refusing what its policies forbid, asked from the refused side (scripts/mesh-enforced.py); the gateway's
+# LAN-only rule refusing masi's MCP path from a pod in both spellings (/api/masi/mcp, /api/masi//mcp: the blackbox
+# probes, read from Prometheus); and those rules letting the LAN through (asked from this host, inside the allowed
+# range). In the copy's
 # schnappy-production, a pod with no sidecar reaching chat in plain text refused (STRICT mTLS), a sidecar of an account
 # chat's ALLOW policy does not name answered 403, /api/internal/* 403 for all but admin's account, a named account served.
 # The other checks see the mesh serve; they pass as well when it enforces nothing (the istio-1.32 review, 2026-11-29).
@@ -26,3 +29,52 @@
     - name: What each got
       ansible.builtin.debug:
         msg: "{{ _mesh.stdout_lines }}"
+
+    # The LAN-only rule from outside its range, both spellings of masi's MCP path: the blackbox exporter (a pod) probes each
+    # and requires the gateway's own 403 (RBAC: access denied). The doubled slash is refused only while the mesh merges
+    # slashes (infra's istiod pathNormalization MERGE_SLASHES): without it the gateway passes /api/masi//mcp on to masi.
+    - name: The LAN-only probes of masi's MCP path, plain and with a doubled slash, each answered by the gateway
+      ansible.builtin.command:
+        argv: [kubectl, --kubeconfig, /etc/kubernetes/admin.conf, get, --raw,
+               "/api/v1/namespaces/schnappy-infra/services/prometheus-operated:9090/proxy/api/v1/query?query={{ _q | urlencode }}"]
+      vars:
+        _q: 'probe_success{instance=~"https://pmon.dev/api/masi/+mcp"}'
+      register: _mcp_probes
+      changed_when: false
+      # a probe's first samples after the stack settles: up to ten minutes for both to read 1
+      retries: 20
+      delay: 30
+      until: >-
+        _mcp_probes.rc == 0 and ((_mcp_probes.stdout | from_json).data.result | map(attribute='metric.instance') | sort | list)
+        == ['https://pmon.dev/api/masi//mcp', 'https://pmon.dev/api/masi/mcp']
+        and ((_mcp_probes.stdout | from_json).data.result | map(attribute='value') | map('last') | list) == ['1', '1']
+
+# The gateway's LAN-only rules' other half: a client inside their allowed range let through. A rule refusing everyone
+# passes every pod-side check (the blackbox probes, a pod's 403); only an in-range request tells (the LAN-only review,
+# 2026-12-02). This host is 192.168.56.1, inside the copy's allowed range (production's LAN, mapped): a LAN-only host
+# answers it, and masi's LAN-only MCP path reaches masi (401 without a token), through the copy's gateway on its node.
+- name: The gateway's LAN-only rules let the LAN through
+  hosts: localhost
+  gather_facts: false
+  vars:
+    # the copy's node, the inventory's host "target" (a host, no group); refused unless a Vagrant address - this play runs
+    # on this host, and against production's gateway it would ask production from its LAN and pass
+    _gw: "{{ hostvars['target']['ansible_host'] }}"
+  tasks:
+    - name: The gateway asked is the copy's (a Vagrant address)
+      ansible.builtin.assert:
+        that: _gw is match('^192\\.168\\.56\\.[0-9]+$')
+        fail_msg: "not the copy's node: {{ _gw }}"
+
+    - name: A LAN-only host and path asked from this host through the copy's gateway
+      ansible.builtin.command:
+        argv: [curl, -sk, -o, /dev/null, -w, "%{http_code}", --max-time, "20", --resolve, "{{ item.host }}:443:{{ _gw }}",
+               "https://{{ item.host }}{{ item.path }}"]
+      loop:
+        - { host: prometheus.pmon.dev, path: /-/ready, want: "200" }
+        - { host: pmon.dev, path: /api/masi/mcp, want: "401" }
+      loop_control:
+        label: "{{ item.host }}{{ item.path }} (must be {{ item.want }})"
+      register: _lan
+      changed_when: false
+      failed_when: _lan.rc != 0 or _lan.stdout != item.want
