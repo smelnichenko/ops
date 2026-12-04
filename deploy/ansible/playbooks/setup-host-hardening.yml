@@ -27,6 +27,9 @@
 #   compactions, layer extracts).
 # - kernel.softlockup_panic=1 — CPU stuck in kernel mode >20s panics.
 #
+# And tuned on its balanced profile, not powersave (the operator's request,
+# 2026-12-04; the section at the end of the tasks says what changes).
+#
 # Storage workaround (decommissioned 2026-05-08):
 # Both Samsung 980 PRO 1TB drives were on firmware 1B2QGXA7, whose
 # APST/D3 power-state machine deadlocked the controller (823 unsafe
@@ -727,6 +730,77 @@
     # textfile directory, made above
     - name: Automatic Debian upgrades
       ansible.builtin.import_tasks: tasks/auto-upgrades.yml
+
+    # ================================================================
+    # tuned: balanced, not powersave - the operator's request of 2026-12-04
+    # (powersave was set by hand on 2026-09-25, in no playbook). On ten
+    # the switch changes the CPU's energy preference (power ->
+    # balance_performance) and bias (powersave -> normal), and three
+    # sysctls tuned restores when it leaves powersave: vm.laptop_mode
+    # 5 -> 0 and vm.dirty_writeback_centisecs 1500 -> 500 (written data
+    # kept in memory ~45 s -> ~35 s: a crash loses that much less), and
+    # kernel.nmi_watchdog 0 -> 1 (a hard lockup detected and logged;
+    # kernel.hardlockup_panic, not set, would make it panic). Turbo is
+    # not touched and stays off: it is off in the BIOS (the 3.7 GHz cap
+    # holds across reboots) and tuned's boost option is a no-op under
+    # intel_pstate. Not a performance profile: they pin the CPU at its
+    # top frequency or forbid deep idle states (idle power on a home
+    # server). At the end of the play: a failed verify stops nothing else.
+    # ================================================================
+
+    - name: Install tuned
+      ansible.builtin.apt:
+        name: tuned
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+
+    # the daemon applies the profile, at every boot too
+    - name: Enable and start tuned
+      ansible.builtin.systemd:
+        name: tuned
+        enabled: true
+        state: started
+
+    # a read in --check too; tuned-adm exits non-zero with no profile active - the switch then runs
+    - name: Read tuned's active profile
+      ansible.builtin.command: tuned-adm active
+      register: _tuned_active
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Switch tuned to balanced
+      ansible.builtin.command: tuned-adm profile balanced
+      when: "'Current active profile: balanced' not in (_tuned_active.stdout_lines | default([]))"
+      changed_when: true
+
+    # a --check preview names the switch it would make (the switch itself does not run there)
+    - name: Report the pending tuned switch (--check)
+      ansible.builtin.debug:
+        msg: "would switch tuned from '{{ _tuned_active.stdout | default('') }}' to balanced"
+      when: "ansible_check_mode and 'Current active profile: balanced' not in (_tuned_active.stdout_lines | default([]))"
+      changed_when: true
+
+    # the NMI watchdog read on bare metal only: a VM (the Vagrant copy) often has no NMI watchdog to restore
+    - name: Verify tuned's profile and the writeback it leaves to the kernel
+      ansible.builtin.shell: |
+        set -o pipefail
+        active=$(tuned-adm active)
+        laptop=$(sysctl -n vm.laptop_mode)
+        writeback=$(sysctl -n vm.dirty_writeback_centisecs)
+        nmi=$(sysctl -n kernel.nmi_watchdog)
+        echo "$active; vm.laptop_mode=$laptop; vm.dirty_writeback_centisecs=$writeback; kernel.nmi_watchdog=$nmi"
+        echo "$active" | grep -qx 'Current active profile: balanced' && [ "$laptop" = 0 ] && [ "$writeback" = 500 ] \
+          && { systemd-detect-virt -q || [ "$nmi" = 1 ]; }
+      args:
+        executable: /bin/bash
+      register: _tuned_verify
+      changed_when: false
+
+    - name: Show tuned's state
+      ansible.builtin.debug:
+        msg: "{{ _tuned_verify.stdout | default('not verified in --check: the switch does not run there', true) }}"
 
   handlers:
     - name: Re-exec systemd
