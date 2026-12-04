@@ -207,6 +207,54 @@
         msg: "{{ _panic_verify.stdout_lines }}"
 
     # ================================================================
+    # tuned: balanced, not its laptop profile. tuned went onto ten by hand
+    # (2026-02-15) with powersave, in no playbook: turbo off (the
+    # i9-10900K held at its 3.7 GHz base), the CPU's energy preference
+    # "power", vm.laptop_mode=5 and a 15 s writeback (written data kept
+    # in memory ~45 s - a crash loses more: 12-03's 184 broken ClickHouse
+    # parts), and kernel.nmi_watchdog=0, which leaves the panic-on-hang
+    # sysctls above blind to a hard lockup. balanced scales the CPU with
+    # load, turbo on, and sets no sysctl: the kernel's own writeback
+    # (5 s), laptop mode off, the NMI watchdog on - tuned restores what
+    # powersave changed when it leaves it. No performance profile: they
+    # pin the CPU at its top frequency or forbid deep idle states (idle
+    # power on a home server), and throughput-performance raises
+    # dirty_ratio to 40 (more written data in memory at a crash).
+    # ================================================================
+
+    - name: Install tuned
+      ansible.builtin.apt:
+        name: tuned
+        state: present
+
+    - name: Read tuned's active profile
+      ansible.builtin.command: tuned-adm active
+      register: _tuned_active
+      changed_when: false
+
+    - name: Switch tuned to balanced
+      ansible.builtin.command: tuned-adm profile balanced
+      when: "'Current active profile: balanced' not in _tuned_active.stdout_lines"
+      changed_when: true
+
+    - name: Verify tuned's profile and the writeback it leaves to the kernel
+      ansible.builtin.shell: |
+        set -o pipefail
+        active=$(tuned-adm active)
+        laptop=$(sysctl -n vm.laptop_mode)
+        writeback=$(sysctl -n vm.dirty_writeback_centisecs)
+        echo "$active; vm.laptop_mode=$laptop; vm.dirty_writeback_centisecs=$writeback"
+        echo "$active" | grep -qx 'Current active profile: balanced' && [ "$laptop" = 0 ] && [ "$writeback" = 500 ]
+      args:
+        executable: /bin/bash
+      register: _tuned_verify
+      changed_when: false
+
+    - name: Show tuned's state
+      ansible.builtin.debug:
+        msg: "{{ _tuned_verify.stdout }}"
+
+    # ================================================================
     # Network + filesystem tunings.
     # Re-codifies /etc/sysctl.d/90-network.conf — previously written
     # by an older playbook (gone since the k3s→kubeadm migration) so the
