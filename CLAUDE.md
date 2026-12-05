@@ -201,7 +201,7 @@ Velero (namespace: velero)       ← k8s backup orchestrator → Pi backup store
   └─ full-weekly (Sun 3 AM)      ← all namespaces, 30-day retention
 ```
 
-**Stack:** Java 25, Spring Boot 4.0, Istio sidecar mesh 1.25, React 18, TypeScript, Vite 5, PostgreSQL 17, Kafka 4.2 (KRaft), ScyllaDB 6.2, Recharts, Bucket4j, Rome (RSS), Anthropic SDK, ClickHouse 24.8, Fluent-bit, kubeadm 1.34, Cilium CNI (kube-proxy replacement), Helm, Ansible, Forgejo, Woodpecker CI, Velero, SpringDoc OpenAPI
+**Stack** (majors as running 2026-12-06): Java 25, Spring Boot 4.2, Istio sidecar mesh 1.32, React 19, TypeScript 6, Vite 8, PostgreSQL 18 (CNPG), Kafka 4.3 (KRaft, Strimzi), ScyllaDB 2026.2, Recharts, Bucket4j, Rome (RSS), Anthropic SDK, ClickHouse 26.8, Fluent-bit 5.2, kubeadm 1.36, Cilium CNI 1.20 (kube-proxy replacement), Helm, Ansible, Forgejo, Woodpecker CI, Velero 1.18, SpringDoc OpenAPI
 
 ## Authentication & Authorization
 
@@ -889,10 +889,11 @@ The former ELK stack (Elasticsearch, Kibana, `logs.pmon.dev`, `podlogs-*` indice
 manifests, no pods; any recipe that queries Elasticsearch for logs is obsolete.
 
 - **Namespace:** `schnappy-infra` (StatefulSet `schnappy-clickhouse`, DaemonSet `schnappy-fluentbit`)
-- **ClickHouse:** `clickhouse/clickhouse-server:24.8-alpine`, HTTP :8123, user `schnappy`, db `logs`,
+- **ClickHouse:** the chart's `clickhouse.image` (26.8 today), HTTP :8123, user `schnappy`, db `logs`,
   table `logs.podlogs` (columns: timestamp, level, namespace, pod, container, node, app, component,
   stream, message, trace_id, span_id, labels, fields); pod-log TTL `clickhouse.retention.days`
-  (default 30) applied by `clickhouse-init-job.yaml`; the events table (`clickhouse.events.enabled`,
+  (default 30) applied by `clickhouse-init-job.yaml`, which also sets fsync_after_insert on it (an insert is on
+  the disk before ClickHouse answers); the events table (`clickhouse.events.enabled`,
   TTL `retentionDays` 180) is chart-only and off in production
 - **Fluent-bit:** tails `/var/log/containers`, lifts traceId/spanId to columns and extracts the level
   in Lua (`fluentbit-configmap.yaml`); CI step pods (`wp-*` in `woodpecker`) are captured like any pod
@@ -928,8 +929,8 @@ manifests, no pods; any recipe that queries Elasticsearch for logs is obsolete.
 Real-time messaging with Kafka message bus and ScyllaDB persistence.
 
 - **Always-on:** Kafka + ScyllaDB are mandatory infrastructure (like PostgreSQL). No feature flag.
-- **Kafka:** Apache Kafka 4.2.0, KRaft mode (no ZooKeeper), single broker, 3 topics: `chat.messages` (12 partitions), `chat.events` (6), `chat.notifications` (3)
-- **ScyllaDB:** 6.2, single node, CQL protocol on port 9042; `--developer-mode=1` only in Vagrant tests (production uses `--overprovisioned=1` without developer mode)
+- **Kafka:** Apache Kafka 4.3 (Strimzi), KRaft mode (no ZooKeeper), single broker, 3 topics: `chat.messages` (12 partitions), `chat.events` (6), `chat.notifications` (3)
+- **ScyllaDB:** 2026.2, single node, CQL protocol on port 9042; `--developer-mode=1` only in Vagrant tests (production uses `--overprovisioned=1` without developer mode)
 - **Message flow:** REST/WebSocket → ChatService → KafkaProducer → Kafka → ChatMessageConsumer (persistence group → ScyllaDB, delivery group → WebSocket fan-out)
 - **Data model:** PostgreSQL for channels + members + user cache (relational), ScyllaDB for messages (day-bucketed partitions: `PRIMARY KEY ((channel_id, bucket), message_id)`)
 - **User cache:** `chat_users` table in monitor_chat DB, populated from Kafka user events and gateway headers; Valkey is read-through cache
