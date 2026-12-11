@@ -791,7 +791,7 @@
         writeback=$(sysctl -n vm.dirty_writeback_centisecs)
         nmi=$(sysctl -n kernel.nmi_watchdog)
         echo "$active; vm.laptop_mode=$laptop; vm.dirty_writeback_centisecs=$writeback; kernel.nmi_watchdog=$nmi"
-        echo "$active" | grep -qx 'Current active profile: balanced' && [ "$laptop" = 0 ] && [ "$writeback" = 500 ] \
+        grep -qx 'Current active profile: balanced' <<< "$active" && [ "$laptop" = 0 ] && [ "$writeback" = 500 ] \
           && { systemd-detect-virt -q || [ "$nmi" = 1 ]; }
       args:
         executable: /bin/bash

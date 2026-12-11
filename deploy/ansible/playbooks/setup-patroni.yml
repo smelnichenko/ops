@@ -219,7 +219,7 @@
           d=/var/backups/patroni-first-install
           install -d -m 0700 "$d"
           sudo -u postgres pg_dump keycloak > "$d/keycloak.sql.part"
-          tail -n 5 "$d/keycloak.sql.part" | grep -q 'PostgreSQL database dump complete'
+          tail -n 5 "$d/keycloak.sql.part" | grep 'PostgreSQL database dump complete' > /dev/null
           mv "$d/keycloak.sql.part" "$d/keycloak.sql"
           echo "dumped $(wc -l < "$d/keycloak.sql") lines"
         elif [ -e {{ pg_data_dir.stdout }}/PG_VERSION ]; then

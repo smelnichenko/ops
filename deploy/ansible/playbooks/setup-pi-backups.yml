@@ -109,7 +109,7 @@
             for i in $(seq 60); do
               [ "$(timedatectl show -p NTPSynchronized --value 2> /dev/null)" = yes ] && break
               if [ -e /run/systemd/timesync/synchronized ] \
-                  || chronyc -n tracking 2> /dev/null | grep -q '^Leap status *: Normal$'; then
+                  || chronyc -n tracking 2> /dev/null | grep '^Leap status *: Normal$' > /dev/null; then
                 echo "the clock is not synchronized now, but was once since this boot - the backup goes on" >&2
                 break
               fi

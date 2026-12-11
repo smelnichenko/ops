@@ -82,7 +82,7 @@ for p in play:
     p.pop("become", None)
     p["hosts"] = "target"
     for t in p["tasks"]:  # the stub answers at once: a few tries, no wait between them
-        if "retries" in t:
+        if "retries" in t and "start_delay" not in str(t["delay"]):  # the start's own tries are judged: kept
             t["retries"], t["delay"] = 2, 0
 yaml.safe_dump(play, open(os.path.join(W, "play.yml"), "w"), sort_keys=False)
 open(os.path.join(W, "hosts.yml"), "w").write(
@@ -135,7 +135,8 @@ check "a preview: read only, nothing started" "$(CHECK=1 run)" "rc=0 started="
 # a scheduled run in progress refuses a start (production's daily backup ~30 s, units at any hour): started again
 check "a start refused twice (a scheduled run in progress): started on its next try, each DONE" \
   "$(run START_REFUSED=2)" "rc=0 started=backup/3dec700b,repair/7163a0da"
-check "  refused past its six retries: failed, nothing more started" "$(run START_REFUSED=99 | cut -d' ' -f1)" "rc=2"
+check "  refused six times: started on its sixth retry" "$(run START_REFUSED=6)" "rc=0 started=backup/3dec700b,repair/7163a0da"
+check "  refused once more: failed, nothing started - it does not try for ever" "$(run START_REFUSED=7)" "rc=2 started="
 # each refused with its own reason said (an exit code alone also "passes" a playbook that fails every run)
 for v in "backup-progressing|a backup task still Progressing (the operator syncing it)|ScyllaDBManagerTask schnappy-production/daily-backup: not reconciled" \
          "repair-old-generation|a repair task not reconciled at its generation|ScyllaDBManagerTask schnappy-production/weekly-repair: not reconciled" \

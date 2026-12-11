@@ -521,7 +521,7 @@
         set -euo pipefail
         old=':/(backups|backup-scylla|backup-postgres|backup-velero)$'
         for mnt in /mnt/backups /mnt/backups/scylla /mnt/backups/postgres /mnt/backups/velero; do
-          if src=$(findmnt -rn -t fuse.glusterfs -o SOURCE --mountpoint "$mnt") && echo "$src" | grep -qE "$old"; then
+          if src=$(findmnt -rn -t fuse.glusterfs -o SOURCE --mountpoint "$mnt") && grep -qE "$old" <<< "$src"; then
             umount "$mnt"
             echo "unmounted $mnt"
           fi

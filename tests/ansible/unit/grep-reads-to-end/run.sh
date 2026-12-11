@@ -3,13 +3,15 @@
 # SIGPIPE, it exits 141, and pipefail turns a match into "no match" - pi-restore-check's base backup found read as none,
 # red one run in three in CI (2026-11-28; rclone, Go programs and a shell loop write a line at a time). The reader reads
 # to the end instead (grep ... > /dev/null), or reads a here-string (grep -q ... <<< "$x": no writer to kill). Read in
-# every shell script ops runs or installs: scripts/*.sh, the playbooks' files/*.sh and scripts/*.
+# every shell script ops runs or installs - scripts/*.sh, the playbooks' files/*.sh and scripts/* - and in every shell
+# text inside a playbook or a task file.
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 PY=python3
-"$PY" -c 'import re' 2> /dev/null || PY=deploy/ansible/venv/bin/python3
+"$PY" -c 'import yaml' 2> /dev/null || PY=deploy/ansible/venv/bin/python3
 exec "$PY" - <<'PY_GREP_READS'
 import glob, re
+import yaml
 
 fails = 0
 
@@ -73,6 +75,33 @@ for f in files:
     found[f] = early_readers(text)
 bad = [f"{f}: {line[:140]}" for f, lines in found.items() if f not in PENDING for line in lines]
 check(f"no shell script ops runs or installs ends a pipe in grep -q under pipefail ({len(found)} scripts read)", bad, [])
+
+
+def texts(node):
+    """Every string of a parsed YAML file: a shell task's script, a script written out by copy or template content."""
+    if isinstance(node, str):
+        yield node
+    for child in node.values() if isinstance(node, dict) else node if isinstance(node, list) else []:
+        yield from texts(child)
+
+
+class Loader(yaml.SafeLoader):
+    """Safe, and the tags ansible adds (!vault, !unsafe) read as nothing."""
+
+
+Loader.add_multi_constructor("!", lambda loader, tag, node: None)
+# psql's \! runs its command in sh, without pipefail: the pipe's status is grep's own
+NO_PIPEFAIL_THERE = {"deploy/ansible/playbooks/forgejo-doctor.yml": r"\! out=$($DOCTOR);"}
+books = sorted(glob.glob("deploy/ansible/playbooks/**/*.yml", recursive=True) + glob.glob("tests/ansible/copy/**/*.yml", recursive=True))
+bad, read = [], 0
+for f in books:
+    for text in texts(yaml.load(open(f).read(), Loader)):
+        read += bool(PIPEFAIL.search(text))
+        bad += [f"{f}: {line[:140]}" for line in early_readers(text)
+                if not line.startswith(NO_PIPEFAIL_THERE.get(f, "\n"))]
+check(f"no shell text in a playbook or a task file does either ({read} under pipefail in {len(books)} files)", bad, [])
+check("  they were read: clickhouse-backup's among them",
+      any(PIPEFAIL.search(t) and "BACKUP_CREATED" in t for t in texts(yaml.load(open("deploy/ansible/playbooks/tasks/clickhouse-backup.yml").read(), Loader))), True)
 check("every pending one still there, as many as listed (a fixed one comes off the list)",
       {f: len(found.get(f, [])) for f in PENDING}, PENDING)
 print("grep-reads-to-end: " + ("ALL-PASS" if not fails else f"{fails} FAILED"))

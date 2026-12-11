@@ -301,7 +301,7 @@
       ansible.builtin.shell: |
         set -o pipefail
         for i in $(seq 1 30); do
-          consul members 2>/dev/null | grep -q alive && exit 0
+          consul members 2>/dev/null | grep alive > /dev/null && exit 0
           sleep 2
         done
         exit 1
