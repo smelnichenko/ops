@@ -45,16 +45,19 @@ per round (the CI queue); the app repos through one PR at a time, the GitOps rep
    chess PR 32 (closed, not merged): a pipeline pod on ten fetched the 135 MB Gradle distribution over HTTPS.
 2. **The Vault values** (ops). `seed-vault-secrets.yml` sets `nexus_url: https://nexus.pmon.dev` and
    `nexus_npm_registry: https://nexus.pmon.dev/repository/npm-public/`, as does setup-woodpecker.yml's legacy copy. Seeded
-   with `task deploy:seed-secrets -- --tags woodpecker-ci`, which writes that one secret alone; External Secrets
-   refreshes `woodpecker-ci-secrets` within the hour. Every Gradle home in the CI cache resolves its dependencies once
+   with `task deploy:seed-secrets -- --tags ci-addresses`, which writes the addresses and keeps every token as Vault
+   holds it; External Secrets refreshes `woodpecker-ci-secrets` within the hour, or at once when forced. Every Gradle home in the CI cache resolves its dependencies once
    more (a repository's address is part of their key): one slower build per home. `allowInsecureProtocol` is harmless
-   over HTTPS, so nothing breaks before step 3. Way back: the old values, the same command.
+   over HTTPS, so nothing breaks before step 3. Way back, in minutes and with no code change: setup-ci-bot.yml's
+   ROLLBACK - `vault kv rollback -version=<before> secret/schnappy/woodpecker-ci`, then force External Secrets.
 3. **Per repo, one change each.**
    - ci-tools: the mirror `nexus-docker.pmon.dev`, without `http = true`. Its own CI builds a real image through it
      before `:latest` moves.
    - The Gradle wrapper: `distributionUrl=https\://nexus.pmon.dev/repository/gradle-distributions/...` (8 repos). The
      pinned `distributionSha256Sum` stays: it is the same file. `allowInsecureProtocol` goes with it.
-   - masi's face-model URLs; target-scorer's `PIP_TRUSTED_HOST` and its image's index address.
+   - target-scorer first: its pipelines derive `PIP_TRUSTED_HOST` from the address, so until that goes pip fetches over
+     HTTPS without checking the certificate. With it, its image's index address.
+   - masi's face-model URLs.
    - Each repo's proof is its own CI and CD.
 4. **Renovate**. The wrapper's checksum task (ops `renovate/apps.json`, monitor-9a's) must keep the `https\://` URL a
    bump writes; checked on the first wrapper bump after step 3, or by a dry run before it.

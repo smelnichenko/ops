@@ -120,15 +120,17 @@ def walk(ts):
 
 walk(seed["tasks"])
 pick = [t for t in flat if t.get("name") in ("Read the woodpecker-ci secret (its CI bot properties are setup-ci-bot's)",
-                                             "Seed woodpecker-ci secrets")]
+                                             "Seed woodpecker-ci secrets",
+                                             "Write the pipelines' addresses alone, every token kept")]
 required = next(t for t in flat if "Validate required env-sourced" in (t.get("name") or ""))["loop"]
-check("seed: its woodpecker-ci read and write found; .env's admin tokens no longer required",
-      (len(pick), [x for x in ("WOODPECKER_INFRA_REPO_TOKEN", "WOODPECKER_CLONE_TOKEN") if x in required]), (2, []))
+check("seed: its woodpecker-ci read and two writes found; .env's admin tokens no longer required",
+      (len(pick), [x for x in ("WOODPECKER_INFRA_REPO_TOKEN", "WOODPECKER_CLONE_TOKEN") if x in required]), (3, []))
 SEED_PLAY = os.path.join(W, "seed.yml")
 yaml.safe_dump([{"name": "seed-vault-secrets' woodpecker-ci tasks", "hosts": "localhost", "connection": "local",
                  "gather_facts": False,
                  "vars": {"vault_prefix": "schnappy", "vault_addr": f"http://127.0.0.1:{VP}",
-                          "vault_token_value": VAULT_TOKEN, "keepalived_vip": VIP},
+                          "vault_token_value": VAULT_TOKEN,
+                          "woodpecker_ci_addresses": seed["vars"]["woodpecker_ci_addresses"]},
                  "tasks": pick}], open(SEED_PLAY, "w"), sort_keys=False)
 BOTV = {"infra_repo_token": "bot-infra-0000", "clone_token": "bot-clone-0000", "registry_user": BOT,
         "registry_token": "bot-registry-0000", "pull_token": "bot-pull-0000"}
@@ -149,9 +151,9 @@ def wci(state):
     """Vault's woodpecker-ci data in a fake Vault state, None where the path is missing."""
     return state["kv"].get("schnappy/woodpecker-ci", {}).get("data")
 
-def seed_run(kvs, env):
+def seed_run(kvs, env, *args):
     vault("POST", "/_reset", kvs)
-    r = subprocess.run([AP, "-i", "localhost,", SEED_PLAY], capture_output=True, text=True, cwd=W,
+    r = subprocess.run([AP, "-i", "localhost,", SEED_PLAY, *args], capture_output=True, text=True, cwd=W,
                        env=dict(ENV, **env))
     return r.returncode, kv(), r.stdout + r.stderr
 
@@ -183,6 +185,19 @@ check("seed: a Renovate token a former seed left in Vault dropped (kept over, it
 rc, after, out = seed_run({"schnappy/woodpecker-ci": {"data": dict(BOTV), "version": 2}}, SEED_ENV)
 check("seed: Vault's four kept when .env has none of them", (rc, wci(after)),
       (0, dict(SEED_OUT, **BOTV)))
+# --tags ci-addresses, .env empty: the live tokens are Vault's (SonarQube's setup Job writes its own there alone)
+LIVE = dict(BOTV, sonar_token="live-sonar", nvd_api_key="live-nvd", prometheus_auth_token="live-prom",
+            custom_extra="keep-me")
+rc, after, out = seed_run({"schnappy/woodpecker-ci": {"data": dict(LIVE, sonar_host_url="https://sonar.pmon.dev",
+                                                                   nexus_url=f"http://{VIP}:8081"), "version": 9}},
+                          {}, "--tags", "ci-addresses")
+check("seed --tags ci-addresses: the addresses written, every token as Vault held it though .env has none; one write, "
+      "with the version read (cas 9)",
+      (rc, wci(after), [w["cas"] for w in after["writes"]]),
+      (0, dict(LIVE, **seed["vars"]["woodpecker_ci_addresses"]), [9]))
+rc, after, out = seed_run({}, SEED_ENV, "--tags", "ci-addresses")
+check("seed --tags ci-addresses on a first install (no secret yet): fails, nothing written",
+      (rc != 0, after["writes"], wci(after)), (True, [], None))
 
 
 def failed_at(out):
