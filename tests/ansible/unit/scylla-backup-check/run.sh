@@ -136,7 +136,8 @@ check "a preview: read only, nothing started" "$(CHECK=1 run)" "rc=0 started="
 check "a start refused twice (a scheduled run in progress): started on its next try, each DONE" \
   "$(run START_REFUSED=2)" "rc=0 started=backup/3dec700b,repair/7163a0da"
 check "  refused six times: started on its sixth retry" "$(run START_REFUSED=6)" "rc=0 started=backup/3dec700b,repair/7163a0da"
-check "  refused once more: failed, nothing started - it does not try for ever" "$(run START_REFUSED=7)" "rc=2 started="
+check "  refused once more: the backup never started and the run failed - it does not try for ever (the repair, asked next, starts)" \
+  "$(run START_REFUSED=7)" "rc=2 started=repair/7163a0da"
 # each refused with its own reason said (an exit code alone also "passes" a playbook that fails every run)
 for v in "backup-progressing|a backup task still Progressing (the operator syncing it)|ScyllaDBManagerTask schnappy-production/daily-backup: not reconciled" \
          "repair-old-generation|a repair task not reconciled at its generation|ScyllaDBManagerTask schnappy-production/weekly-repair: not reconciled" \
