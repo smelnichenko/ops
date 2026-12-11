@@ -16,7 +16,9 @@
     "config:recommended",
     ":dependencyDashboard"
   ],
-  "dependencyDashboardTitle": "Upgrade cycle - Renovate's dashboard (label upgrades-paused: the cycle stops)",
+  "dependencyDashboard": {
+    "title": "Upgrade cycle - Renovate's dashboard (label upgrades-paused: the cycle stops)"
+  },
   "automerge": false,
   "dependencyDashboardApproval": true,
   "minimumReleaseAge": "3 days",

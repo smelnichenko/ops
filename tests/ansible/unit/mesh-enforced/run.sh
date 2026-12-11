@@ -3,7 +3,7 @@
 # cluster: each throwaway pod's manifest read from its apply (account, sidecar, URL, image, security context), its phase
 # and its answer by the case its name carries - a mesh enforcing (plain refused 000, outsider 403, allowed 200, internal
 # 403), or one that lets a case through or refuses the named one; the busybox image found on a running pod's init
-# container; a pod that never finishes; every pod removed, whatever came of it.
+# container; a pod that never finishes; every pod removed, whatever came of it. And the playbook's LAN-only probes judged.
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 W=$(mktemp -d)
@@ -77,5 +77,38 @@ check "a pod never finishing: not read (1), named - and removed" \
 check "a pod refused (its account missing): not read (1), named" "$(run APPLY_FAIL=outsider) $(grep -c 'outsider: its pod not made' "$W/out")" "rc=1 1"
 check "a pod's answer not read (no status line): not read (1), named - never taken for a refusal" \
   "$(run LOGS_EMPTY=plain) $(grep -c 'plain: its answer not read' "$W/out")" "rc=1 1"
+# the playbook's LAN-only probes judged as Ansible judges them: each spelling of masi's MCP path the cluster's Probe lists
+# must read 1 - the plain one always listed, the doubled slash required exactly when listed
+PY=deploy/ansible/venv/bin/python3; [ -x "$PY" ] || PY=python3
+check "the LAN-only probes: every spelling watched at 1 and no other; the plain path must be watched" "$("$PY" - <<'PY_PROBES'
+import json, sys, yaml
+sys.path.insert(0, "tests/ansible/unit")
+from templar import condition, render
+tasks = [t for p in yaml.safe_load(open("tests/ansible/copy/mesh-enforced.yml")) for t in p.get("tasks", [])]
+watched = next(t for t in tasks if t.get("register") == "_lan_probe")
+probes = next(t for t in tasks if t.get("register") == "_mcp_probes")
+PLAIN, DOUBLE, OTHER = "https://pmon.dev/api/masi/mcp", "https://pmon.dev/api/masi//mcp", "https://alerts.pmon.dev/-/ready"
+
+
+def lan(*urls):
+    return {"rc": 0, "stdout": json.dumps({"spec": {"targets": {"staticConfig": {"static": list(urls)}}}})}
+
+
+def refused(*urls):
+    return condition(watched["failed_when"], _lan_probe=lan(*urls))
+
+
+def passes(urls, **answers):
+    got = [{"metric": {"instance": {"plain": PLAIN, "double": DOUBLE}[k]}, "value": [1, v]} for k, v in answers.items()]
+    _watched = render(probes["vars"]["_watched"], _lan_probe=lan(*urls))
+    return condition(probes["until"], _watched=_watched, _mcp_probes={"rc": 0, "stdout": json.dumps({"data": {"result": got}})})
+
+
+both, one = [OTHER, PLAIN, DOUBLE], [OTHER, PLAIN]
+print([refused(*both), refused(*one), refused(OTHER, DOUBLE), refused(OTHER)],
+      [passes(both, plain="1", double="1"), passes(both, plain="1", double="0"), passes(both, plain="1"), passes(both, plain="0", double="0")],
+      [passes(one, plain="1"), passes(one, plain="0"), passes(one)])
+PY_PROBES
+)" "[False, False, True, True] [True, False, False, False] [True, False, False]"
 echo "mesh-enforced: $([ $fails = 0 ] && echo ALL-PASS || echo "$fails FAILED")"
 [ $fails = 0 ]

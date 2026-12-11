@@ -39,15 +39,14 @@ case "${args[0]}" in
         if [ "$fmt" = pt ]; then echo "$f$sep$(date -r "$d/$f" '+%Y-%m-%d %H:%M:%S')"; else echo "$f"; fi
       done
     else
-      # the listing in one write: written a line at a time, a reader leaving at its first match (the script's
-      # rclone lsf ... | grep -q under pipefail) killed this stub with the next line - "no base backup", red one run in
-      # three in CI (2026-11-28). rclone itself writes a line at a time: the script's readers are fixed on their own,
-      # behind a copy run (a Pi's restore logic)
+      # the listing in one write - or, LS_SLOW, a line at a time as rclone itself writes it (a reader leaving at its first
+      # match kills the writer with the next line: the script's readers read to the end)
       out=""
       for e in $(ls "$d"); do
         if [ -d "$d/$e" ]; then [ -n "$files" ] || out+="$e/"$'\n'; else [ -n "$dirs" ] || out+="$e"$'\n'; fi
       done
-      printf '%s' "$out"
+      if [ -n "${LS_SLOW:-}" ]; then while IFS= read -r l; do [ -z "$l" ] || { echo "$l"; sleep 0.3; }; done <<< "$out"
+      else printf '%s' "$out"; fi
     fi ;;
   cat) cat "$(p "${args[1]}")" ;;
   copyto) cp "$(p "${args[1]}")" "${args[2]}" ;;
@@ -203,6 +202,7 @@ store() {  # a store as production's, made relative to now
   local b end
   for h in 3 2 1; do
     b=$(utc "-$h hours" +%Y%m%dT%H0130)
+    echo "$b" > "$W/base-$h"  # as named here: read again after the run, the hour may be another
     mkdir -p "$pg/schnappy-production-postgres/base/$b"
     end=000000030000001D000000$(( 28 - h ))
     if { [ "$h" = 2 ] && [ -n "${END_MISSING:-}" ]; } || [ -n "${NONE_RESTORABLE:-}" ]; then end=000000030000001D00000099; fi
@@ -300,15 +300,19 @@ check "every part restores: green" "$(run)" "rc=0"
 check "  last-success this run's" "$(success | grep -cE '^[0-9]{8}T[0-9]{6}Z$') $(success | grep -c 2020)" "1 0"
 check "  last-report: the three parts OK" "$(report | grep -cE '^(POSTGRES|ETCD|TIER0) OK')" 3
 check "  production's server, named (not the old one, not another cluster's newer one), its newest RESTORABLE backup (not the one still written)" \
-  "$(report | grep -oE 'schnappy-production-postgres/[0-9T]+' | sed 's#.*/##')" "$(utc '-2 hours' +%Y%m%dT%H0130)"
+  "$(report | grep -oE 'schnappy-production-postgres/[0-9T]+' | sed 's#.*/##')" "$(cat "$W/base-2")"
+# a listing written a line at a time (rclone's own way): grep -q leaves at its first match, the next line's write is a
+# SIGPIPE, and under pipefail the base backup found read as none - every reader reads to the end
+store
+check "  the store's listings written a line at a time (a reader leaving early kills the writer): still green" "$(run LS_SLOW=1)" "rc=0"
 (export END_MISSING=1; store)
 check "an idle database (the newest complete backup's end segment unarchived): the backup before it restored, green" \
   "$(run END_MISSING=1) $(report | grep -oE 'schnappy-production-postgres/[0-9T]+' | sed 's#.*/##')" \
-  "rc=0 $(utc '-3 hours' +%Y%m%dT%H0130)"
+  "rc=0 $(cat "$W/base-3")"
 (export NO_INFO=1; store)
 check "a base backup without its backup.info (still uploading): the one before it restored, green" \
   "$(run NO_INFO=1) $(report | grep -oE 'schnappy-production-postgres/[0-9T]+' | sed 's#.*/##')" \
-  "rc=0 $(utc '-3 hours' +%Y%m%dT%H0130)"
+  "rc=0 $(cat "$W/base-3")"
 store
 check "production's server named but without a base backup (a rename not followed): red, the name said - no other server's taken" \
   "$(run PI_RESTORE_PG_SERVER=schnappy-production-postgres-pg19) $(report | grep -A1 '^POSTGRES FAILED:$' | grep -c '^  schnappy-production-postgres-pg19: no base backup') $(grep -c '^podman run.*pi-restore-pg' "$W/calls" || true)" \

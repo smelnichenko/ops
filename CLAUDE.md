@@ -7,7 +7,7 @@ Web page monitoring application that extracts numeric values using regex pattern
 Woodpecker CI (`.woodpecker/`), running on the Kubernetes backend in the `woodpecker` namespace. Each pipeline step runs as a real k8s pod — logs captured automatically by Fluent-bit's pod log tail.
 
 **CI** (`ci.yaml`): Push to non-main branches or PRs → parallel test jobs (path-filtered by changed files)
-**CD** (`cd.yaml`): Push to main → parallel test jobs → Kaniko image builds → commit image tag to infra repo → Argo CD deploys
+**CD** (`cd.yaml`): Push to main → parallel test jobs → image builds (rootless BuildKit) → commit image tag to infra repo → Argo CD deploys
 
 Change detection: CI uses Woodpecker's `when.path` webhook filtering. CD uses git-diff against `CI_PREV_COMMIT_SHA` (previous pipeline commit).
 
@@ -17,7 +17,7 @@ Jobs run independently in parallel (only for changed components):
 - **infra**: `helm lint` + SonarQube analysis on Dockerfiles/Helm/Ansible YAML
 - **update-infra** (CD only): runs after image builds pass, commits image tags to `schnappy/infra` repo on Forgejo
 
-Image builds use Kaniko (unprivileged, no Docker daemon). Deployment via Argo CD GitOps — Woodpecker commits image tags to infra repo, Argo CD detects changes and reconciles Applications. All secrets (app, Forgejo, Woodpecker) managed via Vault + ESO.
+Image builds use rootless BuildKit (no Docker daemon). Deployment via Argo CD GitOps — Woodpecker commits image tags to infra repo, Argo CD detects changes and reconciles Applications. All secrets (app, Forgejo, Woodpecker) managed via Vault + ESO.
 
 ### Argo CD (GitOps)
 
@@ -189,11 +189,10 @@ Argo CD (namespace: argocd)        ← GitOps controller
   └─ argocd-redis                  ← caching layer
 
 Nexus Repository Manager (Pi, systemd) ← caching proxy for artifacts + Docker
-  ├─ :8081 → Maven Central, npmjs, PyPI (proxy)
-  ├─ :8082 → Docker Hub, Elastic, Quay (Docker group)
-  └─ Web UI at http://192.168.11.4:8081/
+  ├─ https://nexus.pmon.dev (Caddy → :8081) → Maven Central, npmjs, PyPI (proxy), the web UI
+  └─ https://nexus-docker.pmon.dev (Caddy → :8082) → Docker Hub, Elastic, Quay (Docker group)
 apt-cacher-ng (namespace: schnappy)     ← caching proxy for apt in Docker builds
-  └─ :3142 → Debian/Ubuntu mirrors (used by Kaniko via http_proxy build-arg)
+  └─ :3142 → Debian/Ubuntu mirrors (sonar-scanner's image build, by its http_proxy build-arg)
 
 Pi backup store (192.168.11.5:9000)  ← versitygw S3 gateway on pi1+pi2 over Gluster (VIP)
 Velero (namespace: velero)       ← k8s backup orchestrator → Pi backup store
@@ -548,7 +547,7 @@ task deploy:undeploy  # Remove (keeps data)
 **Build & deploy flow (CD pipeline + Argo CD GitOps):**
 - Push to main triggers Woodpecker CD pipeline
 - Incremental: only rebuilds changed components (backend/frontend)
-- Docker images built with Kaniko and pushed to Forgejo container registry (`git.pmon.dev`)
+- Docker images built with rootless BuildKit and pushed to Forgejo container registry (`git.pmon.dev`)
 - `update-infra` step commits new image tags to `values.yaml` in `schnappy/infra` repo on Forgejo
 - Argo CD detects change in infra repo, syncs Application
 - Rolling update with new images
@@ -750,7 +749,7 @@ CI/CD pipeline execution via Woodpecker CI with Kubernetes backend. Pipelines tr
 - **Server:** StatefulSet, UI at `https://ci.pmon.dev/` (OAuth via Forgejo)
 - **Agent:** StatefulSet (2 replicas), creates pipeline pods via k8s API
 - **Backend:** Kubernetes — each step runs as a real pod in `woodpecker` namespace
-- **Image builds:** Kaniko (unprivileged, no Docker daemon needed)
+- **Image builds:** rootless BuildKit (ci-tools' `buildkit` image, no Docker daemon; plan 133)
 - **Deploy step:** `update-infra` commits image tags to `values.yaml` in `schnappy/infra` repo; Argo CD handles actual deployment
 - **Secrets:** All via Vault + ESO (single source of truth):
   - `woodpecker-ci-secrets` — ESO from `secret/schnappy/woodpecker-ci`. Its Forgejo credentials (infra_repo_token, registry_user, registry_token, clone_token) are the NON-admin `woodpecker-ci` account's: `task deploy:ci-bot` (`setup-ci-bot.yml`) makes the account and its teams `schnappy/ci` (code write on infra alone, packages write) and `schnappy/ci-clone` (code read on what pipelines clone), mints one token per use (write:repository / write:package / read:repository, and `pull_token` read:package - the image pull secrets `forgejo-registry` in every namespace, new environments' too via `create-environment.yml`) and writes them there, every other property kept; each run rotates them, never deleting one a live Secret still holds. `seed-vault-secrets.yml` keeps those five as Vault has them (.env only for a first install). Sonar, nexus, nvd, renovate from .env via the seed. `task deploy:ci-bot:retire-admin-tokens` deletes the admin's tokens CI used before (.env's and those in woodpecker-ci's Vault history), only once ten's ExternalSecret is Ready and its Secret hands CI Vault's tokens. A run prints `woodpecker-ci v<read> -> v<written>`; ROLLBACK: on the Pi holding the VIP (VAULT_TOKEN from `/etc/vault-unseal/root-token`, never on a command line) `vault kv rollback -version=<read> secret/schnappy/woodpecker-ci`, then `kubectl annotate externalsecret woodpecker-ci-secrets-es -n woodpecker force-sync=$(date +%s) --overwrite`. After a Vault restore: `task deploy:ci-bot` again
@@ -783,11 +782,11 @@ Caching proxy for Maven, npm, PyPI, and Docker on the Pi (192.168.11.4). Replace
 
 - **Host:** Pi (192.168.11.4), systemd service, Nexus OSS 3.90.1
 - **JVM:** OpenJDK 21, `-Xms512m -Xmx2g`, data at `/mnt/data/nexus`
-- **Port 8081:** Web UI + Maven/npm/PyPI proxy APIs
-- **Port 8082:** Docker registry HTTP connector (Docker group)
+- **Addresses (HTTPS, through Caddy on the VIP's Pi; plan 130):** `https://nexus.pmon.dev` (web UI, Maven, npm, PyPI, raw) and `https://nexus-docker.pmon.dev` (the Docker group; ci-tools' `buildkitd.toml` uses it as Docker Hub's mirror)
+- **Plain ports 8081 and 8082:** open on the LAN only; CI pods cannot reach them (infra's `woodpecker-pipeline` NetworkPolicy)
 - **Repositories:** `docker-hub`, `docker-elastic`, `docker-quay` (proxies) → `docker-group` (group on 8082); `maven-central` → `maven-public`; `npm-registry` → `npm-public`; `pypi-proxy` + `pytorch-cpu` (hosted: PyTorch's CPU wheels, uploaded by setup-nexus.yml's converge play; PyTorch's own index cannot be proxied) → `pypi-public`; `gradle-distributions` (raw proxy → `https://services.gradle.org/distributions/`); `models` (raw hosted: model files builds fetch, each pinned by its sha256 and uploaded once by setup-nexus.yml - InsightFace's buffalo_l for masi's image, fetched from here before GitHub)
-- **CI integration:** `NEXUS_URL` and `NPM_CONFIG_REGISTRY` from Woodpecker secrets; `build.gradle` uses Nexus when `NEXUS_URL` env var is set, falls back to Maven Central otherwise
-- **Gradle wrapper:** All repos' `gradle-wrapper.properties` point to `http://nexus.pmon.dev:8081/repository/gradle-distributions/` for cached Gradle distribution downloads
+- **CI integration:** `NEXUS_URL` and `NPM_CONFIG_REGISTRY` from Woodpecker secrets (`task deploy:seed-secrets -- --tags ci-addresses` writes the two addresses to Vault, every token kept); `build.gradle` uses Nexus when `NEXUS_URL` env var is set, falls back to Maven Central otherwise
+- **Gradle wrapper:** All repos' `gradle-wrapper.properties` point to `https://nexus.pmon.dev/repository/gradle-distributions/` for cached Gradle distribution downloads
 - **Community Edition usage limit:** 100,000 requests/day (trailing 24 h, aggregated hourly) or 40,000 components; above it Nexus stops caching NEW components: a proxy answers `403 PAYMENT REQUIRED`, the group `404` for anything not already cached, while cached artifacts keep serving 200 — so a Gradle build passes and `npm ci` fails on one new package. Check `GET /service/rest/internal/ui/usage-metrics` (admin) → `requests_per_last_24h`, and `request.log` under `/mnt/data/nexus/log/` for who; it clears by itself once the window drops (2026-09-18: 111k, all CI pods on ten, fixed by the pipelines' `ci-cache` volume)
 - **EULA:** Community Edition requires EULA acceptance via REST API (GET disclaimer, POST back with `accepted: true`)
 - **Cleanup:** 30-day retention policy for cached artifacts
@@ -797,11 +796,11 @@ Caching proxy for Maven, npm, PyPI, and Docker on the Pi (192.168.11.4). Replace
 
 ## apt-cacher-ng (k8s)
 
-Caching proxy for Debian/Ubuntu apt packages, used by Kaniko during Docker image builds. Runs in the schnappy namespace.
+Caching proxy for Debian/Ubuntu apt packages, used by sonar-scanner's image build. Runs in the schnappy namespace.
 
 - **Image:** `git.pmon.dev/schnappy/apt-cacher-ng:1.0` (own build from `infra/apt-cache/Dockerfile`, Debian trixie-slim)
 - **Port 3142:** apt caching proxy
-- **CI integration:** Kaniko passes `--build-arg http_proxy=http://schnappy-infra-apt-cache.schnappy-infra.svc.cluster.local:3142` for backend image builds
+- **CI integration:** sonar-scanner's `cd.yaml` passes the build-arg `http_proxy=http://schnappy-infra-apt-cache.schnappy-infra.svc.cluster.local:3142`; no other image build uses it
 - **Network policy:** Ingress from woodpecker namespace (pipeline pods), egress to external HTTP/HTTPS (upstream apt mirrors)
 - **Storage:** 10Gi PVC (production), 5Gi (default)
 - **Helm:** `aptCache.enabled: true` (default)

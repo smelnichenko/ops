@@ -517,19 +517,15 @@
                 ports:
                   - protocol: TCP
                     port: 3142
-              # To Nexus on Pi (caching proxy for Maven, npm, PyPI, Docker): over HTTPS by the addresses above, as
-              # infra's own policy of this name allows; 8081 and 8082 for what still names them
+              # To Nexus on Pi (caching proxy for Maven, npm, PyPI, Docker): over HTTPS by the addresses above, and
+              # nothing else, as infra's own policy of this name allows
               - to:
                   - ipBlock:
                       cidr: "{{ keepalived_vip }}/32"
                 ports:
                   - protocol: TCP
                     port: 443
-                  - protocol: TCP
-                    port: 8081
-                  - protocol: TCP
-                    port: "{{ nexus_docker_port | default('8082') | int }}"
-              # External HTTPS (Maven Central, npm, Docker Hub for Kaniko)
+              # External HTTPS (Maven Central, npm, Docker Hub for the image builds)
               - to:
                   - ipBlock:
                       cidr: 0.0.0.0/0
