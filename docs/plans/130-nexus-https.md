@@ -62,9 +62,10 @@ per round (the CI queue); the app repos through one PR at a time, the GitOps rep
    - Each repo's proof is its own CI and CD.
 4. **Renovate**. The wrapper's checksum task (ops `renovate/apps.json`, monitor-9a's) must keep the `https\://` URL a
    bump writes; checked on the first wrapper bump after step 3, or by a dry run before it.
-5. **Close the plain ports to pipelines** (infra). Once no repo names 8081/8082 and a day of Nexus's request log shows
-   none from ten (192.168.11.2) on those ports, drop 8081 and 8082 from `woodpecker-pipeline`'s egress to the VIP.
-   NetworkPolicy changes are not on the closed list: a copy run first. The ports stay open on the LAN for the
+5. **Close the plain ports to pipelines** (infra, and setup-woodpecker.yml's own copy of the policy). Once no repo whose
+   pipelines use Nexus names 8081/8082, drop both from `woodpecker-pipeline`'s egress to the VIP. An old branch still
+   naming them fails its build until main is merged into it: nothing to wait for. NetworkPolicy changes are not on the
+   closed list: a copy run first. The ports stay open on the LAN for the
    workstation and radar's optional mirror; that is not this plan.
 6. **Docs.** ops CLAUDE.md's Nexus section and the vagrant inventory's `pi_served_names` comment (true for
    `nexus-docker` only since 2026-11-21).

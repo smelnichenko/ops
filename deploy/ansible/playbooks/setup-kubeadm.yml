@@ -553,7 +553,7 @@
         set -o pipefail
         # Idempotent: only patch if not already set
         if kubectl -n kube-system get cm kubeadm-config -o yaml \
-            | grep -q 'terminated-pod-gc-threshold'; then
+            | grep 'terminated-pod-gc-threshold' > /dev/null; then
           echo unchanged
           exit 0
         fi

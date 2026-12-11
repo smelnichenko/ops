@@ -63,6 +63,30 @@
     # verifies it, and moves it with the version)
     smartctl_exporter_sha256: "32ff269f2ca5708e2aa8209c715192efcc32f87bd575cae50a76d391a484976e"
     smartctl_exporter_port: 9633
+    # The ports the node's own services listen on, kept out of the local port range (1024-65535, 90-network.conf): an
+    # outgoing connection takes any free port in that range, and a service that starts after one took its port cannot
+    # listen. Hubble binds once and never retries: on the copy (2026-11-20, 2026-12-11) kube-apiserver's connection to
+    # etcd held 4244, and restarting the agent did not help - that connection lives as long as the apiserver. Read from
+    # ten's listeners (2026-12-11); ports a service picks at random (gluster's bricks, containerd's stream server,
+    # Cilium's DNS proxy) cannot be reserved and are not here. A new host service on a fixed port: add it here.
+    host_reserved_ports:
+      - 2379-2381     # etcd
+      - 4240          # Cilium's health
+      - 4244          # Hubble
+      - 6443          # kube-apiserver
+      - 8300-8302     # Consul
+      - 8500
+      - 8503
+      - 8600
+      - 9100          # node_exporter
+      - 9234          # cilium-operator
+      - 9633          # smartctl_exporter (smartctl_exporter_port)
+      - 9878-9879     # cilium-envoy, cilium-agent
+      - 9890-9891     # Cilium's gops: agent, operator
+      - 9962-9965     # Cilium's, Hubble's, the operator's and Envoy's metrics
+      - 10248-10259   # kubelet, controller-manager, scheduler
+      - 24007-24008   # glusterd
+      - 30000-32767   # NodePorts (Cilium reserves them too, at its start)
     # Bind to the node's LAN IP, not 0.0.0.0; nftables blocks LAN-external
     # access. Cluster Prometheus scrapes via Service + Endpoints (defined
     # in schnappy-observability chart).
@@ -252,6 +276,8 @@
           net.ipv4.tcp_fin_timeout           = 30
           net.ipv4.tcp_max_syn_backlog       = 16384
           net.ipv4.ip_local_port_range       = 1024 65535
+          # the node's own services' ports, out of that range (host_reserved_ports says why)
+          net.ipv4.ip_local_reserved_ports   = {{ host_reserved_ports | join(',') }}
 
           # Conntrack — kubeadm + Cilium can churn entries on heavy pod turnover
           net.netfilter.nf_conntrack_max = 1048576
@@ -263,6 +289,21 @@
           # VM
           vm.swappiness = 10
       notify: Reload sysctl
+
+    - name: Flush handlers before the reserved ports are read
+      ansible.builtin.meta: flush_handlers
+
+    # every port listed reserved now: the kernel keeps its own form of the list (ranges merged), and Cilium adds the
+    # NodePorts at its start
+    - name: The node's own services' ports reserved
+      ansible.builtin.script:
+        cmd: >-
+          files/reserved-ports-check.py {{ host_reserved_ports | join(',') | quote }}
+        executable: python3
+      register: _reserved
+      changed_when: false
+      # the reload above is a check mode's no-op: the old list would be read
+      when: not ansible_check_mode
 
     # ================================================================
     # Strip the legacy NVMe APST workaround
@@ -791,7 +832,7 @@
         writeback=$(sysctl -n vm.dirty_writeback_centisecs)
         nmi=$(sysctl -n kernel.nmi_watchdog)
         echo "$active; vm.laptop_mode=$laptop; vm.dirty_writeback_centisecs=$writeback; kernel.nmi_watchdog=$nmi"
-        echo "$active" | grep -qx 'Current active profile: balanced' && [ "$laptop" = 0 ] && [ "$writeback" = 500 ] \
+        grep -qx 'Current active profile: balanced' <<< "$active" && [ "$laptop" = 0 ] && [ "$writeback" = 500 ] \
           && { systemd-detect-virt -q || [ "$nmi" = 1 ]; }
       args:
         executable: /bin/bash

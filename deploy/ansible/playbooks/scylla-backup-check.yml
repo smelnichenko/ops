@@ -1,13 +1,16 @@
 ---
-# Scylla Manager still backs up after a change that moves it, ScyllaDB or the agents: no backup or repair task whose
-# last run failed (ERROR or ABORTED), and each production cluster's own backup
-# task, started now, ends DONE with a snapshot this run took - its tag no older than the node's clock at the start (the
-# clock the snapshots are named by; right after the start `sctool progress` may still show the last run, DONE). The
-# test environment's cluster has no backup task (no store credentials): skipped by name; any other cluster without one
-# fails. A preview reads the tasks only - a backup run writes to the store.
+# Scylla Manager still backs up and repairs after a change that moves it, ScyllaDB, the operator or the agents: the
+# operator's own registrations and tasks (ScyllaDBManagerClusterRegistration, ScyllaDBManagerTask) reconciled at their
+# generation, none Progressing or Degraded, each with its Manager id; no backup or repair task whose last run failed
+# (ERROR or ABORTED); each production cluster's backup task - the operator's, by its task id - started now, ending DONE
+# with a snapshot this run took (its tag no older than the node's clock at the start: right after the start `sctool
+# progress` may still show the last run, DONE); each repair task started now, ending DONE in a run of its own. The test
+# environment's cluster has no backup task (no store credentials): skipped; any other registered cluster without one
+# fails. A preview reads only - a backup run writes to the store.
 #
-# Why: every pod can be green while Scylla Manager cannot reach an agent or the store, and nothing after such a change
-# ran a backup until the next scheduled one.
+# Why: every pod can be green while Scylla Manager cannot reach an agent or the store, or while the operator no longer
+# syncs its tasks into Manager (a task Manager lists can be one registered before the change - the data-operators
+# review, 2026-11-29); nothing after such a change ran a backup or a repair until the next scheduled one.
 #
 # Usage: task check:production:scylla-backup -- <-e vars>   (production; the copy: task test:copy:check runs it)
 - name: Scylla Manager backs up
@@ -17,39 +20,105 @@
   vars:
     kubeconfig: /etc/kubernetes/admin.conf
     manager: "kubectl --kubeconfig {{ kubeconfig }} -n scylla-manager exec deploy/scylla-manager -c scylla-manager --"
+    # a task's "<successes> <errors>" in `sctool tasks --show-ids` (t: the task, repair/<id> - without --show-ids sctool
+    # names the operator's tasks by their names) - not listed, exit 1
+    counts_awk: '{n = $2; gsub(/ /, "", n)} n == t {gsub(/ /, "", $7); gsub(/ /, "", $8); print $7, $8; f = 1} END {exit !f}'
+    # the operator's registrations and tasks, each reconciled at its generation (none Progressing or Degraded), each
+    # with its Manager id: "<cluster id> <namespace>/<cluster> <type>/<task id>" a task on stdout; what is wrong on
+    # stderr - a registered cluster outside the test environment without a backup task among it
+    operator_script: |
+      import json, sys
+      items = json.load(sys.stdin)["items"]
+      quiet = ("Progressing", "Degraded", "ManagerControllerProgressing", "ManagerControllerDegraded")
+      def ref(o):
+          r = o["spec"].get("scyllaDBClusterRef") or {}
+          return o["metadata"]["namespace"], r.get("kind"), r.get("name")
+      def settled(o):
+          st = o.get("status", {})
+          conds = {c["type"]: c["status"] for c in st.get("conditions", [])}
+          return st.get("observedGeneration") == o["metadata"]["generation"] and all(conds.get(c) == "False" for c in quiet)
+      bad, clusters, tasks = [], {}, []
+      for o in items:
+          what = o["kind"] + " " + o["metadata"]["namespace"] + "/" + o["metadata"]["name"]
+          if not settled(o):
+              bad.append(what + ": not reconciled (its generation, or Progressing or Degraded)")
+          elif o["kind"] == "ScyllaDBManagerClusterRegistration":
+              if o["status"].get("clusterID"):
+                  clusters[ref(o)] = o["status"]["clusterID"]
+              else:
+                  bad.append(what + ": no cluster id")
+      for o in items:
+          if o["kind"] != "ScyllaDBManagerTask" or not settled(o):
+              continue
+          cid, tid = clusters.get(ref(o)), o["status"].get("taskID")
+          if cid and tid:
+              tasks.append("%s %s/%s %s/%s" % (cid, ref(o)[0], ref(o)[2], o["spec"]["type"].lower(), tid))
+          else:
+              bad.append("ScyllaDBManagerTask %s/%s: no task id, or its cluster not registered"
+                         % (o["metadata"]["namespace"], o["metadata"]["name"]))
+      for (ns, _, name), cid in sorted(clusters.items()):
+          if not any(t.split()[0] == cid and t.split()[2].startswith("backup/") for t in tasks):
+              if ns == "schnappy-test":
+                  print("SKIPPED %s/%s: the test environment - no backup task" % (ns, name), file=sys.stderr)
+              else:
+                  bad.append("%s/%s has no backup task" % (ns, name))
+      for b in bad:
+          print(b, file=sys.stderr)
+      print("\n".join(sorted(tasks)))
+      sys.exit(1 if bad or not tasks else 0)
   tasks:
-    # "<cluster id> <cluster name> <backup task>" per production cluster on stdout; what is refused on stderr
-    - name: Each cluster's backup task - and no backup or repair task whose last run failed
+    - name: The operator's registrations and tasks reconciled, each with its Manager id
+      check_mode: false
+      ansible.builtin.shell:
+        executable: /bin/bash
+        cmd: |
+          set -euo pipefail
+          kubectl --kubeconfig {{ kubeconfig }} get -A -o json \
+            scylladbmanagerclusterregistrations.scylla.scylladb.com,scylladbmanagertasks.scylla.scylladb.com \
+            | python3 -c "$SCRIPT"
+      environment:
+        SCRIPT: "{{ operator_script }}"
+      register: _operator
+      changed_when: false
+      retries: 30
+      delay: 10
+      until: _operator.rc == 0
+
+
+    - name: No backup or repair task whose last run failed
       check_mode: false
       ansible.builtin.shell:
         executable: /bin/bash
         cmd: |
           set -euo pipefail
           M="{{ manager }}"
-          clusters=$($M sctool cluster list \
-            | awk -F'|' '$2 ~ /[0-9a-f]{8}-/ {gsub(/ /, "", $2); gsub(/ /, "", $3); print $2, $3}')
+          clusters=$($M sctool cluster list | awk -F'|' '$2 ~ /[0-9a-f]{8}-/ {gsub(/ /, "", $2); gsub(/ /, "", $3); print $2, $3}')
           [ -n "$clusters" ] || { echo "no cluster in Scylla Manager" >&2; exit 1; }
           bad=0
           while read -r c name; do
-            tasks=$($M sctool tasks -c "$c")
             # | Task | Labels | Schedule | Window | Timezone | Success | Error | Last Success | Last Error | Status | Next |
-            failed=$(awk -F'|' '$2 ~ /^ *(backup|repair)\// && $11 ~ /ERROR|ABORTED/ {gsub(/ /, "", $2); print $2}' \
-              <<< "$tasks")
+            failed=$($M sctool tasks -c "$c" | awk -F'|' '$2 ~ /^ *(backup|repair)\// && $11 ~ /ERROR|ABORTED/ {gsub(/ /, "", $2); print $2}')
             [ -z "$failed" ] || { echo "$name: the last run of $failed failed" >&2; bad=1; }
-            t=$(awk -F'|' '$2 ~ /^ *backup\// && t == "" {t = $2; gsub(/ /, "", t)} END {print t}' <<< "$tasks")
-            if [ -z "$t" ]; then
-              case "$name" in
-                schnappy-test/*) echo "SKIPPED $name: the test environment - no backup task" >&2;;
-                *) echo "$name has no backup task" >&2; bad=1;;
-              esac
-              continue
-            fi
-            echo "$c $name $t"
           done <<< "$clusters"
           exit $bad
       register: _tasks
       changed_when: false
-      failed_when: _tasks.rc != 0 or _tasks.stdout_lines | length == 0
+
+    # each repair task's runs so far, before the start - "<successes> <errors>" from `sctool tasks` (a task never run:
+    # 0 0): its own run ends DONE when its successes grow, failed when its errors do; a task not listed fails here
+    - name: Each repair task's runs so far, before the start
+      check_mode: false
+      ansible.builtin.shell:
+        executable: /bin/bash
+        cmd: |
+          set -euo pipefail
+          {{ manager }} sctool tasks -c {{ item.split()[0] }} --show-ids \
+            | awk -F'|' -v t={{ item.split()[2] }} "$COUNTS"
+      environment:
+        COUNTS: "{{ counts_awk }}"
+      loop: "{{ _operator.stdout_lines | select('search', ' repair/') | list }}"
+      register: _repair_before
+      changed_when: false
 
     - name: The node's clock, before the backups
       ansible.builtin.command: date -u +%Y%m%d%H%M%S
@@ -57,14 +126,20 @@
       changed_when: false
       check_mode: false
 
-    - name: Each production cluster's backup task started now
+    - name: Each backup and repair task the operator holds started now
       ansible.builtin.command: "{{ manager }} sctool start -c {{ item.split()[0] }} {{ item.split()[2] }}"
-      loop: "{{ _tasks.stdout_lines }}"
+      loop: "{{ _operator.stdout_lines }}"
       changed_when: true
+      # a scheduled run of it in progress refuses the start: production's daily backup takes ~30 s, its weekly repair
+      # ~2 s (read 2026-11-29) - and units apply at any hour
+      register: _start
+      retries: 6
+      delay: "{{ start_delay | default(15) }}"
+      until: _start.rc == 0
 
     - name: Each backup DONE, with a snapshot this run took
       ansible.builtin.command: "{{ manager }} sctool progress -c {{ item.split()[0] }} {{ item.split()[2] }}"
-      loop: "{{ _tasks.stdout_lines }}"
+      loop: "{{ _operator.stdout_lines | select('search', ' backup/') | list }}"
       register: _progress
       changed_when: false
       retries: 90
@@ -80,11 +155,36 @@
            < _t0.stdout
       when: not ansible_check_mode
 
+    - name: Each repair DONE, in a run of its own - its successes grown since the start, its errors not
+      ansible.builtin.shell:
+        executable: /bin/bash
+        cmd: |
+          set -euo pipefail
+          {{ manager }} sctool tasks -c {{ item.item.split()[0] }} --show-ids \
+            | awk -F'|' -v t={{ item.item.split()[2] }} "$COUNTS"
+      environment:
+        COUNTS: "{{ counts_awk }}"
+      loop: "{{ _repair_before.results | default([]) }}"
+      loop_control: { label: "{{ item.item.split()[1] }} {{ item.item.split()[2] }}" }
+      register: _repair
+      changed_when: false
+      retries: 90
+      delay: 20
+      until: >-
+        _repair.rc == 0 and ((_repair.stdout.split()[1] | int) > (item.stdout.split()[1] | int)
+                             or (_repair.stdout.split()[0] | int) > (item.stdout.split()[0] | int))
+      failed_when: >-
+        _repair.rc != 0 or (_repair.stdout.split()[1] | int) > (item.stdout.split()[1] | int)
+        or (_repair.stdout.split()[0] | int) <= (item.stdout.split()[0] | int)
+      when: not ansible_check_mode
+
     - name: Backed up
       ansible.builtin.debug:
         msg: >-
           {{ 'PREVIEW: would back up' if ansible_check_mode else 'SCYLLA MANAGER BACKED UP:' }}
           {% for r in (_progress.results | default([])) if r.stdout is defined %}{{ r.item.split()[1] }}
           {{ r.stdout | regex_findall('sm_[0-9]{14}UTC') | first }}{{ '; ' if not loop.last }}{% endfor %}
-          {{ _tasks.stdout_lines | map('split') | map(attribute=1) | join(', ') if ansible_check_mode else '' }}
-          {{ _tasks.stderr_lines | select('match', 'SKIPPED') | join('; ') }}
+          {{ _operator.stdout_lines | select('search', ' backup/') | map('split') | map(attribute=1) | join(', ') if ansible_check_mode else '' }};
+          repaired: {{ (_repair.results | default([])) | selectattr('stdout', 'defined') | map(attribute='item')
+                       | map(attribute='item') | map('split') | map(attribute=1) | join(', ') }}
+          {{ _operator.stderr_lines | select('match', 'SKIPPED') | join('; ') }}

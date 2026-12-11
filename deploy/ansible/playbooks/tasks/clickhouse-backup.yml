@@ -47,7 +47,8 @@
       case "$s" in 1/*) ;; *) echo "the backup Job $j not done 3700 s after its start"; exit 1 ;; esac
       log=$($k logs "job/$j" -c backup)
       echo "$log" | tail -3
-      echo "$log" | grep -q BACKUP_CREATED || { echo "the backup Job $j ended without BACKUP_CREATED"; exit 1; }
+      # a here-string, no pipe: under pipefail a long log's echo cut off by grep -q leaving early read as no match
+      grep -q BACKUP_CREATED <<< "$log" || { echo "the backup Job $j ended without BACKUP_CREATED"; exit 1; }
       echo "$log" | grep -oE 'clickhouse backup logs/[0-9]{8}T[0-9]{6}Z: rc=0' | sed 's/^clickhouse backup //; s/: rc=0$//' | tail -1
       $k delete job "$j" --wait=false > /dev/null
   register: _chb_backup

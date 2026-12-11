@@ -63,6 +63,43 @@ want="The Pi holding the VIP|The Pi holding the VIP is in this run|The other Pis
 got=$("$AP" --list-tasks --tags ci-addresses -i localhost, "$PB" 2> /dev/null | sed -n 's/^      \(.*\)\tTAGS: .*/\1/p' | tr '\n' '|')
 if [ "$got" = "$want" ]; then echo "TAGS        PASS --tags ci-addresses writes the pipelines' addresses alone"
 else echo "TAGS        FAIL --tags ci-addresses: got $got"; rc_all=1; fi
+# --tags retired: the deletion alone, of the entries listed here - none of them an entry the seed writes (it would be
+# deleted and written again by every run)
+if "$PY" - "$PB" <<'PY_RETIRED'
+import re
+import sys
+
+import yaml
+
+text = open(sys.argv[1]).read()
+play = yaml.safe_load(text)[0]
+deletes = [t for t in play["tasks"] if "community.hashi_vault.vault_kv2_delete" in t]
+written = {e["path"] for e in play["vars"]["generatable_secrets"]}
+written |= set(re.findall(r"\{\{ vault_prefix \}\}/([a-z0-9-]+)", text))
+retired = [set(t["loop"]) for t in deletes]
+if len(deletes) != 1 or deletes[0].get("tags") != ["retired"] or not written \
+        or retired[0] != {"redis", "elasticsearch", "auth", "preview-keycloak"} or retired[0] & written:
+    sys.exit(f"retired: {retired}, tags {[t.get('tags') for t in deletes]}, written too: {[r & written for r in retired]}")
+PY_RETIRED
+then echo "RETIRED     PASS the four retired entries deleted by the retired tag, none of them written"
+else echo "RETIRED     FAIL"; rc_all=1; fi
+# the builds' way to the Pis (setup-woodpecker.yml's woodpecker-pipeline policy, a first install's): the VIP on 443 alone
+# - Nexus's plain ports stay closed to them (plan 130), as in infra's policy of the same name
+if "$PY" - "$ROOT/deploy/ansible/playbooks/setup-woodpecker.yml" <<'PY_POLICY'
+import sys
+
+import yaml
+
+policies = [d for play in yaml.safe_load(open(sys.argv[1])) for t in play.get("tasks", [])
+            for d in [(t.get("kubernetes.core.k8s") or {}).get("definition")]
+            if isinstance(d, dict) and d.get("kind") == "NetworkPolicy" and d["metadata"]["name"] == "woodpecker-pipeline"]
+vip = [[p.get("port") for p in r.get("ports", [])] for d in policies for r in d["spec"]["egress"]
+       for to in r.get("to", []) if "keepalived_vip" in (to.get("ipBlock") or {}).get("cidr", "")]
+if vip != [[443]]:
+    sys.exit(f"the VIP's ports: {vip}")
+PY_POLICY
+then echo "POLICY      PASS the builds reach the Pis' VIP on 443 alone"
+else echo "POLICY      FAIL the builds' ports on the Pis' VIP"; rc_all=1; fi
 # the pipelines' addresses: setup-woodpecker.yml writes them too (a first install, before External Secrets owns the
 # secret) - the same, and over HTTPS (both parsed: a comment is no answer)
 if "$PY" - "$PB" "$ROOT/deploy/ansible/playbooks/setup-woodpecker.yml" <<'PY_ADDRESSES'
@@ -92,5 +129,15 @@ sys.exit(0 if len(entry) == 1 and "grafana_password" in entry[0]["secrets"] and 
 PYGRAFANACH
 then echo "GRAFANA-CH  PASS clickhouse carries grafana_password (platform's clickhouse.grafanaUser)"
 else echo "GRAFANA-CH  FAIL clickhouse has no grafana_password"; rc_all=1; fi
+# s3gw-hyperfoil's generatable entry carries the key and secret platform reads for it: Hyperfoil's ExternalSecret
+# (hyperfoil.s3VaultPath) and the s3gw bucket hook's owner account (s3gw.bucketOwners vaultPath) - access_key, secret_key
+if "$PY" - "$PB" <<'PYS3HF'
+import sys, yaml
+play = yaml.safe_load(open(sys.argv[1]))[0]
+entry = [e for e in play["vars"]["generatable_secrets"] if e["path"] == "s3gw-hyperfoil"]
+sys.exit(0 if len(entry) == 1 and sorted(entry[0]["secrets"]) == ["access_key", "secret_key"] and not entry[0].get("static") else 1)
+PYS3HF
+then echo "S3GW-HF     PASS s3gw-hyperfoil carries access_key and secret_key (Hyperfoil's key, its bucket's owner account)"
+else echo "S3GW-HF     FAIL s3gw-hyperfoil is not one generatable entry of access_key and secret_key"; rc_all=1; fi
 echo "seed-vault-gate: $([ $rc_all -eq 0 ] && echo ALL-PASS || echo SOME-FAILED)"
 exit $rc_all

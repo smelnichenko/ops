@@ -243,6 +243,27 @@
       delay: 15
       until: _kafka.rc == 0 and _kafka.stdout == 'True ' ~ _strimzi.stdout.split(':')[-1]
 
+    # every KafkaTopic reconciled at its generation: Argo reads each Healthy whatever its state (setup-argocd's health
+    # check), so a topic operator that stopped reconciling under a new Strimzi went unseen (the data-operators review,
+    # 2026-11-29)
+    - name: Every KafkaTopic Ready, reconciled at its generation
+      ansible.builtin.shell: |
+        set -euo pipefail
+        {{ kubectl }} get kafkatopics.kafka.strimzi.io -o json | python3 -c '
+        import json, sys
+        items = json.load(sys.stdin)["items"]
+        bad = [t["metadata"]["name"] for t in items
+               if not any(c["type"] == "Ready" and c["status"] == "True" for c in t.get("status", {}).get("conditions", []))
+               or t.get("status", {}).get("observedGeneration") != t["metadata"]["generation"]]
+        print("OK %d" % len(items) if items and not bad else "NOT READY " + (",".join(bad) or "(none listed)"))'
+      args:
+        executable: /bin/bash
+      register: _topics
+      changed_when: false
+      retries: 20
+      delay: 15
+      until: _topics.rc == 0 and _topics.stdout.startswith('OK ')
+
     - name: A broker pod
       ansible.builtin.command: "{{ kubectl }} get pods -l strimzi.io/broker-role=true -o jsonpath={.items[0].metadata.name}"
       register: _broker
@@ -332,6 +353,7 @@
     # md5 of "k|v-k" for k = 1..N, sorted by k, newline-separated with a trailing newline - what the read prints
     expected_md5: "{{ (range(1, rows + 1) | map('regex_replace', '^(.*)$', '\\1|v-\\1') | join('\n') ~ '\n') | hash('md5') }}"
     kubectl: "kubectl --kubeconfig {{ kubeconfig }} -n {{ scylla_namespace }}"
+    kubectl_all: "kubectl --kubeconfig {{ kubeconfig }}"
   tasks:
     - name: Vagrant VMs only (fails closed on any other host)
       ansible.builtin.import_tasks: ../vagrant-only.yml
@@ -343,29 +365,40 @@
       register: _scylla_operator
       changed_when: false
 
-    - name: The operator has finished - every rack updated, ready, at the version asked for; Available, not Progressing;
-        every pod's operator containers at the operator's image
+    # every ScyllaCluster of the cluster, not only the app's: Manager's own backend cluster (scylla-manager) is the
+    # operator's too, and Degraded read - a certificate or a Manager sync failing under a new operator left Available
+    # and not Progressing; each pod has each operator container, at the operator's image (none found was a pass) - the
+    # data-operators review, 2026-11-29
+    - name: The operator has finished, every ScyllaCluster - each rack updated, ready, at its version; Available, not
+        Progressing, not Degraded; every pod's operator containers there, at the operator's image
       ansible.builtin.shell: |
         set -euo pipefail
-        {{ kubectl }} get scyllaclusters.scylla.scylladb.com {{ scylla_cluster }} -o json | python3 -c '
+        {{ kubectl_all }} get scyllaclusters.scylla.scylladb.com -A -o json | python3 -c '
         import json, sys
-        c = json.load(sys.stdin)
-        s, want = c.get("status", {}), c["spec"]["version"]
-        conds = {x["type"]: x["status"] for x in s.get("conditions", [])}
-        racks = s.get("racks", {}).values()
-        ok = (s.get("observedGeneration") == c["metadata"]["generation"]
-              and conds.get("Available") == "True" and conds.get("Progressing") == "False"
-              and racks and all(r.get("version") == want and r.get("updatedMembers") == r.get("members") == r.get("readyMembers")
-                                for r in racks))
-        print(ok, want)'
-        {{ kubectl }} get pods -l scylla/cluster={{ scylla_cluster }} -o json | OPERATOR={{ _scylla_operator.stdout }} python3 -c '
+        items, bad = json.load(sys.stdin)["items"], []
+        for c in items:
+            s, want = c.get("status", {}), c["spec"]["version"]
+            conds = {x["type"]: x["status"] for x in s.get("conditions", [])}
+            racks = s.get("racks", {}).values()
+            ok = (s.get("observedGeneration") == c["metadata"]["generation"]
+                  and conds.get("Available") == "True" and conds.get("Progressing") == "False"
+                  and conds.get("Degraded") == "False"
+                  and racks and all(r.get("version") == want and r.get("updatedMembers") == r.get("members") == r.get("readyMembers")
+                                    for r in racks))
+            if not ok:
+                bad.append(c["metadata"]["namespace"] + "/" + c["metadata"]["name"])
+        print(bool(items) and not bad, ",".join(bad) or ",".join(sorted({c["spec"]["version"] for c in items})) or 0)'
+        # its members alone (pod-type scylladb-node): a Job the operator runs for a cluster (a cleanup) carries
+        # scylla/cluster too, and none of the member containers
+        {{ kubectl_all }} get pods -A -l scylla/cluster,scylla-operator.scylladb.com/pod-type=scylladb-node -o json | OPERATOR={{ _scylla_operator.stdout }} python3 -c '
         import json, os, sys
         own = ("sidecar-injection", "scylladb-api-status-probe", "scylladb-ignition")
-        pods = json.load(sys.stdin)["items"]
-        stale = [p["metadata"]["name"] + ":" + c["name"] + "=" + c["image"] for p in pods
-                 for c in p["spec"].get("initContainers", []) + p["spec"]["containers"]
-                 if c["name"] in own and c["image"] != os.environ["OPERATOR"]]
-        print(len(pods) > 0 and not stale, ",".join(stale) or "-")'
+        pods, wrong = json.load(sys.stdin)["items"], []
+        for p in pods:
+            images = {c["name"]: c["image"] for c in p["spec"].get("initContainers", []) + p["spec"]["containers"]}
+            wrong += [p["metadata"]["namespace"] + "/" + p["metadata"]["name"] + ":" + n + "=" + str(images.get(n))
+                      for n in own if images.get(n) != os.environ["OPERATOR"]]
+        print(len(pods) > 0 and not wrong, ",".join(wrong) or "-")'
       args:
         executable: /bin/bash
       register: _scylla
