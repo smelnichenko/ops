@@ -1,0 +1,112 @@
+---
+# The audience "centrifugo" in the login tokens of the browser's client (`app`): Centrifugo refuses a connection whose token
+# does not name it ("invalid token"), and from its first day (2026-04) to 2026-12 no token did. One mapper on that client,
+# created when absent, set as listed when one of its listed fields differs, proven at the end by Keycloak's own example
+# token. No service of ours reads a token's audience, so the claim changes nothing else (checked 2026-12-11).
+# Expects: realtime_audience, _kc_pw, keycloak_url, realm
+
+# A token of its own: Keycloak's admin tokens live a minute
+- name: A fresh Keycloak admin token for the browser's client
+  ansible.builtin.uri:
+    follow_redirects: none
+    url: "{{ keycloak_url }}/realms/master/protocol/openid-connect/token"
+    method: POST
+    body_format: form-urlencoded
+    body:
+      client_id: admin-cli
+      username: admin
+      password: "{{ _kc_pw.stdout | trim }}"
+      grant_type: password
+    validate_certs: true
+  register: kc_token
+  no_log: true
+
+- name: Read the browser's client
+  no_log: true  # a token in its headers: the module logs its arguments on its host
+  ansible.builtin.uri:
+    follow_redirects: none
+    url: "{{ keycloak_url }}/admin/realms/{{ realm }}/clients?clientId={{ realtime_audience.client | urlencode }}"
+    headers:
+      Authorization: "Bearer {{ kc_token.json.access_token }}"
+  register: _rt_client
+  failed_when: _rt_client.status != 200 or _rt_client.json | length != 1
+
+- name: Read its mappers
+  no_log: true  # a token in its headers: the module logs its arguments on its host
+  ansible.builtin.uri:
+    follow_redirects: none
+    url: "{{ keycloak_url }}/admin/realms/{{ realm }}/clients/{{ _rt_client.json[0].id }}/protocol-mappers/models"
+    headers:
+      Authorization: "Bearer {{ kc_token.json.access_token }}"
+  register: _rt_mappers
+
+- name: Create the audience mapper
+  no_log: true  # a token in its headers: the module logs its arguments on its host
+  ansible.builtin.uri:
+    follow_redirects: none
+    url: "{{ keycloak_url }}/admin/realms/{{ realm }}/clients/{{ _rt_client.json[0].id }}/protocol-mappers/models"
+    method: POST
+    headers:
+      Authorization: "Bearer {{ kc_token.json.access_token }}"
+    body_format: json
+    body: "{{ realtime_audience.mapper }}"
+    status_code: [201]
+  when: realtime_audience.mapper.name not in (_rt_mappers.json | map(attribute='name'))
+  changed_when: true
+
+- name: The audience mapper as listed
+  no_log: true  # a token in its headers: the module logs its arguments on its host
+  ansible.builtin.uri:
+    follow_redirects: none
+    url: "{{ keycloak_url }}/admin/realms/{{ realm }}/clients/{{ _rt_client.json[0].id }}/protocol-mappers/models/{{ item.id }}"
+    method: PUT
+    headers:
+      Authorization: "Bearer {{ kc_token.json.access_token }}"
+    body_format: json
+    body: "{{ item | combine(realtime_audience.mapper, recursive=true) }}"
+    status_code: [204]
+  loop: "{{ _rt_mappers.json | selectattr('name', 'equalto', realtime_audience.mapper.name) | list }}"
+  loop_control:
+    label: "{{ item.name }}"
+  when: item != (item | combine(realtime_audience.mapper, recursive=true))
+  changed_when: true
+
+# the token itself, as Keycloak would make it for a user who logs in to the site: k6-smoke's service account is one that
+# every environment has. `aud` is a string with one audience, a list with more
+- name: Look up the k6-smoke client for its user
+  no_log: true  # a token in its headers: the module logs its arguments on its host
+  ansible.builtin.uri:
+    follow_redirects: none
+    url: "{{ keycloak_url }}/admin/realms/{{ realm }}/clients?clientId=k6-smoke"
+    headers:
+      Authorization: "Bearer {{ kc_token.json.access_token }}"
+  register: _rt_k6_client
+
+- name: Read k6-smoke's user
+  no_log: true  # a token in its headers: the module logs its arguments on its host
+  ansible.builtin.uri:
+    follow_redirects: none
+    url: "{{ keycloak_url }}/admin/realms/{{ realm }}/clients/{{ _rt_k6_client.json[0].id }}/service-account-user"
+    headers:
+      Authorization: "Bearer {{ kc_token.json.access_token }}"
+  register: _rt_user
+
+- name: The browser's client's example token for that user
+  no_log: true  # a token in its headers: the module logs its arguments on its host
+  ansible.builtin.uri:
+    follow_redirects: none
+    url: >-
+      {{ keycloak_url }}/admin/realms/{{ realm }}/clients/{{ _rt_client.json[0].id
+      }}/evaluate-scopes/generate-example-access-token?scope=openid&userId={{ _rt_user.json.id }}
+    headers:
+      Authorization: "Bearer {{ kc_token.json.access_token }}"
+  register: _rt_example
+
+- name: A browser's login token names Centrifugo's audience
+  ansible.builtin.assert:
+    that:
+      - _rt_example.json.azp == realtime_audience.client
+      - realtime_audience.mapper.config['included.custom.audience'] in ([_rt_example.json.aud | default([])] | flatten)
+    fail_msg: >-
+      a login token of {{ realtime_audience.client }} names the audience {{ _rt_example.json.aud | default([]) | to_json }}:
+      without {{ realtime_audience.mapper.config['included.custom.audience'] }} Centrifugo refuses every browser
