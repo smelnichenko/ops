@@ -16,7 +16,8 @@ cat > "$W/bin/kubectl" <<'STUB'
 #!/bin/bash
 case "$*" in
   "get scyllaclusters.scylla.scylladb.com -A -o json") cat "$FIX/sc.json" ;;
-  "get pods -A -l scylla/cluster -o json") cat "$FIX/pods.json" ;;
+  # the members alone (a cleanup Job's pod carries scylla/cluster too): any other selector is unexpected
+  "get pods -A -l scylla/cluster,scylla-operator.scylladb.com/pod-type=scylladb-node -o json") cat "$FIX/pods.json" ;;
   "-n schnappy-production get kafkatopics.kafka.strimzi.io -o json") cat "$FIX/topics.json" ;;
   *) echo "unexpected: $*" >&2; exit 9 ;;
 esac
@@ -65,7 +66,7 @@ PODS = [pod("schnappy-production", "app-0"), pod("scylla-manager", "mgr-0")]
 def sc_ok(lines):
     return len(lines) == 2 and lines[0].startswith("True ") and lines[1].startswith("True ")
 rc, out, err = run(SC, {"sc.json": {"items": [APP, MGR]}, "pods.json": {"items": PODS}})
-check("both clusters done (the app's and Manager's), every pod's operator containers at the operator: passes", (rc, out, sc_ok(out)), (0, ["True 2", "True -"], True))
+check("both clusters done (the app's and Manager's), every member pod's operator containers at the operator: passes, their versions said", (rc, out, sc_ok(out)), (0, ["True 2026.1.16,2026.2.5", "True -"], True))
 for why, items, named in (("Manager's cluster Degraded", [APP, cluster("scylla-manager", "scylla-manager", degraded="True")], "scylla-manager/scylla-manager"),
                           ("Manager's cluster a rack behind its version", [APP, cluster("scylla-manager", "scylla-manager", rack_version="2026.2.4")], "scylla-manager/scylla-manager"),
                           ("the app's cluster not observed at its generation", [cluster("schnappy-production", "schnappy-production-scylla", obs=3), MGR], "schnappy-production/schnappy-production-scylla")):

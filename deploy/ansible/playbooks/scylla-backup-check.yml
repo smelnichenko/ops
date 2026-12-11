@@ -130,6 +130,12 @@
       ansible.builtin.command: "{{ manager }} sctool start -c {{ item.split()[0] }} {{ item.split()[2] }}"
       loop: "{{ _operator.stdout_lines }}"
       changed_when: true
+      # a scheduled run of it in progress refuses the start: production's daily backup takes ~30 s, its weekly repair
+      # ~2 s (read 2026-11-29) - and units apply at any hour
+      register: _start
+      retries: 6
+      delay: "{{ start_delay | default(15) }}"
+      until: _start.rc == 0
 
     - name: Each backup DONE, with a snapshot this run took
       ansible.builtin.command: "{{ manager }} sctool progress -c {{ item.split()[0] }} {{ item.split()[2] }}"

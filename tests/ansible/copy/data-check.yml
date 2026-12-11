@@ -387,8 +387,10 @@
                                     for r in racks))
             if not ok:
                 bad.append(c["metadata"]["namespace"] + "/" + c["metadata"]["name"])
-        print(bool(items) and not bad, ",".join(bad) or len(items))'
-        {{ kubectl_all }} get pods -A -l scylla/cluster -o json | OPERATOR={{ _scylla_operator.stdout }} python3 -c '
+        print(bool(items) and not bad, ",".join(bad) or ",".join(sorted({c["spec"]["version"] for c in items})) or 0)'
+        # its members alone (pod-type scylladb-node): a Job the operator runs for a cluster (a cleanup) carries
+        # scylla/cluster too, and none of the member containers
+        {{ kubectl_all }} get pods -A -l scylla/cluster,scylla-operator.scylladb.com/pod-type=scylladb-node -o json | OPERATOR={{ _scylla_operator.stdout }} python3 -c '
         import json, os, sys
         own = ("sidecar-injection", "scylladb-api-status-probe", "scylladb-ignition")
         pods, wrong = json.load(sys.stdin)["items"], []

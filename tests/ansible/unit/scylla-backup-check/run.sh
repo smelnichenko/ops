@@ -64,7 +64,10 @@ case "$a" in
   *" sctool tasks -c $TEST "*)
     echo "| Task | Labels | Schedule | Window | Timezone | Success | Error | Last Success | Last Error | Status | Next |"
     row healthcheck/cql "* * * * *" DONE ;;
-  *" sctool start "*) echo "${*: -1}" >> "$W/started" ;;
+  *" sctool start "*)  # START_REFUSED=n: its first n starts refused (a scheduled run of it in progress)
+    n=$(( $(cat "$W/refused" 2>/dev/null || echo 0) + 1 )); echo "$n" > "$W/refused"
+    [ "$n" -gt "${START_REFUSED:-0}" ] || { echo "Error: task is already running" >&2; exit 1; }
+    echo "${*: -1}" >> "$W/started" ;;
   *" sctool progress "*"backup/"*)
     printf 'Run:\t\tx\nStatus:\t\t%s\nSnapshot Tag:\t%s\n' "${PROGRESS:-DONE}" "${TAG:-sm_20261009150012UTC}" ;;
   *) echo "unexpected: $*" >&2; exit 9 ;;
@@ -117,10 +120,10 @@ json.dump({"items": items}, open(os.path.join(E["W"], "operator.json"), "w"))
 PYOP
 }
 run() {  # run <env...>: rc and the tasks started
-  : > "$W/calls"; rm -f "$W/started"
+  : > "$W/calls"; rm -f "$W/started" "$W/refused"
   [ -f "$W/play.yml" ] || { echo "no playbook"; return; }
   env "$@" PATH="$W/bin:$PATH" W="$W" PROD=$PROD TEST=$TEST BACKUP=$BACKUP REPAIR=$REPAIR OLDB=$OLDB ANSIBLE_NOCOLOR=1 \
-    "$AP" -i "$W/hosts.yml" "$W/play.yml" -e kubeconfig=/x ${CHECK:+--check} > "$W/out" 2>&1
+    "$AP" -i "$W/hosts.yml" "$W/play.yml" -e kubeconfig=/x -e start_delay=0 ${CHECK:+--check} > "$W/out" 2>&1
   echo "rc=$? started=$(cut -c1-15 "$W/started" 2>/dev/null | paste -sd,)"
 }
 operator
@@ -129,6 +132,10 @@ check "healthy: the operator's backup and repair tasks started by their ids (nev
 check "  each started on its registered cluster" "$(grep -c -- "sctool start -c $PROD backup/$BACKUP" "$W/calls") $(grep -c -- "sctool start -c $PROD repair/$REPAIR" "$W/calls")" "1 1"
 check "  the test cluster said skipped (no backup task)" "$(grep -c 'SKIPPED schnappy-test/schnappy-test-scylla' "$W/out")" 1
 check "a preview: read only, nothing started" "$(CHECK=1 run)" "rc=0 started="
+# a scheduled run in progress refuses a start (production's daily backup ~30 s, units at any hour): started again
+check "a start refused twice (a scheduled run in progress): started on its next try, each DONE" \
+  "$(run START_REFUSED=2)" "rc=0 started=backup/3dec700b,repair/7163a0da"
+check "  refused past its six retries: failed, nothing more started" "$(run START_REFUSED=99 | cut -d' ' -f1)" "rc=2"
 # each refused with its own reason said (an exit code alone also "passes" a playbook that fails every run)
 for v in "backup-progressing|a backup task still Progressing (the operator syncing it)|ScyllaDBManagerTask schnappy-production/daily-backup: not reconciled" \
          "repair-old-generation|a repair task not reconciled at its generation|ScyllaDBManagerTask schnappy-production/weekly-repair: not reconciled" \
