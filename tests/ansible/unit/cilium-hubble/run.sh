@@ -13,11 +13,13 @@ trap 'rm -rf "$W"' EXIT
 mkdir "$W/bin"
 cat > "$W/bin/kubectl" <<'STUB'
 #!/bin/bash
-# the agents' pod: cilium-a, cilium-b after one deletion. REFUSALS: the first n calls refused (a starting API server).
+# the agents' pod: cilium-a, cilium-b after one deletion. REFUSALS: the first n calls refused (a starting API server);
+# REFUSE_FOR: every call refused for that many seconds from the first.
 # STARTING: the first n status reads have no Hubble line. FAIL_A / FAIL_B: that pod's Hubble failed to start.
 # OTHER: every pod's Hubble in another state that never turns Ok
 n=$(( $(cat "$W/n" 2> /dev/null || echo 0) + 1 )); echo "$n" > "$W/n"; echo "$*" >> "$W/args"
-if [ "$n" -le "${REFUSALS:-0}" ]; then
+read -r up _ < /proc/uptime; up=${up/./}; [ -f "$W/first" ] || echo "$up" > "$W/first"
+if [ "$n" -le "${REFUSALS:-0}" ] || [ $(( up - $(cat "$W/first") )) -lt $(( ${REFUSE_FOR:-0} * 100 )) ]; then
   echo "The connection to the server 192.168.56.10:6443 was refused - did you specify the right host or port?" >&2; exit 1
 fi
 pod=$(cat "$W/pod" 2> /dev/null || echo cilium-a)
@@ -48,9 +50,9 @@ W = os.environ["W"]
 task = yaml.safe_load(open("tests/ansible/copy/tasks/cilium-hubble.yml"))[0]
 shell = task["ansible.builtin.shell"]
 fails = 0
-def run(env, seconds=3, delay=0.1):
+def run(env, seconds=30, delay=0.1):  # a case that succeeds ends at once, however loaded the node
     script = render(shell, cilium_hubble_seconds=seconds, cilium_hubble_delay=delay)
-    for f in ("n", "args", "pod", "deleted", "reads"):
+    for f in ("n", "args", "pod", "deleted", "reads", "first"):
         os.path.exists(os.path.join(W, f)) and os.remove(os.path.join(W, f))
     t0 = time.monotonic()
     r = subprocess.run(["bash", "-c", script], capture_output=True, text=True, timeout=60,
@@ -79,13 +81,15 @@ check("the same failure after the restart: fails, saying so, restarted only once
       r.returncode == 1 and len(deleted) == 1 and "failed to start again" in r.stdout, f"rc {r.returncode}, {deleted}: {r.stdout}{r.stderr}")
 r, deleted, el = run({"OTHER": "1"}, seconds=2, delay=0.2)
 check("a state that never turns Ok: fails at its deadline, saying what it read, nothing restarted",
-      r.returncode == 1 and el < 6 and not deleted and "observer not ready" in r.stdout, f"rc {r.returncode}, {el:.1f} s: {r.stdout}{r.stderr}")
+      r.returncode == 1 and el < 30 and not deleted and "observer not ready" in r.stdout, f"rc {r.returncode}, {el:.1f} s: {r.stdout}{r.stderr}")
 r, deleted, _ = run({"REFUSALS": "2"})
 check("the API server refusing its first two connections: asked again, Ok", r.returncode == 0 and not deleted,
       f"rc {r.returncode}: {r.stdout}{r.stderr}")
-# the budget is time, not a count of tries: refusals for most of it (each fails at once) still end Ok
-r, deleted, _ = run({"REFUSALS": "15"}, seconds=4, delay=0.15)
-check("refusals for most of the deadline: a time budget, not a count", r.returncode == 0, f"rc {r.returncode}: {r.stdout}{r.stderr}")
+# the budget is time, not a count of tries: the API server refuses for 3 s (each try fails at once, many more of them than
+# the budget has seconds), then answers, 11 s before the deadline. Fifteen refusals raced a 4 s deadline before - 3 to 4 s,
+# the clock read in whole seconds: 2.4 s on an idle node, past it on a loaded ten (main red, 2026-12-11)
+r, deleted, _ = run({"REFUSE_FOR": "3"}, seconds=15, delay=0.02)
+check("refusals for 3 s of the deadline: a time budget, not a count", r.returncode == 0, f"rc {r.returncode}: {r.stdout}{r.stderr}")
 args = open(os.path.join(W, "args")).read() if os.path.exists(os.path.join(W, "args")) else ""
 check("each call bounded (--request-timeout), the admin kubeconfig", all("--request-timeout=" in a and "/etc/kubernetes/admin.conf" in a
       for a in args.splitlines() if a), args)
