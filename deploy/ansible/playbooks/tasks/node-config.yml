@@ -29,19 +29,25 @@
 # The kubelet's image GC: past imageGCHighThresholdPercent of the image store it deletes unused images, down to the low
 # one. Its defaults (85 / 80) let containerd's old images fill ten's / past the 80% disk alert first (2026-10-27: 433 GB
 # of them, 165 of masi's builds, freed to 33% by hand) - at 70 / 60 the GC runs below the alert.
-- name: The kubelet's image GC thresholds
+#
+# maxPods: the kubelet's default is 110, and ten runs about 102. A rollout's surge reached it (2026-12-11: the mesh restart,
+# its old and new pods side by side) and the scheduler preempted the CI build running beside it. 200 leaves room inside the
+# node's 10.42.0.0/24 (254 addresses, Cilium's own few among them): past it the kubelet would take pods no address is
+# left for.
+- name: The kubelet's image GC thresholds and pod limit
   ansible.builtin.set_fact:
-    _kubelet_image_gc:
+    _kubelet_limits:
       imageGCHighThresholdPercent: 70
       imageGCLowThresholdPercent: 60
+      maxPods: 200
 
-- name: The image GC thresholds in the kubelet's file
+- name: The image GC thresholds and the pod limit in the kubelet's file
   ansible.builtin.lineinfile:
     path: /var/lib/kubelet/config.yaml
     regexp: '^{{ item.key }}:'
     line: '{{ item.key }}: {{ item.value }}'
-  loop: "{{ _kubelet_image_gc | dict2items }}"
-  register: _kubelet_image_gc_file
+  loop: "{{ _kubelet_limits | dict2items }}"
+  register: _kubelet_limits_file
 
 # Every container that names no seccomp profile gets containerd's RuntimeDefault: without it such a container runs with
 # no filter at all, which Pod Security baseline lets pass. A string: the ConfigMap's patch below compares text, and
@@ -66,14 +72,14 @@
     state: restarted
   # kubelet_restart=true: the way out the read-back below names - a kubelet whose file changed without its restart
   when: >-
-    _kubelet_grace is changed or _kubelet_grace_critical is changed or _kubelet_image_gc_file is changed
+    _kubelet_grace is changed or _kubelet_grace_critical is changed or _kubelet_limits_file is changed
     or _kubelet_seccomp_file is changed or (kubelet_restart | default(false) | bool)
 
 # kubeadm rewrites /var/lib/kubelet/config.yaml from the kube-system/kubelet-config ConfigMap on every `kubeadm
 # upgrade`: edited only in the file, both settings went back to 0s - the next reboot then gave Kafka, ClickHouse and
 # Postgres no time to flush (ten 2026-10-04: file 180s/30s, ConfigMap 0s/0s). So they go into the
-# ConfigMap too, and the image GC thresholds and the seccomp default with them.
-- name: The kubelet-config ConfigMap's shutdown grace, image GC and seccomp default - the patch it needs, if any (read-only, so the preview shows it)
+# ConfigMap too, and the image GC thresholds, the pod limit and the seccomp default with them.
+- name: The kubelet-config ConfigMap's shutdown grace, image GC, pod limit and seccomp default - the patch it needs, if any (read-only, so the preview shows it)
   check_mode: false
   ansible.builtin.shell: |
     set -euo pipefail
@@ -100,14 +106,14 @@
             new = new.rstrip("\n") + "\n" + key + ": " + value + "\n"
     if new != data:
         print(json.dumps({"data": {"kubelet": new}}))
-    ' {{ _kubelet_image_gc | combine(_kubelet_seccomp) | to_json | quote }} > "$patch"
+    ' {{ _kubelet_limits | combine(_kubelet_seccomp) | to_json | quote }} > "$patch"
     cat "$patch"
   args:
     executable: /bin/bash
   register: _kubelet_config_patch
   changed_when: false
 
-- name: Keep the shutdown grace, image GC and seccomp default across kubeadm upgrades - in the kubelet-config ConfigMap
+- name: Keep the shutdown grace, image GC, pod limit and seccomp default across kubeadm upgrades - in the kubelet-config ConfigMap
   ansible.builtin.command:
     argv: [kubectl, --kubeconfig, /etc/kubernetes/admin.conf, -n, kube-system, patch, configmap, kubelet-config,
            --type, merge, -p, "{{ _kubelet_config_patch.stdout }}"]
@@ -118,7 +124,7 @@
   ansible.builtin.debug:
     msg: >-
       PREVIEW: {{ ('kubelet-config would be patched: ' ~ _kubelet_config_patch.stdout)
-      if _kubelet_config_patch.stdout | length > 0 else 'kubelet-config holds the shutdown grace, image GC and seccomp default already' }}
+      if _kubelet_config_patch.stdout | length > 0 else 'kubelet-config holds the shutdown grace, image GC, pod limit and seccomp default already' }}
   when: ansible_check_mode
 
 # The profiles the image build steps run under (rootless BuildKit): containerd's own AppArmor and seccomp defaults,
@@ -203,7 +209,7 @@
                  " If that does not clear it, a kubelet flag overrides the file (/etc/default/kubelet,"
                  " /var/lib/kubelet/kubeadm-flags.env)")
     ' {{ {"shutdownGracePeriod": "180s", "shutdownGracePeriodCriticalPods": "30s"}
-         | combine(_kubelet_image_gc, _kubelet_seccomp) | to_json | quote }}
+         | combine(_kubelet_limits, _kubelet_seccomp) | to_json | quote }}
   args:
     executable: /bin/bash
     stdin: "{{ _kubelet_configz.stdout }}"
