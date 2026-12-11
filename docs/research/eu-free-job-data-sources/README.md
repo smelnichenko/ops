@@ -28,8 +28,9 @@ and its report section exist, with the check's verdict counts.
 
 ## Where the work stands and how to resume (written 2026-11-28 22:05)
 
-STOPPED at 22:05 on the operator's instruction, near the usage limit. Everything on disk is
-committed and pushed on this branch; [STATUS.md](STATUS.md) says which country has which layer.
+STOPPED at 22:05 on the operator's instruction, near the usage limit. Merged to main as it stood on
+2026-12-11, unfinished, so nothing depends on its branch: resume from main, on a new branch.
+[STATUS.md](STATUS.md) says which country has which layer.
 
 Done:
 - Research (first layer): all 28 units. The six Nordic and Baltic files also have the added
