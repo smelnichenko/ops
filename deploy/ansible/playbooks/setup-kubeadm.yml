@@ -24,7 +24,7 @@
     k8s_version: "1.36"
     # the exact package version: an unpinned install takes the repo's newest patch, not what ten runs
     # renovate: datasource=docker depName=registry.k8s.io/kube-apiserver versioning=semver
-    k8s_package_version: "1.36.7-1.1"
+    k8s_package_version: "1.36.8-1.1"
     # the minor's CNI plugins and crictl, as upgrade-kubeadm.yml's minor_packages pins them: unpinned, a rebuild took
     # the repository's newest, which no run tested
     k8s_cni_version: "1.9.1-1.1"
@@ -75,7 +75,7 @@
     # version, never by hand); an upgrade run (-e gateway_api_version) passes its sha256 beside it
     gateway_api_sha256: "4e2602c4cbe1afbc394d86f4ac6522e1a5263b01133bba1e40a6d1a549e753a1"
     # renovate: datasource=docker depName=rancher/local-path-provisioner
-    local_path_provisioner_version: "v0.0.37"
+    local_path_provisioner_version: "v0.0.38"
     # the provisioner's node paths - upstream's default, as ten runs (/opt/local-path-provisioner, on the NVMe root)
     local_path_node_paths: [{node: DEFAULT_PATH_FOR_NON_LISTED_NODES, paths: [/opt/local-path-provisioner]}]
     # ten's local-path StorageClass is not the default (its PVCs name it); Vagrant tests rely on a default
@@ -133,7 +133,7 @@
       # its new features (rendered 2026-10-04)
       upgradeCompatibility: "1.19"
     # renovate: datasource=helm depName=istiod registryUrl=https://blob.istio.io/istio-release/charts
-    istio_version: "1.32.0"
+    istio_version: "1.32.1"
 
   tasks:
     # never backwards: refuses before a run would downgrade what the node or the cluster runs (tasks/no-downgrade.yml)

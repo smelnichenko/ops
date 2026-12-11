@@ -1,7 +1,8 @@
 # Nexus over HTTPS: every CI build through Caddy, the plain ports closed to pipelines
 
-Status: in progress since 2026-12-11 (decided 2026-11-21: HTTPS preferred, the traffic being small; the Docker mirror
-on its own name, its router record added the same day). Steps 1-4 done; step 5 rides the change/waiting-batch copy run.
+Status: done 2026-12-11 (decided 2026-11-21: HTTPS preferred, the traffic being small; the Docker mirror on its own
+name). Every live repository's builds fetch from Nexus over HTTPS, and their pods reach the Pis on 443 and 3000 alone
+(infra #114, live 18:47). Left: a week of green builds, to 2026-12-18.
 
 ## Why
 

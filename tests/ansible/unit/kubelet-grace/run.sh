@@ -36,10 +36,11 @@ with open(stub, "w") as f:  # ...and exits with STUB_RC: a kubectl that printed,
     f.write("#!/bin/sh\ncat %s\nexit ${STUB_RC:-0}\n" % kubelet_file)
 os.chmod(stub, 0o755)
 GRACE = "shutdownGracePeriod: 180s\nshutdownGracePeriodCriticalPods: 30s\n"
-GC = "imageGCHighThresholdPercent: 70\nimageGCLowThresholdPercent: 60\n"
+GC = "imageGCHighThresholdPercent: 70\nimageGCLowThresholdPercent: 60\nmaxPods: 200\n"
+GC_OFF = "imageGCHighThresholdPercent: 85\nimageGCLowThresholdPercent: 80\nmaxPods: 200\n"
 SC = "seccompDefault: true\n"
-PRE = "The kubelet-config ConfigMap keeps the kubelet's settings (shutdown grace, image GC, seccomp default)"
-POST = "The kubelet's file keeps its settings after the upgrade (shutdown grace, image GC, seccomp default)"
+PRE = "The kubelet-config ConfigMap keeps the kubelet's settings (shutdown grace, image GC, pod limit, seccomp default)"
+POST = "The kubelet's file keeps its settings after the upgrade (shutdown grace, image GC, pod limit, seccomp default)"
 for name in (PRE, POST):
     # the whole command as the playbook holds it, its inputs replaced: the ConfigMap by the stub, the file by ours
     cmd = render(tasks[name]["ansible.builtin.shell"], kubectl=stub).replace(
@@ -50,7 +51,9 @@ for name in (PRE, POST):
                             ("seccomp default missing", GRACE + GC, False),
                             ("seccomp default false", GRACE + GC + "seccompDefault: false\n", False),
                             ("image GC at the kubelet's defaults",
-                             GRACE + "imageGCHighThresholdPercent: 85\nimageGCLowThresholdPercent: 80\n" + SC, False),
+                             GRACE + GC_OFF + SC, False),
+                            ("the pod limit at the kubelet's default", GRACE + GC.replace("200", "110") + SC, False),
+                            ("the pod limit missing", GRACE + GC.replace("maxPods: 200\n", "") + SC, False),
                             ("none", "", False)):
         with open(kubelet_file, "w") as f:
             f.write("a: 1\n" + text)
@@ -68,9 +71,12 @@ r = subprocess.run(["bash", "-c", render(tasks[name]["ansible.builtin.shell"], k
 check("The kubelet-config ConfigMap read failed", not failed(tasks[name], {"rc": r.returncode,
                                                                            "stdout_lines": r.stdout.splitlines()}), False)
 t = yaml.safe_load(open("deploy/ansible/playbooks/tasks/node-config.yml"))
-gc = next(x for x in t if "ansible.builtin.set_fact" in x)["ansible.builtin.set_fact"]["_kubelet_image_gc"]
+gc = next(x for x in t if "ansible.builtin.set_fact" in x)["ansible.builtin.set_fact"]["_kubelet_limits"]
 check("node-config: image GC high 70 / low 60 (below the 80% disk alert, low under high)",
       (gc["imageGCHighThresholdPercent"], gc["imageGCLowThresholdPercent"]), (70, 60))
+# the node's pod addresses: a /24 (254), Cilium's router and health endpoint among them - a limit past what is left takes
+# pods that get no address
+check("node-config: the pod limit over the kubelet's 110, under the node's /24 with room to spare", 110 < gc["maxPods"] <= 240, True)
 # the whole command as the playbook holds it, run with a kubectl stub answering the ConfigMap as the test's JSON
 sc = next(x for x in t if "_kubelet_seccomp" in (x.get("ansible.builtin.set_fact") or {}))["ansible.builtin.set_fact"]["_kubelet_seccomp"]
 # a string: a YAML true reached the patch as Python's True and was compared as "True" - never the true kubeadm writes
@@ -82,7 +88,7 @@ check("upgrade-kubeadm checks every setting node-config keeps, at its value",
       kept, sorted(grace + [f"{k}: {v}" for k, v in {**gc, **sc}.items()]))
 read = next(x for x in t if "ConfigMap" in x.get("name", ""))
 check("node-config: the ConfigMap read runs in check mode too (the preview shows the patch)", read.get("check_mode"), False)
-cmd = render(read["ansible.builtin.shell"], _kubelet_image_gc=gc, _kubelet_seccomp=sc)
+cmd = render(read["ansible.builtin.shell"], _kubelet_limits=gc, _kubelet_seccomp=sc)
 cm_json = os.path.join(work, "cm.json")
 with open(os.path.join(work, "kubectl"), "w") as f:
     f.write("#!/bin/sh\ncat %s\n" % cm_json)
@@ -104,10 +110,13 @@ check("node-config: seccomp default false patched to true, in place",
       "shutdownGracePeriod: 3m0s\nshutdownGracePeriodCriticalPods: 30s\n" + SC + GC)
 # a number is no duration: read as one (secs) 85 and 70 are both 0 - the kubelet's defaults would pass as set
 check("node-config: image GC at the kubelet's defaults (85 / 80) patched",
-      patch("shutdownGracePeriod: 3m0s\nshutdownGracePeriodCriticalPods: 30s\nimageGCHighThresholdPercent: 85\nimageGCLowThresholdPercent: 80\n" + SC),
+      patch("shutdownGracePeriod: 3m0s\nshutdownGracePeriodCriticalPods: 30s\n" + GC_OFF + SC),
+      "shutdownGracePeriod: 3m0s\nshutdownGracePeriodCriticalPods: 30s\n" + GC + SC)
+check("node-config: the pod limit kubeadm's ConfigMap holds (110) patched, in place",
+      patch("shutdownGracePeriod: 3m0s\nshutdownGracePeriodCriticalPods: 30s\n" + GC.replace("200", "110") + SC),
       "shutdownGracePeriod: 3m0s\nshutdownGracePeriodCriticalPods: 30s\n" + GC + SC)
 # the file: each threshold set or added by its own key (lineinfile), the others kept - ten's file holds imageMinimumGCAge
-li = next(x for x in t if x.get("register") == "_kubelet_image_gc_file")
+li = next(x for x in t if x.get("register") == "_kubelet_limits_file")
 import json, os, re, subprocess, tempfile
 def lineinfile(text, regexp, line):
     """ansible.builtin.lineinfile itself - the module run as a script on a copy of the text: (the file after, changed)"""
@@ -153,12 +162,12 @@ check("node-config: the seccomp line's second run changes nothing", [seccomp_fil
       [False, False, False])
 restarts = lambda **changed: condition(restart["when"], **{k: {"changed": v} for k, v in changed.items()})
 check("node-config: the kubelet restarted for a changed threshold or seccomp default, not for nothing",
-      [restarts(_kubelet_grace=False, _kubelet_grace_critical=False, _kubelet_image_gc_file=True, _kubelet_seccomp_file=False),
-       restarts(_kubelet_grace=False, _kubelet_grace_critical=False, _kubelet_image_gc_file=False, _kubelet_seccomp_file=True),
-       restarts(_kubelet_grace=False, _kubelet_grace_critical=False, _kubelet_image_gc_file=False, _kubelet_seccomp_file=False)],
+      [restarts(_kubelet_grace=False, _kubelet_grace_critical=False, _kubelet_limits_file=True, _kubelet_seccomp_file=False),
+       restarts(_kubelet_grace=False, _kubelet_grace_critical=False, _kubelet_limits_file=False, _kubelet_seccomp_file=True),
+       restarts(_kubelet_grace=False, _kubelet_grace_critical=False, _kubelet_limits_file=False, _kubelet_seccomp_file=False)],
       [True, True, False])
 # the patch applied only when there is one: an empty one (the ConfigMap right already) went to `kubectl patch -p ''`
-apply = next(x for x in t if x.get("name", "").startswith("Keep the shutdown grace, image GC and seccomp default across kubeadm upgrades"))
+apply = next(x for x in t if x.get("name", "").startswith("Keep the shutdown grace, image GC, pod limit and seccomp default across kubeadm upgrades"))
 applies = lambda out: condition(apply["when"], _kubelet_config_patch={"stdout": out})
 check("node-config: the ConfigMap right already - nothing applied", applies(""), False)
 check("node-config: a patch - applied", applies('{"data": {"kubelet": "x"}}'), True)
@@ -188,7 +197,7 @@ check("node-config: reading and comparing change nothing", [read.get("changed_wh
       [False, False])
 check("node-config: the compare reads what the read registered", (cmp_.get("args") or {}).get("stdin"),
       "{{ _kubelet_configz.stdout }}")
-compare_cmd = render(cmp_["ansible.builtin.shell"], _kubelet_image_gc=gc, _kubelet_seccomp=sc)
+compare_cmd = render(cmp_["ansible.builtin.shell"], _kubelet_limits=gc, _kubelet_seccomp=sc)
 wanted = re.search(r"'(\{[^']*\})'\s*$", compare_cmd)
 grace_kept = dict(x.split(": ", 1) for x in grace)
 check("node-config: the compare wants every setting node-config keeps, at its value",
@@ -197,13 +206,14 @@ def compare(conf):
     r = subprocess.run(["bash", "-c", compare_cmd], input=conf if isinstance(conf, str) else json.dumps(conf),
                        capture_output=True, text=True)
     return r.returncode, r.stderr
-ok = {"seccompDefault": True, "imageGCHighThresholdPercent": 70, "imageGCLowThresholdPercent": 60,
+ok = {"seccompDefault": True, "imageGCHighThresholdPercent": 70, "imageGCLowThresholdPercent": 60, "maxPods": 200,
       "shutdownGracePeriod": "3m0s", "shutdownGracePeriodCriticalPods": "30s"}
 for label, conf, should_fail, named in (
         ("the settings held (180s answered as 3m0s)", {"kubeletconfig": ok}, False, None),
         ("seccomp off", {"kubeletconfig": {**ok, "seccompDefault": False}}, True, "seccompDefault"),
         ("seccomp unset", {"kubeletconfig": {k: v for k, v in ok.items() if k != "seccompDefault"}}, True, "seccompDefault"),
         ("a threshold off", {"kubeletconfig": {**ok, "imageGCHighThresholdPercent": 85}}, True, "imageGCHighThresholdPercent"),
+        ("the pod limit still the default", {"kubeletconfig": {**ok, "maxPods": 110}}, True, "maxPods"),
         ("the grace at 0s (a run cut short before the restart)", {"kubeletconfig": {**ok, "shutdownGracePeriod": "0s"}},
          True, "shutdownGracePeriod"),
         ("no configz (an error page)", "<html>502</html>", True, "no configz")):
@@ -213,7 +223,7 @@ for label, conf, should_fail, named in (
           (should_fail, True, True))
 check("node-config: the way out the compare names - kubelet_restart=true restarts a kubelet whose file is unchanged",
       [condition(restart["when"], _kubelet_grace={"changed": False}, _kubelet_grace_critical={"changed": False},
-                 _kubelet_image_gc_file={"changed": False}, _kubelet_seccomp_file={"changed": False}, kubelet_restart=v)
+                 _kubelet_limits_file={"changed": False}, _kubelet_seccomp_file={"changed": False}, kubelet_restart=v)
        for v in (True, "true", False)], [True, True, False])
 print("kubelet-grace: " + ("ALL-PASS" if not fails else f"{fails} FAILED"))
 sys.exit(1 if fails else 0)
