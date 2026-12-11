@@ -57,7 +57,7 @@ rc=$(run RENOVATE_TOKEN=$TOKEN)
 # x.y.z and its digest (a Docker Hub tag can move, and this image holds the bot's token: the wave-patches review,
 # 2026-11-23), never a tag alone
 pin=$(sed -n 's/^image=//p' scripts/upgrade-renovate.sh)
-[[ $pin =~ ^renovate/renovate:[0-9]+\.[0-9]+\.[0-9]+@sha256:[0-9a-f]{64}$ ]] && exact=exact || exact="not exact: $pin"
+[[ $pin =~ ^renovate/renovate:[0-9]+\.[0-9]+\.[0-9]+(-full)?@sha256:[0-9a-f]{64}$ ]] && exact=exact || exact="not exact: $pin"
 check "a run: docker run --rm, the image pinned exactly (x.y.z and its digest) and last" "$rc $(head -2 "$W/argv" | tr '\n' ' ')$(tail -1 "$W/argv") $exact" \
   "0 run --rm $pin exact"
 check "the bot's token by name - its value on no argument; the container given it" \
@@ -171,37 +171,31 @@ def render(text, given):
     return out
 TB = os.path.join(W, "tb")
 os.makedirs(os.path.join(TB, "scripts"), exist_ok=True)
-for name in ("copy-lock.sh", "upgrade-cycle.sh", "upgrade-renovate.sh", "upgrade-apps-merge.py", "upgrade-units.py"):
+for name in ("upgrade-renovate.sh", "upgrade-apps-merge.py"):
     path = os.path.join(TB, "scripts", name)
-    # upgrade-units.py answers as the case says (replenish: APPROVED, OPEN, NOTHING), the others say nothing
-    answer = '\necho "${REPLENISH:-NOTHING}"' if name == "upgrade-units.py" else ""
-    open(path, "w").write(f'#!/bin/sh\necho "{name} $* token=${{UPGRADE_FORGEJO_TOKEN:-none}}" >> "$REC"{answer}\n')
+    open(path, "w").write(f'#!/bin/sh\necho "{name} $* token=${{UPGRADE_FORGEJO_TOKEN:-none}}" >> "$REC"\n')
     os.chmod(path, 0o755)
 def admitted(t, given, shell="sh"):
     # go-task's own interpreter is bash-like ([[ ]] in it): bash for a precondition that uses it
     return all(subprocess.run([shell, "-c", render(p["sh"], given)], cwd=TB).returncode == 0 for p in t.get("preconditions", []))
-def ran(t, replenish="NOTHING"):
+def ran(t):
     rec = os.path.join(TB, "rec")
     if os.path.exists(rec):
         os.remove(rec)
     for c in t["cmds"]:
         # what a command prints is the task's console, not this report: the record is what was run
         subprocess.run(["sh", "-c", render(c if isinstance(c, str) else c.get("cmd", ""), {})], cwd=TB, capture_output=True,
-                       env={**os.environ, "REC": rec, "RENOVATE_TOKEN": "the-bots", "REPLENISH": replenish})
+                       env={**os.environ, "REC": rec, "RENOVATE_TOKEN": "the-bots"})
     return open(rec).read().split("\n")[:-1] if os.path.exists(rec) else []
-check_t, run_t = tasks["upgrade:check"], tasks["upgrade:run"]
-OLD = [{n: v} for n in ("LOOKUP", "RUNNER", "SHADOW") for v in ("true", "false", "1", "yes")]
+check_t, ren_t = tasks["upgrade:check"], tasks["upgrade:renovate"]
 print("upgrade" in tasks, sorted(k for k in check_t if k != "desc"), ran(check_t), sep="|")
-print("PRODUCTION" in run_t.get("prompt", "") and "radar" in run_t.get("prompt", ""), run_t.get("deps"), run_t.get("vars"),
-      any("ignore_error" in c for c in run_t["cmds"] if isinstance(c, dict)), admitted(run_t, {}),
-      [g for g in OLD if admitted(run_t, g)], sep="|")
-print(ran(run_t), ran(run_t, "APPROVED wave-patches infra,ops"), ran(run_t, "OPEN"), sep="|")
+print(sorted(k for k in ren_t if k != "desc"), ran(ren_t), sep="|")
+print("upgrade:run" in tasks, "upgrade:apply" in tasks, sep="|")
 ac, ar = tasks["upgrade:apps:check"], tasks["upgrade:apps:run"]
 print(any(k.startswith("renovate:apps") for k in tasks), sorted(k for k in ac if k != "desc"), ran(ac), sep="|")
 print("prompt" in ar, ar.get("deps"), ar.get("vars"), admitted(ar, {}),
       [g for g in ({"LOOKUP": v} for v in ("true", "false", "1", "yes")) if admitted(ar, g)], ran(ar), sep="|")
-ap, am = tasks["upgrade:apply"], tasks["upgrade:apps:merge"]
-print("PRODUCTION" in ap.get("prompt", ""), ap.get("deps"), ap.get("vars"), admitted(ap, {}), ran(ap), sep="|")
+am = tasks["upgrade:apps:merge"]
 print("prompt" in am, am.get("deps"), am.get("vars"), ran(am), sep="|")
 # the copy proof's smoke of a unit's new image, its commands as rendered against a docker and an upgrade-renovate.sh that
 # record what they were given (the image the lookup is told, by the environment)
@@ -220,27 +214,25 @@ for c in ri["cmds"]:
                    capture_output=True, env={**os.environ, "REC": rec, "PATH": os.path.join(RB, "bin") + ":" + os.environ["PATH"]})
 got = open(rec).read().split("\n")[:-1] if os.path.exists(rec) else []
 print(len(got), sum(NEW in g for g in got), got[-1:] == [f"upgrade-renovate.sh --lookup image={NEW}"],
-      admitted(ri, {"IMAGE": NEW}, "bash"), admitted(ri, {"IMAGE": "renovate/renovate:44.258.1"}, "bash"), sep="|")
+      admitted(ri, {"IMAGE": NEW}, "bash"), admitted(ri, {"IMAGE": "renovate/renovate:44.258.1"}, "bash"),
+      admitted(ri, {"IMAGE": "renovate/renovate:45.6.0-full@sha256:" + "b" * 64}, "bash"),
+      admitted(ri, {"IMAGE": "renovate/renovate:45.6.0-slim@sha256:" + "b" * 64}, "bash"), sep="|")
 PYCHECK
 )
 check "task upgrade gone; upgrade:check: Renovate's lookup alone - no variable, prompt, precondition or dependency to change it" \
   "$(sed -n 1p <<< "$got")" "False|['cmds']|['upgrade-renovate.sh --lookup token=none']"
-check "upgrade:run: a prompt naming production and the radar, the venv first, no variable, no step's failure ignored; admitted with nothing given, refused with LOOKUP, RUNNER or SHADOW at any value" \
-  "$(sed -n 2p <<< "$got")" "True|['deploy:install']|None|False|True|[]"
-check "upgrade:run's commands as run: the lock, the gates, Renovate writing, replenish with the bot's token, the runner (no option) with the bot's token - Renovate again only when replenish approved a unit" \
-  "$(sed -n 3p <<< "$got")" "['copy-lock.sh  token=none', 'upgrade-cycle.sh --preflight token=none', 'upgrade-renovate.sh  token=none', 'upgrade-units.py replenish token=the-bots', 'upgrade-cycle.sh  token=the-bots']|['copy-lock.sh  token=none', 'upgrade-cycle.sh --preflight token=none', 'upgrade-renovate.sh  token=none', 'upgrade-units.py replenish token=the-bots', 'upgrade-renovate.sh  token=none', 'upgrade-cycle.sh  token=the-bots']|['copy-lock.sh  token=none', 'upgrade-cycle.sh --preflight token=none', 'upgrade-renovate.sh  token=none', 'upgrade-units.py replenish token=the-bots', 'upgrade-cycle.sh  token=the-bots']"
+check "upgrade:renovate: Renovate writing alone - no variable, prompt, precondition or dependency (it deploys nothing)" \
+  "$(sed -n 2p <<< "$got")" "['cmds']|['upgrade-renovate.sh  token=none']"
+check "the runner's tasks gone (upgrade:run, upgrade:apply - operator 2026-11-29: upgrades by hand)" \
+  "$(sed -n 3p <<< "$got")" "False|False"
 check "task renovate:apps (and :check, :run) gone; upgrade:apps:check: the app repos' lookup alone - no variable, prompt, precondition or dependency" \
   "$(sed -n 4p <<< "$got")" "False|['cmds']|['upgrade-renovate.sh --apps --lookup token=none']"
 check "upgrade:apps:run: no prompt, no variable; admitted with nothing given, refused with LOOKUP at any value; Renovate writing" \
   "$(sed -n 5p <<< "$got")" "False|None|None|True|[]|['upgrade-renovate.sh --apps token=none']"
-# upgrade:apply (operator 2026-11-23: apply Renovate's PRs, never run Renovate unasked): upgrade:run without its Renovate step - the lock,
-# the gates, the runner with the bot's token; upgrade:apps:merge: the app PRs driven to merged, nothing to give it
-check "upgrade:apply: a prompt naming production, the venv first, no variable; the lock, the gates and the runner with the bot's token - Renovate never" \
-  "$(sed -n 6p <<< "$got")" "True|['deploy:install']|None|True|['copy-lock.sh  token=none', 'upgrade-cycle.sh --preflight token=none', 'upgrade-cycle.sh  token=the-bots']"
 check "upgrade:apps:merge: no prompt, no variable; the merge script alone" \
-  "$(sed -n 7p <<< "$got")" "False|None|None|['upgrade-apps-merge.py  token=none']"
+  "$(sed -n 6p <<< "$got")" "False|None|None|['upgrade-apps-merge.py  token=none']"
 check "test:copy:renovate-image: --version, the validator, then a lookup told the new image (by the environment) - each on the new image; a tag alone refused" \
-  "$(sed -n 8p <<< "$got")" "3|3|True|True|False"
+  "$(sed -n 7p <<< "$got")" "3|3|True|True|False|True|False"
 ARGS=()
 exec 8>> .upgrade-cycle/lock
 flock -n 8 || { echo "the lock is held by something else - the next check cannot run"; exit 1; }
@@ -260,6 +252,10 @@ check "  a lookup of the pinned image: no cap (the copy not up beside it)" \
 rc=$(run RENOVATE_TOKEN=$TOKEN FAKE_LOG="$LOOKUP_LOG" UPGRADE_RENOVATE_IMAGE=$NEWIMG)
 check "a lookup told another image: that image run, the pinned one not; the console names it" \
   "$rc $(grep -cx "$NEWIMG" "$W/argv") $(grep -cx "$pin" "$W/argv") $(grep -cF "($NEWIMG)" "$W/out")" "0 1 0 1"
+FULLIMG=renovate/renovate:45.6.0-full@sha256:$(printf 'c%.0s' {1..64})
+rc=$(run RENOVATE_TOKEN=$TOKEN FAKE_LOG="$LOOKUP_LOG" UPGRADE_RENOVATE_IMAGE=$FULLIMG)
+check "a lookup told a -full pin (Renovate 45's image with Python): that image run" \
+  "$rc $(grep -cx "$FULLIMG" "$W/argv")" "0 1"
 check "another image refused unless one renovate/renovate:x.y.z@sha256 pin (a tag alone, another repository): docker never run" \
   "$(run RENOVATE_TOKEN=$TOKEN UPGRADE_RENOVATE_IMAGE=renovate/renovate:44.258.1) $([ -e "$W/argv" ] && echo ran || echo not-run) $(run RENOVATE_TOKEN=$TOKEN UPGRADE_RENOVATE_IMAGE=evil/renovate:44.258.1@sha256:$(printf 'c%.0s' {1..64})) $([ -e "$W/argv" ] && echo ran || echo not-run)" \
   "2 not-run 2 not-run"
@@ -308,6 +304,22 @@ print(found("clusters/production/cluster-config/restore-check-age.yaml", prod), 
 PYPRESET
 )" "[('alpine/k8s', '1.35.9', False), ('rclone/rclone', '1.75.1', True), ('rclone/rclone', '1.75.1', True), ('clickhouse/clickhouse-server', '26.8.34.13-alpine', False), ('clickhouse/clickhouse-server', '26.8.34.13-alpine', False), ('nginx', '1.27-alpine', False), ('nginx', '1.27-alpine', False), ('prom/alertmanager', 'v0.34.1', False)]
 [('alpine/k8s', '1.35.9', False), ('rclone/rclone', '1.75.1', True)] [('nginx', '1.27-alpine', False), ('prom/alertmanager', 'v0.34.1', False), ('clickhouse/clickhouse-server', '26.8.34.13-alpine', False), ('rclone/rclone', '1.71.2', False), ('ghcr.io/cloudnative-pg/postgresql', '18.6-system-bullseye', False)]"
+# the Pis' restore check's Postgres image moves with production's: the preset finds its digest-pinned entry (one depName with
+# infra's data cluster image - one branch moves both), never its 17 entry (a tag alone), never a major (a digest move left the Pis on an image production no longer ran)
+check "the Pis' restore check's Postgres pin found as production's image is (depName, tag, digest); its 17 entry not; no major" \
+  "$("$PY" - <<'PYPIPIN'
+import json, re
+d = json.load(open("renovate/upgrade-cycle.json"))
+path = "deploy/ansible/playbooks/setup-pi-restore-check.yml"
+text = open(path).read()
+found = [(g.group("depName"), g.group("currentValue"), bool(g.groupdict().get("currentDigest")))
+         for m in d["customManagers"] if any(re.search(p.strip("/"), path) for p in m["managerFilePatterns"])
+         for s in m["matchStrings"] for g in re.finditer(s.replace("(?<", "(?P<"), text)]
+no_major = any(r.get("enabled") is False and r.get("matchUpdateTypes") == ["major"] and path in r.get("matchFileNames", [])
+               for r in d["packageRules"])
+print(found, no_major)
+PYPIPIN
+)" "[('ghcr.io/cloudnative-pg/postgresql', '18.7-system-trixie', True)] True"
 # what Renovate moves in ops, the copy can prove: each ops value the preset reads (renovate_preset.reads: its managers,
 # ignorePaths, the rules turning a dependency off) is one copy-unit.sh follows or proves - its file a vars file it hands
 # over, or its key one that file's branch accepts - unless every dependency in the file goes to a manual- unit (never
@@ -329,9 +341,10 @@ PROVEN = {  # the keys each playbook's branch in copy-unit.sh accepts, read from
     "deploy/ansible/playbooks/setup-kubeadm.yml": pyset("FOLLOW") | pyset("KUBEADM_PACKAGES") | set(re.findall(r'k == "(\w+)"', kubeadm_branch)),
     "deploy/ansible/playbooks/setup-istio.yml": pyset("FOLLOW"),
     "deploy/ansible/playbooks/setup-argocd.yml": pyset("ARGOCD"),
-    "deploy/ansible/playbooks/setup-host-hardening.yml": pyset("NODE_EXPORTER"),
+    "deploy/ansible/playbooks/setup-host-hardening.yml": pyset("NODE_EXPORTER") | pyset("SMARTCTL_EXPORTER"),
     "deploy/ansible/playbooks/setup-caddy.yml": pyset("CADDY"),
     "deploy/ansible/playbooks/setup-consul.yml": pyset("CONSUL"),
+    "deploy/ansible/playbooks/setup-pi-restore-check.yml": pyset("PI_RESTORE"),
 }
 VARS_FILES = set(re.findall(r'"(deploy/ansible/vars/[^"]+)": \(', cu))
 NO_PROOF = {  # tracked, with no proof path on the copy yet - such a unit is refused by the proof, after its build
@@ -426,7 +439,7 @@ for m in d["customManagers"]:
     if any(pat(p) for p in m.get("managerFilePatterns", [])):
         for ms in m["matchStrings"]:
             for g in re.finditer(ms.replace("(?<", "(?P<"), text):
-                found.append((g.group("depName"), bool(re.fullmatch(r"\d+\.\d+\.\d+", g.group("currentValue"))), m.get("datasourceTemplate"),
+                found.append((g.group("depName"), bool(re.fullmatch(r"\d+\.\d+\.\d+-full", g.group("currentValue"))), m.get("datasourceTemplate"),
                               bool(re.fullmatch(r"sha256:[0-9a-f]{64}", g.group("currentDigest") or ""))))
 print(found)
 PYSELF
@@ -495,6 +508,12 @@ print([branch(p, k, preset=d) for p, k in cases],
       any("branchTopic" in (r.get("group") or {}) for r in d["packageRules"]))
 PYAPPWAVE
 )" "['app-wave', 'app-wave', 'app-wave', 'app-wave', 'app-wave', 'app-wave', 'app-wave', 'spring-boot', 'major-spring-boot', 'major-app-majors', 'java', 'node', 'playwright', 'major-app-majors', 'major-java', 'major-node', 'major-playwright'] ['base-image-digests', 'base-image-digests', 'app-wave'] [True, False] False"
+# An automerged update is merged by Renovate itself, in its own run, after it reads the branch's status - never by
+# Forgejo's "merge when checks succeed" (platformAutomerge): the app repos' main has no branch protection naming a
+# required check, so Forgejo merged a red pull request on the next re-check (site #95, 2026-12-02: npm 404 in its CI,
+# merged ten seconds after the pull request beside it; main red, WoodpeckerBuildFailed)
+check "the apps preset: no platform automerge - Renovate merges an automerged update after reading its status" \
+  "$("$PY" -c 'import json; print(json.load(open("renovate/apps.json")).get("platformAutomerge"))')" "False"
 # target-scorer's Python minor and its locked torch/torchvision move only with a re-lock (its pip-compile lock is for
 # one Python; a Python 3.15 image over the 3.13 lock was CI red, #48): not proposed there - patches still - and another
 # repo's Python minor still in its wave
@@ -635,6 +654,16 @@ print(got, [bool(re.search(t[s]["units"], b)) for s, (_, b, _) in zip(("grafana"
       branch("opensearchproject/opensearch", "patch", version="3.9.1"), "one-way" in resolved("opensearchproject/opensearch", "patch").get("addLabels", []))
 PYSTOREMIN
 )" "[('grafana', 'grafana-13.3', True), ('grafana/grafana', 'grafana-13.3', True), ('clickhouse/clickhouse-server', 'clickhouse-26.8', True), ('quay.io/keycloak/keycloak', 'keycloak-26.8', True), ('hashicorp/vault', 'vault-1.22', True), ('hashicorp/consul', 'consul-1.22', True), ('opensearchproject/opensearch', 'opensearch-3.10', True)] [True, True, True, True, True, True, True] observability False wave-patches False"
+# Grafana's patches stay in the wave with no backup (the operator's call, 2026-11-29); its minors keep their one-way unit
+check "the preset: Grafana's patches in the wave, not one-way; its minor its one-way unit (grafana-13.3)" \
+  "$("$PY" - <<'PYGRAFPATCH'
+import sys
+sys.path.insert(0, "tests/ansible/unit")
+from renovate_preset import branch, resolved
+print([(p, branch(p, "patch", version="13.2.7"), "one-way" in resolved(p, "patch").get("addLabels", [])) for p in ("grafana", "grafana/grafana")],
+      branch("grafana/grafana", "minor", version="13.3.2"), "one-way" in resolved("grafana/grafana", "minor").get("addLabels", []))
+PYGRAFPATCH
+)" "[('grafana', 'wave-patches', False), ('grafana/grafana', 'wave-patches', False)] grafana-13.3 True"
 # The wave-patches review (2026-11-23): SonarQube a store of its own (every release migrates its database one way) - its
 # updates out of the wave and the majors, on renovate/manual-sonarqube-<N>.x (a manual unit since 2026-11-27, the operator's:
 # the copy cannot hold SonarQube), labelled one-way. Woodpecker's own database and

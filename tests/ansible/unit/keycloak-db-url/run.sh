@@ -10,6 +10,7 @@ PY=python3
 "$PY" -c 'import ansible, yaml' 2> /dev/null || PY=deploy/ansible/venv/bin/python3
 PYTHONDONTWRITEBYTECODE=1 "$PY" - <<'PYCHECK'
 import re
+import atexit, shutil  # each temp dir below removed at exit
 import sys
 sys.path.insert(0, "tests/ansible/unit")
 from plays import actions, files, load, tasks  # noqa: E402
@@ -193,6 +194,7 @@ if len(restarts) == 3:
     import os, subprocess, tempfile  # noqa: E401,E402
     from templar import render  # noqa: E402
     W = tempfile.mkdtemp()
+    atexit.register(shutil.rmtree, W, True)
     os.makedirs(os.path.join(W, "bin"))
     open(os.path.join(W, "bin", "systemctl"), "w").write('#!/bin/bash\necho "systemctl $*" >> "$W/calls"\n')
     open(os.path.join(W, "bin", "curl"), "w").write(
@@ -281,6 +283,7 @@ if same:
     import os, subprocess, tempfile  # noqa: E401,E402
     from templar import render  # noqa: E402
     S = tempfile.mkdtemp()
+    atexit.register(shutil.rmtree, S, True)
     os.makedirs(os.path.join(S, "bin"))
     # systemd-run: the command run with the variable as an EnvironmentFile gives it (KEY=VALUE, the value's quotes
     # stripped); psql: the role's answer - "<relations not its own> <CREATE on public>" for keycloak with the password

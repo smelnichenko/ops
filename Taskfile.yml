@@ -248,7 +248,7 @@ tasks:
       - venv/bin/ansible-playbook -i inventory/production.yml playbooks/backup-vault-keys.yml {{.CLI_ARGS}}
 
   deploy:keycloak-clients:
-    desc: Ensure app realm roles exist (incl. JOBS), the Admins composite, and k6-smoke SA roles — fails on a missing role
+    desc: Ensure app realm roles exist (incl. JOBS), the Admins composite, k6-smoke SA roles, and the masi-mcp client (Claude Code's sign-in to masi's MCP, its tokens JOBS alone) — fails on a missing role or a client not as designed
     dir: deploy/ansible
     deps: [deploy:install]
     dotenv: ['../../.env']
@@ -686,52 +686,19 @@ tasks:
     cmds:
       - cmd: scripts/upgrade-apps-merge.py
 
-  # the upgrade cycle by hand (the operator's decisions of 2026-11-15): Renovate and the runner work in tandem - started by
-  # the operator, run locally; no timer, no CI cron. Two tasks and no mode variable (operator 2026-11-20 - one typed in
-  # lower case or misspelt was read as unset, and unset was the applying run): upgrade:check reads, upgrade:run writes.
-  # upgrade:run: the copy lock taken first and the runner's gates read before Renovate (a window near, a page open, ops
-  # not origin's main, the radar running: refused before anything moved), Renovate's branches and pull
-  # requests, then the runner - it applies what it proved and reviewed, a major and a unit carrying the agent's fix
-  # too (no notice, no wait: operator 2026-11-21 - the review's compatibility pass judges the versions). No shadow mode (operator 2026-11-15; gone from the runner
-  # 2026-11-20): SHADOW=true, typed from habit, is refused below - ignored, it would have been the applying run
+  # upgrades by hand (operator 2026-11-29: the runner removed - a unit is reviewed, proven, merged and deployed by hand):
+  # upgrade:check reads what Renovate would update; upgrade:renovate opens and updates its unit pull requests (each held on
+  # the dashboard for approval); a unit is proven with test:copy:unit UNIT=<unit>, merged, its deploy tasks run, and
+  # production checked with scripts/upgrade-verify.sh
   upgrade:check:
     desc: "Show what Renovate would update in infra, platform and ops. Read-only: no branches, PRs or deploys."
     cmds:
       - cmd: scripts/upgrade-renovate.sh --lookup
 
-  # the runner alone - Renovate's PRs applied, Renovate not run (operator 2026-11-23: Renovate runs are the operator's;
-  # applying its PRs is the runner's): upgrade:run's lock, gates and runner, without its Renovate step
-  upgrade:apply:
-    desc: "PRODUCTION. Apply the next of Renovate's open units in infra, platform and ops - tested on the Vagrant copy, reviewed, applied - without running Renovate."
-    deps: [deploy:install]
-    prompt: "Apply the next upgrade unit to PRODUCTION (Renovate not run)?"
+  upgrade:renovate:
+    desc: "Renovate opens and updates its unit pull requests in infra, platform and ops (each held on its dashboard for approval). Writes branches and pull requests; deploys nothing."
     cmds:
-      - cmd: scripts/copy-lock.sh
-      - cmd: scripts/upgrade-cycle.sh --preflight
-      # the bot's token (ops/.env RENOVATE_TOKEN) the runner's, by the environment - never on a command line
-      - cmd: 'UPGRADE_FORGEJO_TOKEN="$RENOVATE_TOKEN" scripts/upgrade-cycle.sh'
-
-  upgrade:run:
-    desc: "PRODUCTION. Renovate updates its open PRs in infra, platform and ops - and, when none is left to pick, the next unit approved on its dashboards and opened; then one update is tested on the Vagrant copy, reviewed (compatibility with what production runs among its passes) and applied to production. Stop the radar first."
-    deps: [deploy:install]
-    prompt: "Run the upgrade cycle against PRODUCTION? The radar must be stopped."
-    preconditions:
-      # the old task's mode variables refused, never ignored: upgrade:run LOOKUP=true would be the applying run
-      - sh: '[ -z "{{.LOOKUP}}{{.RUNNER}}{{.SHADOW}}" ]'
-        msg: "REFUSED: LOOKUP, RUNNER and SHADOW are gone. upgrade:check only reads; upgrade:run writes and applies."
-    cmds:
-      # one copy run at a time (scripts/copy-lock.sh): the run's own nested copy tasks share it
-      - cmd: scripts/copy-lock.sh
-      - cmd: scripts/upgrade-cycle.sh --preflight
       - cmd: scripts/upgrade-renovate.sh
-      # the dashboards hold every update for approval: when nothing open is left to pick, the next unit's box ticked
-      # (scripts/upgrade-units.py replenish) and Renovate run again to open its pull requests - one unit's at a time
-      - cmd: |
-          r=$(UPGRADE_FORGEJO_TOKEN="$RENOVATE_TOKEN" scripts/upgrade-units.py replenish) || { echo "$r"; exit 1; }
-          echo "replenish: $r"
-          case "$r" in APPROVED*) scripts/upgrade-renovate.sh ;; esac
-      # the bot's token (ops/.env RENOVATE_TOKEN) the runner's, by the environment - never on a command line
-      - cmd: 'UPGRADE_FORGEJO_TOKEN="$RENOVATE_TOKEN" scripts/upgrade-cycle.sh'
 
   # the backup before a one-way Kubernetes change: a snapshot now, from the hourly etcd-backup CronJob's own template (to
   # the Pi backup store, off the node) - the upgrade cycle takes it before the merge
@@ -750,7 +717,7 @@ tasks:
     requires:
       vars: [IMAGE]
     preconditions:
-      - sh: '[[ "{{.IMAGE}}" =~ ^renovate/renovate:[0-9]+\.[0-9]+\.[0-9]+@sha256:[0-9a-f]{64}$ ]]'
+      - sh: '[[ "{{.IMAGE}}" =~ ^renovate/renovate:[0-9]+\.[0-9]+\.[0-9]+(-full)?@sha256:[0-9a-f]{64}$ ]]'
         msg: "REFUSED: IMAGE must be one renovate/renovate:x.y.z@sha256 pin"
     cmds:
       - cmd: docker run --rm --user "$(id -u):$(id -g)" --entrypoint renovate '{{.IMAGE}}' --version
@@ -810,6 +777,9 @@ tasks:
       # every mesh policy selects a pod with an Istio proxy in its own namespace (scripts/mesh-policy-audit.py): the
       # namespace placement platform's render check cannot see
       - cmd: cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/copy/mesh-policy-audit.yml
+      # the mesh refusing what its policies forbid, from the refused side - plain text, an account chat does not name,
+      # /api/internal/* (the istio-1.32 review, 2026-11-29: every other check passes as well when it enforces nothing)
+      - cmd: cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/copy/mesh-enforced.yml
       # the stale PR env sweeper against the copy's Vault: a dead token fails it, the replaced one is renewed and purges
       # a preview prefix, a wrong CA fails it
       - cmd: cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/copy/sweeper-check.yml
@@ -833,8 +803,8 @@ tasks:
       # after a change: its own differences printed for review, any the build had too failing (production moved), and
       # what the checks changed since the change settled failing (a check's leftovers)
       - cmd: scripts/vagrant-inventory.sh
-      # COPY_UNIT_MOVES (the environment's): what the unit moves - the upgrade cycle's proof sets it (scripts/upgrade-cycle.sh's
-      # prove); the change's inventory must show it
+      # COPY_UNIT_MOVES (the environment's): what the unit moves, when given ("<package> <from> <to>" a line) - the
+      # change's inventory must show it
       - cmd: |
           if [ "{{.CHANGE}}" = yes ]; then
             scripts/copy-change-inventory.sh tests/ansible/copy/prod-inventory.txt .copy/vagrant-inventory-build.txt \
@@ -1383,7 +1353,42 @@ tasks:
     cmds:
       # the copy's VMs used: one run at a time (scripts/copy-lock.sh - a nested task shares its caller's lock)
       - cmd: scripts/copy-lock.sh
-      - cmd: cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/test-pi-restore-check.yml
+      # -- -e @<vars>: a unit's moved values (copy-unit.sh: the Postgres image it restores in)
+      - cmd: cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/test-pi-restore-check.yml {{.CLI_ARGS}}
+
+  deploy:volumes:
+    desc: "PRODUCTION: ten's volumes onto the LVM thin pool on its second NVMe (plan 132) - a migration stops every pod on ten for the copy; -e volumes_wipe=/dev/nvme0n1 to wipe the disk"
+    dir: deploy/ansible
+    deps: [deploy:install]
+    prompt: "Move ten's volumes onto the LVM thin pool? Every pod on ten stops for the copy."
+    cmds:
+      - venv/bin/ansible-playbook -i inventory/production.yml playbooks/setup-volumes.yml {{.CLI_ARGS}}
+
+  deploy:volumes:snapshot:
+    desc: "PRODUCTION: a snapshot of ten's volumes - -e action=take|remove|merge|finish -e name=pre-<unit> (plan 132; a merge also -e confirm=<name> -e unit_reverted=true; finish after each fenced CNPG cluster has a new serverName in git)"
+    dir: deploy/ansible
+    deps: [deploy:install]
+    prompt: "Act on a snapshot of ten's volumes (a merge stops every pod on ten)?"
+    cmds:
+      - venv/bin/ansible-playbook -i inventory/production.yml playbooks/volumes-snapshot.yml {{.CLI_ARGS}}
+
+  # plan 132's store unit in production's order (playbooks/store-unit.yml: the pull requests ready, the freeze, the
+  # store's baseline, the snapshot, the unit, the store checked, the unfreeze); then the verify's hour, its progress on
+  # the console; then the snapshot removed. A step that fails stops the run there (the playbook's header says what then).
+  deploy:store-unit:
+    desc: "PRODUCTION: a store unit (ScyllaDB), plan 132's order - UNIT=<name> FREEZE_PR=infra#N UNFREEZE_PR=infra#N UNIT_PRS=<repo>#N[,<repo>#N]; merges as the bot; each wait prints when it ends"
+    dir: deploy/ansible
+    deps: [deploy:install]
+    requires:
+      vars: [UNIT, FREEZE_PR, UNFREEZE_PR, UNIT_PRS]
+    vars:
+      STARTED:
+        sh: date -u +%Y-%m-%dT%H:%M:%SZ
+    prompt: "Run a store unit in production (the apps stopped while it runs)?"
+    cmds:
+      - venv/bin/ansible-playbook -i inventory/production.yml playbooks/store-unit.yml -e unit={{.UNIT}} -e freeze_pr={{.FREEZE_PR}} -e unfreeze_pr={{.UNFREEZE_PR}} -e unit_prs={{.UNIT_PRS}} {{.CLI_ARGS}}
+      - cmd: cd ../.. && UPGRADE_VERIFY_JOBS_FROM={{.STARTED}} scripts/upgrade-verify.sh
+      - venv/bin/ansible-playbook -i inventory/production.yml playbooks/volumes-snapshot.yml -e action=remove -e name=pre-{{.UNIT}} {{.CLI_ARGS}}
 
   deploy:pi-restore-check:
     desc: "PRODUCTION: the backups restored on the Pis, in turn every day - production's Postgres from its base backup and WAL, ten's etcd snapshot, the Pis' tier-0 backup (setup-pi-restore-check.yml; after deploy:pi-backups)"
@@ -1586,6 +1591,23 @@ tasks:
     cmds:
       - venv/bin/ansible-playbook -i inventory/production.yml playbooks/clickhouse-backup-check.yml {{.CLI_ARGS}}
 
+  check:production:cnpg-settled:
+    desc: "PRODUCTION, read only: a CNPG cluster settled - healthy, every instance ready on its spec's image, its primary CNPG's target, no backup of it running - waited for, 20 min at most (cnpg-settled.yml; -- -e pg_namespace=, cluster=); the upgrade cycle runs it before each base backup after a CNPG move"
+    dir: deploy/ansible
+    deps: [deploy:install]
+    dotenv: ['../../.env']
+    cmds:
+      - venv/bin/ansible-playbook -i inventory/production.yml playbooks/cnpg-settled.yml {{.CLI_ARGS}}
+
+  check:production:restore-check-age:
+    desc: "PRODUCTION: the Pis' restore checks judged now - a Job from the restore-check-age CronJob (kube-system), waited for, its verdict said (restore-check-age-now.yml); the upgrade cycle runs it after a unit moving rclone, the image it runs in"
+    dir: deploy/ansible
+    deps: [deploy:install]
+    dotenv: ['../../.env']
+    prompt: "Run the restore check's age check on PRODUCTION?"
+    cmds:
+      - venv/bin/ansible-playbook -i inventory/production.yml playbooks/restore-check-age-now.yml {{.CLI_ARGS}}
+
   test:copy:clickhouse-restore:
     desc: "Vagrant: ClickHouse's backup restores - production's backup taken (tasks/clickhouse-backup.yml), logs.podlogs restored beside the live table as the backup user, counted, dropped (clickhouse-restore-check.yml)"
     dir: deploy/ansible
@@ -1614,7 +1636,7 @@ tasks:
       - venv/bin/ansible-playbook -i inventory/production.yml playbooks/kafka-restore.yml {{.CLI_ARGS}}
 
   deploy:kafka-backup-baseline:
-    desc: "PRODUCTION: the Kafka backups' BASELINE moved to now for the topics named (-- -e kafka_baseline_topics='<topic>' -e kafka_baseline_why='<why>') - the backup's guard compares them with dumps from now on, every other topic as before; for a topic removed on purpose, never to quiet a lost-data refusal (kafka-backup-baseline.yml)"
+    desc: "PRODUCTION: the Kafka backups' BASELINE moved to now for the topics named (-- -e kafka_baseline_topics='<topic>' -e kafka_baseline_why='<why>') - the backup's guard compares them with dumps from now on, every other topic as before; for a topic removed on purpose, or the topics the guard names after a merge back of a volume snapshot - never to quiet a lost-data refusal otherwise (kafka-backup-baseline.yml)"
     dir: deploy/ansible
     deps: [deploy:install]
     dotenv: ['../../.env']
@@ -1779,7 +1801,7 @@ tasks:
       - venv/bin/ansible-playbook -i inventory/production.yml playbooks/configure-node.yml {{.CLI_ARGS}}
 
   deploy:host-hardening:
-    desc: Host hardening on ten (efi_pstore, systemd hardware watchdog, node_exporter, unattended-upgrades and its 07:30 reboot)
+    desc: Host hardening on ten (efi_pstore, systemd hardware watchdog, node_exporter, unattended-upgrades and its 07:30 reboot, tuned's balanced profile)
     dir: deploy/ansible
     deps: [deploy:install]
     cmds:

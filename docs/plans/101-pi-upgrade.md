@@ -163,7 +163,7 @@ Each a step file of its own, through a Vagrant full run and plan 100's productio
    `sys/generate-root` need a valid token besides the key shares unless `enable_unauthenticated_access` names them;
    the root token is kept as optional and backup-vault-keys.yml says the keys alone recover Vault - either the setting
    (with why) or a root token checked live (`vault token lookup`) on each Pi before upgrade-vault.yml moves anything;
-   (b) the way back above, the backups fetched off the active Pi first. Then: test-vault-upgrade.yml rehearses from
+   (b) the way back above, the backups taken on the active Pi first (kept there - none on the controller, 2026-11-30). Then: test-vault-upgrade.yml rehearses from
    1.21.3 while production runs 1.21.4; the unit's copy step runs upgrade-vault.yml alone (none of the rehearsal's
    outside checks - the both-down/two-actives sampler, the leader moving, the sealed-node refusal); the last 1.21 node
    stopped with only a 429 from the new standby as proof (a step-down, a KV read and a Kubernetes-auth login on the new

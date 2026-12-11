@@ -6,7 +6,8 @@
 #
 # The image pinned exactly; the bot's token (ops/.env RENOVATE_TOKEN) and a GitHub read token (RENOVATE_GITHUB_TOKEN,
 # only when set - an empty one sent as a token was a 401, 2026-11-14) passed by name, never on a command line; the
-# preset's one post-upgrade command allowed from renovate/allowed-commands.json (python3, gpg and xz are in the image);
+# preset's one post-upgrade command allowed from renovate/allowed-commands.json (python3, gpg and xz: the -full image -
+# from 45 the default image has no python3);
 # no bind mount - Renovate clones into its own container. Its log in .copy/. Never beside a runner: the runner's lock
 # (.upgrade-cycle/lock) held while it runs - but the copy proof's smoke of a unit's new image (UPGRADE_RENOVATE_IMAGE, a
 # lookup run inside the runner, which holds it), memory-capped beside the copy's VMs.
@@ -23,7 +24,7 @@
 #        unit's new image, task test:copy:renovate-image)
 set -euo pipefail
 ops=$(cd "$(dirname "$0")/.." && pwd)
-image=renovate/renovate:44.198.3@sha256:bf344aa39d5b592ec728e1db5c3e1d940a5093a89a4598073efcb18d592d121c
+image=renovate/renovate:45.12.1-full@sha256:a8fd36c844409567396a62db6a36498211dc66b0cecadf52687c3b2961768515
 repos=schnappy/infra,schnappy/platform,schnappy/ops
 dry=""
 for a in "$@"; do
@@ -37,7 +38,7 @@ done
 # another image only for a lookup (it writes nothing), and only one exact pin - the image is given the bot's token
 if [ -n "${UPGRADE_RENOVATE_IMAGE:-}" ]; then
   [ "$dry" = lookup ] || { echo "REFUSED: UPGRADE_RENOVATE_IMAGE is for a lookup only - a writing run uses the pinned image" >&2; exit 2; }
-  [[ $UPGRADE_RENOVATE_IMAGE =~ ^renovate/renovate:[0-9]+\.[0-9]+\.[0-9]+@sha256:[0-9a-f]{64}$ ]] ||
+  [[ $UPGRADE_RENOVATE_IMAGE =~ ^renovate/renovate:[0-9]+\.[0-9]+\.[0-9]+(-full)?@sha256:[0-9a-f]{64}$ ]] ||
     { echo "REFUSED: UPGRADE_RENOVATE_IMAGE must be one renovate/renovate:x.y.z@sha256 pin" >&2; exit 2; }
   image=$UPGRADE_RENOVATE_IMAGE
 fi

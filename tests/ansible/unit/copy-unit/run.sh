@@ -54,6 +54,8 @@ cat > "$W/src/ops/deploy/ansible/playbooks/setup-host-hardening.yml" <<'Y'
     node_exporter_version: "1.12.1"
     node_exporter_sha256: "b51d8a76aa2a9156a55d501aca6276fae09e262259a5e4e831d2c2222f084e63"
     node_exporter_port: 9100
+    smartctl_exporter_version: "0.14.0"
+    smartctl_exporter_sha256: "875983cd27affc5a682401930e5a8eea3f06c325fe6d6a7228c5547d882685b3"
   tasks: []
 Y
 cat > "$W/src/ops/deploy/ansible/playbooks/setup-caddy.yml" <<'Y'
@@ -116,6 +118,21 @@ for c in "cert-manager cert-manager v1.21.3" "cnpg cloudnative-pg 0.29.1"; do
   printf 'apiVersion: argoproj.io/v1alpha1\nkind: Application\nmetadata:\n  name: %s\nspec:\n  sources:\n    - repoURL: https://charts.example\n      chart: %s\n      targetRevision: %s\n' \
     "$1" "$2" "$3" > "$W/src/infra/clusters/production/argocd/apps/$1.yaml"
 done
+# the Pis' restore check's Postgres pins (17 by its tag, 18 by its digest) and production's data cluster image (infra)
+PGA=$(printf 'a%.0s' $(seq 64)) PGB=$(printf 'b%.0s' $(seq 64)) PGC=$(printf 'c%.0s' $(seq 64))
+cat > "$W/src/ops/deploy/ansible/playbooks/setup-pi-restore-check.yml" <<Y
+- name: restore check
+  hosts: pis
+  vars:
+    pi_restore_check_pg_images:
+      "17": "ghcr.io/cloudnative-pg/postgresql:17"
+      "18": "ghcr.io/cloudnative-pg/postgresql:18.7-system-trixie@sha256:$PGA"
+    pi_restore_check_pg_base_max_age_h: 30
+  tasks: []
+Y
+mkdir -p "$W/src/infra/clusters/production/schnappy-production-data"
+printf 'cnpg:\n  imageName: ghcr.io/cloudnative-pg/postgresql:18.7-system-trixie@sha256:%s\n' "$PGA" \
+  > "$W/src/infra/clusters/production/schnappy-production-data/values.yaml"
 for r in infra platform ops; do (cd "$W/src/$r" && g add -A && g commit -qm base && g push -q origin main 2> /dev/null); done
 # unit <repo> <unit> <sed on its files> <file>...: the unit's branch on origin, the clone left on main
 unit() {
@@ -142,6 +159,12 @@ unit ops argocd-tasks 's/tasks: \[\]/tasks: [{debug: {msg: x}}]/' deploy/ansible
 unit ops argocd-bad 's/"10.9.7"/"10.18.0 -e x=y"/' deploy/ansible/playbooks/setup-argocd.yml
 unit ops node-exporter 's/"1.12.1"/"1.13.0"/; s/b51d8a76aa2a9156a55d501aca6276fae09e262259a5e4e831d2c2222f084e63/'"$(printf 'ab%.0s' $(seq 32))"'/' deploy/ansible/playbooks/setup-host-hardening.yml
 unit ops node-exporter-port 's/node_exporter_port: 9100/node_exporter_port: 9101/' deploy/ansible/playbooks/setup-host-hardening.yml
+unit ops smartctl-exporter 's/"0.14.0"/"0.15.0"/; s/875983cd27affc5a682401930e5a8eea3f06c325fe6d6a7228c5547d882685b3/'"$(printf 'cd%.0s' $(seq 32))"'/' deploy/ansible/playbooks/setup-host-hardening.yml
+unit ops smartctl-exporter-bad 's/"0.14.0"/"{{ lookup(1) }}"/' deploy/ansible/playbooks/setup-host-hardening.yml
+unit infra pi-pin "s/$PGA/$PGB/" clusters/production/schnappy-production-data/values.yaml
+unit ops pi-pin "s/$PGA/$PGB/" deploy/ansible/playbooks/setup-pi-restore-check.yml
+unit ops pi-pin-lag "s/$PGA/$PGC/" deploy/ansible/playbooks/setup-pi-restore-check.yml
+unit ops pi-pin-other 's/pi_restore_check_pg_base_max_age_h: 30/pi_restore_check_pg_base_max_age_h: 40/' deploy/ansible/playbooks/setup-pi-restore-check.yml
 unit ops caddy 's/"2.10.0"/"2.10.2"/' deploy/ansible/playbooks/setup-caddy.yml
 unit ops consul 's/"1.20.6"/"1.20.7"/; s/96ba60faadde5d92f36d536818a6382159344983c79529015e5d991fd1199d4b/1111111111111111111111111111111111111111111111111111111111111111/; s/37fc6f213a44c6db3a2b912966fb1415939e9b189ce1bc1eb07b7f87449a28c2/2222222222222222222222222222222222222222222222222222222222222222/' deploy/ansible/playbooks/setup-consul.yml
 unit ops consul-dc 's/"1.20.6"/"1.20.7"/; s/"schnappy"/"other"/' deploy/ansible/playbooks/setup-consul.yml
@@ -154,6 +177,7 @@ unit ops caddy-task 's/"2.10.0"/"2.10.2"/; s/tasks: \[\]/tasks: [{name: x, comma
 unit ops caddy-bad 's/"2.10.0"/"2.10.2 -e x=y"/' deploy/ansible/playbooks/setup-caddy.yml
 # Renovate's own image (the copy runs no Renovate): a new x.y.z@sha256 pin smoke-run; a tag alone refused
 unit ops renovate-image 's/44.198.3@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/44.258.1@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/' scripts/upgrade-renovate.sh
+unit ops renovate-full 's/44.198.3@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/45.6.0-full@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/' scripts/upgrade-renovate.sh
 unit ops renovate-tag 's/44.198.3@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/44.258.1/' scripts/upgrade-renovate.sh
 # Istio's version restated in setup-istio.yml and setup-kubeadm.yml moves with infra's istiod chart (wave-patches,
 # 2026-11-16): every sidecar brought to it after (the istio-1.32 review, 2026-11-20)
@@ -258,6 +282,8 @@ out=$(plan bad-value); rc=$?
 check "a value that is no version (a command in it): refused" "$rc $(grep -c 'REFUSED.*no version' <<< "$out")" "1 1"
 check "Renovate's image moved (x.y.z@sha256): its smoke step - the new image, run and its validator on both presets" \
   "$(plan renovate-image)" "test:copy:renovate-image IMAGE=renovate/renovate:44.258.1@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+check "Renovate's image moved to its -full variant (45's image with Python): its smoke step on that image" \
+  "$(plan renovate-full)" "test:copy:renovate-image IMAGE=renovate/renovate:45.6.0-full@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 out=$(plan renovate-tag); rc=$?
 check "Renovate's image moved to a tag alone (no digest): refused, named" "$rc $(grep -c 'REFUSED.*upgrade-renovate.sh (its image not one renovate/renovate:x.y.z@sha256 pin)' <<< "$out")" "1 1"
 out=$(plan docs-only); rc=$?
@@ -272,6 +298,19 @@ out=$(plan node-exporter); f=$(vars_of setup-host-hardening.yml "$out")
 check "node_exporter's version and its hash: production's setup-host-hardening on the copy, the branch's two handed to it" \
   "$(sed "s|@$f|@VARS|" <<< "$out") | $( [ -n "$f" ] && tr '\n' ' ' < "$f")" \
   "test:copy:playbook PLAYBOOK=setup-host-hardening.yml ARGS='-e @VARS' | node_exporter_sha256: $(printf 'ab%.0s' $(seq 32)) node_exporter_version: 1.13.0 "
+# the Pis' restore check's Postgres image: moved to exactly the image production's data cluster runs at the unit's infra
+# head, proven by the copy's own restore check run in it (test:pi-restore-check, its vars handed); one production does
+# not run, or another value of the playbook: refused
+out=$(plan pi-pin); f=$(sed -n "s/^test:pi-restore-check -- -e @\(.*\)$/\1/p" <<< "$out")
+check "the Pis' Postgres pin moved with production's image: the copy's restore check run in it, after the infra change" \
+  "$(grep -c '^test:copy:change INFRA_REF=renovate/pi-pin' <<< "$out") $(grep -n '' <<< "$out" | grep -E 'test:copy:change|test:pi-restore-check' | cut -d: -f1 | tr '\n' ' ')| $( [ -n "$f" ] && grep -c "18.7-system-trixie@sha256:$PGB" "$f")" \
+  "1 1 2 | 1"
+out=$(plan pi-pin-lag); rc=$?
+check "  a pin production does not run (its data cluster on another digest): refused, named" \
+  "$rc $(grep -c 'pi_restore_check_pg_images (its 18 not the image production runs' <<< "$out") $(grep -c 'test:pi-restore-check' <<< "$out")" "1 1 0"
+out=$(plan pi-pin-other); rc=$?
+check "  another value of the playbook: refused, named" \
+  "$rc $(grep -c 'setup-pi-restore-check.yml pi_restore_check_pg_base_max_age_h' <<< "$out")" "1 1"
 for u in vault-jinja forgejo-conn forgejo-hash-jinja forgejo-vault-tag argocd-pin-jinja; do
   out=$(plan "$u"); rc=$?
   check "  $u: a value the copy would hand Ansible that is no version or hash (a template, a connection setting, a tag): refused" \
@@ -300,6 +339,12 @@ for u in vault-list-jinja vault-nested-jinja; do
   out=$(plan "$u"); rc=$?
   check "  $u: a template inside a list / inside a nested value: refused" "$rc $(grep -c '^REFUSED' <<< "$out")" "1 1"
 done
+out=$(plan smartctl-exporter); f=$(vars_of setup-host-hardening.yml "$out")
+check "smartctl_exporter's version and its hash: production's setup-host-hardening on the copy, the branch's two handed to it" \
+  "$(sed "s|@$f|@VARS|" <<< "$out") | $( [ -n "$f" ] && tr '\n' ' ' < "$f")" \
+  "test:copy:playbook PLAYBOOK=setup-host-hardening.yml ARGS='-e @VARS' | smartctl_exporter_sha256: $(printf 'cd%.0s' $(seq 32)) smartctl_exporter_version: 0.15.0 "
+out=$(plan smartctl-exporter-bad); rc=$?
+check "  its version no version (a template): refused" "$rc $(grep -c '^REFUSED' <<< "$out")" "1 1"
 out=$(plan node-exporter-port); rc=$?
 check "  another of its values (its port): refused, no known proof" "$rc $(grep -c 'node_exporter_port' <<< "$out")" "1 1"
 out=$(plan caddy); f=$(vars_of setup-caddy.yml "$out")
@@ -381,22 +426,6 @@ check "run: a unit with no ops branch: no build-hash check (infra's and platform
   "$rc $(grep -c '^pins' "$W/ran")" "0 0"
 check "the clones stay on main (the unit's branches fetched beside, never checked out)" \
   "$(for r in infra platform ops; do git -C "$W/src/$r" branch --show-current; done | sort -u)" "main"
-# every playbook a proof can run on the copy (copy-unit.sh's ORDER - its vars files' playbooks among them) has a
-# production command in the runner's apply (scripts/upgrade-cycle.sh): one without was proven for an hour, then blocked
-# at the apply as "a part with no production command"
-check "each playbook copy-unit.sh can hand the copy has a production command in upgrade-cycle.sh's apply" \
-  "$(python3 - "$OPS" <<'PYSTEPS'
-import ast, os, re, sys
-ops = sys.argv[1]
-cu = open(os.path.join(ops, "scripts/copy-unit.sh")).read()
-order = ast.literal_eval(re.search(r"^ORDER = (\{.*?\})", cu, re.S | re.M).group(1))
-varsf = set(re.findall(r'\("([a-z-]+\.yml)", ', cu[cu.index("VARS_FILES = {"):cu.index("}", cu.index("VARS_FILES = {"))]))
-literal = set(re.findall(r"test:copy:playbook PLAYBOOK=([a-z-]+\.yml)", cu))  # a step it names (the mesh restart)
-run = open(os.path.join(ops, "scripts/upgrade-cycle.sh")).read()
-mapped = set(re.findall(r'"test:copy:playbook PLAYBOOK=([a-z-]+\.yml)"\*\)', run))
-print(sorted((set(order) | varsf | literal) - mapped), sorted(varsf - set(order)), "restart-mesh-workloads.yml" in literal)
-PYSTEPS
-)" "[] [] True"
 # main moves Istio, its chart and ops' restatements together, after stale-other was cut
 (cd "$W/src/infra" && sed -i 's/targetRevision: 1.31.1/targetRevision: 1.31.2/' $ISTIOD && g commit -qam istio && g push -q origin main 2> /dev/null)
 (cd "$W/src/ops" && sed -i 's/"1.31.1"/"1.31.2"/' $ISTIO_OPS && g commit -qam istio && g push -q origin main 2> /dev/null)

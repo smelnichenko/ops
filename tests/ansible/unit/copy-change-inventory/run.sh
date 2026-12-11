@@ -124,7 +124,7 @@ check "  the names file not readable: refused" "$rc $(grep -c 'moves. names not 
 unset COPY_MOVES_NAMES
 # the real file: every entry read; forgejo's lines named, node_exporter's and Renovate's image checked elsewhere
 printf '%s\n' 'pi pi1 forgejo 15.0.11' 'pi pi2 forgejo 15.0.11' > "$W/prod-real"; sed 's/15.0.11/15.0.12/' "$W/prod-real" > "$W/copy-real"
-printf '%s\n' 'forgejo/forgejo 15.0.11 15.0.12' 'prom/node-exporter 1.12.1 1.13.1' 'renovate/renovate 44.198.3 44.264.1' > "$W/moves-real"
+printf '%s\n' 'forgejo/forgejo 15.0.11 15.0.12' 'prometheus/node_exporter 1.12.1 1.13.1' 'renovate/renovate 44.198.3 44.264.1' > "$W/moves-real"
 run "$W/prod-real" "$W/prod-real" "$W/copy-real" "$W/copy-real" /dev/null "$W/moves-real"; rc_real=$?
 run "$W/prod-real" "$W/prod-real" "$W/prod-real" "$W/prod-real" /dev/null "$W/moves-real"; rc_real_stayed=$?
 check "  tests/ansible/copy/moves-names.txt itself: read whole; forgejo moved on both Pis - passed, not moved - failed" \

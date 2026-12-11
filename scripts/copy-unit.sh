@@ -157,7 +157,7 @@ if [ "$ops_ref" != main ]; then
   # the unit's vars files, read from its branch, where test:copy:playbook reads them (-e @<file>)
   mkdir -p "$ops_repo/.copy"
   out=$(mktemp -d "$ops_repo/.copy/unit-$unit.XXXXXX")
-  ops_steps=$(OPS="$ops_repo" BRANCH="$branch" OUT="$out" ISTIO_TO="$istio_to" "$py" - <<'PY'
+  ops_steps=$(OPS="$ops_repo" BRANCH="$branch" OUT="$out" ISTIO_TO="$istio_to" INFRA="$src/infra" INFRA_REF="$infra_ref" "$py" - <<'PY'
 import os, subprocess, sys
 import yaml
 OPS, BRANCH, OUT = os.environ["OPS"], os.environ["BRANCH"], os.environ["OUT"]
@@ -241,8 +241,20 @@ VARS_FILES = {  # a vars file -> its playbook and the arguments production's tas
 ORDER = {"upgrade-kubeadm.yml": 0, "setup-kubeadm.yml": 1, "setup-argocd.yml": 2, "upgrade-patroni.yml": 3,
          "upgrade-consul.yml": 4, "upgrade-vault.yml": 5, "upgrade-forgejo.yml": 6, "setup-host-hardening.yml": 7,
          "setup-caddy.yml": 8, "upgrade-keycloak.yml": 9}
-# node_exporter on ten: its version and the hash that moves with it - production's setup-host-hardening.yml on the copy
+# node_exporter and smartctl_exporter on ten: each one's version and the hash that moves with it - production's
+# setup-host-hardening.yml on the copy, which checks each download against its hash and each binary's version
 NODE_EXPORTER = {"node_exporter_version", "node_exporter_sha256"}
+SMARTCTL_EXPORTER = {"smartctl_exporter_version", "smartctl_exporter_sha256"}
+HOST_EXPORTERS = NODE_EXPORTER | SMARTCTL_EXPORTER
+# the Pis' restore check: the Postgres image it restores production's backups in - production's own, moved with it (its
+# data cluster's cnpg.imageName at the unit's infra head), proven by the copy's own restore check run in it on the Pis
+# (test:pi-restore-check: the copy's real base backups and WAL restored), installed on production's Pis after the merge
+PI_RESTORE = {"pi_restore_check_pg_images"}
+PROD_PG = "clusters/production/schnappy-production-data/values.yaml"
+def production_pg():
+    """production's Postgres image at the unit's infra head (main when it has no infra part), None where not read"""
+    r = subprocess.run(["git", "-C", os.environ["INFRA"], "show", f"{os.environ['INFRA_REF']}:{PROD_PG}"], capture_output=True, text=True)
+    return ((yaml.safe_load(r.stdout) or {}).get("cnpg") or {}).get("imageName") if r.returncode == 0 else None
 # Argo CD itself (no Argo app holds it): its chart default and the image pinned on a chart - setup-argocd.yml on the copy
 # with the copy's Vault values (as test:copy:build installs it), its pods restarting
 ARGOCD = {"argocd_chart_default", "argocd_image_pins"}
@@ -259,7 +271,7 @@ for path in changed:
         # renovate/renovate:x.y.z@sha256 pin, else
         # refused (the wave-patches review, 2026-11-23: it rode a wave unproven)
         image = re.findall(r"(?m)^image=(\S+)$", show(BRANCH, path) or "")
-        if len(image) == 1 and re.fullmatch(r"renovate/renovate:\d+\.\d+\.\d+@sha256:[0-9a-f]{64}", image[0]):
+        if len(image) == 1 and re.fullmatch(r"renovate/renovate:\d+\.\d+\.\d+(-full)?@sha256:[0-9a-f]{64}", image[0]):
             smokes.append(f"test:copy:renovate-image IMAGE={image[0]}")
         else:
             refused.append(f"{path} (its image not one renovate/renovate:x.y.z@sha256 pin)")
@@ -308,13 +320,28 @@ for path in changed:
         moved = sorted(k for k in set(old) | set(new) if old.get(k) != new.get(k))
         if without_vars(show("main", path)) != without_vars(show(BRANCH, path)):
             refused.append(f"{path} (its tasks)")
-        elif not moved or set(moved) - NODE_EXPORTER:
-            refused.append(f"{path} {' '.join(sorted(set(moved) - NODE_EXPORTER)) or '(its tasks)'}")
+        elif not moved or set(moved) - HOST_EXPORTERS:
+            refused.append(f"{path} {' '.join(sorted(set(moved) - HOST_EXPORTERS)) or '(its tasks)'}")
         else:
-            version(new["node_exporter_version"])
+            for k in sorted(set(moved) & {"node_exporter_version", "smartctl_exporter_version"}):
+                version(new[k])
             moved_values = {k: new[k] for k in moved if k in new}
             refused += pins({k: old.get(k) for k in moved}, moved_values, path)
             steps.append(("setup-host-hardening.yml", f"-e @{vars_file(moved_values, 'setup-host-hardening-vars.yml')}", False))
+    elif path == "deploy/ansible/playbooks/setup-pi-restore-check.yml":
+        old, new = play_vars(show("main", path) or ""), play_vars(show(BRANCH, path) or "")
+        moved = sorted(k for k in set(old) | set(new) if old.get(k) != new.get(k))
+        prod, images = production_pg(), new.get("pi_restore_check_pg_images") or {}
+        major = prod.split(":", 1)[1].split(".")[0] if prod and ":" in prod else None
+        if without_vars(show("main", path)) != without_vars(show(BRANCH, path)):
+            refused.append(f"{path} (its tasks)")
+        elif not moved or set(moved) - PI_RESTORE:
+            refused.append(f"{path} {' '.join(sorted(set(moved) - PI_RESTORE)) or '(its tasks)'}")
+        elif major is None or images.get(major) != prod:
+            refused.append(f"{path} pi_restore_check_pg_images (its {major} not the image production runs: {prod})")
+        else:
+            smokes.append("test:pi-restore-check -- -e @"
+                          + vars_file({"pi_restore_check_pg_images": images}, "setup-pi-restore-check-vars.yml"))
     elif path == "deploy/ansible/playbooks/setup-consul.yml":
         old, new = play_vars(show("main", path) or ""), play_vars(show(BRANCH, path) or "")
         moved = sorted(k for k in set(old) | set(new) if old.get(k) != new.get(k))

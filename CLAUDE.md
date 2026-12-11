@@ -201,7 +201,7 @@ Velero (namespace: velero)       ← k8s backup orchestrator → Pi backup store
   └─ full-weekly (Sun 3 AM)      ← all namespaces, 30-day retention
 ```
 
-**Stack:** Java 25, Spring Boot 4.0, Istio sidecar mesh 1.25, React 18, TypeScript, Vite 5, PostgreSQL 17, Kafka 4.2 (KRaft), ScyllaDB 6.2, Recharts, Bucket4j, Rome (RSS), Anthropic SDK, ClickHouse 24.8, Fluent-bit, kubeadm 1.34, Cilium CNI (kube-proxy replacement), Helm, Ansible, Forgejo, Woodpecker CI, Velero, SpringDoc OpenAPI
+**Stack** (majors as running 2026-12-06): Java 25, Spring Boot 4.2, Istio sidecar mesh 1.32, React 19, TypeScript 6, Vite 8, PostgreSQL 18 (CNPG), Kafka 4.3 (KRaft, Strimzi), ScyllaDB 2026.2, Recharts, Bucket4j, Rome (RSS), Anthropic SDK, ClickHouse 26.8, Fluent-bit 5.2, kubeadm 1.36, Cilium CNI 1.20 (kube-proxy replacement), Helm, Ansible, Forgejo, Woodpecker CI, Velero 1.18, SpringDoc OpenAPI
 
 ## Authentication & Authorization
 
@@ -643,7 +643,7 @@ Located in the `schnappy/platform` repo under `helm/`. Split into 5 charts by li
 | `schnappy-data` | `helm/schnappy-data` | `schnappy-data` | Version bumps (monthly) — postgres, valkey, kafka, scylla, s3gw (versitygw), apt-cache |
 | `schnappy-auth` | `helm/schnappy-auth` | — | **TEST-ONLY** (Vagrant E2E). Production Keycloak is bare-metal on Pis via setup-pi-services.yml. |
 | `schnappy-observability` | `helm/schnappy-observability` | `schnappy-observability` | Dashboard/config (weekly) — ClickHouse+Fluent-bit logging, prometheus, grafana, alertmanager, kube-state-metrics |
-| `schnappy-sonarqube` | `helm/schnappy-sonarqube` | `schnappy-sonarqube` | QG/rule changes (rare) — sonarqube + sonarqube-postgres |
+| `schnappy-sonarqube` | `helm/schnappy-sonarqube` | `schnappy-sonarqube` | QG/rule changes (rare) — sonarqube + its CNPG cluster (schnappy-sonarqube-pg) |
 
 **Cross-chart design:** All pods have `app.kubernetes.io/part-of: schnappy` label. Network policies use `nameOverride`-derived selector labels for cross-chart pod references. Default-deny NP is a raw manifest in `cluster-config/` (namespace-wide `podSelector: {}`).
 
@@ -667,20 +667,21 @@ namespace.
 # in ClickHouse logs.podlogs, container='k6'); re-trigger via an Argo sync
 kubectl logs job/schnappy-production-k6-smoke -n schnappy-production -c k6
 
-# Hyperfoil load test (direct to backends, daily at 3 AM)
+# Hyperfoil load test (direct to backends; the CronJob runs it daily at 03:00 UTC)
 task test:hyperfoil:load
 
 # Hyperfoil stress / spike / soak (manual)
 task test:hyperfoil:stress
 ```
 
-- **Hyperfoil image:** `quay.io/hyperfoil/hyperfoil:0.28.0` (standalone mode, `/deployment/bin/run.sh`)
+- **Hyperfoil image:** `git.pmon.dev/schnappy/hyperfoil:latest` - the hyperfoil repo's build of `quay.io/hyperfoil/hyperfoil:0.30.0` plus rclone (for the report upload), moved to `:latest` only after its smoke test; standalone mode, `/deployment/bin/run.sh`
 - **Multi-host:** monitor:8080, chat:8080, chess:8080 — `authority` header selects target per request
 - **Load profile:** open-model, ramp 5→50 users/s (1m) + sustained 50 users/s (3m) = 5min
 - **Stress profile:** closed-model (`always` phase), 200→500→1000→2000 concurrent users, 90s each = 6min
 - **Auth:** Service account `k6-smoke` (client_credentials grant), JWT decoded in shell for X-User-UUID/X-User-Email headers (Hyperfoil sends these itself because it bypasses the gateway's JWT-to-header mapping)
-- **JVM:** `-Xmx256m -XX:+UseZGC` (load), `-Xmx512m -XX:+UseZGC` (stress) via JAVA_OPTS env var
-- **Reports:** HTML report generated to `/tmp/report/` inside the pod
+- **JVM:** `-Xmx256m` (load), `-Xmx1g` (stress), both `-XX:+UseZGC -Dio.hyperfoil.cpu.usage.threshold=99`, via the JAVA_OPTS env var
+- **Reports:** the HTML report uploaded with rclone to s3gw's `hyperfoil-reports` bucket (with an index page) and served at `reports.pmon.dev` (LAN only) - `load/<date>_<time>`; a report not written or not uploaded fails the Job
+- **Schedule and limits (load):** CronJob daily 03:00 UTC, `concurrencyPolicy: Forbid`, `startingDeadlineSeconds: 3600`, `activeDeadlineSeconds: 1800`
 - **Network policies:** Hyperfoil pods have egress to backend services + Keycloak; backend NPs (app, admin, chat, chess) + Keycloak NP allow ingress from hyperfoil-load/stress pods
 - **Prometheus integration:** Not yet — Hyperfoil lacks native remote write. Future: pushgateway or custom exporter
 
@@ -888,10 +889,11 @@ The former ELK stack (Elasticsearch, Kibana, `logs.pmon.dev`, `podlogs-*` indice
 manifests, no pods; any recipe that queries Elasticsearch for logs is obsolete.
 
 - **Namespace:** `schnappy-infra` (StatefulSet `schnappy-clickhouse`, DaemonSet `schnappy-fluentbit`)
-- **ClickHouse:** `clickhouse/clickhouse-server:24.8-alpine`, HTTP :8123, user `schnappy`, db `logs`,
+- **ClickHouse:** the chart's `clickhouse.image` (26.8 today), HTTP :8123, user `schnappy`, db `logs`,
   table `logs.podlogs` (columns: timestamp, level, namespace, pod, container, node, app, component,
   stream, message, trace_id, span_id, labels, fields); pod-log TTL `clickhouse.retention.days`
-  (default 30) applied by `clickhouse-init-job.yaml`; the events table (`clickhouse.events.enabled`,
+  (default 30) applied by `clickhouse-init-job.yaml`, which also sets fsync_after_insert on it (an insert is on
+  the disk before ClickHouse answers); the events table (`clickhouse.events.enabled`,
   TTL `retentionDays` 180) is chart-only and off in production
 - **Fluent-bit:** tails `/var/log/containers`, lifts traceId/spanId to columns and extracts the level
   in Lua (`fluentbit-configmap.yaml`); CI step pods (`wp-*` in `woodpecker`) are captured like any pod
@@ -918,7 +920,7 @@ manifests, no pods; any recipe that queries Elasticsearch for logs is obsolete.
 - **Containers:** Run as non-root, drop all capabilities, `readOnlyRootFilesystem` on the app/frontend/valkey/postgres/s3gw/grafana/prometheus containers (the ClickHouse server container is writable; only its init container and init Job are read-only)
 - **Secrets:** All secrets in Vault KV v2 (`secret/schnappy/*`), synced to k8s Secrets via ESO ExternalSecrets; Helm `existingSecret` pattern skips inline secret creation; Forgejo + Woodpecker secrets also via Vault + ESO (ExternalSecrets in `clusters/production/cluster-config/`); containerd registry config populated via Ansible (`setup-kubeadm.yml`); `.env` only for initial Vault seeding; `.env` in `.gitignore`
 - **Network policies:** Default-deny ingress+egress for all pods; DNS (port 53) allowed for all; explicit ingress+egress rules per pod (app→postgres/valkey/s3gw/ES/external HTTPS, frontend→app, grafana→prometheus, etc.); app external egress blocks RFC1918 ranges; also applied to forgejo and velero namespaces
-- **Docker images:** `postgres:17-alpine` and `valkey/valkey:8.1-alpine` pinned (no mutable `:latest` tags)
+- **Docker images:** the stores pinned to a version, none on `:latest` (CNPG's postgresql and OpenSearch by tag and digest; Valkey, Kafka, ScyllaDB, versitygw by tag); `:latest` only on our own CI and load-test images, moved by their CD after a smoke run
 - **Frontend:** No `dangerouslySetInnerHTML`; postMessage origin validation on Game iframe; open redirect protection on login redirects
 - **Nginx:** Security headers (HSTS, CSP, X-Frame-Options, X-Content-Type-Options, Referrer-Policy, Permissions-Policy) on all locations including `/game/`
 
@@ -927,8 +929,8 @@ manifests, no pods; any recipe that queries Elasticsearch for logs is obsolete.
 Real-time messaging with Kafka message bus and ScyllaDB persistence.
 
 - **Always-on:** Kafka + ScyllaDB are mandatory infrastructure (like PostgreSQL). No feature flag.
-- **Kafka:** Apache Kafka 4.2.0, KRaft mode (no ZooKeeper), single broker, 3 topics: `chat.messages` (12 partitions), `chat.events` (6), `chat.notifications` (3)
-- **ScyllaDB:** 6.2, single node, CQL protocol on port 9042; `--developer-mode=1` only in Vagrant tests (production uses `--overprovisioned=1` without developer mode)
+- **Kafka:** Apache Kafka 4.3 (Strimzi), KRaft mode (no ZooKeeper), single broker, 3 topics: `chat.messages` (12 partitions), `chat.events` (6), `chat.notifications` (3)
+- **ScyllaDB:** 2026.2, single node, CQL protocol on port 9042; `--developer-mode=1` only in Vagrant tests (production uses `--overprovisioned=1` without developer mode)
 - **Message flow:** REST/WebSocket → ChatService → KafkaProducer → Kafka → ChatMessageConsumer (persistence group → ScyllaDB, delivery group → WebSocket fan-out)
 - **Data model:** PostgreSQL for channels + members + user cache (relational), ScyllaDB for messages (day-bucketed partitions: `PRIMARY KEY ((channel_id, bucket), message_id)`)
 - **User cache:** `chat_users` table in monitor_chat DB, populated from Kafka user events and gateway headers; Valkey is read-through cache
@@ -965,32 +967,18 @@ Optional end-to-end encryption for chat channels. When enabled, messages are enc
 
 ## SonarQube (Code Quality)
 
-Self-hosted SonarQube CE 26.3.0 at `https://sonar.pmon.dev/` for static analysis and code coverage.
+Self-hosted SonarQube CE (26.11, infra's `schnappy-sonarqube/values.yaml` pins the image) at `https://sonar.pmon.dev/` for static analysis and code coverage.
 
-- **Namespace:** `schnappy` (shared with the app)
-- **Feature-flagged:** `sonarqube.enabled` in Helm (disabled by default)
-- **Projects:** `schnappy-monitor`, `schnappy-admin`, `schnappy-chat`, `schnappy-chess`, `schnappy-masi`, `schnappy-gateway`, `schnappy-site`, `schnappy-infrastructure` `schnappy-radio-scheduler` and `schnappy-radio-scheduler-pr` (declared in infra's `schnappy-sonarqube/values.yaml`).
+- **Namespace:** `schnappy-infra` (Argo app `schnappy-sonarqube`, platform `helm/schnappy-sonarqube`); its database is its own CNPG cluster `schnappy-sonarqube-pg`, backed up daily to the Pi store
+- **Feature-flagged:** `sonarqube.enabled` in Helm (disabled by default); it needs `sonarqube.cnpg.enabled` and `vault.secretsEnabled`
+- **Projects:** one per service, plus a `-pr` project where pull requests analyse - declared in infra's `schnappy-sonarqube/values.yaml`.
 - **Coverage:**
   - Backend services: JaCoCo → XML report, excludes jOOQ generated code and config/dto/entity from coverage
   - Frontend: `@vitest/coverage-v8` → LCOV report
 - **Quality gates:**
   - `Service` (default) — 80% new code coverage, no new bugs/vulnerabilities
   - `Frontend` — 70% new code coverage (assigned to `schnappy-site`)
-- **Fresh deploy setup** (SQ has no persistent config — must be configured after each fresh deploy):
-  ```bash
-  # 1. Change default admin password
-  curl -X POST -u admin:admin "http://localhost:9000/api/users/change_password" \
-    -d "login=admin&previousPassword=admin&password=<from-vault>"
-  # 2. Generate analysis token
-  curl -X POST -u admin:<pw> "http://localhost:9000/api/user_tokens/generate" \
-    -d "name=ci&type=GLOBAL_ANALYSIS_TOKEN"
-  # 3. Create projects
-  for key in schnappy-monitor schnappy-admin schnappy-chat schnappy-chess schnappy-masi schnappy-gateway schnappy-site schnappy-infrastructure; do
-    curl -X POST -u admin:<pw> "http://localhost:9000/api/projects/create" -d "project=$key&name=$key"
-  done
-  # 4. Create quality gates (copy from Sonar way, rename, set coverage thresholds)
-  # 5. Update token in woodpecker-ci-secrets + Vault
-  ```
+- **Setup:** nothing by hand. The chart's setup Job (a sync hook running `files/setup.sh`) migrates the database, sets the admin password from Vault, makes the quality gates and the projects, and - when none exists - generates the `ci` analysis token and writes it to Vault (woodpecker-ci's `sonar_token`).
 - **CI integration:** Quality gate blocks CI (`sonar.qualitygate.wait=true`); CD runs analysis informational-only (`wait=false`)
 - **Secrets:** `SONAR_TOKEN` and `SONAR_HOST_URL` in Forgejo repository secrets
 - **Dedicated PostgreSQL:** Separate from app database

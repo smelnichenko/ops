@@ -135,6 +135,13 @@ In infra's `clusters/production/schnappy-production-data/values.yaml`, under `cn
 - `backupServerName` - where the recovered cluster archives. CNPG archives only into an empty server name: set a new
   one (for example `schnappy-production-postgres-pg18-r1`) before the recovered cluster starts.
 
+The names below are the ones in use when this was written. A merge back of a volume snapshot (plan 132) moves every
+archiving cluster to a new name, `<old>-pre-<unit>-<UTC minute>`. The archive under the old name then ends in the
+history the merge undid, and recovering it without a target replays that history. Recover from the name the cluster
+archives under now, as read from it:
+`kubectl -n <ns> get clusters.postgresql.cnpg.io <name> -o jsonpath='{.spec.backup.barmanObjectStore.serverName}'`
+(for production's cluster, `recoveryServerName` in infra's values moves with it).
+
 Rehearsed in Vagrant: `task test:dr` recovers Postgres on the image production's Cluster runs
 (`scripts/production-cnpg-image.py`; `TEST_PG_IMAGE=` for another).
 
@@ -143,7 +150,7 @@ The other CNPG clusters back up to the same bucket under names of their own, and
 - **SonarQube** (`schnappy-sonarqube-pg`, infra's `clusters/production/schnappy-sonarqube/values.yaml`, `sonarqube.cnpg`):
   `recovery`, `recoveryServerName: schnappy-sonarqube-pg18`, a new `backupServerName`; SonarQube at 0 replicas first,
   and its `ci` token revoked after (the setup Job writes a new one to Vault) - plan 121's "Recovery from its backups".
-  Never re-created by deleting the Cluster: with `import` off that is an empty database.
+  Never re-created by deleting the Cluster: that is an empty database - only a recovery brings its data back.
 - **Grafana** (`schnappy-grafana-pg`, archive `schnappy-grafana-pg18`, Grafana's database since 2026-11-18): re-created
   empty is acceptable (every dashboard and datasource is provisioned); users come back through OAuth.
 - **Woodpecker** (`woodpecker-postgres`, infra's `clusters/production/woodpecker/manifests/postgres.yaml`, archive

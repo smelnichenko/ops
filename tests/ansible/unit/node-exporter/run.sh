@@ -2,7 +2,8 @@
 # setup-host-hardening.yml's node_exporter: the unit as rendered for production - bound to the node's LAN address (not
 # every interface), the root filesystem and /boot kept while the kubelet's and containerd's per-pod mounts are left out
 # (Go's regexp and Python's agree on this pattern), the download checked against the pinned sha256 and the binary
-# replaced only when the version differs; the check at the end reads the root filesystem's free space.
+# replaced only when the version differs; the check at the end reads the root filesystem's free space. And
+# smartctl_exporter's download as node_exporter's (its pinned sha256, the checked file unpacked); both downloads retried.
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 PY=python3
@@ -65,7 +66,45 @@ check("  the release asset of the pinned version", env.from_string(get["url"]).r
 check("the binary replaced only on another version",
       tasks["Move node_exporter into place"]["when"], "_node_exporter_version.stdout != node_exporter_version")
 check("the unpack reads the checked file, not the URL",
-      tasks["Unpack node_exporter"]["ansible.builtin.unarchive"]["src"].endswith("/{{ node_exporter_archive_name }}"), True)
+      tasks["Unpack node_exporter"]["ansible.builtin.unarchive"]["src"], "{{ _node_exporter_tmp.path }}/{{ node_exporter_archive_name }}")
+# smartctl_exporter's download as node_exporter's: get_url against its pinned sha256 (unarchive from a URL checks
+# nothing), the unpack reading the checked file; both downloads retried (one GitHub 618 ended a copy build, 2026-12-01)
+sget = tasks["Download smartctl_exporter, its checksum checked"]["ansible.builtin.get_url"]
+check("smartctl_exporter's download checked against its pinned sha256", env.from_string(sget["checksum"]).render(**v),
+      "sha256:" + v["smartctl_exporter_sha256"])
+check("  a 64-hex sha256 pinned", bool(re.fullmatch(r"[0-9a-f]{64}", v["smartctl_exporter_sha256"])), True)
+check("  the release asset of the pinned version", env.from_string(sget["url"]).render(**v),
+      "https://github.com/prometheus-community/smartctl_exporter/releases/download/"
+      f"v{v['smartctl_exporter_version']}/smartctl_exporter-{v['smartctl_exporter_version']}.linux-amd64.tar.gz")
+check("  the unpack reads the checked file, not the URL",
+      tasks["Unpack smartctl_exporter"]["ansible.builtin.unarchive"]["src"], "{{ _smartctl_tmp.path }}/{{ smartctl_exporter_archive_name }}")
+check("  in a preview too, as the unpack reads the file (the move into place skipped there)",
+      (tasks["Download smartctl_exporter, its checksum checked"].get("check_mode"), tasks["Unpack smartctl_exporter"].get("check_mode"),
+       "not ansible_check_mode" in tasks["Move smartctl_exporter into place"]["when"]), (False, False, True))
+sys.path.insert(0, "tests/ansible/unit")
+from templar import condition  # noqa: E402
+inst = tasks["The installed smartctl_exporter at the pinned version"]
+check("smartctl_exporter's installed binary must report the pinned version - the copy's proof of a unit moving it (no SMART "
+      "device there: the service never starts)",
+      [condition(inst["failed_when"], _smartctl_installed={"stdout": out}, smartctl_exporter_version="0.14.0") for out in ("0.14.0", "0.13.0", "")],
+      [False, True, True])
+names = [t["name"] for t in play["tasks"]]
+check("  after the move into place, in a run that changes things (a preview moves nothing)",
+      (names.index("Move smartctl_exporter into place") < names.index("The installed smartctl_exporter at the pinned version"),
+       inst["when"]), (True, "not ansible_check_mode"))
+check("  read with the same command the play reads the installed version with",
+      inst["ansible.builtin.shell"].strip().splitlines()[-1] == tasks["Check installed smartctl_exporter version"]["ansible.builtin.shell"].strip().splitlines()[-1],
+      True)
+play = open("deploy/ansible/playbooks/setup-host-hardening.yml").read()
+check("both exporters' versions tracked by Renovate from their GitHub releases (where the binary and its checksum come from)",
+      ["# renovate: datasource=github-releases depName=%s versioning=semver\n    %s_version:" % (dep, var) in play
+       for dep, var in (("prometheus-community/smartctl_exporter", "smartctl_exporter"),
+                        ("prometheus/node_exporter", "node_exporter"))],
+      [True, True])
+dl = [tasks[n] for n in ("Download node_exporter, its checksum checked", "Download smartctl_exporter, its checksum checked")]
+check("both downloads retried until they succeed (a bounded number of times)",
+      [(t.get("retries", 0) >= 1, t.get("delay", 0) >= 1, t.get("until", "").endswith("is succeeded"),
+        t["register"] in t.get("until", "")) for t in dl], [(True, True, True, True)] * 2)
 verify = tasks["Verify node_exporter serves the root filesystem, on the pinned version"]["until"]
 check("the check at the end reads /'s free space", "'mountpoint=\"/\"'" in verify and "node_filesystem_avail_bytes" in verify, True)
 sys.path.insert(0, "tests/ansible/unit")

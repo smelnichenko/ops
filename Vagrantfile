@@ -224,6 +224,9 @@ Vagrant.configure(VAGRANTFILE_API_VERSION) do |config|
       # production's pods request ~8 CPUs (ten: 20, 44% requested). With 8 the copy sat at 98% and a new pod - the
       # k6 smoke, a rollout's surge pod - could not be scheduled (2026-10-03). vCPUs cost the host no memory.
       v.cpus = 14
+      # the data disk, as ten's second NVMe (plan 132: setup-volumes.yml makes it the LVM thin pool the volumes live
+      # on); thin-allocated, so it costs the host only what is written
+      v.storage :file, size: "40G"
     end
     # Source repos mounted for in-cluster image builds (test:dr, test:microservices).
     # rsync (not NFS) to avoid cross-host mount races and keep the guest fs fast.

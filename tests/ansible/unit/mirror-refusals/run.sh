@@ -7,6 +7,7 @@ set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 exec python3 - "$PWD" <<'PY_MIRROR_REFUSALS'
 import importlib.machinery, importlib.util, os, subprocess, sys, tempfile
+import atexit, shutil  # each temp dir below removed at exit
 ops = sys.argv[1]
 L = importlib.machinery.SourceFileLoader("mirror", os.path.join(ops, "scripts", "vagrant-gitops-mirror.py"))
 m = importlib.util.module_from_spec(importlib.util.spec_from_loader("mirror", L))
@@ -52,6 +53,7 @@ check("no --forgejo: the inventory's VIP and admin used", seen[:1],
       [(f"{inv['keepalived_vip']}:3000", inv["forgejo_admin_user"], inv["forgejo_admin_password"])])
 def rewrite(gap):
     t = tempfile.mkdtemp()
+    atexit.register(shutil.rmtree, t, True)
     g = lambda *a: subprocess.run(["git", "-C", t, *a], check=True, capture_output=True)
     g("init", "-q")
     open(os.path.join(t, "values.yaml"), "w").write("vault: https://192.168.11.9:8200\n")
@@ -70,6 +72,7 @@ check("a production address the rewrite missed: stopped, said", rewrite(True), (
 check("control: the full map rewrites it", rewrite(False), ("rewritten", "vault: https://192.168.56.9:8200"))
 def links(kind):
     t = tempfile.mkdtemp()
+    atexit.register(shutil.rmtree, t, True)
     g = lambda *a: subprocess.run(["git", "-C", t, *a], check=True, capture_output=True)
     g("init", "-q")
     os.makedirs(os.path.join(t, "clusters"))

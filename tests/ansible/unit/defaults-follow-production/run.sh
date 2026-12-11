@@ -1,6 +1,7 @@
 #!/bin/bash
 # The playbook defaults that restate what production runs - cert-manager, External Secrets, metrics-server, Istio,
-# Gateway API, Cilium, local-path, the Kubernetes packages, containerd.io, the Argo CD chart, the data operators' charts - equal
+# Gateway API, Cilium, local-path, the Kubernetes packages, containerd.io, the Argo CD chart, the data operators' charts,
+# Scylla Manager's and its agents' images (tag@digest, against the inventory's image-digest lines) - equal
 # production's inventory (tests/ansible/copy/prod-inventory.txt): they build the Vagrant copy's node layer and a DR
 # rebuild (task deploy:kubeadm). One moved without the other (two sources of truth) fails here, naming both - not at
 # the end of a two-hour build. A pull request (CI's, an upgrade unit's) may move one: the unit moves the default with
@@ -54,6 +55,14 @@ MAP = [
      ("helm", "scylla-operator")),
     (P + "setup-kubeadm.yml", "scylla_manager_chart_version", r"argo-chart scylla-manager scylla-manager@(\S+)",
      ("helm", "scylla-manager")),
+    # Scylla Manager's own and its agents' images, tag@digest as infra pins them: judged against the inventory's
+    # image-digest line ("<tag> <first 7 hex>") - restated here by hand, they went unchecked (the data-operators review,
+    # 2026-11-29). Its backend's ScyllaDB tag (scylla_manager_scylla_tag) is not: the inventory names scylladb/scylla at
+    # each cluster's version with no namespace, the app's and Manager's apart
+    (P + "setup-kubeadm.yml", "scylla_manager_tag", r"image-digest scylladb/scylla-manager (\S+ \S+)",
+     "infra's scylla-manager values pin it by hand (image.tag), no Renovate annotation there either"),
+    (P + "setup-kubeadm.yml", "scylla_manager_agent_tag", r"image-digest scylladb/scylla-manager-agent (\S+ \S+)",
+     "infra's scylla-manager values pin it by hand (scylla.agentImage.tag), no Renovate annotation there either"),
 ]
 
 
@@ -77,6 +86,12 @@ def target_text(path):
 
 
 same = lambda a, b: a is not None and b is not None and str(a).lstrip("v") == str(b).lstrip("v")
+
+
+def norm(d):
+    """A tag@digest default as the inventory's image-digest line names it ("<tag> <first 7 hex>"); else as it is."""
+    m = re.fullmatch(r"(\S+)@sha256:([0-9a-f]{7})[0-9a-f]{57}", str(d)) if d is not None else None
+    return f"{m.group(1)} {m.group(2)}" if m else d
 numbers = lambda v: tuple(int(x) for x in re.findall(r"\d+", str(v)))  # 1.36.5-1.1, v1.22.1, 2.1.4-1: compared part by part
 value = lambda found: found[1] if found else None
 have = open("tests/ansible/copy/prod-inventory.txt").read().splitlines()
@@ -85,7 +100,7 @@ fails = 0
 for path, key, pat, reading in MAP:
     text = texts.setdefault(path, open(path).read())
     found = locate(text, key)
-    d = value(found)
+    d = norm(value(found))
     live = sorted({m.group(1) for m in (re.fullmatch(pat, l) for l in have) if m})
     ok = len(live) == 1 and same(d, live[0])
     why = ""
@@ -96,7 +111,7 @@ for path, key, pat, reading in MAP:
     elif not ok and len(live) == 1 and d is not None:
         t = target_text(path)
         if t is not None:
-            td = value(locate(t, key))
+            td = norm(value(locate(t, key)))
             ok = same(td, live[0]) and not same(d, td)
             why = (f" (this pull request does not move it: its target's is {td} too)" if same(d, td) else
                    f" (this pull request moves it from {td}" + (", its target's - as production" if ok else "") + ")")

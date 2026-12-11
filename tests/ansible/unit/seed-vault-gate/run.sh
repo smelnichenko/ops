@@ -57,6 +57,31 @@ want="The Pi holding the VIP|The Pi holding the VIP is in this run|The other Pis
 got=$("$AP" --list-tasks --tags generatable -i localhost, "$PB" 2> /dev/null | sed -n 's/^      \(.*\)\tTAGS: .*/\1/p' | tr '\n' '|')
 if [ "$got" = "$want" ]; then echo "TAGS        PASS --tags generatable runs the generatable part alone"
 else echo "TAGS        FAIL --tags generatable: got $got"; rc_all=1; fi
+# --tags ci-addresses: the VIP holder, the root token, the pipelines' secret read and its addresses written back - never
+# the seed's own write of it (three tokens from .env); and that write alone in a full run (the addresses' is `never`)
+want="The Pi holding the VIP|The Pi holding the VIP is in this run|The other Pis end here|Ensure python3-hvac is installed (required by community.hashi_vault.*)|Read Vault root token|Set token fact|Read the woodpecker-ci secret (its CI bot properties are setup-ci-bot's)|Write the pipelines' addresses alone, every token kept|"
+got=$("$AP" --list-tasks --tags ci-addresses -i localhost, "$PB" 2> /dev/null | sed -n 's/^      \(.*\)\tTAGS: .*/\1/p' | tr '\n' '|')
+if [ "$got" = "$want" ]; then echo "TAGS        PASS --tags ci-addresses writes the pipelines' addresses alone"
+else echo "TAGS        FAIL --tags ci-addresses: got $got"; rc_all=1; fi
+# the pipelines' addresses: setup-woodpecker.yml writes them too (a first install, before External Secrets owns the
+# secret) - the same, and over HTTPS (both parsed: a comment is no answer)
+if "$PY" - "$PB" "$ROOT/deploy/ansible/playbooks/setup-woodpecker.yml" <<'PY_ADDRESSES'
+import sys
+
+import yaml
+
+seed = yaml.safe_load(open(sys.argv[1]))[0]["vars"]["woodpecker_ci_addresses"]
+legacy = next(t for play in yaml.safe_load(open(sys.argv[2])) for t in play["tasks"]
+              if t.get("name") == "Create CI pipeline secrets (SonarQube, Nexus)")
+legacy = legacy["kubernetes.core.k8s"]["definition"]["stringData"]
+nexus = {k: v for k, v in seed.items() if k.startswith("nexus_")}
+theirs = {k: v for k, v in legacy.items() if k.startswith("nexus_")}
+if nexus != theirs or len(nexus) != 2 or not all(v.startswith("https://") for v in seed.values()):
+    print(f"            the seed's {seed}\n            setup-woodpecker's {theirs}")
+    sys.exit(1)
+PY_ADDRESSES
+then echo "ADDRESSES   PASS the seed's and setup-woodpecker's Nexus addresses are the same, over HTTPS"
+else echo "ADDRESSES   FAIL the seed's and setup-woodpecker's Nexus addresses differ, or one is not HTTPS"; rc_all=1; fi
 # clickhouse's generatable entry, as the play holds it (parsed: a comment or another entry's field is no answer), carries
 # the key platform's chart reads for Grafana's own ClickHouse user (external-secrets.yaml: property grafana_password)
 if "$PY" - "$PB" <<'PYGRAFANACH'

@@ -98,6 +98,25 @@ case "$a" in
   *" get strimzipodsets.core.strimzi.io kafka "*) poll kafka; p=1 r=0; ready kafka && r=1
     [ "${READY_SHAPE:-}" = strimzi-nopods ] && { p=0; r=0; }
     echo "{\"status\": {\"pods\": $p, \"readyPods\": $r}}" ;;
+  # the sidecar-or-opt-out check's read: a, d and g meshed (istio.io/rev=default), x not; in a, a pod with a sidecar
+  # container and one with a native sidecar; BARE adds one with none - none (no opt-out), ann or lab (inject "false"
+  # as an annotation or a label), unmeshed (in x), going (being deleted), pending (not running)
+  *" get namespaces,pods -A -o json "*)
+    ns() { echo "{\"kind\": \"Namespace\", \"metadata\": {\"name\": \"$1\"$2}}"; }
+    bp() { echo "{\"kind\": \"Pod\", \"metadata\": {\"namespace\": \"$1\", \"name\": \"bare-x\"$2}, \"status\": {\"phase\": \"${3:-Running}\"}, \"spec\": {\"containers\": [{\"name\": \"app\"}]}}"; }
+    case "${BARE:-}" in
+      none) bare=$(bp a "") ;;
+      ann) bare=$(bp a ', "annotations": {"sidecar.istio.io/inject": "false"}') ;;
+      lab) bare=$(bp a ', "labels": {"sidecar.istio.io/inject": "false"}') ;;
+      unmeshed) bare=$(bp x "") ;;
+      going) bare=$(bp a ', "deletionTimestamp": "2026-11-29T00:00:00Z"') ;;
+      pending) bare=$(bp a "" Pending) ;;
+      *) bare="" ;;
+    esac
+    m=', "labels": {"istio.io/rev": "default"}'
+    echo "{\"items\": [$(ns a "$m"), $(ns d "$m"), $(ns g "$m"), $(ns x ""),
+      {\"kind\": \"Pod\", \"metadata\": {\"namespace\": \"a\", \"name\": \"classic-x\"}, \"status\": {\"phase\": \"Running\"}, \"spec\": {\"containers\": [{\"name\": \"app\"}, {\"name\": \"istio-proxy\"}]}},
+      {\"kind\": \"Pod\", \"metadata\": {\"namespace\": \"d\", \"name\": \"native-x\"}, \"status\": {\"phase\": \"Running\"}, \"spec\": {\"initContainers\": [{\"name\": \"istio-proxy\", \"restartPolicy\": \"Always\"}], \"containers\": [{\"name\": \"app\"}]}}${bare:+, $bare}]}" ;;
   *) echo "unexpected: $*" >&2; exit 9 ;;
 esac
 STUB
@@ -202,5 +221,13 @@ check "  sidecar_mode=native once istiod injects native: the run as without it" 
   "$(run SAME_VERSION=1 NATIVE_ENV=true NEW_MODE=native SIDECAR_MODE=native) $(restarted)" "rc=0 4"
 check "  sidecar_mode=classic for the way back, istiod classic: green" "$(run SAME_VERSION=1 NATIVE_ENV=false SIDECAR_MODE=classic) $(restarted)" "rc=0 0"
 check "  sidecar_mode neither native nor classic: refused" "$(run SAME_VERSION=1 NATIVE_ENV=false SIDECAR_MODE=Native | cut -c1-4) $(restarted)" "rc=2 0"
+# every running pod of a meshed namespace has a sidecar or opts out of one (the istio-1.32 review, 2026-11-29): the wait
+# for the target judges only the pods that have one, so an injection change leaving a pod with none fails here
+check "a running pod in a meshed namespace with no sidecar and no opt-out: never green, named - never SIDECARS AT" \
+  "$(run BARE=none | cut -c1-4) $(grep -c 'a/bare-x' "$W/out") $(grep -c 'SIDECARS AT' "$W/out")" "rc=2 1 0"
+check "  one opting out by an annotation, by a label (sidecar.istio.io/inject false): green" \
+  "$(run BARE=ann) $(run BARE=lab)" "rc=0 rc=0"
+check "  one in a namespace not meshed, one being deleted, one not running: green" \
+  "$(run BARE=unmeshed) $(run BARE=going) $(run BARE=pending)" "rc=0 rc=0 rc=0"
 echo "restart-mesh-order: $([ $fails = 0 ] && echo ALL-PASS || echo "$fails FAILED")"
 [ $fails = 0 ]

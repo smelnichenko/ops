@@ -65,6 +65,7 @@ old_keys = keys_dir("keys-old", [VENDOR, OLD], [VENDOR, OLD])       # a key expi
 # a version no vendor publishes (its last part in the 900s): a real one is the next update's - Forgejo's 15.0.12 here was
 # the wave's own (2026-11-23), the harness's bump of the file a no-op, its assert a crash and the unit's CI red
 V = {"vault": "1.22.900", "forgejo": "15.0.900", "helm": "v3.21.900", "node_exporter": "1.13.900", "nexus": "3.91.900-02",
+     "smartctl_exporter": "0.14.900",
      "versitygw": "1.9.900", "consul": "1.21.900", "keycloak": "26.6.900", "gateway_api": "v1.6.900",
      "insightface_buffalo_l": "0.908"}
 M = os.path.join(W, "mirror")
@@ -122,6 +123,10 @@ v = V["node_exporter"]
 put(f"https://github.com/prometheus/node_exporter/releases/download/v{v}/sha256sums.txt",
     listing((f"node_exporter-{v}.linux-{a}.tar.gz", f"ne {v} {a}") for a in ("amd64", "arm64")))
 expect["node_exporter"] = {"amd64": h(f"ne {v} amd64")}
+v = V["smartctl_exporter"]
+put(f"https://github.com/prometheus-community/smartctl_exporter/releases/download/v{v}/sha256sums.txt",
+    listing((f"smartctl_exporter-{v}.linux-{a}.tar.gz", f"se {v} {a}") for a in ("amd64", "arm64")))
+expect["smartctl_exporter"] = {"amd64": h(f"se {v} amd64")}
 v = V["nexus"]
 expect["nexus"] = {}
 for a in ("aarch_64", "x86_64"):
@@ -201,7 +206,7 @@ bump(*PIN)
 code, out = run("--changed")
 check("every pin moved: each rewritten from its vendor's signed material (or TLS, said); 0",
       (code, pins_now() == expect, out.count("rewritten"), "signed: HashiCorp" in out, "signed: Forgejo" in out,
-       "signed: Helm" in out, "signed: Keycloak" in out, "TLS alone" in out), (0, True, 11, True, True, True, True, True))
+       "signed: Helm" in out, "signed: Keycloak" in out, "TLS alone" in out), (0, True, 12, True, True, True, True, True))
 changed = diff_lines()
 check("  nothing else in the files changed: each moved version and each pin's hash, the rest as it was (the nexus "
       "map's sha256: prefix and quotes kept); versitygw's new version an entry of its own, as the ones before it; "
@@ -210,11 +215,11 @@ check("  nothing else in the files changed: each moved version and each pin's ha
            for l in changed),
        len([l for l in changed if l.startswith("+")]), any('"sha256:' + expect["nexus"]["x86_64"] + '"' in l for l in changed),
        len([l for l in changed if l.startswith("-") and "_version:" not in l])),
-      (True, 9 + 8 + 4 + 3 + 2 + 2, True, 8 + 4 + 2 + 1))
+      (True, 9 + 8 + 4 + 3 + 2 + 2 + 2, True, 8 + 4 + 2 + 1 + 1))
 vg_text = open(os.path.join(R, PIN["versitygw"]["file"])).read()
 check("  versitygw's new entry after the ones before it", re.findall(r'^\s+"(\d+\.\d+\.\d+)":$', vg_text, re.M)[-1:], [V["versitygw"]])
 code, out = run("--check")
-check("  --check after it: every pin ok; 0", (code, out.count("STALE"), out.count(" ok")), (0, 0, 17))
+check("  --check after it: every pin ok; 0", (code, out.count("STALE"), out.count(" ok")), (0, 0, 18))
 
 # --check: a stale pin, a missing versitygw entry - said, nothing written
 p = os.path.join(R, PIN["vault"]["file"])
@@ -385,6 +390,7 @@ DOWNLOADS = {  # pin -> the playbooks' download lines (their file, a marker on t
     "forgejo": [("setup-pi-services.yml", "url: \"https://code.forgejo.org/"), ("upgrade-forgejo.yml", "url: \"https://code.forgejo.org/")],
     "helm": [("setup-kubeadm.yml", "https://get.helm.sh/helm-")],
     "node_exporter": [("setup-host-hardening.yml", "node_exporter_archive_name:")],
+    "smartctl_exporter": [("setup-host-hardening.yml", "smartctl_exporter_archive_name:")],
     "nexus": [("setup-nexus.yml", "url: \"https://download.sonatype.com/")],
     "versitygw": [("tasks/versitygw.yml", "url: \"https://github.com/versity/")],
     "insightface_buffalo_l": [("../vars/nexus-models.yml", "url: \"https://github.com/deepinsight/")],
@@ -505,6 +511,46 @@ sh("commit", "-qam", "the keys touched")
 code, out = ci(prev)
 check("  the keys changed too: every pin checked (forgejo's too, its version not moved)",
       (code, "every pin checked" in out, "forgejo" in out), (1, True, True))
+# ── the fetch from a vendor: a transient answer asked again, a final one never ──────────────────────────────────
+# urlopen played by a script of answers (HTTPError, URLError, or a body served from its URL), sleep recorded
+import io, urllib.error  # noqa: E402
+class _Body(io.BytesIO):
+    def __init__(self, data, url):
+        super().__init__(data); self._url = url
+    def geturl(self): return self._url
+def fetch_with(answers):
+    calls, slept = [], []
+    def urlopen(req, timeout=None):
+        calls.append(req.full_url)
+        a = answers.pop(0)
+        if isinstance(a, Exception): raise a
+        return _Body(a[1], a[0])
+    real_open, real_sleep = rc.urllib.request.urlopen, rc.time.sleep
+    rc.urllib.request.urlopen, rc.time.sleep = urlopen, slept.append
+    try:
+        f = rc.Fetcher(None, os.path.join(W, "fetch"))
+        os.makedirs(f.work, exist_ok=True)
+        try:
+            out = open(f.path(U), "rb").read(); err = None
+        except rc.Refused as e:
+            out, err = None, str(e)
+    finally:
+        rc.urllib.request.urlopen, rc.time.sleep = real_open, real_sleep
+    return out, err, len(calls), slept
+U = "https://github.com/prometheus-community/smartctl_exporter/releases/download/v0.14.0/sha256sums.txt"
+H = lambda code: urllib.error.HTTPError(U, code, "x", {}, None)  # noqa: E731
+OK = ("https://release-assets.githubusercontent.com/x", b"abc  file\n")
+check("a fetch answered 618 twice (GitHub's expired signed link), then served: asked again, each time later - the file",
+      fetch_with([H(618), H(618), OK]), (b"abc  file\n", None, 3, [5, 10]))
+check("  a 503, then served: asked again", fetch_with([H(503), OK])[:3], (b"abc  file\n", None, 2))
+check("  no answer (URLError) twice, then served: asked again", fetch_with([urllib.error.URLError("timed out"), urllib.error.URLError("timed out"), OK])[:3],
+      (b"abc  file\n", None, 3))
+out, err, n, slept = fetch_with([H(404)])
+check("  a 404: refused at once, never asked again", (out, "404" in (err or ""), n, slept), (None, True, 1, []))
+out, err, n, slept = fetch_with([H(618)] * 4)
+check("  618 every time: refused after its 4 tries, said", (out, "618" in (err or ""), n, slept), (None, True, 4, [5, 10, 15]))
+out, err, n, slept = fetch_with([("http://plain.example/x", b"abc")])
+check("  a redirect off https: refused at once, never asked again", (out, "not https" in (err or ""), n), (None, True, 1))
 print("renovate-checksums: " + ("ALL-PASS" if not fails else f"{fails} FAILED"))
 sys.exit(1 if fails else 0)
 PYRC

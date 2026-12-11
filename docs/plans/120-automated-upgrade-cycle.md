@@ -1,6 +1,12 @@
 # Plan 120 — the automated upgrade cycle
 
-Status: **BUILDING** (operator 2026-11-14: plan 120 built meanwhile, Renovate working with
+**SUPERSEDED 2026-11-29 (operator): the automated runner is removed** - scripts/upgrade-cycle.sh and its helpers, the
+review and fix agents, `task upgrade:run` / `upgrade:apply`. In November it applied two production units while its own
+scripts took 111 commits. Upgrades are applied by hand: Renovate opens the unit (`task upgrade:renovate`), it is
+reviewed, proven on the Vagrant copy (`task test:copy:unit`), merged, its deploy tasks run, production checked
+(`scripts/upgrade-verify.sh`). The plan below is kept as history.
+
+Status (as it was): **BUILDING** (operator 2026-11-14: plan 120 built meanwhile, Renovate working with
 Vagrant) - the review answered 2026-11-14 (below); plan 119's wave 1 done by hand (2026-11-14); rollout step 1 (the
 lookup) run - its findings fixed below, three questions open. 2026-11-15: one manual task, Kafka's operator first
 (decisions below); review rounds two to eight done - the applying runner waits for its first clean shadow proof.
@@ -477,7 +483,7 @@ its pinned hashes with it, each read from what the vendor signs - never from the
 - **Keys age**: each run warns when a vendor's newest signing key expires within 60 days; `--refresh-keys` takes a
   vendor's key file again from its url only while every pinned primary is still in it (Forgejo's current signer, its
   2027-06-09 subkey; its 2027-01-10 subkey signs no release).
-- **Moved by Renovate**: Vault, Forgejo, node_exporter (prom/node-exporter - copy-unit proves it with production's
+- **Moved by Renovate**: Vault, Forgejo, node_exporter (prometheus/node_exporter's GitHub releases - copy-unit proves it with production's
   setup-host-hardening.yml); by hand, verified all the same: Helm (a task's var behind `creates:` - no host would
   take a new one, nothing proves it), Nexus (its download names are no registry's tags), versitygw (a set_fact's
   default), the PyTorch wheels (kept in step with target-scorer's requirements). scripts/pi-versions.py reads the

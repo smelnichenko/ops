@@ -20,7 +20,8 @@
 # sidecar and ready again (a StatefulSet's replicas ready and updated, a CNPG cluster healthy, a pod set's pods ready) -
 # before the next; then the rest, each Deployment and DaemonSet rolled out: the apps come back to a database that is
 # up, not all at once (production has one Kafka broker, one ClickHouse, one ScyllaDB node). Then it waits until every
-# running pod's istio-proxy runs the target version, in its mode. kagent's pods are restarted like any other:
+# running pod's istio-proxy runs the target version, in its mode, and every running pod of a meshed namespace has one
+# or opts out of one. kagent's pods are restarted like any other:
 # the skew rule allows no older sidecar (operator, 2026-10-04).
 #
 # Usage: task deploy:mesh:restart -- -e istio_version=<X.Y.Z> [-e sidecar_mode=native|classic]   (production; the
@@ -69,6 +70,29 @@
           if o["kind"] == "ReplicaSet":
               o = rs_owner.get((ns, o["name"])) or {"kind": "none", "name": o["name"]}
           out.add(f'{o["kind"]} {ns} {o["name"]}')
+      print("\n".join(sorted(out)))
+    # every running pod of a meshed namespace (istio.io/rev=default, or istio-injection=enabled) with no istio-proxy -
+    # a container or a native sidecar - and no opt-out (sidecar.istio.io/inject "false", an annotation or a label):
+    # <namespace>/<name> a line. A pod being deleted is left out
+    bare_script: |
+      import json, sys
+      items = json.load(sys.stdin)["items"]
+      meshed = set()
+      for n in (i for i in items if i["kind"] == "Namespace"):
+          labels = n["metadata"].get("labels") or {}
+          if labels.get("istio.io/rev") == "default" or labels.get("istio-injection") == "enabled":
+              meshed.add(n["metadata"]["name"])
+      out = []
+      for p in (i for i in items if i["kind"] == "Pod"):
+          m = p["metadata"]
+          if m["namespace"] not in meshed or p["status"].get("phase") != "Running" or m.get("deletionTimestamp"):
+              continue
+          if any(c["name"] == "istio-proxy" for c in p["spec"].get("containers", []) + p["spec"].get("initContainers", [])):
+              continue
+          if "false" in ((m.get("annotations") or {}).get("sidecar.istio.io/inject"),
+                         (m.get("labels") or {}).get("sidecar.istio.io/inject")):
+              continue
+          out.append(m["namespace"] + "/" + m["name"])
       print("\n".join(sorted(out)))
   tasks:
     - name: The target is a version (-e istio_version=X.Y.Z)
@@ -241,6 +265,25 @@
       retries: 60
       delay: 20
       until: _left.rc == 0 and _left.stdout | length == 0
+
+    # a pod an injection change left with no sidecar at all: the wait above judges only the pods that have one, and a
+    # namespace's STRICT PeerAuthentication has no selector to notice (the istio-1.32 review, 2026-11-29). Each running
+    # pod of a meshed namespace has one or opts out - production's 15 without one all do (2026-11-29: 11 by annotation,
+    # 4 by label)
+    - name: Every running pod in a meshed namespace has a sidecar, or opts out of one
+      when: not ansible_check_mode
+      ansible.builtin.shell: |
+        set -euo pipefail
+        {{ kubectl }} get namespaces,pods -A -o json | python3 -c "$SCRIPT"
+      args:
+        executable: /bin/bash
+      environment:
+        SCRIPT: "{{ bare_script }}"
+      register: _bare
+      changed_when: false
+      retries: 6
+      delay: 20
+      until: _bare.rc == 0 and _bare.stdout | length == 0
 
     - name: Data plane caught up
       ansible.builtin.debug:

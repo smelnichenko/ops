@@ -10,6 +10,7 @@ PY=python3
 "$PY" -c 'import ansible, yaml' 2> /dev/null || PY=deploy/ansible/venv/bin/python3
 PYTHONDONTWRITEBYTECODE=1 "$PY" - <<'PY'
 import os, re, sys, tempfile
+import atexit, shutil  # each temp dir below removed at exit
 sys.path.insert(0, "tests/ansible/unit")
 from plays import files, load, tasks  # noqa: E402
 fails = 0
@@ -38,6 +39,7 @@ def open_results(path):
 
 
 fx = tempfile.mkdtemp()
+atexit.register(shutil.rmtree, fx, True)
 open(os.path.join(fx, "f.yml"), "w").write("""
 - hosts: all
   tasks:

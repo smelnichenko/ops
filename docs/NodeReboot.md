@@ -38,7 +38,7 @@ kubectl -n kube-system wait --for=condition=complete job/etcd-backup-manual --ti
 kubectl -n kube-system delete job etcd-backup-manual
 ```
 
-**2.2 Fresh CNPG backup** (prod Postgres is already hourly-backed-up to Pi MinIO):
+**2.2 Fresh CNPG backup** (prod Postgres is already backed up daily to the Pi store, its WAL archived continuously):
 ```bash
 kubectl cnpg backup schnappy-production-postgres -n schnappy-production
 ```
@@ -53,7 +53,6 @@ flush first:
 | `schnappy-production-scylla` | `kubectl exec -n schnappy-production schnappy-production-scylla-datacenter1-rack1-0 -- nodetool drain` |
 | `schnappy-production-s3gw` (versitygw, email-attachments, only copy) | `mc mirror <alias>/email-attachments <pi>/email-attachments-backup` |
 | `schnappy-infra-s3gw` (versitygw, Mimir+Tempo S3 backend) | mirror buckets, or accept loss of the most-recent un-shipped Mimir head block |
-| `schnappy-sonarqube-postgres` (no backup) | optional `pg_dump` if SQ history matters |
 
 **2.4 Pre-flight:**
 ```bash
@@ -114,8 +113,18 @@ any pre-reboot live hotfix will get reverted, by design).
 - **Kubelet shutdown grace:** set to `shutdownGracePeriod=180s` /
   `shutdownGracePeriodCriticalPods=30s` (→ 150s for normal pods, enough for the
   120s-grace stores). Apply to a live node with **`task deploy:node-config`**
-  (idempotent; touches only the kubelet config and restarts kubelet — pods keep
-  running). NOT via `task deploy:kubeadm`: that one-shot bootstrap is not re-runnable
+  (idempotent; the kubelet config and its kubelet-config ConfigMap - the grace, the
+  image GC thresholds and the seccomp default, RuntimeDefault for every container
+  naming no profile, taken at its next start - restarting kubelet only when its config
+  changed - pods keep running - and the image build steps' AppArmor and seccomp
+  profiles; last, it reads the kubelet's live settings back and fails when they differ
+  from its file: then `task deploy:node-config -- -e kubelet_restart=true`).
+  A kubelet restart leaves the containers running, but it re-runs every pod's startup
+  probe and blips readiness while it does (a Service drops the pod for those seconds);
+  count the restarts before and after (`kubectl get pods -A -o
+  jsonpath='{range .items[*]}{.metadata.namespace}/{.metadata.name} {range .status.containerStatuses[*]}{.restartCount} {end}{"\n"}{end}'`)
+  - a count that moved is a container that did restart, never the kubelet's own.
+  NOT via `task deploy:kubeadm`: that one-shot bootstrap is not re-runnable
   (it fails at `kubeadm init` preflight). Until applied, the live cap is 60s/15s →
   45s for normal pods, so do the §2.3 flushes for a fully clean reboot.
 - **Automatic upgrades and reboots** (`setup-host-hardening.yml`, `tasks/auto-upgrades.yml`,

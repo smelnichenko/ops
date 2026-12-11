@@ -1,7 +1,7 @@
 ---
 # Test SonarQube deployment in Vagrant
 #
-# Verifies SonarQube and its dedicated PostgreSQL deploy correctly,
+# Verifies SonarQube and its database (its own CNPG cluster) deploy correctly,
 # SonarQube web UI responds, and ExternalSecret syncs from Vault.
 #
 # Prerequisites:
@@ -62,15 +62,6 @@
       until: sq_pull.rc == 0
       changed_when: "'resolved' in sq_pull.stderr or 'resolved' in sq_pull.stdout"
 
-    - name: Pre-pull PostgreSQL image
-      ansible.builtin.shell: |
-        ctr -n k8s.io images pull docker.io/library/postgres:17-alpine
-      register: pg_pull
-      retries: 3
-      delay: 15
-      until: pg_pull.rc == 0
-      changed_when: "'resolved' in pg_pull.stderr or 'resolved' in pg_pull.stdout"
-
     - name: Pre-pull busybox image
       ansible.builtin.shell: |
         ctr -n k8s.io images pull docker.io/library/busybox:1.37
@@ -116,16 +107,12 @@
             storage:
               size: 5Gi
               storageClass: "local-path"
-            postgresResources:
-              requests:
-                memory: "256Mi"
-                cpu: "100m"
-              limits:
-                memory: "512Mi"
-                cpu: "1000m"
-            postgresStorage:
-              size: 2Gi
-              storageClass: "local-path"
+            # its one database, made with it: its own CNPG cluster (the operator and the data-critical PriorityClass
+            # come with setup-kubeadm; its owner's password from the Vault secret seeded above)
+            cnpg:
+              storage:
+                size: 2Gi
+                storageClass: "local-path"
             ingress:
               enabled: false
           ai:
@@ -169,21 +156,25 @@
         msg: "{{ pod_status.resources | map(attribute='metadata.name') | list }}"
 
     # ================================================================
-    # Phase 3: Verify SonarQube PostgreSQL
+    # Phase 3: Verify SonarQube's database (its CNPG cluster)
     # ================================================================
 
-    - name: Wait for SonarQube PostgreSQL StatefulSet rollout
+    - name: Wait for SonarQube's CNPG cluster to be ready
       kubernetes.core.k8s_info:
-        kind: StatefulSet
-        name: schnappy-sonarqube-postgres
+        api_version: postgresql.cnpg.io/v1
+        kind: Cluster
+        name: schnappy-sonarqube-pg
         namespace: "{{ ns }}"
         kubeconfig: /etc/kubernetes/admin.conf
       register: sq_pg_rollout
-      retries: 36
+      # its image pulled on its first start (the chart's sonarqube.cnpg.imageName - no pinned copy here), then its
+      # initdb: ten minutes
+      retries: 120
       delay: 5
       until:
         - sq_pg_rollout.resources | length > 0
-        - sq_pg_rollout.resources[0].status.readyReplicas | default(0) == sq_pg_rollout.resources[0].spec.replicas
+        - sq_pg_rollout.resources[0].status.readyInstances | default(0) == sq_pg_rollout.resources[0].spec.instances
+        - sq_pg_rollout.resources[0].status.phase | default('') == 'Cluster in healthy state'
       changed_when: false
 
     - name: Verify ExternalSecret synced for sonarqube
@@ -201,17 +192,6 @@
         - sq_secret_sync.resources[0].status.conditions | default([]) | length > 0
         - sq_secret_sync.resources[0].status.conditions[0].reason == "SecretSynced"
       changed_when: false
-
-    - name: Verify PostgreSQL is accepting connections
-      kubernetes.core.k8s_exec:
-        kubeconfig: /etc/kubernetes/admin.conf
-        namespace: "{{ ns }}"
-        pod: "schnappy-sonarqube-postgres-0"
-        command: pg_isready -U sonarqube
-      register: sq_pg_ready
-      retries: 12
-      delay: 5
-      until: sq_pg_ready.rc == 0
 
     # ================================================================
     # Phase 4: Verify SonarQube application
@@ -232,6 +212,26 @@
         - sq_rollout.resources[0].status.updatedReplicas | default(0) == sq_rollout.resources[0].spec.replicas
       changed_when: false
       failed_when: false
+
+    # the chart as it is since 2026-12-03: a platform checkout from before it deploys SonarQube on the old StatefulSet,
+    # and every other check here would pass on it
+    - name: Read the old SonarQube Postgres StatefulSet (none expected)
+      kubernetes.core.k8s_info:
+        kind: StatefulSet
+        name: schnappy-sonarqube-postgres
+        namespace: "{{ ns }}"
+        kubeconfig: /etc/kubernetes/admin.conf
+      register: sq_old_pg
+      changed_when: false
+
+    - name: SonarQube runs on its CNPG cluster, and no old Postgres StatefulSet exists
+      ansible.builtin.assert:
+        that:
+          - sq_rollout.resources | length > 0
+          - (sq_rollout.resources[0].spec.template.spec.containers[0].env | selectattr('name', 'equalto', 'SONAR_JDBC_URL')
+             | map(attribute='value') | first | default('')) is search('//schnappy-sonarqube-pg-rw:5432/')
+          - sq_old_pg.resources | length == 0
+        fail_msg: "SonarQube is not on its CNPG cluster's -rw service, or the old StatefulSet exists - an old platform checkout?"
 
     - name: Show SonarQube pod logs if rollout failed
       ansible.builtin.shell: |
@@ -700,7 +700,7 @@
           SonarQube Integration Test: {{ 'PASS' if all_pass else 'PARTIAL' }}
 
           --- Infrastructure ---
-          [{{ 'PASS' if sq_pg_pass else 'FAIL' }}] SonarQube PostgreSQL running
+          [{{ 'PASS' if sq_pg_pass else 'FAIL' }}] SonarQube's CNPG cluster ready
           [{{ 'PASS' if sq_secret_pass else 'FAIL' }}] ExternalSecret synced
           [{{ 'PASS' if sq_deploy_pass else 'FAIL' }}] SonarQube Deployment running
           [{{ 'PASS' if sq_up_pass else 'WARN' }}] SonarQube status UP

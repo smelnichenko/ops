@@ -43,17 +43,37 @@
   loop: "{{ _kubelet_image_gc | dict2items }}"
   register: _kubelet_image_gc_file
 
+# Every container that names no seccomp profile gets containerd's RuntimeDefault: without it such a container runs with
+# no filter at all, which Pod Security baseline lets pass. A string: the ConfigMap's patch below compares text, and
+# kubeadm writes the value back as true - a YAML bool would reach it as Python's True and patch the ConfigMap on every
+# run. The way back is "false" here, never the key removed (only the keys listed are written - a removed one keeps its
+# value). Containers switch when they start; running ones never. upgrade-kubeadm.yml checks the ConfigMap holds it.
+- name: The kubelet's seccomp default
+  ansible.builtin.set_fact:
+    _kubelet_seccomp:
+      seccompDefault: "true"
+
+- name: The seccomp default in the kubelet's file
+  ansible.builtin.lineinfile:
+    path: /var/lib/kubelet/config.yaml
+    regexp: '^seccompDefault:'
+    line: 'seccompDefault: {{ _kubelet_seccomp.seccompDefault }}'
+  register: _kubelet_seccomp_file
+
 - name: Restart kubelet to apply its config (only when changed)
   ansible.builtin.systemd_service:
     name: kubelet
     state: restarted
-  when: _kubelet_grace is changed or _kubelet_grace_critical is changed or _kubelet_image_gc_file is changed
+  # kubelet_restart=true: the way out the read-back below names - a kubelet whose file changed without its restart
+  when: >-
+    _kubelet_grace is changed or _kubelet_grace_critical is changed or _kubelet_image_gc_file is changed
+    or _kubelet_seccomp_file is changed or (kubelet_restart | default(false) | bool)
 
 # kubeadm rewrites /var/lib/kubelet/config.yaml from the kube-system/kubelet-config ConfigMap on every `kubeadm
 # upgrade`: edited only in the file, both settings went back to 0s - the next reboot then gave Kafka, ClickHouse and
 # Postgres no time to flush (ten 2026-10-04: file 180s/30s, ConfigMap 0s/0s). So they go into the
-# ConfigMap too, and the image GC thresholds with them. A switch, so the Vagrant copy's baseline can stay as ten is until the upgrade step that sets it.
-- name: The kubelet-config ConfigMap's shutdown grace and image GC - the patch it needs, if any (read-only, so the preview shows it)
+# ConfigMap too, and the image GC thresholds and the seccomp default with them.
+- name: The kubelet-config ConfigMap's shutdown grace, image GC and seccomp default - the patch it needs, if any (read-only, so the preview shows it)
   check_mode: false
   ansible.builtin.shell: |
     set -euo pipefail
@@ -80,14 +100,14 @@
             new = new.rstrip("\n") + "\n" + key + ": " + value + "\n"
     if new != data:
         print(json.dumps({"data": {"kubelet": new}}))
-    ' {{ _kubelet_image_gc | to_json | quote }} > "$patch"
+    ' {{ _kubelet_image_gc | combine(_kubelet_seccomp) | to_json | quote }} > "$patch"
     cat "$patch"
   args:
     executable: /bin/bash
   register: _kubelet_config_patch
   changed_when: false
 
-- name: Keep the shutdown grace and image GC across kubeadm upgrades - in the kubelet-config ConfigMap
+- name: Keep the shutdown grace, image GC and seccomp default across kubeadm upgrades - in the kubelet-config ConfigMap
   ansible.builtin.command:
     argv: [kubectl, --kubeconfig, /etc/kubernetes/admin.conf, -n, kube-system, patch, configmap, kubelet-config,
            --type, merge, -p, "{{ _kubelet_config_patch.stdout }}"]
@@ -98,5 +118,93 @@
   ansible.builtin.debug:
     msg: >-
       PREVIEW: {{ ('kubelet-config would be patched: ' ~ _kubelet_config_patch.stdout)
-      if _kubelet_config_patch.stdout | length > 0 else 'kubelet-config holds the shutdown grace and image GC already' }}
+      if _kubelet_config_patch.stdout | length > 0 else 'kubelet-config holds the shutdown grace, image GC and seccomp default already' }}
   when: ansible_check_mode
+
+# The profiles the image build steps run under (rootless BuildKit): containerd's own AppArmor and seccomp defaults,
+# each with what BuildKit needs added - mounts; namespaces and mounts. Nothing uses them until a step names them
+# (Localhost profiles). AppArmor loads its profile from /etc/apparmor.d at boot; it is loaded here on every run too
+# (cheap, and a load that failed after the file changed is never left behind as "unchanged"). For the seccomp profile
+# the kubelet passes the path under its seccomp directory, and containerd reads the file at each container create.
+- name: The ci-buildkit AppArmor profile, in /etc/apparmor.d
+  ansible.builtin.copy:
+    src: apparmor-ci-buildkit
+    dest: /etc/apparmor.d/ci-buildkit
+    owner: root
+    group: root
+    mode: "0644"
+  register: _ci_buildkit_profile
+
+- name: Load the ci-buildkit AppArmor profile
+  ansible.builtin.command: apparmor_parser -r /etc/apparmor.d/ci-buildkit
+  changed_when: _ci_buildkit_profile is changed
+
+- name: The kubelet's seccomp directory
+  ansible.builtin.file:
+    path: /var/lib/kubelet/seccomp
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+# containerd v2.3.6's RuntimeDefault for a container without SYS_ADMIN (contrib/seccomp.DefaultProfile, as JSON), with
+# clone's namespace-flag condition dropped and mount, pivot_root, setdomainname, sethostname, setns, umount2 and unshare
+# allowed - what rootlesskit and runc need to make a build step's namespaces. The newer mount calls (fsopen, open_tree,
+# ...) answer ENOSYS, as clone3 does, so a runc that tries them falls back to mount.
+- name: The ci-buildkit seccomp profile, in the kubelet's seccomp directory
+  ansible.builtin.copy:
+    src: seccomp-ci-buildkit.json
+    dest: /var/lib/kubelet/seccomp/ci-buildkit.json
+    owner: root
+    group: root
+    mode: "0644"
+
+# The kubelet runs what its file says, read back from the kubelet itself (its configz, through the API server): a run
+# cut short between the file and the restart leaves the file written and the kubelet on the old value, and a re-run,
+# finding the file unchanged, restarts nothing - this fails it, naming each setting and the way out (the restart above,
+# by kubelet_restart=true). Retried while a kubelet restarted above comes back; last, so a failure here skips none of
+# the node's own setup; after the ConfigMap's patch, which needs the API server too. Not in a preview, where the live
+# value is the one about to change.
+- name: The kubelet's live settings - its own configz, through the API server
+  when: not ansible_check_mode
+  ansible.builtin.shell: |
+    set -euo pipefail
+    kubectl --kubeconfig /etc/kubernetes/admin.conf --request-timeout=10s \
+      get --raw "/api/v1/nodes/$(hostname | tr '[:upper:]' '[:lower:]')/proxy/configz"
+  args:
+    executable: /bin/bash
+  register: _kubelet_configz
+  changed_when: false
+  retries: 24
+  delay: 5
+  until: _kubelet_configz.rc == 0
+  failed_when: _kubelet_configz.rc != 0
+
+# Each setting node-config keeps, as the kubelet runs it: a duration by value (it answers 180s as 3m0s), anything else
+# by its text
+- name: The kubelet runs the settings its file holds
+  when: not ansible_check_mode
+  ansible.builtin.shell: |
+    set -euo pipefail
+    python3 -c '
+    import json, re, sys
+    secs = lambda d: sum(float(n) * {"h": 3600, "m": 60, "s": 1}[u] for n, u in re.findall(r"([0-9.]+)(h|m|s)", d))
+    value_of = lambda v: secs(v) if re.fullmatch(r"([0-9.]+[hms])+", v) else v.lower()
+    want = json.loads(sys.argv[1])
+    try:
+        live = json.load(sys.stdin)["kubeletconfig"]
+    except (ValueError, KeyError, TypeError) as e:
+        sys.exit("the kubelet answered no configz: %r" % e)
+    off = ["%s: running %s, its file %s" % (k, live.get(k, "unset"), v) for k, v in want.items()
+           if value_of(str(live.get(k, ""))) != value_of(str(v))]
+    if off:
+        sys.exit("the kubelet does not run what its file holds - " + "; ".join(off) + ". Its file changed and it was"
+                 " not restarted: re-run with -e kubelet_restart=true (task deploy:node-config -- -e kubelet_restart=true)."
+                 " If that does not clear it, a kubelet flag overrides the file (/etc/default/kubelet,"
+                 " /var/lib/kubelet/kubeadm-flags.env)")
+    ' {{ {"shutdownGracePeriod": "180s", "shutdownGracePeriodCriticalPods": "30s"}
+         | combine(_kubelet_image_gc, _kubelet_seccomp) | to_json | quote }}
+  args:
+    executable: /bin/bash
+    stdin: "{{ _kubelet_configz.stdout }}"
+  changed_when: false

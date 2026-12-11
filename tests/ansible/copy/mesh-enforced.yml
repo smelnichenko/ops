@@ -1,0 +1,28 @@
+---
+# The mesh refusing what its policies forbid, asked from the refused side (scripts/mesh-enforced.py): in the copy's
+# schnappy-production, a pod with no sidecar reaching chat in plain text refused (STRICT mTLS), a sidecar of an account
+# chat's ALLOW policy does not name answered 403, /api/internal/* 403 for all but admin's account, a named account served.
+# The other checks see the mesh serve; they pass as well when it enforces nothing (the istio-1.32 review, 2026-11-29).
+#
+# Usage: ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/copy/mesh-enforced.yml
+- name: Vagrant VMs only
+  ansible.builtin.import_playbook: ../vagrant-only-play.yml
+
+- name: The mesh refuses what its policies forbid
+  hosts: target
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Four requests to chat, each from a throwaway pod (the copy's cluster)
+      ansible.builtin.script:
+        cmd: ../../../scripts/mesh-enforced.py
+        executable: python3
+      environment:
+        KUBECTL: kubectl --kubeconfig /etc/kubernetes/admin.conf -n schnappy-production
+      register: _mesh
+      changed_when: true
+      failed_when: _mesh.rc != 0 or 'the mesh refuses what its policies forbid' not in _mesh.stdout
+
+    - name: What each got
+      ansible.builtin.debug:
+        msg: "{{ _mesh.stdout_lines }}"

@@ -1,0 +1,32 @@
+---
+# Every container on the node stopped, and nothing left holding a file under `volumes_mount` (plan 132: setup-volumes.yml's
+# migration, volumes-snapshot.yml's merge back). The order matters:
+# 1. kubelet first, so nothing restarts what stops;
+# 2. then each container through the CRI with a grace period, so the databases shut down cleanly - 16 at a time;
+# 3. then the pod sandboxes;
+# 4. then containerd. Its unit's KillMode=process leaves running containers alive when containerd alone stops;
+# 5. then kubelet's subPath bind mounts, which outlive the containers.
+# Started again by `systemctl start containerd kubelet`: kubelet brings every pod back from the cluster's state.
+- name: Every container stopped - kubelet first, then each container through the CRI (graceful), then containerd
+  ansible.builtin.shell:
+    executable: /bin/bash
+    cmd: |
+      set -euo pipefail
+      export CONTAINER_RUNTIME_ENDPOINT=unix:///run/containerd/containerd.sock
+      systemctl stop kubelet
+      # in parallel: crictl stops the IDs it is given one by one, each up to its grace (the copy, 2026-11-30: 11 minutes
+      # for ~100 containers); --timeout 300s on each request (crictl's default 2 s deadline cut StopPodSandbox off)
+      crictl ps -q | xargs -r -P 16 -n 1 crictl --timeout 300s stop --timeout {{ volumes_stop_grace_s }} > /dev/null
+      crictl pods -q | xargs -r -P 16 -n 1 crictl --timeout 300s stopp > /dev/null
+      systemctl stop containerd
+      # kubelet's subPath bind mounts of a volume's directories (/var/lib/kubelet/pods/*/volume-subpaths/...) outlive the
+      # containers: they kept the LV's filesystem busy (the copy's merge, 2026-12-01), and after a migration they would
+      # still point into the old directory. Unmounted, deepest first; kubelet makes them again as it starts each container.
+      # (no match is no failure: grep exits 1 then, and pipefail would end the task with no word)
+      { findmnt -rn -o TARGET | grep '^/var/lib/kubelet/pods/[^/]*/volume-subpaths/' || true; } | sort -r | while read -r m; do umount "$m"; done
+      left=$(findmnt -rn -o TARGET | grep -c '^/var/lib/kubelet/pods/[^/]*/volume-subpaths/' || true)
+      [ "$left" -eq 0 ] || { echo "$left kubelet subPath bind mounts still mounted" >&2; exit 1; }
+      # nothing may still hold a file under the volumes
+      held=$(find /proc/[0-9]*/fd -lname '{{ volumes_mount }}/*' 2> /dev/null | cut -d/ -f3 | sort -u | tr '\n' ' ' || true)
+      [ -z "$held" ] || { echo "processes still hold files under {{ volumes_mount }}: $held" >&2; exit 1; }
+  changed_when: true
