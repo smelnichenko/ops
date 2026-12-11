@@ -57,6 +57,11 @@ want="The Pi holding the VIP|The Pi holding the VIP is in this run|The other Pis
 got=$("$AP" --list-tasks --tags generatable -i localhost, "$PB" 2> /dev/null | sed -n 's/^      \(.*\)\tTAGS: .*/\1/p' | tr '\n' '|')
 if [ "$got" = "$want" ]; then echo "TAGS        PASS --tags generatable runs the generatable part alone"
 else echo "TAGS        FAIL --tags generatable: got $got"; rc_all=1; fi
+# --tags woodpecker-ci: the VIP holder, the root token, the pipelines' secret read and written back - no other secret
+want="The Pi holding the VIP|The Pi holding the VIP is in this run|The other Pis end here|Ensure python3-hvac is installed (required by community.hashi_vault.*)|Read Vault root token|Set token fact|Read the woodpecker-ci secret (its CI bot properties are setup-ci-bot's)|Seed woodpecker-ci secrets|"
+got=$("$AP" --list-tasks --tags woodpecker-ci -i localhost, "$PB" 2> /dev/null | sed -n 's/^      \(.*\)\tTAGS: .*/\1/p' | tr '\n' '|')
+if [ "$got" = "$want" ]; then echo "TAGS        PASS --tags woodpecker-ci seeds the pipelines' secret alone"
+else echo "TAGS        FAIL --tags woodpecker-ci: got $got"; rc_all=1; fi
 # clickhouse's generatable entry, as the play holds it (parsed: a comment or another entry's field is no answer), carries
 # the key platform's chart reads for Grafana's own ClickHouse user (external-secrets.yaml: property grafana_password)
 if "$PY" - "$PB" <<'PYGRAFANACH'

@@ -136,8 +136,8 @@ BOTV = {"infra_repo_token": "bot-infra-0000", "clone_token": "bot-clone-0000", "
 # (RENOVATE_TOKEN: write on infra, platform and ops; every pipeline can mount this secret) is set here, and never read
 SEED_ENV = {"SONARQUBE_TOKEN": "sonar-new", "NVD_API_KEY": "nvd", "PROMETHEUS_AUTH_TOKEN": "prom",
             "RENOVATE_TOKEN": "the-cycles-bot-NEVER", "RENOVATE_GITHUB_TOKEN": "gh-NEVER"}
-SEED_OUT = {"sonar_token": "sonar-new", "sonar_host_url": "https://sonar.pmon.dev", "nexus_url": f"http://{VIP}:8081",
-            "nexus_npm_registry": f"http://{VIP}:8081/repository/npm-public/", "nvd_api_key": "nvd",
+SEED_OUT = {"sonar_token": "sonar-new", "sonar_host_url": "https://sonar.pmon.dev", "nexus_url": "https://nexus.pmon.dev",
+            "nexus_npm_registry": "https://nexus.pmon.dev/repository/npm-public/", "nvd_api_key": "nvd",
             "prometheus_auth_token": "prom"}
 OLD_ENV = {"WOODPECKER_INFRA_REPO_TOKEN": ADMIN_INFRA, "WOODPECKER_CLONE_TOKEN": ADMIN_CLONE,
            "WOODPECKER_REGISTRY_USER": "forgejo_admin", "WOODPECKER_REGISTRY_TOKEN": ADMIN_PW,

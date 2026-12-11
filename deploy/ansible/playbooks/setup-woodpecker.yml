@@ -177,8 +177,8 @@
           stringData:
             sonar_token: "{{ _resolved_sonar_token }}"
             sonar_host_url: "{{ woodpecker_sonar_host_url | default('https://sonar.pmon.dev') }}"
-            nexus_url: "http://{{ nexus_host | default(keepalived_vip) }}:{{ nexus_port | default('8081') }}"
-            nexus_npm_registry: "http://{{ nexus_host | default(keepalived_vip) }}:{{ nexus_port | default('8081') }}/repository/npm-public/"
+            nexus_url: https://nexus.pmon.dev
+            nexus_npm_registry: https://nexus.pmon.dev/repository/npm-public/
       no_log: true
 
     # ================================================================
