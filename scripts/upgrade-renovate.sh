@@ -24,7 +24,7 @@
 #        unit's new image, task test:copy:renovate-image)
 set -euo pipefail
 ops=$(cd "$(dirname "$0")/.." && pwd)
-image=renovate/renovate:45.12.1-full@sha256:a8fd36c844409567396a62db6a36498211dc66b0cecadf52687c3b2961768515
+image=renovate/renovate:45.29.1-full@sha256:e797ba8e29c8cfbadfb9236c576245cb7bb39f73fcc598c0168220bdbcc5bdc6
 repos=schnappy/infra,schnappy/platform,schnappy/ops
 dry=""
 for a in "$@"; do
