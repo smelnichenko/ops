@@ -248,7 +248,7 @@ tasks:
       - venv/bin/ansible-playbook -i inventory/production.yml playbooks/backup-vault-keys.yml {{.CLI_ARGS}}
 
   deploy:keycloak-clients:
-    desc: Ensure app realm roles exist (incl. JOBS), the Admins composite, k6-smoke SA roles, and the masi-mcp client (Claude Code's sign-in to masi's MCP, its tokens JOBS alone) — fails on a missing role or a client not as designed
+    desc: Ensure app realm roles exist (incl. JOBS), the Admins composite, k6-smoke SA roles, the masi-mcp client (Claude Code's sign-in to masi's MCP, its tokens JOBS alone), and Centrifugo's audience in the browser's tokens — fails on a missing role or a client not as designed
     dir: deploy/ansible
     deps: [deploy:install]
     dotenv: ['../../.env']

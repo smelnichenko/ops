@@ -6,6 +6,7 @@
 # 2. Adds every app role to the "Admins" composite.
 # 3. Assigns realm roles to client service accounts (k6-smoke).
 # 3b. Keeps the masi-mcp client (Claude Code's sign-in to masi's MCP endpoint) as designed: JOBS alone, offline tokens capped.
+# 3c. Keeps the audience "centrifugo" in the tokens of `app`, the browser's client: live updates (chat, chess) need it.
 # 4. FAILS when a listed role is absent afterwards. The old assignment task selected the
 #    roles it found and silently dropped the rest — "VIEW" was never a realm role and the
 #    smoke test 403'd for weeks.
@@ -16,7 +17,7 @@
 # Usage:
 #   task deploy:keycloak-clients
 
-- name: Configure Keycloak realm roles, client service accounts and the masi-mcp client
+- name: Configure Keycloak realm roles, client service accounts, the masi-mcp client and the browser's audience
   hosts: pis
   become: true
   gather_facts: false
@@ -69,6 +70,19 @@
         # its offline sessions (Claude Code's sign-in) capped: 7 days unused, 30 days at most - then sign in again
         client.offline.session.idle.timeout: "604800"
         client.offline.session.max.lifespan: "2592000"
+    # The audience Centrifugo requires of a browser's login token (the realtime values' jwks.audience), put there by a
+    # mapper on the browser's client alone: no other client's token opens a connection. The way back: the mapper deleted
+    # in Keycloak and this block's task taken out. Values are strings, as Keycloak keeps them
+    realtime_audience:
+      client: app
+      mapper:
+        name: centrifugo-audience
+        protocol: openid-connect
+        protocolMapper: oidc-audience-mapper
+        config:
+          included.custom.audience: centrifugo
+          access.token.claim: "true"
+          id.token.claim: "false"
 
   tasks:
     # on the Pi holding the VIP, whichever serves now (pinned to pi1, the play failed while pi1 was down; the root
@@ -179,6 +193,9 @@
 
     - name: The masi-mcp client (Claude Code's sign-in to masi's MCP endpoint)
       ansible.builtin.include_tasks: tasks/keycloak-masi-mcp-client.yml
+
+    - name: The browser's client (its tokens name Centrifugo's audience)
+      ansible.builtin.include_tasks: tasks/keycloak-realtime-audience.yml
 
     # Keycloak 26.8.2 (CVE-2026-19688): an Admin REST API token needs the kc-admin-api client scope; the upgrade gives it
     # to admin-cli and security-admin-console alone, so the admin service's client_credentials client (admin-service,
