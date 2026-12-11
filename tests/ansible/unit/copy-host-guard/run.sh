@@ -345,10 +345,14 @@ stop_watcher
 # a watcher that loses (the lock held past its wait) says so in the guard's log. The lock held until the watcher has given
 # up (its loss in the log, a minute at most), never for a fixed time: a watcher started late on a loaded host (two CI
 # pipelines on ten) waited its 10 s past a 14 s hold, took the lock and watched - main red on pipeline 1252, 2026-11-28
+# The phantom takes the lock once the last watcher has let it go, waiting for that: a phantom that found it still held (a
+# loaded host) never held it at all, and the watcher started below took it and watched (pipeline 1439, 2026-12-11: 0 0 0)
 fresh 9000 ops_kubeadm
-flock -n "$COPY_HOST_DIR/host-guard.alive" bash -c 'for _ in $(seq 600); do grep "not started: host-guard.alive held past" "$0" > /dev/null 2>&1 && exit 0; sleep 0.1; done' \
+wait_for 10 lock_free || echo "  (the last watcher's lock still held after 10 s)"
+flock -w 10 "$COPY_HOST_DIR/host-guard.alive" bash -c 'for _ in $(seq 600); do grep "not started: host-guard.alive held past" "$0" > /dev/null 2>&1 && exit 0; sleep 0.1; done' \
   "$COPY_HOST_DIR/host-guard.log" & phantom=$!
-wait_for 5 bash -c '! flock -n "$0/host-guard.alive" true' "$COPY_HOST_DIR"
+wait_for 15 bash -c '! flock -n "$0/host-guard.alive" true' "$COPY_HOST_DIR"
+check "  (the phantom holds the lock before the caller comes)" "$(lock_free && echo free || echo held)" held
 guard watch; rc=$?
 kill "$phantom" 2> /dev/null; wait "$phantom" 2> /dev/null
 check "  the lock held past the watcher's wait: the caller refused, the watcher's loss logged" \

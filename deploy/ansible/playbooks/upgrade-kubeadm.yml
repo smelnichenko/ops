@@ -40,6 +40,7 @@
     kubelet_settings_kept:
       - "imageGCHighThresholdPercent: 70"
       - "imageGCLowThresholdPercent: 60"
+      - "maxPods: 200"
       - "seccompDefault: true"
       - "shutdownGracePeriod: 180s"
       - "shutdownGracePeriodCriticalPods: 30s"
@@ -127,13 +128,13 @@
         running_minor: "{{ (_running.stdout | regex_replace('^v', '')).split('.')[:2] | join('.') }}"
 
     # kubeadm upgrade rewrites the kubelet's config.yaml from this ConfigMap: a setting not there is gone after the upgrade
-    # - the graceful node shutdown, the image GC thresholds, the seccomp default (configure-node.yml puts them there)
-    - name: The kubelet-config ConfigMap keeps the kubelet's settings (shutdown grace, image GC, seccomp default)
+    # - the graceful node shutdown, the image GC thresholds, the pod limit, the seccomp default (configure-node.yml puts them there)
+    - name: The kubelet-config ConfigMap keeps the kubelet's settings (shutdown grace, image GC, pod limit, seccomp default)
       check_mode: false
       ansible.builtin.shell: |
         set -euo pipefail
         {{ kubectl }} -n kube-system get configmap kubelet-config -o jsonpath='{.data.kubelet}' \
-          | grep -E '^(shutdownGracePeriod(CriticalPods)?|imageGC(High|Low)ThresholdPercent|seccompDefault):' | sort \
+          | grep -E '^(shutdownGracePeriod(CriticalPods)?|imageGC(High|Low)ThresholdPercent|maxPods|seccompDefault):' | sort \
           | python3 -c 'import re, sys
         for line in sys.stdin:  # a duration in seconds (kubeadm writes 180s back as 3m0s), anything else as written
             key, value = (x.strip() for x in line.split(":", 1))
@@ -299,10 +300,10 @@
       delay: 10
       until: _node.rc == 0 and _node.stdout == 'v' ~ target
 
-    - name: The kubelet's file keeps its settings after the upgrade (shutdown grace, image GC, seccomp default)
+    - name: The kubelet's file keeps its settings after the upgrade (shutdown grace, image GC, pod limit, seccomp default)
       ansible.builtin.shell: |
         set -euo pipefail
-        grep -E '^(shutdownGracePeriod(CriticalPods)?|imageGC(High|Low)ThresholdPercent|seccompDefault):' /var/lib/kubelet/config.yaml | sort \
+        grep -E '^(shutdownGracePeriod(CriticalPods)?|imageGC(High|Low)ThresholdPercent|maxPods|seccompDefault):' /var/lib/kubelet/config.yaml | sort \
         | python3 -c 'import re, sys
         for line in sys.stdin:  # a duration in seconds (kubeadm writes 180s back as 3m0s), anything else as written
             key, value = (x.strip() for x in line.split(":", 1))
