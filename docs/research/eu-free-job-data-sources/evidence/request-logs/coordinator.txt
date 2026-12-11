@@ -1,0 +1,7 @@
+Requests made by the coordinating session itself, 2026-11-28 (plain curl, default User-Agent).
+
+18:47 EET  GET http://publications.europa.eu/resource/celex/32023R0138  Accept: application/xhtml+xml  -> 200, 453,319 bytes (Regulation (EU) 2023/138, Official Journal text)
+18:47 EET  GET http://publications.europa.eu/resource/celex/32023R0138  Accept: text/html              -> 404
+21:37 EET  GET https://grupapracuj.pl/file/fc438d2b-fd43-4a47-abb1-0fc5039532b3                         -> 200, application/pdf, 3,066,698 bytes (Pracuj.pl terms)
+21:37 EET  GET https://www.praca.pl/files/regulation/Regulamin_Serwisu_Praca_06_11_2026.pdf             -> 200, application/pdf, 3,631,037 bytes (Praca.pl terms)
+Woodpecker API (ci.pmon.dev), three reads of the ops pipeline list, to confirm that the branch pushes started no pipeline.

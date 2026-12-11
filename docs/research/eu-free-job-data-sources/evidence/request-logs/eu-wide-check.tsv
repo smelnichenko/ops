@@ -1,0 +1,119 @@
+time_utc	host	url	id	status	content_type	bytes	redirect_to	curl	note
+2026-11-28T18:42:32Z	eures.europa.eu	https://eures.europa.eu/eures-legal-notice_en	eures_legal	200	text/html; charset=utf-8	87287		curl_rc=0	
+2026-11-28T18:42:33Z	eures.europa.eu	https://eures.europa.eu/data-protection-statements/data-protection-statement-and-specific-terms-and-conditions-use-eures-portal-services_en	eures_dps	200	text/html; charset=utf-8	125337		curl_rc=0	
+2026-11-28T18:42:33Z	europa.eu	https://europa.eu/robots.txt	europa_robots	200	text/plain; charset=UTF-8	4930		curl_rc=0	
+2026-11-28T18:42:58Z	europa.eu	https://europa.eu/eures/api/jv-searchengine/public/jv-search/search	eures_search	200	application/json	30656		curl_rc=0	
+2026-11-28T18:43:15Z	data.europa.eu	https://data.europa.eu/api/hub/search/search?q=%22job%20vacancies%22&filter=dataset&limit=10	deu_jv	200	application/json	422430		curl_rc=0	
+2026-11-28T18:43:23Z	data.europa.eu	https://data.europa.eu/api/hub/search/search?q=EURES&filter=dataset&limit=25	deu_eures	200	application/json	1029557		curl_rc=0	
+2026-11-28T18:43:36Z	single-market-scoreboard.ec.europa.eu	https://single-market-scoreboard.ec.europa.eu/node/270_en	sms_eures	200	text/html; charset=UTF-8	47524		curl_rc=0	
+2026-11-28T18:43:46Z	eures.europa.eu	https://eures.europa.eu/eures-services/help-and-support_en	eures_help	200	text/html; charset=utf-8	135767		curl_rc=0	
+2026-11-28T18:45:42Z	publications.europa.eu	https://publications.europa.eu/resource/celex/32019L1024	odd_1	303	application/xhtml+xml;charset=UTF-8	0	http://publications.europa.eu/resource/cellar/a6ef4c41-97eb-11e9-9369-01aa75ed71a1.0006.03/DOC_1	curl_rc=0	
+2026-11-28T18:45:48Z	publications.europa.eu	https://publications.europa.eu/resource/cellar/a6ef4c41-97eb-11e9-9369-01aa75ed71a1.0006.03/DOC_1	odd_2	200	application/xhtml+xml;charset=UTF-8	255140		curl_rc=0	
+2026-11-28T18:46:02Z	publications.europa.eu	https://publications.europa.eu/resource/celex/32023R0138	hvd_a	303	application/xhtml+xml;charset=UTF-8	0	http://publications.europa.eu/resource/cellar/a278a3e0-9864-11ed-b508-01aa75ed71a1.0006.03/DOC_1	curl_rc=0	
+2026-11-28T18:46:02Z	publications.europa.eu	https://publications.europa.eu/resource/cellar/a278a3e0-9864-11ed-b508-01aa75ed71a1.0006.03/DOC_1	hvd_b	200	application/xhtml+xml;charset=UTF-8	453319		curl_rc=0	
+2026-11-28T18:46:10Z	publications.europa.eu	https://publications.europa.eu/resource/celex/32016R0589	eur_a	303	application/xhtml+xml;charset=UTF-8	0	http://publications.europa.eu/resource/cellar/a311abfd-0857-11e6-b713-01aa75ed71a1.0006.03/DOC_1	curl_rc=0	
+2026-11-28T18:46:11Z	publications.europa.eu	https://publications.europa.eu/resource/cellar/a311abfd-0857-11e6-b713-01aa75ed71a1.0006.03/DOC_1	eur_b	200	application/xhtml+xml;charset=UTF-8	235814		curl_rc=0	
+2026-11-28T18:46:21Z	publications.europa.eu	https://publications.europa.eu/resource/celex/32017D1257	dec_a	303	application/xhtml+xml;charset=UTF-8	0	http://publications.europa.eu/resource/cellar/5d223c26-66c3-11e7-b2f2-01aa75ed71a1.0006.03/DOC_1	curl_rc=0	
+2026-11-28T18:46:21Z	publications.europa.eu	https://publications.europa.eu/resource/cellar/5d223c26-66c3-11e7-b2f2-01aa75ed71a1.0006.03/DOC_1	dec_b	200	application/xhtml+xml;charset=UTF-8	59043		curl_rc=0	
+2026-11-28T18:46:35Z	publications.europa.eu	https://publications.europa.eu/resource/cellar/5d223c26-66c3-11e7-b2f2-01aa75ed71a1.0006.03/DOC_1	dec_c	200	application/xhtml+xml;charset=UTF-8	59043		curl_rc=0	
+2026-11-28T18:46:53Z	www.europarl.europa.eu	https://www.europarl.europa.eu/legislative-train/theme-a-new-plan-for-europe-s-sustainable-prosperity-and-competitiveness/file-digital-package	ep_train	200	text/html;charset=UTF-8	105088		curl_rc=0	
+2026-11-28T18:49:17Z	cros.ec.europa.eu	https://cros.ec.europa.eu/wih/oja	wih_oja	200	text/html; charset=UTF-8	74120		curl_rc=0	
+2026-11-28T18:49:26Z	esco.ec.europa.eu	https://esco.ec.europa.eu/en/use-esco/download	esco_dl	200	text/html; charset=utf-8	75798		curl_rc=0	
+2026-11-28T18:49:35Z	esco.ec.europa.eu	https://esco.ec.europa.eu/en/use-esco/use-esco-services-api	esco_api	200	text/html; charset=utf-8	54730		curl_rc=0	
+2026-11-28T18:49:35Z	ec.europa.eu	https://ec.europa.eu/esco/api/search?text=software%20developer&type=occupation&language=en&limit=1	esco_search	200	application/json;charset=UTF-8	2471		curl_rc=0	
+2026-11-28T18:49:35Z	commission.europa.eu	https://commission.europa.eu/legal-notice_en	ec_legal	200	text/html; charset=utf-8	153972		curl_rc=0	
+2026-11-28T18:50:28Z	developer.adzuna.com	https://developer.adzuna.com/docs/terms_of_service	adz_terms	200	text/html; charset=utf-8	9552		curl_rc=0	
+2026-11-28T18:50:38Z	developer.adzuna.com	https://developer.adzuna.com/overview	adz_over	200	text/html; charset=utf-8	8934		curl_rc=0	
+2026-11-28T18:50:51Z	developer.adzuna.com	https://developer.adzuna.com/docs/search	adz_search	200	text/html; charset=utf-8	9121		curl_rc=0	
+2026-11-28T18:50:56Z	www.careerjet.com	https://www.careerjet.com/partners/api/terms-and-conditions	cj_terms	200	text/html;charset=UTF-8	23756		curl_rc=0	
+2026-11-28T18:51:03Z	www.careerjet.com	https://www.careerjet.com/partners/api/	cj_api	200	text/html;charset=UTF-8	29323		curl_rc=0	
+2026-11-28T18:51:04Z	www.careerjet.com	https://www.careerjet.com/recruiter/jobs-data-api	cj_data	200	text/html;charset=UTF-8	56223		curl_rc=0	
+2026-11-28T18:51:18Z	jooblehelpcenter.freshdesk.com	https://jooblehelpcenter.freshdesk.com/en/support/solutions/articles/60001448238-rest-api-documentation	jooble_help	200	text/html; charset=utf-8	41341		curl_rc=0	
+2026-11-28T18:51:26Z	employers.talent.com	https://employers.talent.com/publishers	talent_pub	200	text/html; charset=UTF-8	30821		curl_rc=0	
+2026-11-28T18:51:27Z	www.arbeitnow.com	https://www.arbeitnow.com/blog/job-board-api	arbeitnow_doc	200	text/html; charset=UTF-8	60479		curl_rc=0	
+2026-11-28T18:51:34Z	jobdataapi.com	https://jobdataapi.com/accounts/pricing/	jda_price	200	text/html; charset=utf-8	79937		curl_rc=0	
+2026-11-28T18:51:44Z	jobdataapi.com	https://jobdataapi.com/docs/	jda_docs	200	text/html; charset=utf-8	48891		curl_rc=0	
+2026-11-28T18:51:44Z	jobdataapi.com	https://jobdataapi.com/	jda_home	200	text/html; charset=utf-8	92380		curl_rc=0	
+2026-11-28T18:51:52Z	findwork.dev	https://findwork.dev/developers/	findwork	302	text/html; charset=utf-8	0	https://findwork.dev/accounts/login/?next=/developers/	curl_rc=0	
+2026-11-28T18:53:24Z	developers.greenhouse.io	https://developers.greenhouse.io/job-board.html	gh_doc	301	text/html; charset=utf-8	0	https://docs.greenhouse.io/job-board.html	curl_rc=0	
+2026-11-28T18:53:24Z	docs.greenhouse.io	https://docs.greenhouse.io/job-board.html	gh_doc2	200	text/html; charset=utf-8	142149		curl_rc=0	
+2026-11-28T18:53:33Z	raw.githubusercontent.com	https://raw.githubusercontent.com/lever/postings-api/master/README.md	lever_readme	200	text/plain; charset=utf-8	25813		curl_rc=0	
+2026-11-28T18:53:34Z	developers.ashbyhq.com	https://developers.ashbyhq.com/docs/public-job-posting-api	ashby_doc	200	text/html; charset=utf-8	151841		curl_rc=0	
+2026-11-28T18:53:42Z	workable.readme.io	https://workable.readme.io/reference/jobs-1	workable_doc	200	text/html; charset=utf-8	287991		curl_rc=0	
+2026-11-28T18:53:43Z	developers.smartrecruiters.com	https://developers.smartrecruiters.com/docs/posting-api	sr_doc	200	text/html; charset=utf-8	234241		curl_rc=0	
+2026-11-28T18:54:00Z	support.teamtailor.com	https://support.teamtailor.com/en/articles/11171756-rss-feed-how-to-guide	tt_doc	200	text/html; charset=utf-8	101810		curl_rc=0	
+2026-11-28T18:54:01Z	docs.recruitee.com	https://docs.recruitee.com/reference/offers	rec_doc	200	text/html; charset=utf-8	197897		curl_rc=0	
+2026-11-28T18:54:02Z	developer.personio.de	https://developer.personio.de/docs/retrieving-open-job-positions	pers_doc	200	text/html; charset=utf-8	175942		curl_rc=0	
+2026-11-28T18:54:41Z	developers.pinpointhq.com	https://developers.pinpointhq.com/docs/jobs-widget-overview	pin_doc	200	text/html; charset=utf-8	145609		curl_rc=0	
+2026-11-28T18:54:42Z	developer.breezy.hr	https://developer.breezy.hr/llms.txt	breezy_doc	200	text/plain; charset=utf-8	22668		curl_rc=0	
+2026-11-28T18:54:51Z	developers.pinpointhq.com	https://developers.pinpointhq.com/docs/job-postings-json-endpoint	pin_json	404	text/html; charset=utf-8	72343		curl_rc=0	
+2026-11-28T18:55:13Z	developers.pinpointhq.com	https://developers.pinpointhq.com/docs/jobs-json-endpoint	pin_json2	200	text/html; charset=utf-8	215303		curl_rc=0	
+2026-11-28T18:55:14Z	developers.manatal.com	https://developers.manatal.com/reference/get_career_page_job_posts_open_v1_career_pages__client_slug__job_posts_get	manatal_doc	200	text/html; charset=utf-8	403338		curl_rc=0	
+2026-11-28T18:55:25Z	docs.hirehive.com	https://docs.hirehive.com/website-integration/jobs-api/list	hirehive_doc	200	text/html; charset=utf-8	246437		curl_rc=0	
+2026-11-28T18:56:36Z	himalayas.app	https://himalayas.app/api	him_api	200	text/html; charset=utf-8	256047		curl_rc=0	
+2026-11-28T18:56:44Z	jobicy.com	https://jobicy.com/jobs-rss-feed	jobicy_doc	200	text/html; charset=UTF-8	361289		curl_rc=0	
+2026-11-28T18:56:51Z	raw.githubusercontent.com	https://raw.githubusercontent.com/remotive-com/remote-jobs-api/main/README.md	remotive_readme	200	text/plain; charset=utf-8	4904		curl_rc=0	
+2026-11-28T18:56:57Z	remotive.com	https://remotive.com/remote-jobs/api	remotive_api	200	text/html; charset=utf-8	36377		curl_rc=0	
+2026-11-28T18:56:58Z	www.workingnomads.com	https://www.workingnomads.com/terms-and-conditions	wn_terms	200	text/html; charset=utf-8	56375		curl_rc=0	
+2026-11-28T18:57:06Z	raw.githubusercontent.com	https://raw.githubusercontent.com/HackerNews/API/master/README.md	hn_readme	200	text/plain; charset=utf-8	12878		curl_rc=0	
+2026-11-28T18:57:07Z	hn.algolia.com	https://hn.algolia.com/api	hn_algolia	200	text/html; charset=utf-8	2383		curl_rc=0	
+2026-11-28T18:57:16Z	landing.jobs	https://landing.jobs/tos	landing_tos	200	text/html; charset=utf-8	117564		curl_rc=0	
+2026-11-28T18:57:17Z	wellfound.com	https://wellfound.com/terms	wellfound_terms	200	text/html; charset=utf-8	226360		curl_rc=0	
+2026-11-28T18:57:17Z	arc.dev	https://arc.dev/terms	arc_terms	200	text/html; charset=utf-8	167678		curl_rc=0	
+2026-11-28T18:58:51Z	euraxess.ec.europa.eu	https://euraxess.ec.europa.eu/jobs/search	eurax	200	text/html; charset=UTF-8	177937		curl_rc=0	
+2026-11-28T18:59:00Z	eu-careers.europa.eu	https://eu-careers.europa.eu/jobs_en	euc_jobs	200	text/html; charset=utf-8	111990		curl_rc=0	
+2026-11-28T18:59:00Z	eu-careers.europa.eu	https://eu-careers.europa.eu/node/244/rss_en	euc_rss	200	application/rss+xml; charset=utf-8	40116		curl_rc=0	
+2026-11-28T18:59:10Z	europass.europa.eu	https://europass.europa.eu/en/find-jobs	europass	200	text/html; charset=UTF-8	314818		curl_rc=0	
+2026-11-28T18:59:10Z	www.jobs.ac.uk	https://www.jobs.ac.uk/feeds	jobsac	404	text/html; charset=utf-8	37780		curl_rc=0	
+2026-11-28T18:59:27Z	www.jobs.ac.uk	https://www.jobs.ac.uk/feeds/subject-areas/computer-sciences	jobsac2	404	text/html; charset=utf-8	37780		curl_rc=0	
+2026-11-28T19:00:05Z	webdatacommons.org	https://webdatacommons.org/structureddata/schemaorg/	wdc_series	200	text/html	23022		curl_rc=0	
+2026-11-28T19:00:12Z	webdatacommons.org	https://webdatacommons.org/structureddata/2024-12/stats/schema_org_subsets.html	wdc_stats	200	text/html	68435		curl_rc=0	
+2026-11-28T19:00:21Z	data.dws.informatik.uni-mannheim.de	https://data.dws.informatik.uni-mannheim.de/structureddata/2024-12/quads/classspecific/JobPosting/	wdc_dir	200	text/html	2039		curl_rc=0	
+2026-11-28T19:00:29Z	data.dws.informatik.uni-mannheim.de	https://data.dws.informatik.uni-mannheim.de/structureddata/2024-12/quads/classspecific/JobPosting/JobPosting_sample.txt	wdc_sample	200	text/plain	233219		curl_rc=0	
+2026-11-28T19:00:41Z	data.dws.informatik.uni-mannheim.de	https://data.dws.informatik.uni-mannheim.de/structureddata/2024-12/quads/classspecific/JobPosting/JobPosting_domain_stats.csv	wdc_dom	206	application/octet-stream	400000		curl_rc=0	
+2026-11-28T19:00:53Z	commoncrawl.org	https://commoncrawl.org/terms-of-use	cc_terms	200	text/html; charset=utf-8	47805		curl_rc=0	
+2026-11-28T19:00:53Z	raw.githubusercontent.com	https://raw.githubusercontent.com/hiring-lab/job_postings_tracker/master/README.md	hl_readme	200	text/plain; charset=utf-8	11124		curl_rc=0	
+2026-11-28T19:01:02Z	github.com	https://github.com/hiring-lab/job_postings_tracker	hl_repo	200	text/html; charset=utf-8	274082		curl_rc=0	
+2026-11-28T19:01:22Z	zenodo.org	https://zenodo.org/api/records/11636825	zen_rec	200	application/json	6039		curl_rc=0	
+2026-11-28T19:01:31Z	cros.ec.europa.eu	https://cros.ec.europa.eu/book-page/results-web-intelligence-online-job-advertisement-oja-deduplication-challenge	cros_dedup	200	text/html; charset=UTF-8	90160		curl_rc=0	
+2026-11-28T19:01:41Z	zenodo.org	https://zenodo.org/records/11636825/files/cyprusworkcom.csv?download=1	zen_csv	206	text/plain; charset=utf-8	6000		curl_rc=0	
+2026-11-28T19:02:49Z	developers.google.com	https://developers.google.com/search/docs/appearance/structured-data/job-posting	g_jobposting	200	text/html; charset=utf-8	281267		curl_rc=0	
+2026-11-28T19:03:13Z	cros.ec.europa.eu	https://cros.ec.europa.eu/system/files/2025-02/WIH%20Report%20-%20OJA%20Landscaping%20Implementation.pdf	wih_pdf	200	application/pdf	1238347		curl_rc=0	
+2026-11-28T19:03:28Z	raw.githubusercontent.com	https://raw.githubusercontent.com/public-apis/public-apis/master/README.md	papis	200	text/plain; charset=utf-8	385173		curl_rc=0	
+2026-11-28T19:04:23Z	theirstack.com	https://theirstack.com/en/pricing	theirstack	200	text/html; charset=utf-8	210032		curl_rc=0	
+2026-11-28T19:04:32Z	theirstack.com	https://theirstack.com/en/docs/legal/terms-and-conditions	theirstack_terms	200	text/html; charset=utf-8	471520		curl_rc=0	
+2026-11-28T19:04:32Z	jobdatafeeds.com	https://jobdatafeeds.com/pricing	techmap	200	text/html; charset=utf-8	97666		curl_rc=0	
+2026-11-28T19:04:39Z	fantastic.jobs	https://fantastic.jobs/api	fantastic	200	text/html; charset=utf-8	391243		curl_rc=0	
+2026-11-28T19:04:39Z	coresignal.com	https://coresignal.com/pricing/	coresignal	200	text/html; charset=utf-8	340981		curl_rc=0	
+2026-11-28T19:04:50Z	coresignal.com	https://coresignal.com/solutions/jobs-data-api/	coresignal_jobs	200	text/html; charset=utf-8	204309		curl_rc=0	
+2026-11-28T19:04:51Z	mantiks.io	https://mantiks.io/pricing	mantiks	200	text/html	356528		curl_rc=0	
+2026-11-28T19:04:51Z	mantiks.io	https://mantiks.io/job-postings-dataset	mantiks_ds	200	text/html	484555		curl_rc=0	
+2026-11-28T19:05:00Z	mantiks.io	https://mantiks.io/terms-of-use	mantiks_terms	200	text/html	343253		curl_rc=0	
+2026-11-28T19:05:01Z	www.openwebninja.com	https://www.openwebninja.com/api/jsearch	jsearch	200	text/html; charset=utf-8	225142		curl_rc=0	
+2026-11-28T19:05:01Z	serpapi.com	https://serpapi.com/pricing	serpapi	200	text/html; charset=utf-8	220874		curl_rc=0	
+2026-11-28T19:05:07Z	predictleads.com	https://predictleads.com/pricing	predictleads	200	text/html; charset=utf-8	142862		curl_rc=0	
+2026-11-28T19:05:08Z	brightdata.com	https://brightdata.com/products/datasets/jobs	brightdata	200	text/html; charset=UTF-8	372845		curl_rc=0	
+2026-11-28T19:05:14Z	apify.com	https://apify.com/pricing	apify_pricing	200	text/html; charset=utf-8	476928		curl_rc=0	
+2026-11-28T19:05:14Z	apify.com	https://apify.com/fantastic-jobs/career-site-job-listing-api	apify_fj	200	text/html; charset=utf-8	541844		curl_rc=0	
+2026-11-28T19:05:15Z	apify.com	https://apify.com/kadi_bence/eures-jobs-scraper	apify_eures	200	text/html; charset=utf-8	608656		curl_rc=0	
+2026-11-28T19:05:26Z	www.jobspikr.com	https://www.jobspikr.com/jobspikr-data-pricing/	jobspikr	200	text/html; charset=UTF-8	1624774		curl_rc=0	
+2026-11-28T19:05:40Z	www.jobspikr.com	https://www.jobspikr.com/wp-content/uploads/2023/07/1-300x150.png	jp_img1	200	image/png	4562		curl_rc=0	
+2026-11-28T19:05:47Z	www.jobspikr.com	https://www.jobspikr.com/wp-content/uploads/2023/07/JP-Data-Starter-Plan-Monthly.png	jp_img2	200	image/png	13841		curl_rc=0	
+2026-11-28T19:05:59Z	www.textkernel.com	https://www.textkernel.com/products-solutions/labour-market-insights/market-iq/	textkernel	200	text/html; charset=UTF-8	215137		curl_rc=0	
+2026-11-28T19:05:59Z	lightcast.io	https://lightcast.io/our-data/api/menu	lightcast	200	text/html; charset=utf-8	304977		curl_rc=0	
+2026-11-28T19:06:00Z	www.advertsdata.com	https://www.advertsdata.com/faq/	advertsdata	200	text/html; charset=UTF-8	292118		curl_rc=0	
+2026-11-28T19:06:10Z	lightcast.io	https://lightcast.io/solutions/pricing	lightcast_pricing	200	text/html; charset=utf-8	249231		curl_rc=0	
+2026-11-28T19:06:10Z	opencorporates.com	https://opencorporates.com/pricing/	opencorporates	200	text/html	149065		curl_rc=0	
+2026-11-28T19:06:18Z	www.northdata.com	https://www.northdata.com/_premium	northdata_premium	200	text/html;charset=utf-8	214432		curl_rc=0	
+2026-11-28T19:06:19Z	www.northdata.com	https://www.northdata.com/_data	northdata_data	200	text/html;charset=utf-8	151447		curl_rc=0	
+2026-11-28T19:06:28Z	www.peopledatalabs.com	https://www.peopledatalabs.com/pricing/company	pdl	200	text/html; charset=utf-8	126601		curl_rc=0	
+2026-11-28T19:06:28Z	www.thecompaniesapi.com	https://www.thecompaniesapi.com/pricing	companiesapi	200	text/html;charset=utf-8	410718		curl_rc=0	
+2026-11-28T19:06:37Z	dealroom.co	https://dealroom.co/pricing/	dealroom	200	text/html; charset=utf-8	63923		curl_rc=0	
+2026-11-28T19:06:37Z	www.creditsafe.com	https://www.creditsafe.com/gb/en/enterprise/integrations/company-data-api.html	creditsafe	200	text/html;charset=utf-8	114763		curl_rc=0	
+2026-11-28T19:06:37Z	www.dnb.com	https://www.dnb.com/en-us/products/dnb-hoovers.html	dnb	200	text/html; charset=UTF-8	122746		curl_rc=0	
+2026-11-28T19:06:44Z	dealroom.co	https://dealroom.co/pricing/	dealroom2	200	text/html; charset=utf-8	63923		curl_rc=0	
+2026-11-28T19:10:22Z	www.talent.com	https://www.talent.com/robots.txt	rb_talent	200	text/plain	2039		curl_rc=0	
+2026-11-28T19:10:22Z	euraxess.ec.europa.eu	https://euraxess.ec.europa.eu/robots.txt	rb_eurax	200	text/plain; charset=UTF-8	2560		curl_rc=0	
+2026-11-28T19:10:22Z	www.adzuna.de	https://www.adzuna.de/robots.txt	rb_adzuna	403	text/html	919		curl_rc=0	
+2026-11-28T19:10:47Z	www.talent.com	https://www.talent.com/robots.txt	rb_talent2	200	text/plain	2039		curl_rc=0	
+2026-11-28T19:10:59Z	www.glassdoor.com	https://www.glassdoor.com/about/terms/	glassdoor_terms	403	text/plain	9		curl_rc=0	
