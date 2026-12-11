@@ -12,10 +12,12 @@ trap 'rm -rf "$W"' EXIT
 mkdir "$W/bin"
 cat > "$W/bin/kubectl" <<'STUB'
 #!/bin/bash
-# reads counted; REFUSALS: the first n refused (a starting API server); STALE_FOR: the first n answered with the
+# reads counted; REFUSALS: the first n refused (a starting API server); REFUSE_FOR: every read refused for that many
+# seconds from the first; STALE_FOR: the first n answered with the
 # heartbeat from before the kubelet's start; NOT_READY: Ready=False always
 n=$(( $(cat "$W/n" 2> /dev/null || echo 0) + 1 )); echo "$n" > "$W/n"; echo "$*" > "$W/args"
-if [ "$n" -le "${REFUSALS:-0}" ]; then
+read -r up _ < /proc/uptime; up=${up/./}; [ -f "$W/first" ] || echo "$up" > "$W/first"
+if [ "$n" -le "${REFUSALS:-0}" ] || [ $(( up - $(cat "$W/first") )) -lt $(( ${REFUSE_FOR:-0} * 100 )) ]; then
   echo "The connection to the server 192.168.56.10:6443 was refused - did you specify the right host or port?" >&2; exit 1
 fi
 started=$(cat "$W/started")
@@ -37,9 +39,9 @@ W = os.environ["W"]
 task = yaml.safe_load(open("tests/ansible/copy/tasks/node-ready.yml"))[0]
 shell = task["ansible.builtin.shell"]
 fails = 0
-def run(env, seconds=3, delay=0.1):
+def run(env, seconds=30, delay=0.1):  # a case that succeeds ends at once, however loaded the node
     script = render(shell, node_ready_seconds=seconds, node_ready_delay=delay)
-    for f in ("n", "args"):
+    for f in ("n", "args", "first"):
         os.path.exists(os.path.join(W, f)) and os.remove(os.path.join(W, f))
     open(os.path.join(W, "started"), "w").write(str(int(time.time()) - 60))
     t0 = time.monotonic()
@@ -60,11 +62,13 @@ r, reads, _ = run({"STALE_FOR": "2"})
 check("the Ready from before the kubelet's restart: not taken, asked again", r.returncode == 0 and reads == 3,
       f"rc {r.returncode}, {reads} reads: {r.stdout}{r.stderr}")
 r, reads, el = run({"NOT_READY": "1"}, seconds=2, delay=0.2)
-check("never Ready: fails at its deadline, saying why", r.returncode == 1 and el < 6 and "Ready=False" in r.stdout,
+check("never Ready: fails at its deadline, saying why", r.returncode == 1 and el < 30 and "Ready=False" in r.stdout,
       f"rc {r.returncode}, {el:.1f} s: {r.stdout}{r.stderr}")
-# the budget is time, not a count of tries: refusals for most of it (each fails at once) still end Ready
-r, reads, _ = run({"REFUSALS": "15"}, seconds=4, delay=0.15)
-check("refusals for most of the deadline: a time budget, not a count", r.returncode == 0 and reads == 16,
+# the budget is time, not a count of tries: the API server refuses for 3 s (each try fails at once, many more of them than
+# the budget has seconds), then answers, 11 s before the deadline. Fifteen refusals raced a 4 s deadline before - 3 to 4 s,
+# the clock read in whole seconds: 2.4 s on an idle node, past it on a loaded ten (main red, 2026-12-11)
+r, reads, _ = run({"REFUSE_FOR": "3"}, seconds=15, delay=0.02)
+check("refusals for 3 s of the deadline: a time budget, not a count", r.returncode == 0 and reads > 2,
       f"rc {r.returncode}, {reads} reads: {r.stdout}{r.stderr}")
 args = open(os.path.join(W, "args")).read() if os.path.exists(os.path.join(W, "args")) else ""
 check("each read bounded (--request-timeout)", "--request-timeout=" in args, args)
