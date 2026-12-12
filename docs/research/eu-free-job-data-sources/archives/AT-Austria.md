@@ -1,0 +1,11 @@
+# Austria (AT) - archives of past adverts
+
+Date: 2026-12-12
+
+| Hosts | Archive | Years and size | Names the employer | Occupation or skills | How to get it | Terms or price | Access |
+|---|---|---|---|---|---|---|---|
+| zenodo.org | "JobAds Gold Standard" - University of Graz, project JobAds (FWF P35783), https://zenodo.org/records/23099895 | 1850 to 1950 (digitised newspapers, the ANNO corpus); 14,226 transcribed advert segments; one CSV of 14,338,152 bytes, published 2026-10-02 | no: in the advert text only | none as a field: `label` gives the kind of advert ("job offer, job search, service offer, heading, or mediation"); OCR and corrected text | bulk CSV, no key | CC BY 4.0 | included |
+| github.com | "Ground-Truth-CHR2024" - University of Graz, project JobAds, `https://github.com/JobAds-FWFProject/Ground-Truth-CHR2024` | 1850 to 1950; 14,985 annotated segments | no | none: coordinates and labels with a link to the ANNO newspaper corpus; no text | CSV in a GitHub repository, no key | CC BY 4.0 per the project's PDF; the repository has no licence file | included |
+| www.jobfeed.com | "Jobfeed" for Austria - Textkernel with 3s Unternehmensberatung (AMS info 339, 2016) | from March 2015 (prototype for Austria); about 670,000 distinct adverts for 2015 from about 4,000 websites; the portal queries "nur die jeweils letzten fünf Jahre" | not established: the categories named are "Job-Titel, Arbeitsort, Vertragsart, Anforderungen" | job titles mapped to "AMS-Berufsuntergruppen"; requirements | by licence; results "können [...] zur Gänze exportiert und offline weiterverarbeitet werden" | by licence, price not published (2016); whether still sold under that name not established | paid |
+
+Not listed: the AMS keeps no archive of expired adverts (its open data are counts); the Linz and BRZ feeds show live vacancies only; on Zenodo, the JobAds project's paper (record 14943168) is a publication, and `q=Stelleninserate` finds only a history book. Cross-border archives with Austrian adverts (Techmap's Kaggle month of 2021, Techmap's paid Austrian data, Web Data Commons, Textkernel Market IQ) are in the EU-wide file. Searched: data.gv.at (seven searches), data.europa.eu limited to Austria, Zenodo, Hugging Face (31 datasets with "austria" in the name, none about jobs), the AMS pages, the AMS research network and the JobAds project's pages.
