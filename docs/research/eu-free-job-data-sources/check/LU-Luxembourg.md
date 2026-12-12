@@ -108,3 +108,73 @@ The research file has the section "Through the employers"; it is checked below (
   the newest file is named 2025-2026, and says the last two to three months are incomplete.
 - **GovJobs and ADEM share one robots.txt** (529 bytes, identical): every address with a query string is closed
   to all robots on both.
+
+## Check of the add-on (2026-12-12)
+
+Scope: only the research file's sections "Archives of past adverts (added 2026-12-12)" and "Paid products (added
+2026-12-12)". Checked on 2026-12-12. Client: curl 8.14.1 with its default User-Agent, no added headers, no `-L`,
+every transfer capped (`--max-filesize 20000000 -m 30`), one request at a time; web search only to find
+addresses. No account, key or login. Requests of this check for Luxembourg, per host: data.public.lu 3,
+data.europa.eu 1, jobdatafeeds.com 1, aws.amazon.com 1 (the free dataset's listing), d7umqicpi7263.cloudfront.net 1
+(the listing's EULA), docs.aws.amazon.com 1 (whether AWS Data Exchange needs an account; the AWS MCP tools did not
+load in this session), lbrcontent.public.lu 1; shared: www.advertsdata.com, www.textkernel.com, lightcast.io 1
+each. Every request is in `evidence/request-logs/western-europe-de-at-addon-check.tsv`. Claims are numbered L1...
+to keep them apart from the check of 2026-11-28.
+
+### Corrections and unverified claims (apply these first)
+- L14 CORRECTED - Techmap's free Luxembourg dataset: the research's "unclear - [...] behind an AWS account and the
+  listing's terms (not read)" no longer holds. The listing read today says "Free. A $0 subscription that renews
+  monthly - no meters, plans or fees. The data is licensed for the subscriber's own internal use and may not be
+  resold."; its EULA is AWS Marketplace's "DATA SUBSCRIPTION AGREEMENT FOR AWS MARKETPLACE", which grants "a
+  nonexclusive, worldwide, nontransferable license to receive, retain, use, and modify the Data" and restricts
+  only passing it on (2.3). Right verdict: usable for own job search - yes, with an AWS account. Its clause 1.4
+  makes "Third Party Terms" (terms of the sites the data comes from) apply where the offer references them; the
+  listing references none.
+- L18 CORRECTED - the gap "the marketplace serves a script shell to this client": today
+  https://aws.amazon.com/marketplace/pp/prodview-p2554p3tczbes answered 200 with the listing's full text.
+- L4 CORRECTED (detail) - the dataset description is not cut at "NACE economic sector cod": today it ends with
+  "NACE_code: NACE economic sector code that best fits the vacancy" and "NACE_label: NACE economic sector code
+  label for the vacancy".
+- L12 UNVERIFIED - `company.url` in Techmap's data dictionary: not read (the listing names "company" only).
+
+### Claims
+
+| # | Claim | Verdict | Evidence (URL, status, what was seen) | Corrected statement |
+|---|---|---|---|---|
+| L1 | "Skills required in ADEM job vacancies": `license` "cc-zero", `frequency` "quarterly", `created_at` 2024-09-04, `last_modified` 2026-11-20; `temporal_coverage` 2015-01-01 to 2025-04-07 | CONFIRMED | https://data.public.lu/api/1/datasets/skills-required-in-adem-job-vacancies/ -> 200, application/json, 10,579 bytes: all values as given; publisher "Agence pour le développement de l'emploi" | |
+| L2 | Description: "This dataset contains data on the skill requirements identified in each job vacancy that was transferred to ADEM's database between 2015 and now. Employers in Luxembourg are legally obliged to transfer their open job vacancies to ADEM."; "Each row of the dataset corresponds to a vacancy-skill combination"; "Active job ads [...] are not displayed. [...] the data for the last 2-3 months covered in the database are typically incomplete." | CONFIRMED | Same record, word for word | |
+| L3 | Six CSV files by two-year period, all dated 2026-11-20: 2015-2016 61,421,772 bytes; 2017-2018 97,317,719; 2019-2020 99,575,921; 2021-2022 146,764,770; 2023-2024 134,802,258; 2025-2026 130,986,979 | CONFIRMED | Same record: six resources "Luxembourg skill vacancy microdata [years]", every size as given, each `last_modified` 2026-11-20 | |
+| L4 | Names the employer: no. Variables "Vacancy_id", "Skill", "Skill_uri", "Positions", "Month", "Year", "Canton", "Occupation_code", "Occupation_label", "NACE_code" (the description "cut at 'NACE economic sector cod'"); no employer name or RCS number | CORRECTED (detail) | Same record: those variables and also "NACE_label", the text complete; no employer variable | The variable list ends with "NACE_code" and "NACE_label"; nothing is cut |
+| L5 | Skills by "an algorithm that automatically reads the job vacancy description [...] based on fuzzy text matching"; ROME occupation; NACE sector "based on information declared by the employers" | CONFIRMED | Same record, word for word | |
+| L6 | Bulk CSV, no key; CC0 | CONFIRMED | Licence "cc-zero"; files not requested today (a range was read without a key on 2026-11-28) | |
+| L7 | Portal search `q=vacancies` -> `total` 1 (this dataset); `q=offres emploi` -> `total` 0 | CONFIRMED | https://data.public.lu/api/1/datasets/?q=vacancies&page_size=30 -> 200, 10,673 bytes, `total` 1, that title; `?q=offres%20emploi&page_size=30` -> 200, 94 bytes, `total` 0 | |
+| L8 | ADEM "Offres d'emploi" on data.europa.eu: description "Informations sur les offres d'emplois déclarés à l'ADEM par les employeurs", publisher ADEM, `accrual_periodicity` "daily", `temporal` from 2015-01-01, `access_right` "non-public", `is_hvd` false; catalogue `nsip-lu` "National Single Information Point Luxemburg", "National catalogue of Datasets and Data services with non-public or restricted access."; no distribution, licence or fields; contact ADEM by name only | CONFIRMED | https://data.europa.eu/api/hub/search/datasets/2deb97de-9787-11f0-ab9c-bee5960d250d -> 200, application/json, 10,075 bytes: every value; `distributions` and `licence` absent; `contact_point` [{"name": "Agence pour le développement de l'emploi (ADEM)"}] | |
+| L9 | Techmap Luxembourg: "In November 2026, Techmap collected 12,972 new job postings from Luxembourg on 61 portals, and 720.8K since January 2020. The largest sources were LinkedIn (8.8K), EURES (1.3K) and HelloWork (1.0K)."; top portals LinkedIn, EURES, HelloWork, Techmap, XING; "Each posting includes job title, description, company name, location, employment type, skills, source portal, and many more." | CONFIRMED | https://jobdatafeeds.com/data/countries/lu -> 200, text/html, 67,179 bytes: all as quoted | |
+| L10 | "Data feed Free", "Historical dataset Free" ("All postings since January 2020."), on AWS Data Exchange (prodview-p2554p3tczbes the dataset, prodview-fsbtggc4sskze the feed); "Jobs API $1 / 1,000 jobs" | CONFIRMED | Same page: both "Free", the two listing links ("Luxembourg historical dataset" -> p2554p3tczbes, "Luxembourg job data feed" -> fsbtggc4sskze), "$1 / 1,000 jobs" | |
+| L11 | Years January 2020 on; 720.8K postings; employer by name; no registration number | CONFIRMED / NOT DISPROVED | L9; the listing (L14) names "company" among the fields and no registration number | |
+| L12 | `company.url` and ESCO-linked skills per the data dictionary (EU-wide file) | UNVERIFIED | Data dictionary not read | |
+| L13 | How to get it: an AWS account and a subscription on AWS Data Exchange, at no charge | CONFIRMED | https://docs.aws.amazon.com/data-exchange/latest/userguide/subscribe-to-data-sets.html -> 200: "Create an AWS account – You must sign up for AWS and create a user before you can subscribe to data products."; listing: "Access: Free - $0 monthly subscription that renews automatically" | |
+| L14 | Usable for own job search: unclear - behind an AWS account and the listing's terms (not read); most of it from LinkedIn and HelloWork | CORRECTED | https://aws.amazon.com/marketplace/pp/prodview-p2554p3tczbes -> 200, text/html, 501,226 bytes: "Historical Job Postings for Luxembourg (LU)", "Sold by: Techmap", "694.1K job postings since 2020 (as of Sept. 2026)", "The data is licensed for the subscriber's own internal use and may not be resold.", "Upon subscribing to this product, you must acknowledge and agree to the terms [...] (EULA)". EULA https://d7umqicpi7263.cloudfront.net/eula/slK904JkkKlPCY4pY7CfGXLQMFrKBnDJAgNQKt_yXMI -> 200, application/pdf, 158,001 bytes, 12 pages: 2.1 and 2.3 as quoted in the corrections. LinkedIn 8.8K and HelloWork 1.0K were 76 % of November 2026's 12,972 | yes, with an AWS account - internal use is licensed |
+| L15 | LBR "TARIFS", "VERSION 16.0" (PDF of 2025-09-19), "(Montants en EUR hors TVA) Tarifs soumis à TVA au taux de 17 %": "Consultation par voie électronique certifié conforme 5,00 €"; "Frais d'accès à la plateforme électronique" "Annuellement : 5.000 €"; paper extract "21,43 €"; electronic extract "10,43 €"; "Mise à disposition d'informations publiques [...] 10,43 €"; electronic certificate "4,75 €" | CONFIRMED | https://lbrcontent.public.lu/dam-assets/informations/fr/tarifs-rcs.pdf -> 200, application/pdf, 658,806 bytes, 7 pages, created 2025-09-19: every line and figure. Buyers not limited in the list | |
+| L16 | LBR's yearly "5.000 €": what it gives is not explained in the price list | CONFIRMED | Same PDF: the fee stands alone under "3.1 Demande de consultation" | |
+| L17 | index Salesdriver covers Luxembourg; Textkernel, Lightcast on request | CONFIRMED | https://www.advertsdata.com/faq/: "Luxembourg" in its list of job markets; see check/FR-France.md A41-A43 | |
+| L18 | Gap: Techmap's AWS listings not opened because "the marketplace serves a script shell to this client" | CORRECTED | L14: the listing answered with its full text today | The listing is readable |
+| L19 | No board in Luxembourg publishes an archive; no paid product of ADEM | NOT DISPROVED | L7, L8 | |
+
+### For a personal job search and applications
+
+| Source | Usable for own job search | Why (the deciding clause if "no") |
+|---|---|---|
+| ADEM "Skills required in ADEM job vacancies" | yes | CC0; closed vacancies 2015-2026 with occupation, skills, canton and sector - no employer |
+| ADEM "Offres d'emploi" (NSIP record) | unclear | "non-public"; no access route or conditions named |
+| Techmap free Luxembourg dataset and feed | yes (with an AWS account) | "licensed for the subscriber's own internal use and may not be resold" |
+| LBR extracts and platform access | no | Paid: e.g. "Extrait sous format électronique avec signature qualifiée 10,43 €", platform "5.000 €" a year |
+| index Salesdriver, Textkernel Market IQ, Lightcast | no | Paid, price on request |
+
+### Found beyond the research
+- The Techmap listing: "Format: JSON Lines (gzip) via Amazon S3", "~1 MB (gzip) per file on average", "Free
+  subscriptions have no end date and may be canceled any time.", "We do not offer refunds."; a related Techmap
+  listing offers a DACH feed with "Liechtenstein (LI) and Luxembourg (LU) at no extra cost".
+- ADEM's dataset description links a dashboard (https://skillopendata.shinyapps.io/skillopendata_dashboard/) and
+  its method paper ("Evaluating ESCO Skill Classifiers", https://doi.org/10.1177/18747655251395229); it adds
+  "Positions" (open positions per vacancy) to the variables.

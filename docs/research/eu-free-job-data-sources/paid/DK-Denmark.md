@@ -1,0 +1,9 @@
+# Denmark (DK) - paid products
+
+Date: 2026-12-12
+
+| Hosts | Product | What it gives | Price as published | Who can buy | Where the price is stated | Sold by | Check |
+|---|---|---|---|---|---|---|---|
+| danskcvrapi.dk | DanskCVR API - DanskCVRAPI (CVR 41892358) | CVR data resold by API, from "CVR distribution and Datafordeleren": look-up by CVR number, search with "40+ filters: city, industry, status, founding date", batch look-up; "Core data & contact: Name, address, status, industry, phone, email, website" (the register itself holds no website field) | "Hobby 0 kr /mo" (1,000 calls a month), "Basis 99 kr /mo excl. VAT" (50,000), "Pro 299 kr /mo excl. VAT" (300,000), "Enterprise From 599 kr /mo excl. VAT" (2M+); at the quota "The API returns 429 quota_exceeded for the rest of the month" (2026-12-12) | businesses: "We sell to businesses, so VAT is added at checkout and on the invoice." | https://danskcvrapi.dk/en/pricing | third party | confirmed |
+| erhvervsstyrelsen.dk | Fee-bearing documents from CVR - Erhvervsstyrelsen (Danish Business Authority) | official documents on one company; the basic data are free | "Kopier af virksomhedsdokumenter" "150 kr.", "Bekræftede udskrifter af visninger 120 kr.", "Registreringscertifikat 300 kr.", express delivery "450 kr." (page "Opdateret 17. november 2026") | not stated | https://erhvervsstyrelsen.dk/gebyrer-og-takster | owner | confirmed |
+| apify.com | Third-party scrapers of Jobnet and Jobindex on the Apify store (`apify.com/studio-amba/jobnet-scraper`, `apify.com/blackfalcondata/jobnet-scraper`, `apify.com/parsebird/jobindex-dk-scraper` and others) | adverts collected from jobnet.dk and www.jobindex.dk; seen in search results only, not opened | not read | not stated | no price page read (search results only) | third party | first pass |
