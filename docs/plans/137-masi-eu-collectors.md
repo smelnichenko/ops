@@ -1,0 +1,82 @@
+# Plan 137 — masi: collectors for every EU country
+
+**Status:** proposed 2026-12-12. Asked for by the operator the same day: collectors for the addresses, companies and the
+rest that the two EU studies found, masi working at EU level (the Estonia-only rule revoked). Follows plan 114 (the
+market list - phase 1 live, masi PR 301) and plan 115 (Estonia's address model, A1-A4 live); plan 115's own note says the
+next plan is "other EU countries' address collectors" - this one.
+
+Sources: the ops reports `docs/eu-free-address-data-sources.md` and `docs/eu-free-job-data-sources.md` (with their
+include, investigate, exclude, paid and archive lists in `docs/research/eu-free-job-data-sources/`), and masi
+`docs/places-feeds.md` (one places feed per country, judged ready / needs work / GeoNames only).
+
+## Goal
+
+For every EU member state masi turns on: its places (municipalities, settlements, postal codes), its companies (the
+company register where it is free), and its job sources (the include list) - each collector seeded off and running only
+for a country on the market list, its storage cost said before it is built.
+
+## Where masi is today
+
+- Market list: `market_country` (EE on), the admin's switch, users' scopes (plan 114 phase 1, live 2026-12-12).
+- Places: Estonia's (`places:ee`: EHAK, the Land Board's postal codes, GeoNames' former names; 4,812 places), the EU frame
+  (`places:eu`, seeded off: every EU country's row and its NUTS 1-3 regions from GISCO).
+- Addresses: Estonia's 1,369,879 official addresses (`addresses:ee`), the resolver on every level (plan 115 A4).
+- Companies: Estonia's register (`register_company`, 371,595 rows), Estonian only.
+- Jobs: Estonian boards and the global sources (ATS feeds, remote boards, GitHub), gated to Estonia in code.
+- Production's Postgres: 1.4 GB for masi; the volumes are `local-path` on ten (no size enforced; 406 GB free of 530 GB).
+
+## Design
+
+### Places, in three layers
+
+1. **Municipalities of all 27 from one source: GISCO's LAU 2024** (Eurostat; 95,066 units in the EU-27 - 43 in Latvia,
+   60 in Lithuania, 34,946 in France; names, population, area, boundaries in a 1:1M shapefile or a 150 MB GeoJSON). Added
+   to the EU frame (`places:eu`), each LAU under the NUTS 3 that holds its point (the frame's own rule for a country's
+   regions), kind `LAU`, level MUNICIPALITY. GISCO's administrative units are "© EuroGeographics", non-commercial use
+   - the terms the NUTS frame already runs under. A country whose own feed carries its municipalities with their LAU
+   codes (Estonia's EHAK codes are its LAU codes) keeps its own rows; the frame does not write a second one.
+2. **Settlements and postal codes per country** (`places:<cc>`, one feed each, as `places:ee`): the official files where
+   `places-feeds.md` judges them ready - AT, CZ, FR, LV, LT, LU, MT, SK - then the "needs work" ones; GeoNames' postal file
+   (CC BY 4.0, 26 countries, none for Greece) where nothing official is open: DE, IE, PT, SE. Each settlement under its
+   LAU municipality, by code where the country's file gives it, else by the point inside the LAU boundary.
+3. **House-level addresses last**, per country turned on, only where plan 115's connections need them: Estonia's
+   1,369,879 addresses take part of a 1.4 GB database; the EU's national files, scaled by population, are 100-300 times
+   that - tens of GB a copy, two copies, and every base backup on the Pi store. Measured per country before each.
+
+### Companies
+
+The 13 registers free in bulk (the job study's "Yes"): Croatia, Cyprus, Czechia, Estonia (in masi), Finland, France,
+Ireland, Latvia, Lithuania, Malta, Romania, Slovakia, Sweden - one `register:<cc>` source each, into a register table
+that carries its country (today's `register_company` is Estonia's alone). What each gives of website and e-mail is in the
+study's "Company registers by country" table (most give neither). The other 14 allow one company per request or a key
+on application: read per company, when masi meets one.
+
+### Job sources
+
+The include list's rows per country (`include-list.tsv`, 97), each its own collection path; a host on the exclude list is
+never read. Before that, the global sources masi already reads stop filtering to Estonia in code (plan 114 phase 5).
+
+### The gate
+
+Plan 114 phases 4 and 5 turn masi's Estonia gate into the market list's: a country turned on is collected, one off is
+not updated (nothing closed or deleted). Until then every new collector is built and tested but runs for Estonia only.
+
+## Phases (one PR each, failing test first; each source seeded off)
+
+| # | What |
+|---|---|
+| P1 | The LAU frame: GISCO LAU 2024 in `places:eu`, every EU country's municipalities under their NUTS 3 |
+| P2 | Latvia's places (`places:lv`: VZD's cities, municipalities, parishes, villages, former names from the historic files, postal codes from the building addresses) - the pattern for the others |
+| P3... | The other ready countries, one each: LT, AT, CZ, FR, LU, MT, SK; then "needs work"; then GeoNames' |
+| G | Plan 114 phases 4-5: the gate reads the list; a country can be turned on once its places are in |
+| R1... | Company registers, one country each, the bulk ones first |
+| J1... | Job sources per country from the include list |
+| H... | House-level addresses per country on, each measured first |
+
+## Decision needed
+
+**D1. Places between a municipality and a settlement.** Latvia's 511 parishes (pagasti) lie inside its 43 municipalities
+and hold its 6,255 villages; Lithuania's elderships (seniūnijos) are the same. Plan 115's levels (country, NUTS 1-3,
+LAU, settlement, district) have no level for them. Proposed: a new level, SUBDIVISION, between MUNICIPALITY and
+SETTLEMENT - a settlement under its subdivision where the country has one, so "anywhere in Kaunatas pagasts" holds its
+villages. The alternative: parishes as settlements beside their villages (no new level; a parish then holds nothing).
