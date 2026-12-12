@@ -93,7 +93,7 @@ K="kubectl --kubeconfig /etc/kubernetes/admin.conf --request-timeout=30s -n schn
 cleanup() {
   $K delete job "$NAME" --ignore-not-found --wait=false > /dev/null 2>&1
   $K delete configmap "$NAME" --ignore-not-found > /dev/null 2>&1
-  rm -f "/tmp/$NAME.yaml"
+  rm -f "/tmp/$NAME.yaml" "/tmp/$NAME.ended" "/tmp/$NAME.seen"
 }
 trap cleanup EXIT
 trap 'exit 1' HUP INT TERM PIPE
@@ -120,7 +120,10 @@ read -r up _ < /proc/uptime
 end=$(( ${up%.*} + SMOKE_SECONDS ))
 while read -r up _ < /proc/uptime && [ "${up%.*}" -lt "$end" ]; do
   printf '\r' 2> /dev/null
-  ended=$($K get job "$NAME" -o jsonpath='{.status.conditions[?(@.status=="True")].type}' 2> /dev/null)
+  # read back from a file, never a command substitution: bash 5.2 runs a pending trap as it parses one and loses it
+  # there ("trap: unexpected EOF") - a signal arriving then went unheeded (scripts/copy-checks.sh says more)
+  $K get job "$NAME" -o jsonpath='{.status.conditions[?(@.status=="True")].type}' > "/tmp/$NAME.ended" 2> /dev/null
+  ended=""; read -r ended < "/tmp/$NAME.ended" || true
   case "$ended" in *Complete* | *Failed*) break ;; esac
   sleep "$SMOKE_POLL"
 done
@@ -133,9 +136,11 @@ passed=$($K get job "$NAME" -o jsonpath='{.status.succeeded}')
 # are in Mimir - k6_checks_rate, which production's K6Smoke rules read, under the run's testid (pick.py tags them)
 if [ "$passed" = 1 ]; then
   seen=0
-  for _ in $(seq 12); do
-    seen=$($K get --raw "/api/v1/namespaces/schnappy-infra/services/schnappy-mimir:9009/proxy/prometheus/api/v1/query?query=count(k6_checks_rate%7Btestid%3D%22$NAME%22%7D)" 2> /dev/null \
-      | python3 -c 'import json, sys; print(len(json.load(sys.stdin)["data"]["result"]))' 2> /dev/null) || seen=0
+  for _ in {1..12}; do
+    # read back from a file, as the wait above: no command substitution while the traps are armed
+    $K get --raw "/api/v1/namespaces/schnappy-infra/services/schnappy-mimir:9009/proxy/prometheus/api/v1/query?query=count(k6_checks_rate%7Btestid%3D%22$NAME%22%7D)" 2> /dev/null \
+      | python3 -c 'import json, sys; print(len(json.load(sys.stdin)["data"]["result"]))' > "/tmp/$NAME.seen" 2> /dev/null || echo 0 > "/tmp/$NAME.seen"
+    seen=0; read -r seen < "/tmp/$NAME.seen" || true
     [ "${seen:-0}" -gt 0 ] && break
     sleep "$SMOKE_POLL"
   done

@@ -3,6 +3,10 @@
 **Status:** draft 2026-11-04. Operator's decisions on 2026-11-04: the scheduler becomes a separate microservice; it is
 event-driven, not a 10 s poll; the transport is MQTT. Goes with plan 105 (NAVTEX on the pi4 shares the pi4's tuner).
 
+**Since 2026-12-11 the scheduler runs beside the radar app, not on a pi** (the operator's decision). It is off the pi4 since that
+day, and its broker since radar #1364 (2026-12-12): nothing had asked either for a radio. Step 3 below, the scheduler on the pi4,
+is history; it comes back on the app's machine when the app learns to ask it.
+
 ## Why
 
 On 2026-11-04 the pi4's tuner failed under RTTY's capture, and RTTY stayed off the air until reset by hand. The radar's
