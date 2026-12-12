@@ -29,7 +29,8 @@ district, street, postal code - and by range from a point or an address. One add
 ## Decisions (the operator, 2026-11-12)
 
 1. **One level model for every country:** country -> regions (any depth: the EU's NUTS 1/2/3, then a country's own,
-   such as Estonia's maakond, which sit inside NUTS 3) -> municipality (the EU's LAU) -> settlement -> district -> street
+   such as Estonia's maakond, which sit inside NUTS 3) -> municipality (the EU's LAU) -> subdivision where a country has one
+  (Latvia's parishes; added 2026-12-12, plan 137 D1) -> settlement -> district -> street
    -> house. Each country maps its own units onto it (Estonia: EE0 -> EE00 -> EE001..EE00A -> maakond -> vald or a city
    that is its own municipality -> küla / alevik / alev / linn -> linnaosa). A place's path holds every ancestor, so any
    level is one containment test. Every address carries a point or an area and its precision. (Refined 2026-11-12 while
@@ -53,7 +54,7 @@ district, street, postal code - and by range from a point or an address. One add
 ## Model (Postgres)
 
 ### Places become a hierarchy
-- `place` gains `level` (COUNTRY, REGION, MUNICIPALITY, SETTLEMENT, DISTRICT), `parent_id`, `path` (`bigint[]` of every
+- `place` gains `level` (COUNTRY, REGION, MUNICIPALITY, SUBDIVISION - from 2026-12-12 - SETTLEMENT, DISTRICT), `parent_id`, `path` (`bigint[]` of every
   ancestor's id, the place's own last; GIN-indexed - "anywhere in Harju" is `path @> {harju}`), `nuts_code`, `lau_code`,
   and its location: `lat`, `lon` (its representative point) and `area` (its boundary as GeoJSON text, simplified;
   no PostGIS - the CNPG image has none, and OpenSearch does the geometry).
