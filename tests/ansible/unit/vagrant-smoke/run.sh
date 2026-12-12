@@ -264,5 +264,17 @@ out=$(cd "$E/ops" && PATH="$E/bin:$PATH" VAGRANT_SSH_CONFIG=/dev/null SMOKE_POLL
 rc=$?
 check "SMOKE_POLL=0.5: taken, given to the remote shell" \
   "$rc $(grep -cE '^sudo bash -s vagrant-k6-smoke-[0-9a-f]+ 900 0.5$' "$E/ssh-cmds")" "0 1"
+# its two waits hold no command substitution while its traps are armed: bash 5.2 runs a pending trap as it parses one and
+# loses the signal there (scripts/copy-checks.sh's note) - each poll's answer is read back from a file
+check "the remote waits (the Job's end, its metrics in Mimir) parse no command substitution" "$(python3 - "$S" <<'PY_WAITS'
+import re, sys
+s = open(sys.argv[1]).read()
+# each wait's body to its own done: the Job's wait at the remote script's top level, the metrics' inside an if
+job = s[s.index("while read -r up _ < /proc/uptime"):]
+metrics = s[s.index("for _ in {1..12}; do"):]
+bodies = [job[:job.index("\ndone")], metrics[:metrics.index("\n  done")]]
+print([len(re.findall(r"\$\(", b)) for b in bodies])
+PY_WAITS
+)" "[0, 0]"
 echo "vagrant-smoke: $([ $fails = 0 ] && echo ALL-PASS || echo "$fails FAILED")"
 [ $fails = 0 ]

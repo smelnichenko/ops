@@ -485,6 +485,20 @@ wait "$sp"; rc=$?
 check "a TERM twice, the second in the cleanup: it goes on - the check's own stop done, the work directory gone" \
   "$rc $([ -e "$T/long.pid.slow" ] && echo slow-done || echo cut) $(gone "$T/long.pid") \
 $(ls -d "$T/.copy"/copy-checks.* 2> /dev/null | wc -l)" "130 slow-done gone 0"
+# a TERM landing as a check is judged, while its line is expanded (forced in a copy: a command substitution in that line
+# sends it, just before the elapsed time): the run ends (130), the check still running stopped. Bash 5.2 lost it to the
+# elapsed time's own $(date +%s) - parsed with the TERM pending, the trap failed to parse - which failed with it and
+# ended the judging loop: PASSED, 0, no check judged (the case above, on a loaded CI host: 0, the check stopped)
+sed 's|^\(      echo "===== check \${names\[\$i\]}\)\( (exit \$rc, after \)|\1$(kill -TERM $$)\2|' \
+  "$T/scripts/copy-checks.sh" > "$T/scripts/term-judged.sh"
+check "the copy with a TERM sent as a check's line is expanded made" \
+  "$(grep -c '^      echo "===== check \${names\[\$i\]}\$(kill -TERM \$\$) (exit \$rc, after ' "$T/scripts/term-judged.sh")" 1
+rm -f "$T/long.pid" "$T/long.pid.finished"; rm -rf "$T/.copy"/copy-checks.*
+out=$(LONG="$T/long.pid" STOP_GRACE=1 PATH="$T/bin:$PATH" timeout -k 5 60 bash "$T/scripts/term-judged.sh" i p \
+  < /dev/null 2>&1); rc=$?
+check "a TERM as a check is judged: acted on - 130, the check still running stopped, never PASSED" \
+  "$rc $([ -e "$T/long.pid.finished" ] && echo finished || echo stopped) $(gone "$T/long.pid") \
+$(grep -c '^COPY CHECKS PASSED' <<< "$out")" "130 stopped gone 0"
 
 # a "check" that is no child of the script: its own process, started here - a sleep in a session of its own (job
 # control off, so setsid does not fork: $! is the sleep), proven so before its PID is used, killed by this test alone.

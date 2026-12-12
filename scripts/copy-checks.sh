@@ -128,7 +128,12 @@ start() {  # name, command... - stdin from /dev/null: under job control a job ge
   "$@" > "$logs/$name" 2>&1 < /dev/null &
   names+=("$name"); pids+=("$!")
 }
-t0=$(date +%s)
+# the clock read with no command substitution (here and as each check is judged): bash 5.2 runs a pending trap as it
+# parses one and fails to parse the trap there ("trap: unexpected EOF while looking for matching `)'") - the signal is
+# lost. A TERM landing as a check was judged was lost so, and the elapsed time's $(( $(date +%s) - t0 )) failed with it,
+# ending the judging loop (COPY CHECKS PASSED over the checks judged so far) or the script: exit 0, checks not judged,
+# the one still running stopped by the cleanup alone (ops CI 1445, 2026-12-11)
+t0=$EPOCHSECONDS
 start data play ../../tests/ansible/copy/data-check.yml -e mode=verify
 start survival play ../../tests/ansible/copy/survival-check.yml -e mode=verify \
   -e "clickhouse_compat=$clickhouse_compat" -e "clickhouse_users=$clickhouse_users"
@@ -183,7 +188,7 @@ while [ "$left" -gt 0 ]; do
   for i in "${!pids[@]}"; do
     if [ "${pids[$i]}" = "$ended" ]; then
       # printed, then judged: a signal between says it again as not judged - never judged and in no line
-      echo "===== check ${names[$i]} (exit $rc, after $(( $(date +%s) - t0 )) s)"
+      echo "===== check ${names[$i]} (exit $rc, after $((EPOCHSECONDS - t0)) s)"
       cat "$logs/${names[$i]}"
       done_[i]=$rc
     fi
