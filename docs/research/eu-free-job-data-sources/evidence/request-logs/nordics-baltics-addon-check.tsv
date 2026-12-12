@@ -1,0 +1,112 @@
+# Request log: independent check of the Nordics and Baltics add-on sections (through the employers; paid products; archives)
+# Countries: EE, DK, FI, SE, LV, LT. Date: 2026-12-12 (times are local, +02:00).
+# Client: curl 8.14.1, default User-Agent, TLS verified, no -L (a redirect was followed by hand, as its own line, only where needed),
+# one request at a time, --max-filesize 20000000 -m 45. HEAD lines with rc=63 are curl's size cap refusing the announced
+# content-length: nothing was downloaded. Every saved body was deleted after reading. At most three requests to any job-board
+# or vendor host. Web searches (the harness's search tool) are not requests of this client and are not listed.
+# Columns (tab-separated): time, method, host, URL, label, HTTP status, content type, bytes received, redirect target,
+# curl exit code, curl error, note.
+2026-12-12T11:32:21+02:00	GET	avaandmed.ariregister.rik.ee	https://avaandmed.ariregister.rik.ee/en/downloading-open-data	ee-rik-opendata	200	text/html; charset=UTF-8	48581		rc=0		
+2026-12-12T11:32:23+02:00	GET	abiinfo.rik.ee	https://abiinfo.rik.ee/en/e-business-register-queries/open-data-e-business-register	ee-abiinfo-opendata	200	text/html; charset=UTF-8	71049		rc=0		
+2026-12-12T11:32:25+02:00	GET	abiinfo.rik.ee	https://abiinfo.rik.ee/en/e-business-register-queries/open-data-e-business-register/frequently-asked-questions-about-open	ee-abiinfo-faq	200	text/html; charset=UTF-8	74002		rc=0		
+2026-12-12T11:32:53+02:00	GET	avaandmed.ariregister.rik.ee	https://avaandmed.ariregister.rik.ee/en/terms-service	ee-rik-terms	200	text/html; charset=UTF-8	24827		rc=0		
+2026-12-12T11:32:55+02:00	GET	avaandmed.ariregister.rik.ee	https://avaandmed.ariregister.rik.ee/en/open-data-api/introduction-api-services	ee-rik-apiintro	200	text/html; charset=UTF-8	29807		rc=0		
+2026-12-12T11:32:57+02:00	GET	avaandmed.ariregister.rik.ee	https://avaandmed.ariregister.rik.ee/en/open-data-api/classifiers-used-web-services	ee-rik-classifiers	200	text/html; charset=UTF-8	30493		rc=0		
+2026-12-12T11:33:19+02:00	GET	ariregister.rik.ee	https://ariregister.rik.ee/est/pricelist	ee-rik-hinnakiri	200	text/html; charset=UTF-8	65504		rc=0		
+2026-12-12T11:33:21+02:00	GET	ariregister.rik.ee	https://ariregister.rik.ee/eng/pricelist	ee-rik-pricelist	200	text/html; charset=UTF-8	65055		rc=0		
+2026-12-12T11:33:23+02:00	GET	ariregister.rik.ee	https://ariregister.rik.ee/eng/contract	ee-rik-contract	200	text/html; charset=UTF-8	74708		rc=0		
+2026-12-12T11:33:25+02:00	GET	abiinfo.rik.ee	https://abiinfo.rik.ee/sites/default/files/inline-files/xml_paringute_detailne_kirjeldus.pdf	ee-abiinfo-xmlpdf	200	application/pdf	1200983		rc=0		
+2026-12-12T11:33:43+02:00	GET	avaandmed.ariregister.rik.ee	https://avaandmed.ariregister.rik.ee/sites/default/files/avaandmed/ettevotja_rekvisiidid__yldandmed.json.zip	ee-rik-yldandmed-range	206	application/zip	65536		rc=0		byte range 0-65535 only; contact-type codes and field names counted, no contact value read
+2026-12-12T11:34:05+02:00	GET	data.europa.eu	https://data.europa.eu/api/hub/search/search?q=&filter=dataset&limit=1&facets=%7B%22country%22%3A%5B%22ee%22%2C%22dk%22%2C%22fi%22%2C%22se%22%2C%22lv%22%2C%22lt%22%5D%2C%22hvdCategory%22%3A%5B%22c_a9135398%22%5D%7D	deu-hvd-nb	200	application/json	53279		rc=0		
+2026-12-12T11:34:13+02:00	GET	data.europa.eu	https://data.europa.eu/api/hub/search/search?q=&filter=dataset&limit=5&facets=%7B%22country%22%3A%5B%22dk%22%5D%2C%22hvdCategory%22%3A%5B%22c_a9135398%22%5D%7D	deu-hvd-dk	200	application/json	74730		rc=0		
+2026-12-12T11:34:15+02:00	GET	data.europa.eu	https://data.europa.eu/api/hub/search/search?q=&filter=dataset&limit=5&facets=%7B%22country%22%3A%5B%22lv%22%5D%2C%22hvdCategory%22%3A%5B%22c_a9135398%22%5D%7D	deu-hvd-lv	200	application/json	70735		rc=0		
+2026-12-12T11:34:17+02:00	GET	data.europa.eu	https://data.europa.eu/api/hub/search/search?q=&filter=dataset&limit=5&facets=%7B%22country%22%3A%5B%22se%22%5D%2C%22hvdCategory%22%3A%5B%22c_a9135398%22%5D%7D	deu-hvd-se	200	application/json	40867		rc=0		
+2026-12-12T11:34:34+02:00	GET	support.teamdash.com	https://support.teamdash.com/en/articles/881880-career-pages-in-teamdash	ee-teamdash-careerpages	200	text/html; charset=utf-8	95356		rc=0		
+2026-12-12T11:34:37+02:00	GET	support.teamtailor.com	https://support.teamtailor.com/en/articles/11171756-rss-feed-how-to-guide	tt-support-rss	200	text/html; charset=utf-8	102087		rc=0		
+2026-12-12T11:34:40+02:00	GET	startupestonia.ee	https://startupestonia.ee/startup-database/	ee-startupestonia-db	200	text/html; charset=UTF-8	180349		rc=0		
+2026-12-12T11:34:42+02:00	GET	apidocs.inforegister.ee	https://apidocs.inforegister.ee/en	ee-inforegister-apidocs	200	text/html; charset=utf-8	78774		rc=0		
+2026-12-12T11:34:44+02:00	GET	apidocs.inforegister.ee	https://apidocs.inforegister.ee/en/pricing	ee-inforegister-pricing	200	text/html; charset=utf-8	37391		rc=0		
+2026-12-12T11:35:20+02:00	GET	erhvervsstyrelsen.dk	https://erhvervsstyrelsen.dk/hent-oplysninger-fra-cvr	dk-erst-hent-cvr	301	text/html; charset=utf-8	394	https://erhvervsstyrelsen.dk/det-centrale-virksomhedsregister-cvr	rc=0		
+2026-12-12T11:35:22+02:00	GET	erhvervsstyrelsen.dk	https://erhvervsstyrelsen.dk/det-centrale-virksomhedsregister-cvr	dk-erst-cvr	200	text/html; charset=utf-8	41203		rc=0		
+2026-12-12T11:35:24+02:00	GET	erhvervsstyrelsen.dk	https://erhvervsstyrelsen.dk/kom-godt-igang-med-elasticSearch	dk-erst-elasticsearch	200	text/html; charset=utf-8	81298		rc=0		
+2026-12-12T11:35:27+02:00	GET	www.retsinformation.dk	https://www.retsinformation.dk/eli/lta/2020/2086/pdf	dk-retsinfo-2086-pdf	200	application/pdf	179789		rc=0		
+2026-12-12T11:35:49+02:00	GET	www.retsinformation.dk	https://www.retsinformation.dk/eli/lta/2022/1243/pdf	dk-retsinfo-2022-1243-pdf	200	application/pdf	191827		rc=0		
+2026-12-12T11:35:51+02:00	GET	www.retsinformation.dk	https://www.retsinformation.dk/eli/lta/2025/988/pdf	dk-retsinfo-2025-988-pdf	200	application/pdf	126903		rc=0		
+2026-12-12T11:36:04+02:00	GET	www.retsinformation.dk	https://www.retsinformation.dk/eli/lta/2023/1287/pdf	dk-retsinfo-2023-1287-pdf	200	application/pdf	129043		rc=0		
+2026-12-12T11:36:09+02:00	GET	www.retsinformation.dk	https://www.retsinformation.dk/eli/lta/2022/1243	dk-retsinfo-2022-1243-html	200	text/html; charset=utf-8	5032		rc=0		application shell; status not in the HTML
+2026-12-12T11:36:23+02:00	GET	www.retsinformation.dk	https://www.retsinformation.dk/api/document/eli/lta/2022/1243	dk-retsinfo-2022-1243-api	200	text/html; charset=utf-8	4697		rc=0		a guessed address; answered the same application shell
+2026-12-12T11:36:37+02:00	HEAD	cvr.dk	https://cvr.dk/	dk-cvrdk-head	301	text/html; charset=iso-8859-1	0	https://datacvr.virk.dk/	rc=0		
+2026-12-12T11:36:39+02:00	HEAD	www.cvr.dk	https://www.cvr.dk/	dk-wwwcvrdk-head	301	text/html; charset=iso-8859-1	0	https://datacvr.virk.dk/	rc=0		
+2026-12-12T11:36:41+02:00	GET	datacvr.virk.dk	https://datacvr.virk.dk/robots.txt	dk-datacvr-robots	200	text/plain	2590		rc=0		
+2026-12-12T11:36:51+02:00	GET	datacvr.virk.dk	https://datacvr.virk.dk/artikel/indgange-til-cvr	dk-datacvr-indgange	403	text/html; charset=UTF-8	5046		rc=0		challenge page 'Just a moment...'; host dropped
+2026-12-12T11:36:53+02:00	GET	data.virk.dk	https://data.virk.dk/datakatalog/erhvervsstyrelsen/system-til-system-adgang-til-cvr-data	dk-datavirk-s2s	000		0		rc=28	curl: (28) Connection timed out after 45002 milliseconds 	connection timed out; host dropped
+2026-12-12T11:37:58+02:00	GET	confluence.kds.dk	https://confluence.kds.dk/spaces/DML/pages/17139087/REST+CVR+udfases+15.+januar+2027	dk-kds-cvr	000		0		rc=28	curl: (28) Connection timed out after 45001 milliseconds 	connection timed out
+2026-12-12T11:38:48+02:00	GET	help.hr-on.com	https://help.hr-on.com/en/articles/15170-hron-recruit-technical-implementation-guide	dk-hron-techguide	200	text/html; charset=utf-8	275168		rc=0		
+2026-12-12T11:38:51+02:00	GET	www.jobindex.dk	https://www.jobindex.dk/cms/annoncearkiv?lang=en	dk-jobindex-annoncearkiv	200	text/html;charset=UTF-8	76349		rc=0		
+2026-12-12T11:38:53+02:00	GET	danskcvrapi.dk	https://danskcvrapi.dk/en/pricing	dk-danskcvrapi-pricing	200	text/html; charset=utf-8	473333		rc=0		
+2026-12-12T11:38:56+02:00	GET	itb.dk	https://itb.dk/medlemmer/	dk-itb-medlemmer	200	text/html; charset=UTF-8	937926		rc=0		
+2026-12-12T11:38:58+02:00	GET	thehub.io	https://thehub.io/robots.txt	nordic-thehub-robots	200	text/plain; charset=UTF-8	89		rc=0		
+2026-12-12T11:39:01+02:00	GET	erhvervsstyrelsen.dk	https://erhvervsstyrelsen.dk/gebyrer-og-takster	dk-erst-gebyrer	200	text/html; charset=utf-8	89478		rc=0		
+2026-12-12T11:39:46+02:00	GET	confluence.kds.dk	https://confluence.kds.dk/pages/viewpage.action?pageId=17139087	dk-kds-cvr2	000		0		rc=28	curl: (28) Connection timed out after 45002 milliseconds 	connection timed out again; host dropped
+2026-12-12T11:40:37+02:00	GET	archive.org	https://archive.org/wayback/available?url=confluence.kds.dk/spaces/DML/pages/17139087/REST%2BCVR%2Budfases%2B15.%2Bjanuar%2B2027	dk-kds-wayback-avail	503	text/html; charset=utf-8	11832		rc=0		Internet Archive 'Temporarily Offline'
+2026-12-12T11:40:49+02:00	GET	avoindata.prh.fi	https://avoindata.prh.fi/opendata-ytj-api/v3/schema?lang=fi	fi-prh-ytj-schema	200	text/plain;charset=UTF-8	24436		rc=0		
+2026-12-12T11:40:52+02:00	GET	avoindata.prh.fi	https://avoindata.prh.fi/opendata-ytj-api/v3/companies?businessId=0112038-9	fi-prh-ytj-sample	200	application/json	5156		rc=0		
+2026-12-12T11:40:54+02:00	GET	avoindata.prh.fi	https://avoindata.prh.fi/fi	fi-prh-avoindata-fi	200	text/html; charset=utf-8	11361		rc=0		
+2026-12-12T11:40:56+02:00	GET	avoindata.prh.fi	https://avoindata.prh.fi/fi/info/swagger-ui	fi-prh-avoindata-info	200	text/html; charset=utf-8	16451		rc=0		
+2026-12-12T11:40:58+02:00	HEAD	avoindata.prh.fi	https://avoindata.prh.fi/opendata-ytj-api/v3/all_companies	fi-prh-allcompanies-head	200	application/zip	0		rc=63	curl: (63) Maximum file size exceeded 	
+2026-12-12T11:41:22+02:00	GET	www.prh.fi	https://www.prh.fi/fi/hinnastot/kaupparekisterin-hinnastot/p_18.html	fi-prh-tietopalveluhinnasto	200	text/html; charset=UTF-8	216014		rc=0		
+2026-12-12T11:41:24+02:00	GET	help.talentadore.com	https://help.talentadore.com/en/articles/272352-how-does-rss-and-json-feed-builder-work	fi-talentadore-feedbuilder	200	text/html; charset=utf-8	102729		rc=0		
+2026-12-12T11:41:27+02:00	GET	services.fsd.tuni.fi	https://services.fsd.tuni.fi/catalogue/FSD3894/DDI/FSD3894_fin.xml	fi-fsd3894-ddi	200	application/xml; charset=utf-8	53943		rc=0		
+2026-12-12T11:41:29+02:00	GET	www.vainu.com	https://www.vainu.com/pricing	fi-vainu-pricing	200	text/html; charset=UTF-8	138317		rc=0		
+2026-12-12T11:41:31+02:00	GET	teknologiateollisuus.fi	https://teknologiateollisuus.fi/wp-content/uploads/2024/09/Teknologiateollisuuden-jasenyritykset-16.9.2024.pdf	fi-teknologiateollisuus-jasenet	200	application/pdf	1684264		rc=0		
+2026-12-12T11:41:34+02:00	GET	tivia.fi	https://tivia.fi/yritysjasenet	fi-tivia-yritysjasenet	200	text/html; charset=utf-8	102647		rc=0		
+2026-12-12T11:44:42+02:00	GET	bolagsverket.se	https://bolagsverket.se/apierochoppnadata/hamtaforetagsinformation/vardefulladatamangder.5294.html	se-bolagsverket-vdm	200	text/html	44927		rc=0		HTTP 200 with a CAPTCHA page; host dropped
+2026-12-12T11:44:44+02:00	HEAD	vardefulla-datamangder.bolagsverket.se	https://vardefulla-datamangder.bolagsverket.se/bolagsverket/bolagsverket_bulkfil.zip	se-bv-bulk-head	200	application/zip	0		rc=63	curl: (63) Maximum file size exceeded 	
+2026-12-12T11:44:46+02:00	HEAD	vardefulla-datamangder.bolagsverket.se	https://vardefulla-datamangder.bolagsverket.se/scb/scb_bulkfil.zip	se-scb-bulk-head	200	application/zip	0		rc=63	curl: (63) Maximum file size exceeded 	
+2026-12-12T11:44:48+02:00	GET	vardefulla-datamangder.bolagsverket.se	https://vardefulla-datamangder.bolagsverket.se/bolagsverket/bolagsverket_bulkfil.zip	se-bv-bulk-range	206	application/zip	65536		rc=0		byte range 0-65535 only (header line and deregistration-date count)
+2026-12-12T11:44:51+02:00	GET	vardefulla-datamangder.bolagsverket.se	https://vardefulla-datamangder.bolagsverket.se/scb/scb_bulkfil.zip	se-scb-bulk-range	206	application/zip	65536		rc=0		byte range 0-65535 only (header line and encoding test)
+2026-12-12T11:45:07+02:00	GET	metadata.bolagsverket.se	https://metadata.bolagsverket.se/store/2/metadata/76	se-bv-metadata-76	200	application/rdf+xml	4148		rc=0		
+2026-12-12T11:45:09+02:00	GET	metadata.bolagsverket.se	https://metadata.bolagsverket.se/store/2/metadata/77	se-bv-metadata-77	200	application/rdf+xml	2230		rc=0		
+2026-12-12T11:45:11+02:00	GET	metadata.bolagsverket.se	https://metadata.bolagsverket.se/store/2/metadata/79	se-bv-metadata-79	200	application/rdf+xml	2474		rc=0		
+2026-12-12T11:45:18+02:00	GET	www.scb.se	https://www.scb.se/vara-tjanster/bestall-data-och-statistik/foretagsregistret/avgiftsfria-uppgifter-i-foretagsregistret/	se-scb-avgiftsfria	200	text/html; charset=utf-8	33577		rc=0		
+2026-12-12T11:45:20+02:00	GET	www.scb.se	https://www.scb.se/vara-tjanster/bestall-data-och-statistik/foretagsregistret/vardefulla-datamangder--grundlaggande-foretagsinformation/	se-scb-hvd	200	text/html; charset=utf-8	29752		rc=0		
+2026-12-12T11:45:22+02:00	GET	www.scb.se	https://www.scb.se/vara-tjanster/bestall-data-och-statistik/foretagsregistret/foretagsregistrets-tjanster/	se-scb-tjanster	200	text/html; charset=utf-8	36489		rc=0		
+2026-12-12T11:45:24+02:00	GET	www.scb.se	https://www.scb.se/contentassets/8a8eb5c3d45f461ea93482f8e8d4de4f/postbeskrivning-je.pdf	se-scb-postbeskrivning-je	200	application/pdf	102501		rc=0		
+2026-12-12T11:45:52+02:00	GET	developer.jobylon.com	https://developer.jobylon.com/feed-api	se-jobylon-feedapi	200	text/html; charset=utf-8	911853		rc=0		
+2026-12-12T11:45:57+02:00	GET	help.recruit.visma.com	https://help.recruit.visma.com/en/articles/208330-xml-feed	nordic-visma-recruit-xmlfeed	200	text/html; charset=utf-8	128365		rc=0		
+2026-12-12T11:46:00+02:00	GET	www.teamtailor.com	https://www.teamtailor.com/	tt-home	301	text/plain;charset=UTF-8	0	https://www.teamtailor.com/en/	rc=0		
+2026-12-12T11:46:02+02:00	GET	gitlab.com	https://gitlab.com/arbetsformedlingen/job-ads/getting-started-code-examples/historical-ads-info/-/raw/main/README.md	se-af-historical-readme	200	text/plain; charset=utf-8	2385		rc=0		
+2026-12-12T11:46:04+02:00	GET	historical.api.jobtechdev.se	https://historical.api.jobtechdev.se/search?limit=1	se-af-historical-sample	200	application/json	4719		rc=0		
+2026-12-12T11:46:07+02:00	GET	techsverige.se	https://techsverige.se/om-oss-2/vara-medlemmar/	se-techsverige-medlemmar	200	text/html; charset=UTF-8	111594		rc=0		
+2026-12-12T11:46:09+02:00	GET	roaring.io	https://roaring.io/en/pricing	se-roaring-pricing	200	text/html; charset=utf-8	114390		rc=0		
+2026-12-12T11:46:25+02:00	GET	www.teamtailor.com	https://www.teamtailor.com/en/	tt-home-en	200	text/html; charset=UTF-8	122923		rc=0		
+2026-12-12T11:46:56+02:00	GET	data.gov.lv	https://data.gov.lv/dati/api/3/action/package_show?id=4de9697f-850b-45ec-8bba-61fa09ce932f	lv-ckan-ur-package	200	application/json;charset=utf-8	5381		rc=0		
+2026-12-12T11:46:59+02:00	GET	data.gov.lv	https://data.gov.lv/dati/api/3/action/datastore_search?resource_id=25e80bf3-f107-4ab4-89ef-251b5b9374e9&limit=1&q=SIA	lv-ckan-ur-sample	200	application/json;charset=utf-8	2146		rc=0		
+2026-12-12T11:47:01+02:00	GET	data.gov.lv	https://data.gov.lv/dati/api/3/action/package_search?q=uz%C5%86%C4%93mumu%20re%C4%A3istrs&rows=40&fl=name,title,organization,license_id,metadata_modified,num_resources	lv-ckan-ur-search	200	application/json;charset=utf-8	7778		rc=0		
+2026-12-12T11:47:16+02:00	GET	data.gov.lv	https://data.gov.lv/dati/api/3/action/package_show?id=area-of-activity	lv-ckan-aoa-package	200	application/json;charset=utf-8	4559		rc=0		
+2026-12-12T11:47:20+02:00	GET	data.gov.lv	https://data.gov.lv/dati/api/3/action/datastore_search?resource_id=49bbd751-3fa2-4d78-8c35-ae0e1c5250d6&limit=3	lv-ckan-aoa-sample	200	application/json;charset=utf-8	2249		rc=0		
+2026-12-12T11:47:25+02:00	GET	likumi.lv	https://likumi.lv/ta/id/311890-print	lv-likumi-311890	200	text/html; charset=UTF-8	85863		rc=0		
+2026-12-12T11:47:27+02:00	GET	www.lursoft.lv	https://www.lursoft.lv/lv/abonesana	lv-lursoft-abonesana	200	text/html; charset=UTF-8	66732		rc=0		
+2026-12-12T11:47:30+02:00	GET	www.lursoft.lv	https://www.lursoft.lv/en/subscription	lv-lursoft-subscription	200	text/html; charset=UTF-8	64705		rc=0		
+2026-12-12T11:47:32+02:00	GET	likta.lv	https://likta.lv/biedri-un-partneri/	lv-likta-biedri	200	text/html; charset=UTF-8	338342		rc=0		
+2026-12-12T11:48:11+02:00	GET	www.lursoft.lv	https://www.lursoft.lv/lv/izmantosanas-noteikumi	lv-lursoft-noteikumi	200	text/html; charset=UTF-8	47864		rc=0		
+2026-12-12T11:48:35+02:00	GET	get.data.gov.lt	https://get.data.gov.lt/datasets/gov/rc/jar/iregistruoti/JuridinisAsmuo?limit(1)	lt-jar-sample	200	application/json	635		rc=0		
+2026-12-12T11:48:37+02:00	GET	get.data.gov.lt	https://get.data.gov.lt/datasets/gov/rc/jar/iregistruoti/JuridinisAsmuo?count()	lt-jar-count	200	application/json	30		rc=0		
+2026-12-12T11:48:40+02:00	GET	get.data.gov.lt	https://get.data.gov.lt/datasets/gov/uzt/ldv/Vieta?sort(-ikelimo_data)&limit(1)	lt-uzt-sample	200	application/json	2178		rc=0		
+2026-12-12T11:48:42+02:00	GET	get.data.gov.lt	https://get.data.gov.lt/datasets/gov/uzt/ldv/Vieta?count()	lt-uzt-count-all	200	application/json	31		rc=0		taken while the dataset was loading (3 258 466); repeated as lt-uzt-count-all2
+2026-12-12T11:48:45+02:00	GET	get.data.gov.lt	https://get.data.gov.lt/datasets/gov/uzt/ldv/Vieta?jar_kodas!=null&count()	lt-uzt-count-jar	200	application/json	31		rc=0		
+2026-12-12T11:48:48+02:00	GET	get.data.gov.lt	https://get.data.gov.lt/datasets/gov/uzt/ldv/Vieta?profesijos_kodas!=null&count()	lt-uzt-count-prof	200	application/json	31		rc=0		
+2026-12-12T11:48:55+02:00	GET	get.data.gov.lt	https://get.data.gov.lt/datasets/gov/uzt/ldv/Vieta?count()	lt-uzt-count-all2	200	application/json	31		rc=0		
+2026-12-12T11:48:57+02:00	GET	get.data.gov.lt	https://get.data.gov.lt/datasets/gov/uzt/ldv/Vieta?jar_kodas=null&count()	lt-uzt-count-jarnull	200	application/json	25		rc=0		
+2026-12-12T11:49:07+02:00	GET	www.registrucentras.lt	https://www.registrucentras.lt/p/1094	lt-rc-atviri	301	text/html	162	http://www.registrucentras.lt/atviri-duomenys-ir-statistika/jar-pirminiai-duomenys-raw-data	rc=0		
+2026-12-12T11:49:10+02:00	GET	www.registrucentras.lt	https://www.registrucentras.lt/atviri-duomenys-ir-statistika/jar-pirminiai-duomenys-raw-data	lt-rc-jar-raw	200	text/html	698		rc=0		application shell of 698 bytes, text loaded by script
+2026-12-12T11:49:12+02:00	GET	e-justice.europa.eu	https://e-justice.europa.eu/topics/registers-business-insolvency-land/business-registers-eu-countries/lt_lt	lt-ejustice-lt	200	text/html; charset=utf-8	71791		rc=0		
+2026-12-12T11:49:17+02:00	GET	infobalt.lt	https://infobalt.lt/nariai/	lt-infobalt-nariai	200	text/html; charset=UTF-8	299843		rc=0		
+2026-12-12T11:49:22+02:00	GET	www.startuplithuania.com	https://www.startuplithuania.com/	lt-startuplithuania-home	200	text/html; charset=UTF-8	93256		rc=0		
+2026-12-12T11:49:24+02:00	GET	rekvizitai.vz.lt	https://rekvizitai.vz.lt/	lt-rekvizitai-home	403	text/html; charset=UTF-8	4982		rc=0		challenge page 'Just a moment...'; host dropped
+2026-12-12T11:49:26+02:00	GET	okredo.com	https://okredo.com/	lt-okredo-home	403	text/html; charset=UTF-8	5658		rc=0		Cloudflare 'Sorry, you have been blocked'; host dropped
+2026-12-12T11:49:51+02:00	GET	data.europa.eu	https://data.europa.eu/api/hub/search/search?q=&filter=dataset&limit=30&facets=%7B%22country%22%3A%5B%22lt%22%5D%2C%22hvdCategory%22%3A%5B%22c_a9135398%22%5D%7D	deu-hvd-lt	200	application/json	1648228		rc=0		
+2026-12-12T11:50:39+02:00	GET	laura.fi	https://laura.fi/rekrytointi/en/solutions/recruitment-software/	fi-laura-product	301	text/html	162	https://laura.fi/yrityksille/	rc=0		
+2026-12-12T11:50:45+02:00	GET	laura.fi	https://laura.fi/yrityksille/	fi-laura-yrityksille	200	text/html	164670		rc=0		
+2026-12-12T11:51:01+02:00	GET	e-justice.europa.eu	https://e-justice.europa.eu/topics/registers-business-insolvency-land/business-registers-eu-countries/dk_da	dk-ejustice-dk	200	text/html; charset=utf-8	68033		rc=0		
+2026-12-12T11:51:12+02:00	HEAD	avaandmed.ariregister.rik.ee	https://avaandmed.ariregister.rik.ee/sites/default/files/avaandmed/ettevotja_rekvisiidid__kasusaajad.json.zip	ee-rik-kasusaajad-head	200	application/zip	0		rc=63	curl: (63) Maximum file size exceeded 	

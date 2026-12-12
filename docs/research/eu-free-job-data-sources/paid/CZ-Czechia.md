@@ -1,0 +1,9 @@
+# Czechia (CZ) - paid products
+
+Date: 2026-11-28
+
+| Hosts | Product | What it gives | Price as published | Who can buy | Where the price is stated | Sold by | Check |
+|---|---|---|---|---|---|---|---|
+| csu.gov.cz | RES prepared databases and selections - Czech Statistical Office (ČSÚ) | the register of economic subjects as prepared by the office: complete database, change database, updates, selections by one criterion; the same register is free as open data (`res_data.csv`) | "140072-26 RES - ČR Kompletní databáze Cena: 3 000 CZK"; "140073-26 RES - ČR Změnová databáze Cena: 100 CZK"; "140079-26 RES - ČR Kompletní databáze - aktualizace Cena: 250 CZK"; "140082-26 RES - výběry podle jednoho odborného kriteria z kompletního RES - ČR Cena: 200 CZK"; "Ke všem výběrům je ještě účtována cena práce odborného pracovníka v rozsahu minimálně 1/4 hodiny, tj. 100 Kč." (2026-11-28) | not restricted on the page | https://csu.gov.cz/cenik-informacnich-sluzeb-a-produktu-bwut?skupina=34 | owner | confirmed |
+| www.merk.cz | Merk API - Imper CZ s.r.o. | company data over "všechny ekonomické subjekty v ČR a SR", with "webovou stránku", "ověřené telefonní číslo", "e-mailovou adresu", "kontaktní osoby", turnover and number of employees; look-up by IČO (up to 500 a query), by name or by e-mail; the origin of the data is not recorded | not published (2026-11-28); a key for trying is free ("získat jej lze zdarma") | not stated | https://www.merk.cz/api-strojovy-pristup/ | third party | confirmed |
+| apify.com | Third-party scrapers of Jobs.cz and Prace.cz on the Apify store | adverts collected from www.jobs.cz and www.prace.cz (their robots.txt rules are on the Czechia exclude list); seen in search results only, not opened | not read | not stated | no address recorded (search results only) | third party | first pass |

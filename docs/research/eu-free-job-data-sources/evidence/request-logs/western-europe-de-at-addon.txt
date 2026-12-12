@@ -33,7 +33,7 @@
 2026-12-12T11:39:44+02:00	GET	www.companyweb.be	https://www.companyweb.be/fr/order	be-companyweb-order	200	text/html; charset=utf-8	173405		rc=0		
 2026-12-12T11:40:00+02:00	GET	jobdatafeeds.com	https://jobdatafeeds.com/data/countries/be	techmap-country-be	200	text/html; charset=utf-8	67512		rc=0		
 2026-12-12T11:40:56+02:00	GET	data.overheid.nl	https://data.overheid.nl/data/api/3/action/package_search?q=vacatures&rows=70	nl-dataoverheid-search	200	application/json;charset=utf-8	651655		rc=0		
-2026-12-12T11:41:16+02:00	HEAD	data.overheid.nl	https://data.overheid.nl/sites/default/files/dataset/64cc55b3-325b-4511-83dd-4b68bd103fe0/resources/labeled_data_diversiteit.xlsx	nl-wvn-diversiteit-head	200	application/vnd.openxmlformats-officedocument.spreadsheetml.sheet	0		rc=0		
+2026-12-12T11:41:16+02:00	HEAD	data.overheid.nl	https://data.overheid.nl/sites/default/files/dataset/64cc55b3-325b-4511-83dd-4b68bd103fe0/resources/labeled_data_diversiteit.xlsx	nl-wvn-diversiteit-head	200	application/vnd.openxmlformats-officedocument.spreadsheetml.sheet	0		rc=0		HEAD only
 2026-12-12T11:41:24+02:00	GET	data.overheid.nl	https://data.overheid.nl/sites/default/files/dataset/64cc55b3-325b-4511-83dd-4b68bd103fe0/resources/labeled_data_diversiteit.xlsx	nl-wvn-diversiteit-get	200	application/vnd.openxmlformats-officedocument.spreadsheetml.sheet	194546		rc=0		small sample read (195 kB); deleted after reading
 2026-12-12T11:41:31+02:00	GET	developers.kvk.nl	https://developers.kvk.nl/pricing	nl-kvk-dev-pricing	200	text/html; charset=utf-8	71275		rc=0		
 2026-12-12T11:41:47+02:00	GET	www.kvk.nl	https://www.kvk.nl/producten-bestellen/kvk-handelsregister-adressen-offline/	nl-kvk-selecties-offline	200	text/html; charset=utf-8	186761		rc=0		
@@ -43,7 +43,7 @@
 2026-12-12T11:42:32+02:00	GET	jobdatafeeds.com	https://jobdatafeeds.com/data/countries/nl	techmap-country-nl	200	text/html; charset=utf-8	67749		rc=0		
 2026-12-12T11:43:21+02:00	GET	data.public.lu	https://data.public.lu/api/1/datasets/skills-required-in-adem-job-vacancies/	lu-dpl-skills-dataset	200	application/json	10579		rc=0		
 2026-12-12T11:43:27+02:00	GET	data.europa.eu	https://data.europa.eu/api/hub/search/datasets/2deb97de-9787-11f0-ab9c-bee5960d250d	deu-lu-nsip-adem	200	application/json	10075		rc=0		
-2026-12-12T11:43:37+02:00	GET	data.public.lu	https://data.public.lu/api/1/datasets/?q=offres%20emploi&page_size=30	lu-dpl-search-offres	200	application/json	94		rc=0		
+2026-12-12T11:43:37+02:00	GET	data.public.lu	https://data.public.lu/api/1/datasets/?q=offres%20emploi&page_size=30	lu-dpl-search-offres	200	application/json	94		rc=0		total 0
 2026-12-12T11:43:43+02:00	GET	data.public.lu	https://data.public.lu/api/1/datasets/?q=vacancies&page_size=30	lu-dpl-search-vacancies	200	application/json	10673		rc=0		
 2026-12-12T11:43:52+02:00	GET	jobdatafeeds.com	https://jobdatafeeds.com/data/countries/lu	techmap-country-lu	200	text/html; charset=utf-8	67179		rc=0		
 2026-12-12T11:44:08+02:00	GET	lbrcontent.public.lu	https://lbrcontent.public.lu/dam-assets/informations/fr/tarifs-rcs.pdf	lu-lbr-tarifs-rcs	200	application/pdf	658806		rc=0		
@@ -54,10 +54,10 @@
 2026-12-12T11:45:41+02:00	GET	www.vision-net.ie	https://www.vision-net.ie/prices	ie-visionnet-prices2	302		0	https://www.vision-net.ie/prices/	rc=0		
 2026-12-12T11:45:47+02:00	GET	www.vision-net.ie	https://www.vision-net.ie/prices/	ie-visionnet-prices3	200	text/html	28710		rc=0		
 2026-12-12T11:46:41+02:00	GET	www.bibb.de	https://www.bibb.de/de/212168.php	de-bibb-oja	200	text/html; charset=UTF-8	53829		rc=0		
-2026-12-12T11:46:46+02:00	GET	datasets-server.huggingface.co	https://datasets-server.huggingface.co/info?dataset=reapxdev/arbeitsagentur-scraper	hfds-reapx-ba-info	200	application/json	158		rc=0		
+2026-12-12T11:46:46+02:00	GET	datasets-server.huggingface.co	https://datasets-server.huggingface.co/info?dataset=reapxdev/arbeitsagentur-scraper	hfds-reapx-ba-info	200	application/json	158		rc=0		answer: dataset viewer failed (config-info), no field list
 2026-12-12T11:46:52+02:00	GET	data.ub.uni-muenchen.de	https://data.ub.uni-muenchen.de/110/	de-lmu-hsozkult-page	200	text/html; charset=utf-8	24596		rc=0		
 2026-12-12T11:46:58+02:00	GET	data.ub.uni-muenchen.de	https://data.ub.uni-muenchen.de/110/2/20180308_auswertung_doku.txt	de-lmu-hsozkult-doku	200	text/plain	9472		rc=0		
-2026-12-12T11:47:14+02:00	GET	www.kaggle.com	https://www.kaggle.com/robots.txt	kaggle-robots	404	text/html; charset=utf-8	5518		rc=0		
+2026-12-12T11:47:14+02:00	GET	www.kaggle.com	https://www.kaggle.com/robots.txt	kaggle-robots	404	text/html; charset=utf-8	5518		rc=0		no robots.txt (404 HTML page)
 2026-12-12T11:47:21+02:00	GET	www.kaggle.com	https://www.kaggle.com/api/v1/datasets/view/techmap/international-job-postings-september-2021	kaggle-techmap-sep2021	200	application/json	21257		rc=0		
 2026-12-12T11:47:45+02:00	GET	historical-job-ads.uni-graz.at	https://historical-job-ads.uni-graz.at/en/research-results/	at-graz-jobads-results	200	text/html; charset=utf-8	121802		rc=0		
 2026-12-12T11:47:51+02:00	GET	static.uni-graz.at	https://static.uni-graz.at/fileadmin/_files/_project_sites/_historical-job-ads/Output/JobAds_Gold_Standard_Dataset.pdf	at-graz-goldstandard-pdf	200	application/pdf	138137		rc=0		

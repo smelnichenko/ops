@@ -599,15 +599,16 @@ product page.
 
 | Product and seller | What it gives | Price as published (with date) | Who can buy | Price or product page |
 |---|---|---|---|---|
-| Documents of the trade and companies register (RCS), Infogreffe for the commercial courts' registrars | Owner: single-company documents - Kbis extract, history of RCS entries, articles, annual accounts, "Bilan simple (données saisies)"; basic company data itself is free from Sirene (above) | Page "Mis à jour le 1er mars 2026", "tarifs réglementés [...] fixés par l'arrêté du 26 février 2026", TTC: "Extrait Kbis": "Sur place, au greffe 2,44 €", "Transmission par voie électronique 3,06 €", "Envoi par courrier 4,00 €"; "Historique des inscriptions modificatives au RCS" "7,88 €"; "Copie de statuts ou d'acte de société" "9,08 €" electronic; "Copie intégrale des comptes annuels" "9,08 €" electronic; "Bilan simple (données saisies)" "5,42 €"; "Abonnement d'un an à Infogreffe (les consommations mensuelles sont facturées en sus) 102,00 €". Read 2026-12-12 | Anyone (orders on the site; the subscription is a yearly account) | https://www.infogreffe.fr/tarifs |
+| Documents of the trade and companies register (RCS), Infogreffe for the commercial courts' registrars | Owner: single-company documents - Kbis extract, history of RCS entries, articles, annual accounts, "Bilan simple (données saisies)"; basic company data itself is free from Sirene (above) | Page "Mis à jour le 1er mars 2026", "tarifs réglementés [...] fixés par l'arrêté du 26 février 2026", TTC: "Extrait Kbis": "Sur place, au greffe 2,44 €", "Transmission par voie électronique 3,06 €", "Envoi par courrier 4,00 €"; "Historique des inscriptions modificatives au RCS" "7,88 €"; "Copie de statuts ou d'acte de société" "9,08 €" electronic; "Copie intégrale des comptes annuels" "9,08 €" electronic; "Bilan simple (données saisies)" "5,42 €"; "Abonnement d'un an à Infogreffe (les consommations mensuelles sont facturées en sus) 102,00 €". Read 2026-12-12 | Not stated on the page (it takes orders online; the subscription is "d'un an") | https://www.infogreffe.fr/tarifs |
 | SocieteInfo (third party) | Company data: "données légales, financières et web de plus de 10 millions d'entreprises ainsi qu'à leurs contacts email"; search, export, enrichment, API; origin not named on the page beyond that sentence | Read 2026-12-12. Yearly payment ("Économisez 40%"): Starter "39€ /mois Soit 468€/an", "3 600 Crédits / an"; Pro "99€ /mois Soit 1 188€/an", "12 000"; Growth "199€ /mois Soit 2 388€/an", "36 000"; Scale "299€ /mois Soit 3 588€/an", "72 000"; Entreprise "Sur devis". Monthly payment: Starter "59€ /mois HT", "300 crédits/mois"; Pro "159€", "1 000"; Growth "319€", "3 000"; Scale "449€", "6 000". A second block on the same page shows other figures ("39€ 32€ /mois soit 384€/an" Starter ... "329€ 259€ /mois soit 3 108€/an"), each with "API". "Affichage de contacts 1 crédit /contact"; exports "1 crédit" | Anyone with an account ("SOUSCRIRE", "Sans Engagement"); terms not read | https://societeinfo.com/tarifs |
 | Pappers API (third party, register data) | Company data from French registers by API (search summaries) | Not read: the page answered a Cloudflare challenge (403); search summaries quote prices that disagree with one another, not used | Not read | https://www.pappers.fr/api |
 | Techmap historical dataset and data feed for France (third party; sold on AWS Data Exchange and RapidAPI) | French adverts collected from "crawlers, ATS pages, employment offices, LinkedIn & more", from January 2020 on | "France $649/month or $1,999" - as read on 2026-11-28 and confirmed by the EU-wide check (claim 11.5); not requested again | Anyone with an AWS or RapidAPI account | https://jobdatafeeds.com/pricing (see `00-EU-wide.md`, topic 11) |
 | index Salesdriver, Textkernel Market IQ, Lightcast (third parties) | Advert archives that cover France ("France" is in index's list; Textkernel's 15 countries are not listed) | On request (`00-EU-wide.md`, topic 11) | By contract | `00-EU-wide.md`, topic 11 |
 
-Nothing sold by France Travail or the public-service portals was found: France Travail's API is free (and closed
-to new users), Choisir le service public's files are open, and Jocas is not sold. The large boards sell services
-to recruiters only (posting, CV databases), which are not job data.
+No paid product of France Travail or the public-service portals is named on any page read for this file
+(France Travail's API is free and closed to new users; Choisir le service public's files are open; Jocas is not
+offered for sale). Paid data offers of the large boards (HelloWork, Welcome to the Jungle, APEC) were not looked
+for in this pass.
 
 ## Gaps of the add-on pass (2026-12-12)
 
@@ -619,4 +620,5 @@ to recruiters only (posting, CV databases), which are not job data.
   reuse licence still unread.
 - Pappers' prices: not read (challenge). Sirene-based resellers other than SocieteInfo (Societe.com, Verif, and
   the like) were not examined. INPI (the national register of companies, RNE) was not looked at in this pass.
-- Kaggle was not searched directly (its pages need a script).
+- Kaggle was not searched for French adverts (one cross-border Kaggle set, Techmap's sample of September 2021,
+  is described in the Germany file's add-on of the same day).

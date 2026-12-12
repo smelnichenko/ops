@@ -353,8 +353,8 @@ product page, except KVK, whose product page pointed to its price list (two requ
 | Techmap job data for the Netherlands (third party; sold on AWS Data Exchange) | Dutch adverts "collected continuously from job boards, ATS career pages, and aggregators"; "7.5M since January 2020"; largest sources in November 2026 "werk.nl (313.4K), LinkedIn (44.6K) and SimplyHired (13.1K)"; top portals werk.nl, LinkedIn, SimplyHired, Techmap, Recruitee. Buying it does not change those sites' own terms | Read 2026-12-12: "Data feed $79 / month"; "Historical dataset $499 one-time" ("All postings since January 2020, one-time payment"); "Jobs API $1 / 1,000 jobs" | Anyone with an AWS account (per `00-EU-wide.md`, topic 11) | https://jobdatafeeds.com/data/countries/nl |
 | Textkernel Market IQ, index Salesdriver, Lightcast (third parties) | Advert data that covers the Netherlands (named in index's list) | On request (`00-EU-wide.md`, topic 11) | By contract | `00-EU-wide.md`, topic 11 |
 
-UWV sells no vacancy data: it has no API at all (Sources). The boards (Nationale Vacaturebank, Jobbird) sell
-services to recruiters only, which are not job data.
+No paid product of UWV is named on any page read for this file (UWV has no API at all, Sources). Paid data
+offers of the boards (Nationale Vacaturebank, Jobbird) were not looked for in this pass.
 
 ## Gaps of the add-on pass (2026-12-12)
 

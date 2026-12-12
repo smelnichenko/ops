@@ -143,3 +143,99 @@ requested (out of purpose); the open data record of Töötukassa's statistics ha
 - The cv.ee terms page states its own modification time in a meta tag: 26 March 2026.
 - Still unchecked, as in the research: tippjuhid.riigikantselei.ee, municipal job pages, kandideeri.ee,
   GoWorkaBit, Delfi's job section, the Work in Estonia job board.
+
+## Check of the added sections, 2026-12-12
+
+The research file's sections "Through the employers" and "Paid products" (added 2026-11-28 in a later pass)
+checked claim by claim. Client: curl 8.14.1 with its default User-Agent, one capped GET or HEAD per URL, one at a
+time, no account, key or login; web search for leads and for trying to disprove the negative claims. At most three
+requests to any vendor host; none to an employer's board or a vendor's data endpoint. The register's host
+`avaandmed.ariregister.rik.ee` (read weekly by the production system) got six: four pages, one HEAD, and one byte range
+(0-65535) of the general-data file, from which only field names and contact-type codes were counted, no contact value
+read. Every request is in `evidence/request-logs/nordics-baltics-addon-check.tsv`. Counts of this section: 38
+confirmed, 2 corrected, 0 wrong, 0 unverified, 3 not disproved.
+
+### Corrections and unverified claims of the added sections (apply these first)
+
+- CORRECTED: "No number of employees in the register files" - the open general-data file carries one per annual
+  report: `info_majandusaasta_aruannetest` with `tootajate_arv` (572 such entries for the first 121 companies of
+  `ettevotja_rekvisiidid__yldandmed.json.zip`), beside `tegevusala_emtak_kood` and `tegevusala_nace_kood`.
+- CORRECTED: Inforegister's prices were "not read" - the pricing page (`https://apidocs.inforegister.ee/en/pricing`)
+  states them: "Standard customer €60 per month + VAT", "Minimum fee · up to 500 requests"; "Visibility plan
+  customer €40 per month + VAT"; "Visibility plan: €26.90 per month + VAT"; "A test key lets you try up to 100 free
+  requests with real data. Paid usage starts by agreement."; "Need more than 50,000 requests per month or a custom
+  solution? Contact us to agree on the volume and price."
+
+### Claims of the added sections
+
+| # | Claim | Verdict | Evidence (URL, status, what was seen) | Corrected statement |
+|---|---|---|---|---|
+| A1 | Publisher RIK (Centre of Registers and Information Systems), which runs the e-Business Register | CONFIRMED | API introduction page: "it is necessary to sign an agreement with the Registers and Information Systems Center"; the open data site is headed "e-Business Register" | - |
+| A2 | Documentation: the open data page; two help pages dated 29.09.2022; XML description PDF "Uuendatud 02.04.2019", 76 pages | CONFIRMED | GET `https://avaandmed.ariregister.rik.ee/en/downloading-open-data` -> 200, 48 581 bytes; the help page and FAQ -> 200, 71 049 and 74 002 bytes, both " 29.09.2022"; GET of the PDF -> 200, application/pdf, 1 200 983 bytes, 76 pages, "Uuendatud 02.04.2019" | - |
+| A3 | Files linked from the open data page: basic data (CSV, XML), general data (JSON, XML), registry cards, persons on and off the card, shareholders, beneficial owners, commercial pledges, rulings (JSON and XML); ten CSV zips of annual-report data "until 31.10.2026" | CONFIRMED | All linked under `/sites/default/files/avaandmed/`; the ten annual-report zips (general information, sales by EMTAK, sales by region, key indicators 2019-2025) now read "(until 30.11.2026)" - the monthly refresh. Also linked today: Parquet versions of the basic and general data (`/sites/default/files/13_11_lihtandmed.parquet_1.zip`, `13_11_yldandmed.parquet_2.zip`) | - |
+| A4 | API services (XML over SOAP, REST with an API key, X-tee) are described on the same site | CONFIRMED | The site's menu: "Introduction to API Services", "Business registry REST API", "API key authentication", "REST X-ROAD"; WSDL `https://ariregxmlv6.rik.ee/?wsdl` | - |
+| A5 | Basic data: "Name of the legal person, Registry code, Legal form and subtype, VAT number, Current status, Date of first entry, Address" | CONFIRMED | Same list on the open data page | - |
+| A6 | General data adds "Capital", "List of annual reports", "Contacts", "Areas of activity", the list of registry cards | CONFIRMED | Same items on the page, with "Internal ID", accounting obligation, legal succession and others | - |
+| A7 | Contact types: classifier SIDEVAH with TEL, EMAIL, AMAIL, FAX, MOB, MOD, TELEX, MUU and WWW ("Interneti WWW aadress"); the PDF's example record carries a fax, a telephone and an e-mail | CONFIRMED | PDF: "SIDEVAH - sidevahendi liigid", `WWW` / "Interneti WWW aadress"; example `sidevahendid` with `FAX`, `TEL`, `EMAIL`. The current classifier page (`/en/open-data-api/classifiers-used-web-services`, 200) gives the same nine values | - |
+| A8 | Of the eight minimum attributes: name, status, registration date, address, legal form, registration number, activity (EMTAK) are there; no Member State field | CONFIRMED | Sample of the general data (first 121 companies): `nimi`, `staatus`, `esmaregistreerimise_kpv`, `aadressid`, `oiguslik_vorm`, `ariregistri_kood`, `teatatud_tegevusalad` with `emtak_kood` and `nace_kood`. No Member State field; each address entry has a country (`riik`) | Activity is given as EMTAK and NACE codes |
+| A9 | Beyond them: VAT number, e-mail, telephone and website where the company has entered them | CONFIRMED | Same sample, contact-type codes counted: EMAIL 119, MOB 49, TEL 11, WWW 5 - five of 121 companies carry a website | Websites are present but rare |
+| A10 | No number of employees in the register files; the annual-report key indicators carry "Average number of employees in full time equivalent units" | CORRECTED | The key-indicator sentence is on the page. But the general data also carries `info_majandusaasta_aruannetest` with `tootajate_arv` (572 entries in the sample) | The general-data file gives a number of employees per annual report |
+| A11 | The Tax and Customs Board's quarterly files carry employees and turnover per company (production key `emta`) | CONFIRMED | `/home/sm/src/masi/docs/sources.md`, row `emta`: "taxes paid, turnover and employees per quarter" | - |
+| A12 | Access: bulk download, API by contract; "We recommend using open data files to download large amounts of data." | CONFIRMED | FAQ: "We recommend using open data files to download large amounts of data." | - |
+| A13 | "Downloading open data requires acceptance of the license terms" | CONFIRMED | On the open data page | - |
+| A14 | "the use of API services requires the conclusion of a contract" | CONFIRMED | FAQ: "The latter options are also free to use (the use of API services requires the conclusion of a contract)" | - |
+| A15 | A search summary says a contract for the API alone is free and capped at 50 000 answers a day | CONFIRMED | GET `/en/open-data-api/introduction-api-services` -> 200: "When concluding the contract only for the use of the e-Business Register API services, the use of the services is free of charge"; "Maximum number of query answers per contract partner: 50 000 pcs/day*"; "Contract applications are reviewed within five working days" | - |
+| A16 | Cost: "Viewing the data of e-Business Register will be free of charge from 1 October 2022."; "The service fee will only apply to documents in the public files of non-profit organizations" | CONFIRMED | Both sentences on the help page | - |
+| A17 | Licence: the page's "License information" link is CC BY 4.0 legalcode; the GDPR sentence | CONFIRMED | `href="https://creativecommons.org/licenses/by/4.0/legalcode">License information`; "If open data contains personal data, the re-user of open data is obliged to comply with the terms and conditions of the General Data Protection Regulation (GDPR)" | - |
+| A18 | High-value dataset: data.europa.eu, category "Companies and company ownership", six countries: 33 records (Lithuania 28, Denmark 2, Latvia 2, Sweden 1), none from Estonia | CONFIRMED | `https://data.europa.eu/api/hub/search/search?...hvdCategory=c_a9135398` for ee, dk, fi, se, lv, lt -> 200: count 33; country facet lt 28, dk 2, lv 2, se 1 | - |
+| A19 | The files "only contain public data of the legal entities currently in Business Register (only with statuses: entered into the register, in liquidation, in bankruptcy)"; volume not stated | CONFIRMED | Sentence on the page; no company count on the pages read. The general-data zip is 231 476 302 bytes (Content-Range of the byte request) | - |
+| A20 | Update: the data sets "are updated once a day"; annual-report files "are initially updated once a month" | CONFIRMED | Both phrases on the page; the general-data zip was last modified Fri, 11 Dec 2026 08:30:54 GMT | - |
+| A21 | In use by the production system: `ariregister` (weekly zip stream, EMTAK 62/63), `ariregisterpeople`, `ariregisteraruanded` | CONFIRMED | `docs/sources.md`, "Company registry sources" | - |
+| A22 | "From November 1, 2024, open data files do not contain personal identification number information" | CONFIRMED | On the page ("Attention! From November 1, 2024, ...") | - |
+| A23 | The FAQ warns that contacts entered for a legal entity can be a person's own telephone, e-mail or home address | CONFIRMED | "If personal contact data - telephone number, e-mail address or home address - which are not meant to be displayed publicly, have been entered into the register as contacts of a legal entity, we recommend checking the data ..." | - |
+| A24 | A third-party guide says beneficial-owner data left the open data on 10 July 2026; the page still lists a "Beneficial owners" file | CONFIRMED | The page lists `ettevotja_rekvisiidid__kasusaajad.xml.zip` and `.json.zip`; HEAD of the JSON zip -> 200, application/zip, 28 066 003 bytes, last modified 2026-12-11 08:33:14 GMT. The file is still published and refreshed daily; its content was not opened, so the third-party date stays unsettled | - |
+| A25 | Teamdash (Tallinn): no public feed documented; the help article's "Teamdash Feed" is an export channel inside the product that fills a "Careers" block | CONFIRMED | GET `https://support.teamdash.com/en/articles/881880-career-pages-in-teamdash` -> 200, 95 356 bytes, "November 2, 2026": "it is possible to create a separate channel (feed) for the Career page", "type Teamdash in the search to find Teamdash Feed"; no JSON, XML or RSS address. Terms not read | - |
+| A26 | The production system reads five employers' Teamdash pages (Helmes, Cybernetica, Bigbank, TEHIK, LHV); 17 rows of the ministry's list link to `tallinn.teamdash.com` | CONFIRMED | `docs/sources.md`, "TeamDash employer pages" (LHV through a browser, `teamdashlanding:lhv`); this file's claim 15 | - |
+| A27 | Teamtailor: RSS, no key - "Go to the main jobs page of your careers site and add ".rss""; "all of the data is publicly available"; first 100 jobs, `offset` and `per_page` | CONFIRMED | GET `https://support.teamtailor.com/en/articles/11171756-rss-feed-how-to-guide` -> 200, 102 087 bytes (modified 2026-11-02): all three quoted | - |
+| A28 | The production system reads eight employers' Teamtailor boards (Swedbank, Luminor, Fractory, Starship Technologies, Pactum, Comodule, Milrem Robotics, Datel) through `jobs.json` | CONFIRMED | `docs/sources.md`: the eight `ats:` rows with vendor Teamtailor; `jobs.json` named for Swedbank and as the Teamtailor board address the probe reads | - |
+| A29 | The other vendors the production system reads for employers in Estonia (Greenhouse, SmartRecruiters, Lever, Ashby, Workable, Personio, BambooHR, Phenom, Eightfold, Workday, Nortal's iCIMS listing) | CONFIRMED | `docs/sources.md`: Twilio, Veriff, Inbank, Testlio (Greenhouse); Wise, Playtech (SmartRecruiters); Pipedrive (Lever); Glia (Ashby); Skeleton (Workable); Salv (Personio); Ridango (BambooHR); Kuehne + Nagel (Phenom); Microsoft, Ericsson (Eightfold); Telia (Workday); `icims:nortal` | - |
+| A30 | Talendipank (81 rows of the ministry's list): no page of its vendor found | NOT DISPROVED | One web search ("Talendipank värbamistarkvara SoftExpert avalik sektor") returned nothing on Talendipank or SoftExpert | - |
+| A31 | Of the ministry's 445 competitions, 98 are on employer-side systems (`talendipank.ee`, `tallinn.teamdash.com`) | CONFIRMED | This file's claims 15 and 22 | - |
+| A32 | The production system reads a cv.ee posting without text from "the page it links", a MeetFrank opening "from the employer's page it links to", and makes an employer feed when "an apply link names a hosted ATS" | CONFIRMED | `docs/sources.md`, rows `cvee`, `meetfrank`, and "Auto-detected from apply links" | - |
+| A33 | The register's general data carries a WWW contact where entered: the one free bulk source of company websites found | CONFIRMED | A9 | - |
+| A34 | No free dataset of vacancies with an employer link field was found for Estonia | NOT DISPROVED | This file's claims 1 and 30 (portal searches, statistics only) | - |
+| A35 | ITL members (`itl.ee`) and the Tehnopol portfolio (`www.tehnopol.ee`) are read monthly by the production system; terms not read | CONFIRMED | `docs/sources.md`, rows `itl` and `tehnopol`: "jsoup, monthly". Neither host requested (hosts of the production system) | - |
+| A36 | Startup Estonia: "we house 1,500 startups and 120 support organizations"; the list is on `ecosystem.startupestonia.ee`, "leveraging the intelligence provided by Dealroom"; no download or licence on the page | CONFIRMED | GET `https://startupestonia.ee/startup-database/` -> 200, 180 349 bytes: both quotes; links to `https://ecosystem.startupestonia.ee/...`; no download or licence wording | - |
+| A37 | Archives of past adverts: none found for Estonia | NOT DISPROVED | One web search in Estonian for an advert archive found only a commercial dataset (Techmap, AWS Marketplace), Statistics Estonia's archived tables and EURES statistics | - |
+| A38 | RIK price list: "Mittetulundusühingu avaliku toimiku dokument - 2€"; "Ostetud andmetega saab 24 tunni jooksul korduvalt tutvuda"; regulated by the Minister of Justice's regulation No. 2 of 04.01.2023; the one item on the list | CONFIRMED | GET `https://ariregister.rik.ee/est/pricelist` -> 200, 65 504 bytes, and `/eng/pricelist` -> 200, 65 055 bytes ("Public file documents of NGOs - 2€"): the only item | - |
+| A39 | Contractual customers: "Monthly payment by invoice for chargable services (Land register, NGO File documents)" | CONFIRMED | GET `https://ariregister.rik.ee/eng/contract` -> 200, 74 708 bytes: quoted line | - |
+| A40 | Inforegister API (Register OÜ, 11735006): company search "by name, industry, turnover and employee count", "Enriched company contacts", "300,000+", sources incl. "Data collected from the web"; test key on request | CONFIRMED | GET `https://apidocs.inforegister.ee/en` -> 200, 78 774 bytes: all quoted; "© Register OÜ (11735006)" | - |
+| A41 | Inforegister's prices not read | CORRECTED | GET `https://apidocs.inforegister.ee/en/pricing` -> 200, 37 391 bytes: "Standard customer €60 per month + VAT" (minimum fee, up to 500 requests); "Visibility plan customer €40 per month + VAT"; "Visibility plan: €26.90 per month + VAT"; test key "up to 100 free requests"; above 50 000 requests a month by quote. Prices of the tiers between are computed by a calculator in the page script | Prices published: from €60 a month + VAT |
+| A42 | Töötukassa, cv.ee and CV Keskus sell no data, feed or API product for reading adverts | NOT DISPROVED | This file's claim 53 (terms pages: employer-side integrations only); no new search | - |
+| A43 | Third-party scrapers of cv.ee, CV Keskus and tootukassa.ee are sold on apify.com | CONFIRMED | Today's search results: `apify.com/studio-amba/cv-ee-scraper`, `apify.com/unfenced-group/cv-ee-scraper`, `apify.com/studio-amba/cvkeskus-scraper`, `apify.com/unfenced-group/cvkeskus-ee-scraper`; tootukassa.ee in this file's claim 54 (not opened) | - |
+
+### For a personal job search and applications (sources of the added sections)
+
+| Source | Usable for own job search | Why (the deciding clause if "no") |
+|---|---|---|
+| e-Business Register open data files (`avaandmed.ariregister.rik.ee`) | yes | CC BY 4.0, no key, daily; acceptance of the licence terms is the only step. Websites for few companies (5 of 121 in the sample) |
+| e-Business Register API services | no | Contract needed: "In order to use open data API or XML services, it is necessary to sign an agreement with the Registers and Information Systems Center" (free for the API alone, 50 000 answers a day) |
+| Teamdash employers' career pages | unclear | No public feed documented by the vendor; vendor terms not read |
+| Teamtailor employers' RSS feeds | yes | "Note that all of the data is publicly available"; 100 jobs a page |
+| ITL members, Tehnopol portfolio | unclear | Terms not read (hosts of the production system, not requested) |
+| Startup Estonia database (Dealroom platform) | unclear | No licence on the page; the platform's terms not read |
+| Inforegister API | no | Paid: "Standard customer €60 per month + VAT" |
+| Documents of NGOs' public files (RIK) | no | Paid: "2€" a document; not job data |
+
+### Found beyond the research (added sections)
+
+- The register's general-data file carries, per company, the number of employees from each annual report
+  (`info_majandusaasta_aruannetest.tootajate_arv`) and the activity both as EMTAK and NACE codes; the open data page
+  now also offers the basic and general data as Parquet files.
+- The API contract: applications through the e-Business Register portal, "reviewed within five working days"; at most
+  one query at a time and 50 000 answers a day per contract partner.
+- The open data site's "Terms of service" page (`/en/terms-service`, 200) speaks only of reuse and personal data and
+  links the same CC BY 4.0 legal code; it has no clause on automated reading. Its "Conditions of use" link leads to
+  `https://www.rik.ee/en/asutusest/kasutustingimused` (not requested).
+- Today's search for Estonian advert archives found a commercial seller, Techmap, offering Estonian postings "since
+  January 2020" on AWS Marketplace (search summary only; cross-border sellers are the EU-wide file's topic).

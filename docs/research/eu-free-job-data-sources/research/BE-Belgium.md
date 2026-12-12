@@ -449,8 +449,9 @@ product page.
 | Techmap job data for Belgium (third party; sold on AWS Data Exchange) | Belgian adverts "collected continuously from job boards, ATS career pages, and aggregators"; "5.9M since January 2020"; largest sources in November 2026 "VDAB Vind een job (180.4K), EURES (115.9K) and Jobsora (42.3K)"; top portals listed: VDAB Vind een job, EURES, Jobsora, Le Forem, Actiris. Buying it does not change those sites' own terms | Read 2026-12-12: "Data feed $69 / month" ("Daily JSON Lines files on AWS S3 with the last 3 months of postings"); "Historical dataset $199 one-time" ("All postings since January 2020, one-time payment"); "Jobs API $1 / 1,000 jobs"; "Prices as listed on AWS Data Exchange." | Anyone with an AWS account (per `00-EU-wide.md`, topic 11) | https://jobdatafeeds.com/data/countries/be |
 | index Salesdriver, Textkernel Market IQ, Lightcast (third parties) | Advert data that covers Belgium (named in index's list; Textkernel's and Lightcast's country lists not published) | On request (`00-EU-wide.md`, topic 11) | By contract | `00-EU-wide.md`, topic 11 |
 
-Nothing sold by VDAB, Le Forem, Actiris or ADG was found: their APIs are free for approved partners (Sources). The
-commercial boards (StepStone, Jobat) sell services to recruiters only, which are not job data.
+No paid product of VDAB, Le Forem, Actiris or ADG is named on any page read for this file (their partner APIs
+are free for approved partners, Sources). Paid data offers of the commercial boards (StepStone, Jobat) were not
+looked for in this pass.
 
 ## Gaps of the add-on pass (2026-12-12)
 

@@ -206,8 +206,8 @@ Added on 2026-12-12 in the same add-on pass; not covered by the check of 2026-11
 | Techmap job data for Ireland (third party; sold on AWS Data Exchange) | Irish adverts collected from job boards, ATS pages and aggregators, from January 2020 | Ireland's own country page was not requested (the three requests this pass allowed to jobdatafeeds.com went to Belgium, the Netherlands and Luxembourg). Confirmed on 2026-11-28 by the EU-wide check (claim 11.5): Ireland is in the bundle "Anglosphere (US, UK, CA, AU, NZ, IE): $1,499/mo", and a country's historic dataset costs "$49 - $5,999* per country, one-time" | Anyone with an AWS or RapidAPI account | https://jobdatafeeds.com/pricing ; country page https://jobdatafeeds.com/data/countries/ie (not read) |
 | Textkernel Market IQ, Lightcast (third parties) | Advert data; whether Ireland is covered is not published on the pages the EU-wide pass read | On request (`00-EU-wide.md`, topic 11) | By contract | `00-EU-wide.md`, topic 11 |
 
-Nothing sold by JobsIreland, publicjobs.ie or the CSO was found. IrishJobs.ie and Jobs.ie sell services to
-recruiters only, which are not job data.
+No paid product of JobsIreland, publicjobs.ie or the CSO is named on any page read for this file. Paid data
+offers of IrishJobs.ie and Jobs.ie were not looked for in this pass.
 
 ## Gaps of the add-on pass (2026-12-12)
 

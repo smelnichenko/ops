@@ -100,7 +100,7 @@ The research file has the section "Through the employers"; it is checked below (
 | 22 | Search "anofm": "196 seturi de date"; the first twenty are the training plan (2019) and registered unemployment (2018-2023) | UNVERIFIED | Not repeated on data.gov.ro (six requests kept for the register). On data.europa.eu (claim 23) ANOFM's records are monthly "Programul National de Ocupare a Fortei de Munca" files | - |
 | 23 | No vacancy dataset; the lead that ANOFM's vacancy files are on the portal does not hold | NOT DISPROVED | https://data.europa.eu/api/hub/search/search?q=locuri de munca vacante (Romania, limit 40) -> 200, application/json, 4,717,069 bytes, count 5,095: the 40 read are ANOFM's monthly "Programul National de Ocupare a Fortei de Munca" (2022-2025, CSV) and one "Conditii de munca"; no title or description contains "vacant" | - |
 | 24 | data.gov.ro robots.txt, whole file: "User-agent: * Disallow: /dataset/rate/ Disallow: /revision/ Disallow: /dataset/*/history Disallow: /api/ Crawl-Delay: 10" | CONFIRMED | https://data.gov.ro/robots.txt -> 200, text/plain, 122 bytes: those six lines | - |
-| 25 | No Romanian dataset in the high-value category "Companies and company ownership" on data.europa.eu | NOT DISPROVED | https://data.europa.eu/api/hub/search/search?q=firme inregistrate registrul comertului (Romania, limit 20) -> 200, count 332: the 18 trade-register editions among the first 20 all carry `is_hvd` false and no `hvd_category`. A query with an `is_hvd` facet returned 0 for Romania - and 0 for Cyprus and Bulgaria too, so it proves nothing | - |
+| 25 | No Romanian dataset in the high-value category "Companies and company ownership" on data.europa.eu | CONFIRMED | https://data.europa.eu/api/hub/search/search?q=firme inregistrate registrul comertului (Romania, limit 20) -> 200, count 332: the 18 trade-register editions among the first 20 all carry `is_hvd` false and no `hvd_category`. https://data.europa.eu/api/hub/search/search?filter=dataset&limit=50&facets={"country":["ro"],"is_hvd":["true"]} -> 200, 1,416 bytes, `count` 0: no Romanian dataset is flagged high-value at all. The facet works: the same query for Croatia, the same day, returned 91 (Croatia check, claim 32); it also returned 0 for Cyprus and Bulgaria. (Re-judged once the Croatia result was seen: a first wording took the zeros for a broken filter) | - |
 | 26 | BestJobs: BestJobs Recrutare S.A., Târgu Mureș, Str. Poștei nr. 1, CUI RO27661233 | CONFIRMED | https://www.bestjobs.eu/legal/terms -> 200, text/html, 61,663 bytes: "Operatorul platformei: BestJobs Recrutare S.A. (Sediul: Târgu Mureș, Str. Poștei nr. 1, Etaj 1, J2010000717260, CUI RO27661233)." | - |
 | 27 | Section 3: "Strict interzise: Frauda, hărțuirea, discriminarea, informațiile false, colectarea neautorizată de date (scraping), [...] Prin excepție, colectarea sau transferul automat de date este permis exclusiv utilizatorilor (persoane fizice sau juridice) prin intermediul integrărilor tehnice oficiale (API / Webhooks) puse la dispoziție de BestJobs, cu respectarea limitei creditelor deținute și a [Acordului General DPA]." | CONFIRMED | Same page, "3. REGULI DE CONDUITĂ ȘI MODERAREA CONȚINUTULUI": word for word. The page carries no date; it says "BestJobs poate modifica periodic acești termeni" | - |
 | 28 | Section 4: "Toate elementele platformei (mărci, design, baze de date, cod sursă) aparțin BestJobs. Reproducerea sau distribuirea lor fără acord este interzisă." | CONFIRMED | Same page, "4. PROPRIETATE INTELECTUALĂ ȘI LICENȚE": word for word | - |
@@ -180,7 +180,8 @@ The data.gov.ro vacancy search is left out of the table: it found no vacancy dat
   were not.
 - **The trade register's open data is monthly and current** (newest 03.12.2026), now with legal
   representatives, family-business representatives and branches in other member states, under CC BY 4.0 by the
-  page markup; on data.europa.eu every edition seen has `is_hvd` false.
+  page markup; on data.europa.eu every edition seen has `is_hvd` false, and no Romanian dataset at all is
+  flagged high-value (claim 25).
 - **BestJobs' API documentation** (https://www.bestjobs.eu/api/doc/public): an employer's API - so the only
   automated route BestJobs' terms allow is not a route for reading adverts as a job seeker.
 - **OLX's terms address** and two further footer documents: "Declarație privind IA" (an AI statement) and
@@ -190,3 +191,10 @@ The data.gov.ro vacancy search is left out of the table: it found no vacancy dat
 - **listafirme.ro's robots.txt signals "ai-train=yes, search=yes, ai-input=yes"** for every agent while its
   pages answer a plain client with a challenge.
 - The register's site (www.onrc.ro) was under maintenance today.
+- **An open archive with Romanian adverts** (the research did not search Zenodo): Zenodo record 11636825, "Job
+  Ads in Retail and E-commerce sectors for INAIR project countries" (published 2024-06-13, `cc-by-4.0`, open)
+  holds `ejobsro.csv` (11.3 MB), adverts collected from eJobs three times in March-May 2024, with the employer's
+  name (`jobCompanyName`), title and full text; no registration number, no occupation code; retail and
+  e-commerce only. Source: the EU-wide check (check/00-EU-wide.md, "Found beyond the research") and the record
+  as read today by the Cyprus check (claim 63); the Romanian file itself was not requested. The depositor's
+  licence does not change eJobs' own terms, which could not be read.

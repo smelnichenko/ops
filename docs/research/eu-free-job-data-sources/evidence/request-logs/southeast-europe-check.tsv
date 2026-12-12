@@ -1,0 +1,150 @@
+2026-12-12T09:32:22Z	GET	www.dypa.gov.gr	https://www.dypa.gov.gr/robots.txt	gr-dypa-robots	200	text/plain; charset=utf-8	24		rc=0		GR claim 8; host's 3rd request of the check (2 on 2026-11-28)
+2026-12-12T09:34:12Z	GET	www.pescps.dl.mlsi.gov.cy	https://www.pescps.dl.mlsi.gov.cy/robots.txt	cy-pes-robots	302	text/html	277	http://www.pescps.dl.mlsi.gov.cy/CPSWeb/	rc=0		CY PES robots.txt
+2026-12-12T09:34:13Z	GET	www.bestjobs.eu	https://www.bestjobs.eu/robots.txt	ro-bj-robots	200	text/plain	884		rc=0		RO BestJobs robots
+2026-12-12T09:34:14Z	GET	burzarada.hzz.hr	https://burzarada.hzz.hr/robots.txt	hr-burza-robots	000		0		rc=28	curl: (28) Connection timed out after 30002 milliseconds 	HR claim: no robots.txt
+2026-12-12T09:34:15Z	GET	data.gov.ro	https://data.gov.ro/robots.txt	ro-dgr-robots	200	text/plain; charset=utf-8	122		rc=0		RO data.gov.ro robots
+2026-12-12T09:34:15Z	GET	www.pescps.dl.mlsi.gov.cy	https://www.pescps.dl.mlsi.gov.cy/CPSWeb/	cy-pes-home	200	text/html;charset=UTF-8	23832		rc=0		CY PES home
+2026-12-12T09:34:20Z	GET	www.bestjobs.eu	https://www.bestjobs.eu/legal/terms	ro-bj-terms	200	text/html; charset=utf-8	61663		rc=0		RO BestJobs general terms
+2026-12-12T09:34:22Z	GET	www.zaplata.bg	https://www.zaplata.bg/robots.txt	bg-zaplata-robots	200	text/plain; charset=utf-8	259		rc=0		BG claim Zaplata robots
+2026-12-12T09:34:24Z	GET	dev.bg	https://dev.bg/robots.txt	bg-devbg-robots	200	text/plain; charset=UTF-8	124		rc=0		BG claim DEV.BG robots
+2026-12-12T09:34:28Z	GET	www.zaplata.bg	https://www.zaplata.bg/terms/	bg-zaplata-terms	200	text/html;charset=UTF-8	33993		rc=0		BG Zaplata general terms
+2026-12-12T09:34:34Z	GET	www.bestjobs.eu	https://www.bestjobs.eu/api/doc/public	ro-bj-apidoc	200	text/html; charset=UTF-8	91136		rc=0		RO BestJobs public API documentation (address from its help centre via web search)
+2026-12-12T09:34:36Z	GET	www.pescps.dl.mlsi.gov.cy	https://www.pescps.dl.mlsi.gov.cy/CPSWeb/common/global/terms.jsp	cy-pes-terms	200	text/html;charset=UTF-8	17073		rc=0		CY PES terms page
+2026-12-12T09:34:37Z	GET	www.zaplata.bg	https://www.zaplata.bg/	bg-zaplata-home	200	text/html; charset=UTF-8	141707		rc=0		BG Zaplata home (third and last)
+2026-12-12T09:34:41Z	GET	www.pescps.dl.mlsi.gov.cy	https://www.pescps.dl.mlsi.gov.cy/CPSWeb/f010w.jsp	cy-pes-f010w	302	text/html	403	http://www.pescps.dl.mlsi.gov.cy/CPSWeb/f004w?loginRequired=1&requestedUri=L0NQU1dlYi9mMDEwdy5qc3A=	rc=0		CY PES vacancy page: login?
+2026-12-12T09:34:43Z	GET	www.pescps.dl.mlsi.gov.cy	https://www.pescps.dl.mlsi.gov.cy/CPSWeb/common/global/anakinosisProkiriksis.jsp	cy-pes-anakoin	200	text/html;charset=UTF-8	27930		rc=0		CY PES announcements of partners (gap)
+2026-12-12T09:34:44Z	GET	burzarada.hzz.hr	https://burzarada.hzz.hr/rss/rsskat1002.xml	hr-burza-kat1002	000		0		rc=28	curl: (28) Connection timed out after 30003 milliseconds 	HR feed by occupation group 1002
+2026-12-12T09:34:46Z	GET	dev.bg	https://dev.bg/terms/	bg-devbg-terms	200	text/html; charset=UTF-8	150762		rc=0		BG DEV.BG general terms
+2026-12-12T09:34:48Z	GET	www.pescps.dl.mlsi.gov.cy	https://www.pescps.dl.mlsi.gov.cy/CPSWeb/common/global/news.jsp	cy-pes-news	200	text/html;charset=UTF-8	16338		rc=0		CY PES news: CY Login date (third-party claim)
+2026-12-12T09:34:52Z	GET	www.psc.gov.cy	https://www.psc.gov.cy/robots.txt	cy-psc-robots	000		0		rc=56	curl: (56) Send failure: Broken pipe 	CY PSC robots.txt
+2026-12-12T09:34:53Z	GET	dev.bg	https://dev.bg/	bg-devbg-home	200	text/html; charset=UTF-8	165417		rc=0		BG DEV.BG home (third and last)
+2026-12-12T09:34:56Z	GET	www.data.gov.cy	https://www.data.gov.cy/robots.txt	cy-dgc-robots	200	text/plain	2495		rc=0		CY data.gov.cy robots.txt
+2026-12-12T09:34:56Z	GET	data.gov.ro	https://data.gov.ro/dataset/firme-06-10-2025	ro-dgr-firme	200	text/html; charset=utf-8	32760		rc=0		RO data.gov.ro dataset page, firms to 06.10.2025
+2026-12-12T09:34:59Z	GET	www.data.gov.cy	https://www.data.gov.cy/el/dataset/1026	cy-dgc-1026	200	text/html; charset=utf-8	120531		rc=0		CY register dataset page
+2026-12-12T09:35:04Z	GET	www.karieri.bg	https://www.karieri.bg/robots.txt	bg-karieri-robots	200	text/plain; charset=UTF-8	1316		rc=0		BG Karieri robots (one fresh try)
+2026-12-12T09:35:05Z	GET	www.jobs.bg	https://www.jobs.bg/robots.txt	bg-jobsbg-robots	403	text/html; charset=UTF-8	4965		rc=0		BG Jobs.bg robots (one fresh try)
+2026-12-12T09:35:14Z	GET	iisda.government.bg	https://iisda.government.bg/robots.txt	bg-iisda-robots	200	text/plain	5254		rc=0		BG Administrative Register robots
+2026-12-12T09:35:17Z	GET	posturi.gov.ro	https://posturi.gov.ro/robots.txt	ro-pgr-robots	200	text/plain; charset=utf-8	115		rc=0		RO posturi.gov.ro robots
+2026-12-12T09:35:17Z	GET	posturi.gov.ro	https://posturi.gov.ro/	ro-pgr-home	200	text/html; charset=UTF-8	279194		rc=0		RO posturi.gov.ro home
+2026-12-12T09:35:17Z	GET	www.hzz.hr	https://www.hzz.hr/robots.txt	hr-hzz-robots	200	text/plain; charset=utf-8	117		rc=0		HR www.hzz.hr robots
+2026-12-12T09:35:18Z	GET	www.hzz.hr	https://www.hzz.hr/uvjeti-koristenja/	hr-hzz-terms	200	text/html; charset=UTF-8	52300		rc=0		HR HZZ general terms
+2026-12-12T09:35:19Z	GET	iisda.government.bg	https://iisda.government.bg/	bg-iisda-home	200	text/html; charset=UTF-8	18218		rc=0		BG Administrative Register home
+2026-12-12T09:35:21Z	HEAD	www.data.gov.cy	https://www.data.gov.cy/sites/default/files/organisations_104.csv	cy-dgc-head-organisations_104	200	text/csv	0		rc=63	curl: (63) Maximum file size exceeded 	CY register file size
+2026-12-12T09:35:23Z	HEAD	www.data.gov.cy	https://www.data.gov.cy/sites/default/files/organisation_officials_90.csv	cy-dgc-head-organisation_officials_90	200	text/csv	0		rc=63	curl: (63) Maximum file size exceeded 	CY register file size
+2026-12-12T09:35:26Z	HEAD	www.data.gov.cy	https://www.data.gov.cy/sites/default/files/registered_office_105.csv	cy-dgc-head-registered_office_105	200	text/csv	0		rc=63	curl: (63) Maximum file size exceeded 	CY register file size
+2026-12-12T09:35:29Z	GET	iisda.government.bg	https://iisda.government.bg/legal_information	bg-iisda-legal	200	text/html; charset=UTF-8	14672		rc=0		BG Administrative Register legal information (terms)
+2026-12-12T09:35:31Z	GET	data.gov.hr	https://data.gov.hr/robots.txt	hr-datagov-robots	200	text/html; charset=UTF-8	1291		rc=0		HR data.gov.hr robots
+2026-12-12T09:35:32Z	GET	data.gov.hr	https://data.gov.hr/ckan/api/3/action/package_search?q=slobodna%20radna%20mjesta&rows=20	hr-datagov-search-srm	200	application/json;charset=utf-8	44873		rc=0		HR catalogue search slobodna radna mjesta
+2026-12-12T09:35:33Z	GET	www.companies.gov.cy	https://www.companies.gov.cy/robots.txt	cy-drcor-robots	200	text/plain; charset=UTF-8	595		rc=0		CY registrar robots.txt
+2026-12-12T09:35:35Z	GET	www.companies.gov.cy	https://www.companies.gov.cy/en/company-lifecycle/search-for-company-information	cy-drcor-search	200	text/html; charset=UTF-8	115061		rc=0		CY registrar search page, free fields, EUR 10
+2026-12-12T09:35:37Z	GET	iisda.government.bg	https://iisda.government.bg/competitions/competitions_list/all_competitions	bg-iisda-list	200	text/html; charset=UTF-8	31038		rc=0		BG Administrative Register list of all competitions
+2026-12-12T09:35:42Z	GET	posturi.gov.ro	https://posturi.gov.ro/despre/	ro-pgr-despre	200	text/html; charset=UTF-8	147910		rc=0		RO posturi.gov.ro about
+2026-12-12T09:35:42Z	GET	data.gov.hr	https://data.gov.hr/ckan/api/3/action/package_show?id=sudski-registar	hr-datagov-sudreg	200	application/json;charset=utf-8	5599		rc=0		HR court register catalogue record
+2026-12-12T09:35:45Z	GET	www.companies.gov.cy	https://www.companies.gov.cy/en/knowledgebase/forms-fees	cy-drcor-fees	200	text/html; charset=UTF-8	132729		rc=0		CY registrar fees (certified copies prices)
+2026-12-12T09:35:46Z	GET	oc.gov.ro	http://oc.gov.ro/robots.txt	ro-ocgov-robots	500	text/html	441		rc=0		RO oc.gov.ro robots (terms host of posturi.gov.ro)
+2026-12-12T09:35:47Z	GET	data.gov.hr	https://data.gov.hr/ckan/api/3/action/package_search?q=natje%C4%8Daj&rows=40	hr-datagov-search-natj	200	application/json;charset=utf-8	33995		rc=0		HR catalogue search natjecaj (public competitions)
+2026-12-12T09:35:51Z	GET	data.gov.hr	https://data.gov.hr/id/licence/otvorena-dozvola-rh	hr-datagov-licence	303	text/plain; charset=utf-8	43	https://data.gov.hr/otvorena-dozvola	rc=0		HR Open Licence text
+2026-12-12T09:35:51Z	GET	iisda.government.bg	https://iisda.government.bg/competitions/reports_competitions	bg-iisda-reports	200	text/html; charset=UTF-8	15636		rc=0		BG Administrative Register competition reports (export?)
+2026-12-12T09:35:56Z	GET	sudreg-data.gov.hr	https://sudreg-data.gov.hr/robots.txt	hr-sudreg-robots	404	text/html;charset=utf-8	761		rc=0		HR court register robots
+2026-12-12T09:35:56Z	GET	sudreg-data.gov.hr	https://sudreg-data.gov.hr/api/javni/dokumentacija/open_api	hr-sudreg-openapi	200	application/openapi+json;charset=UTF-8	458552		rc=0		HR court register OpenAPI description
+2026-12-12T09:35:57Z	GET	arhivaposturi.gov.ro	https://arhivaposturi.gov.ro/robots.txt	ro-arhiva-robots	403	text/html; charset=iso-8859-1	199		rc=0		RO arhivaposturi.gov.ro robots, one fresh try (403 to the researcher)
+2026-12-12T09:35:58Z	GET	data.gov.ro	https://data.gov.ro/pages/licence	ro-dgr-licence	200	text/html; charset=utf-8	26510		rc=0		RO data.gov.ro licence page
+2026-12-12T09:35:59Z	GET	iisda.government.bg	https://iisda.government.bg/competitions/reports_competitions/by_year	bg-iisda-byyear	200	text/html; charset=UTF-8	19547		rc=0		BG Administrative Register notices by year (archive years; sixth and last)
+2026-12-12T09:36:02Z	GET	data.europa.eu	https://data.europa.eu/api/hub/search/search?q=%CE%BA%CE%B5%CE%BD%CE%AD%CF%82%20%CE%B8%CE%AD%CF%83%CE%B5%CE%B9%CF%82%20%CE%B5%CF%81%CE%B3%CE%B1%CF%83%CE%AF%CE%B1%CF%82&filter=dataset&limit=40&facets=%7B%22country%22%3A%5B%22cy%22%5D%7D	cy-deu-vac	200	application/json	481771		rc=0		CY data.europa.eu vacancy datasets
+2026-12-12T09:36:04Z	GET	www.anofm.ro	https://www.anofm.ro/robots.txt	ro-anofm-robots	000		0		rc=28	curl: (28) Connection timed out after 30002 milliseconds 	RO ANOFM robots, one fresh try (timeouts for the researcher)
+2026-12-12T09:36:05Z	GET	portal.registryagency.bg	https://portal.registryagency.bg/robots.txt	bg-ra-robots	404	text/html; charset=UTF-8	18641		rc=0		BG Registry Agency portal robots
+2026-12-12T09:36:06Z	GET	portal.registryagency.bg	https://portal.registryagency.bg/terms-of-use	bg-ra-terms	200	text/html; charset=UTF-8	24126		rc=0		BG Registry Agency portal terms of use
+2026-12-12T09:36:11Z	GET	portal.registryagency.bg	https://portal.registryagency.bg/	bg-ra-home	200	text/html; charset=UTF-8	32330		rc=0		BG Registry Agency portal home
+2026-12-12T09:36:17Z	GET	e-justice.europa.eu	https://e-justice.europa.eu/topics/registers-business-insolvency-land/business-registers-eu-countries/bg_en	bg-ejustice-br	200	text/html; charset=utf-8	85858		rc=0		BG e-Justice page on the Bulgarian business register (fees, open data)
+2026-12-12T09:36:18Z	GET	data.europa.eu	https://data.europa.eu/api/hub/search/search?filter=dataset&limit=50&facets=%7B%22country%22%3A%5B%22cy%22%5D%2C%22is_hvd%22%3A%5B%22true%22%5D%7D	cy-deu-hvd	200	application/json	1416		rc=0		CY high-value datasets on data.europa.eu
+2026-12-12T09:36:21Z	GET	sudreg-data.gov.hr	https://sudreg-data.gov.hr/	hr-sudreg-root	302	text/html; charset=iso-8859-1	246	https://sudreg-data.gov.hr/ords/srn_rep/r/vanjski-srn-rep/home	rc=0		HR court register registration app root
+2026-12-12T09:36:25Z	GET	www.posao.hr	https://www.posao.hr/robots.txt	hr-posao-robots	200	text/plain	179		rc=0		HR Posao.hr robots
+2026-12-12T09:36:27Z	GET	data.europa.eu	https://data.europa.eu/api/hub/search/search?q=%CE%A5%CF%80%CE%B7%CF%81%CE%B5%CF%83%CE%AF%CE%B1%20%CE%91%CF%80%CE%B1%CF%83%CF%87%CF%8C%CE%BB%CE%B7%CF%83%CE%B7%CF%82&filter=dataset&limit=40&facets=%7B%22country%22%3A%5B%22cy%22%5D%7D	cy-deu-pes	200	application/json	599064		rc=0		CY data.europa.eu employment-service datasets
+2026-12-12T09:36:29Z	GET	www.posao.hr	https://www.posao.hr/rss/	hr-posao-rss	200	application/xml	14074		rc=0		HR Posao.hr feed newest
+2026-12-12T09:36:32Z	GET	ergodotisi.com	https://ergodotisi.com/robots.txt	cy-ergo-robots	200	text/plain; charset=utf-8	190		rc=0		CY Ergodotisi robots.txt
+2026-12-12T09:36:34Z	GET	www.posao.hr	https://www.posao.hr/	hr-posao-home	200	text/html; charset=UTF-8	350415		rc=0		HR Posao.hr home
+2026-12-12T09:36:38Z	GET	mediere.anofm.ro	https://mediere.anofm.ro/robots.txt	ro-mediere-robots	000		0		rc=28	curl: (28) Connection timed out after 30000 milliseconds 	RO ANOFM portal robots, one fresh try
+2026-12-12T09:36:39Z	GET	ergodotisi.com	https://ergodotisi.com/en-CY/terms-and-conditions	cy-ergo-terms	200	text/html; charset=utf-8	81270		rc=0		CY Ergodotisi terms (research gap)
+2026-12-12T09:36:46Z	GET	data.europa.eu	https://data.europa.eu/api/hub/search/search?q=%D1%81%D0%B2%D0%BE%D0%B1%D0%BE%D0%B4%D0%BD%D0%B8%20%D1%80%D0%B0%D0%B1%D0%BE%D1%82%D0%BD%D0%B8%20%D0%BC%D0%B5%D1%81%D1%82%D0%B0&filter=dataset&limit=40&facets=%7B%22country%22%3A%5B%22bg%22%5D%7D	bg-deu-srm	200	application/json	392444		rc=0		BG data.europa.eu search 'свободни работни места' (Bulgaria, 40 results)
+2026-12-12T09:36:48Z	GET	mojposao.hr	https://mojposao.hr/robots.txt	hr-mojposao-robots	200	text/plain; charset=utf-8	559		rc=0		HR MojPosao robots
+2026-12-12T09:36:50Z	GET	ergodotisi.com	https://ergodotisi.com/en-CY/	cy-ergo-home	200	text/html; charset=utf-8	107671		rc=0		CY Ergodotisi home
+2026-12-12T09:36:52Z	GET	mojposao.hr	https://mojposao.hr/info/uvjeti-koristenja	hr-mojposao-terms	200	text/html;charset=utf-8	64786		rc=0		HR MojPosao terms
+2026-12-12T09:37:01Z	GET	data.europa.eu	https://data.europa.eu/api/hub/search/search?q=%D0%A2%D1%8A%D1%80%D0%B3%D0%BE%D0%B2%D1%81%D0%BA%D0%B8%20%D1%80%D0%B5%D0%B3%D0%B8%D1%81%D1%82%D1%8A%D1%80%20%D0%90%D0%B3%D0%B5%D0%BD%D1%86%D0%B8%D1%8F%20%D0%BF%D0%BE%20%D0%B2%D0%BF%D0%B8%D1%81%D0%B2%D0%B0%D0%BD%D0%B8%D1%8F%D1%82%D0%B0&filter=dataset&limit=20&facets=%7B%22country%22%3A%5B%22bg%22%5D%7D	bg-deu-tr	200	application/json	161439		rc=0		BG data.europa.eu search 'Търговски регистър Агенция по вписванията' (Bulgaria, 20 results)
+2026-12-12T09:37:04Z	GET	www.cyprusjobs.com	https://www.cyprusjobs.com/robots.txt	cy-cyjobs-robots	200	text/plain; charset=utf-8	2749		rc=0		CY CyprusJobs robots.txt
+2026-12-12T09:37:05Z	GET	mojposao.hr	https://mojposao.hr/	hr-mojposao-home	200	text/html;charset=utf-8	197815		rc=0		HR MojPosao home
+2026-12-12T09:37:08Z	GET	data.gov.ro	https://data.gov.ro/dataset?q=locuri+de+munca+vacante	ro-dgr-s-vacante	200	text/html; charset=utf-8	24851		rc=0		RO data.gov.ro search vacancies
+2026-12-12T09:37:08Z	GET	data.europa.eu	https://data.europa.eu/api/hub/search/search?q=&filter=dataset&limit=40&facets=%7B%22country%22%3A%5B%22bg%22%5D%2C%22is_hvd%22%3A%5B%22true%22%5D%7D	bg-deu-hvd	200	application/json	1416		rc=0		BG data.europa.eu high-value datasets of Bulgaria (third and last of this fork)
+2026-12-12T09:37:11Z	GET	www.carierista.com	https://www.carierista.com/robots.txt	cy-carier-robots	200	text/plain	24		rc=0		CY Carierista robots.txt
+2026-12-12T09:37:11Z	GET	www.moj-posao.net	https://www.moj-posao.net/	hr-mojposaonet	301		0	https://mojposao.hr/	rc=0		HR old MojPosao address redirect
+2026-12-12T09:37:12Z	GET	www.njuskalo.hr	https://www.njuskalo.hr/robots.txt	hr-njuskalo-robots	200	text/plain; charset=UTF-8	6997		rc=0		HR Njuskalo robots
+2026-12-12T09:37:13Z	GET	www.kariera.com.cy	https://www.kariera.com.cy/robots.txt	cy-kariera-robots	403	text/html; charset=UTF-8	4548		rc=0		CY Kariera.com.cy robots.txt
+2026-12-12T09:37:13Z	GET	www.az.government.bg	https://www.az.government.bg/robots.txt	bg-az-robots	000		0		rc=35	curl: (35) TLS connect error: error:0A00018A:SSL routines::dh key too small 	BG Employment Agency robots (one fresh try)
+2026-12-12T09:37:15Z	GET	data.egov.bg	https://data.egov.bg/robots.txt	bg-egov-robots	403	text/html; charset=iso-8859-1	199		rc=0		BG data.egov.bg robots (one fresh try)
+2026-12-12T09:37:17Z	GET	data.europa.eu	https://data.europa.eu/api/hub/search/search?q=locuri%20de%20munca%20vacante&filter=dataset&limit=40&facets=%7B%22country%22%3A%5B%22ro%22%5D%7D	ro-deu-vacante	200	application/json	4717069		rc=0		RO data.europa.eu vacancy datasets, Romania
+2026-12-12T09:37:20Z	GET	www.apis.bg	https://www.apis.bg/bg/ceni	bg-apis-ceni	200	text/html; charset=UTF-8	126554		rc=0		BG APIS price page
+2026-12-12T09:37:21Z	GET	www.carierista.com	https://www.carierista.com/	cy-carier-home	403	text/html; charset=UTF-8	4548		rc=0		CY Carierista home (research: 403)
+2026-12-12T09:37:26Z	GET	ccci.org.cy	https://ccci.org.cy/robots.txt	cy-ccci-robots	200	text/plain; charset=utf-8	2676		rc=0		CY Chamber robots.txt
+2026-12-12T09:37:30Z	GET	data.gov.ro	https://data.gov.ro/dataset?q=firme+inregistrate+registrul+comertului&sort=metadata_modified+desc	ro-dgr-s-firme	200	text/html; charset=utf-8	55434		rc=0		RO data.gov.ro search firms editions, newest first
+2026-12-12T09:37:31Z	GET	developers.talentlyft.com	https://developers.talentlyft.com/	hr-tl-dev	200	text/html; charset=utf-8	351642		rc=0		HR TalentLyft developers page
+2026-12-12T09:37:33Z	GET	www.psc.gov.cy	https://www.psc.gov.cy/robots.txt	cy-psc-robots2	200	text/plain	458		rc=0		CY PSC robots.txt, second try after a broken pipe
+2026-12-12T09:37:33Z	GET	www.apis.bg	https://www.apis.bg/bg/registrovi-produkti	bg-apis-regprod	200	text/html; charset=UTF-8	24640		rc=0		BG APIS register products page
+2026-12-12T09:37:37Z	GET	developers.talentlyft.com	https://developers.talentlyft.com/public-api-reference	hr-tl-public	200	text/html; charset=utf-8	333565		rc=0		HR TalentLyft public API reference
+2026-12-12T09:37:38Z	GET	infocreditgroup.com	https://infocreditgroup.com/api4all	cy-infocr-api4all	200	text/html; charset=utf-8	77660		rc=0		CY Infocredit API4ALL product page (paid)
+2026-12-12T09:37:48Z	GET	data.gov.ro	https://data.gov.ro/dataset/firme-03-12-2026	ro-dgr-firme2612	200	text/html; charset=utf-8	39566		rc=0		RO data.gov.ro newest firms edition 03.12.2026
+2026-12-12T09:37:49Z	GET	developers.talentlyft.com	https://developers.talentlyft.com/public-api-reference/jobs	hr-tl-jobs	200	text/html; charset=utf-8	371798		rc=0		HR TalentLyft public jobs endpoint doc
+2026-12-12T09:37:50Z	GET	infocreditgroup.com	https://infocreditgroup.com/	cy-infocr-home	200	text/html; charset=utf-8	128325		rc=0		CY Infocredit home (claims quoted from it)
+2026-12-12T09:37:53Z	GET	www.ejobs.ro	https://www.ejobs.ro/robots.txt	ro-ejobs-robots	200	text/plain; charset=utf-8	901		rc=0		RO eJobs robots
+2026-12-12T09:37:54Z	GET	www.olx.ro	https://www.olx.ro/robots.txt	ro-olx-robots	200	text/plain	608		rc=0		RO OLX robots
+2026-12-12T09:37:58Z	GET	kik-info.com	https://kik-info.com/novini/novini-i-akcenti/Nova-elektronna-usluga-na-Agentsiyata-po-zaetostta.73183.php	bg-kik-news	200	text/html; charset=UTF-8	88242		rc=0		BG third-party news item on the Employment Agency's vacancy pages
+2026-12-12T09:38:00Z	GET	www.talentlyft.com	https://www.talentlyft.com/robots.txt	hr-tl-robots	200	text/plain; charset=utf-8	264		rc=0		HR TalentLyft robots
+2026-12-12T09:38:03Z	GET	www.talentlyft.com	https://www.talentlyft.com/	hr-tl-home	200	text/html; charset=UTF-8	1011145		rc=0		HR TalentLyft home (origin)
+2026-12-12T09:38:09Z	GET	www.ejobs.ro	https://www.ejobs.ro/	ro-ejobs-home	403	text/html; charset=UTF-8	4542		rc=0		RO eJobs home, one fresh try (403 to the researcher)
+2026-12-12T09:38:12Z	GET	www.data.gov.cy	https://www.data.gov.cy/el/ypostirixi-gia-programmatistes	cy-dgc-dev	200	text/html; charset=utf-8	38095		rc=0		CY data.gov.cy developer page (try to disprove 'no API')
+2026-12-12T09:38:15Z	GET	www.talentlyft.com	https://www.talentlyft.com/contact-us	hr-tl-contact	200	text/html; charset=UTF-8	261829		rc=0		HR TalentLyft contact page (origin)
+2026-12-12T09:38:18Z	GET	www.companywall.hr	https://www.companywall.hr/robots.txt	hr-cw-robots	200	text/plain	653		rc=0		HR CompanyWall robots
+2026-12-12T09:38:22Z	GET	www.companywall.hr	https://www.companywall.hr/marketing-baza-podataka	hr-cw-marketing	200	text/html; charset=utf-8	729788		rc=0		HR CompanyWall paid lists price page
+2026-12-12T09:38:22Z	GET	www.eures.gov.cy	https://www.eures.gov.cy/	cy-eures-home	000		0		rc=60	curl: (60) SSL: no alternative certificate subject name matches target hostname 'www.eures.gov.cy' More details here: https://curl.se/docs/sslcerts.html  curl failed to verify the legitimacy of the server and therefore could not establish a secure connection to it. To learn more about this situation and how to fix it, please visit the webpage mentioned above. 	CY EURES Cyprus site (search result in research)
+2026-12-12T09:38:23Z	GET	www.olx.ro	https://www.olx.ro/	ro-olx-home	200	text/html; charset=utf-8	1979455		rc=0		RO OLX home, to find the terms link
+2026-12-12T09:38:27Z	GET	efiling.drcor.mcit.gov.cy	https://efiling.drcor.mcit.gov.cy/DrcorPublic/SearchForm.aspx?sc=0&cultureInfo=en-AU	cy-efiling-search	200	text/html; charset=utf-8	29762		rc=0		CY registrar e-search form (not opened by research)
+2026-12-12T09:38:27Z	GET	ajutor.olx.ro	https://ajutor.olx.ro/robots.txt	ro-olxhelp-robots	301		0	https://ajutor.olx.ro/olxhelpro/robots.txt	rc=0		RO OLX help host robots
+2026-12-12T09:38:31Z	GET	ajutor.olx.ro	https://ajutor.olx.ro/olxhelpro/robots.txt	ro-olxhelp-robots2	200	text/plain	244		rc=0		RO OLX help host robots, redirect followed (same host)
+2026-12-12T09:38:35Z	GET	ajutor.olx.ro	https://ajutor.olx.ro/olxhelpro/s/article/condi%C8%9Bii-de-utilizare-V31	ro-olx-terms	200	text/html;charset=UTF-8	99217		rc=0		RO OLX terms (Conditii de utilizare V31)
+2026-12-12T09:38:37Z	GET	www.companywall.hr	https://www.companywall.hr/uvjeti-koristenja	hr-cw-terms	200	text/html; charset=utf-8	171528		rc=0		HR CompanyWall terms
+2026-12-12T09:38:43Z	GET	developer.olxgroup.com	https://developer.olxgroup.com/	ro-olxdev	200	text/html; charset=UTF-8	25471		rc=0		RO OLX Group developers site (documentation home)
+2026-12-12T09:38:46Z	GET	zenodo.org	https://zenodo.org/api/records/11636825	cy-zenodo-11636825	200	application/json	6039		rc=0		CY archive: Zenodo INAIR job ads (cyprusworkcom.csv), found by the EU-wide check
+2026-12-12T09:38:51Z	GET	termene.ro	https://termene.ro/robots.txt	ro-termene-robots	200	text/plain; charset=utf-8	957		rc=0		RO termene.ro robots
+2026-12-12T09:38:52Z	GET	listafirme.ro	https://listafirme.ro/robots.txt	ro-listafirme-robots	200	text/plain	1442		rc=0		RO listafirme.ro robots
+2026-12-12T09:38:53Z	GET	www.fina.hr	https://www.fina.hr/eng/business-information-and-analysis/info.biz	hr-fina-infobiz	200	text/html; charset=UTF-8	91512		rc=0		HR Fina info.BIZ paid product page
+2026-12-12T09:38:57Z	GET	termene.ro	https://termene.ro/produs-api	ro-termene-api	403	text/html; charset=UTF-8	4971		rc=0		RO termene.ro API product page, one fresh try (403 to the researcher)
+2026-12-12T09:38:57Z	GET	listafirme.ro	https://listafirme.ro/baze-date.asp	ro-listafirme-baze	403	text/html; charset=UTF-8	4999		rc=0		RO listafirme.ro databases product page, one fresh try (403 to the researcher)
+2026-12-12T09:38:57Z	GET	zenodo.org	https://zenodo.org/api/records/11636825/files/cyprusworkcom.csv/content	cy-zenodo-cyprusworkcom	200	text/plain; charset=utf-8	433534		rc=0		CY archive file cyprusworkcom.csv (433 kB)
+2026-12-12T09:39:00Z	GET	www.onrc.ro	https://www.onrc.ro/robots.txt	ro-onrc-robots	200		374		rc=0		RO ONRC robots, one fresh try (firewall page to the researcher)
+2026-12-12T09:39:06Z	GET	e-justice.europa.eu	https://e-justice.europa.eu/topics/registers-business-insolvency-land/business-registers-eu-countries/ro_en	ro-ejustice-br	200	text/html; charset=utf-8	117971		rc=0		RO e-Justice business registers page, Romania (RECOM claim)
+2026-12-12T09:39:07Z	GET	infobiz.fina.hr	https://infobiz.fina.hr/Paketi	hr-fina-paketi	000		0		rc=28	curl: (28) Connection timed out after 30001 milliseconds 	HR Fina info.BIZ packages and prices
+2026-12-12T09:39:19Z	GET	data.europa.eu	https://data.europa.eu/api/hub/search/search?filter=dataset&limit=50&facets=%7B%22country%22%3A%5B%22ro%22%5D%2C%22is_hvd%22%3A%5B%22true%22%5D%7D	ro-deu-hvd	200	application/json	1416		rc=0		RO data.europa.eu Romanian high-value datasets
+2026-12-12T09:39:30Z	GET	data.europa.eu	https://data.europa.eu/api/hub/search/search?q=firme%20inregistrate%20registrul%20comertului&filter=dataset&limit=20&facets=%7B%22country%22%3A%5B%22ro%22%5D%7D	ro-deu-firme	200	application/json	614834		rc=0		RO data.europa.eu trade register editions, HVD flag
+2026-12-12T09:39:42Z	GET	burzarada.hzz.hr	http://burzarada.hzz.hr/rss/rsskat1002.xml	hr-burza-kat1002-http	000		0		rc=28	curl: (28) Connection timed out after 30002 milliseconds 	HR feed 1002 over http as listed in the catalogue; 3rd and last request
+2026-12-12T09:39:45Z	GET	posturi.gov.ro	https://posturi.gov.ro/joburi/manager-de-proiect-5/	ro-pgr-advert	200	text/html; charset=UTF-8	154912		rc=0		RO posturi.gov.ro one advert page (fields)
+2026-12-12T09:39:58Z	GET	posturi.gov.ro	https://posturi.gov.ro/wp-json/wp/v2/pg_job/64379	ro-pgr-wpjson	200	application/json; charset=UTF-8	6493		rc=0		RO posturi.gov.ro the advert's JSON, as linked in its page head (rel=alternate)
+2026-12-12T09:40:17Z	GET	www.hzz.hr	https://www.hzz.hr/statistika/	hr-hzz-statistika	200	text/html; charset=UTF-8	69125		rc=0		HR HZZ statistics page: vacancy volume claim
+2026-12-12T09:40:30Z	GET	data.europa.eu	https://data.europa.eu/api/hub/search/search?filter=dataset&limit=100&facets=%7B%22country%22%3A%5B%22hr%22%5D%2C%22is_hvd%22%3A%5B%22true%22%5D%7D	hr-deu-hvd	200	application/json	4281509		rc=0		HR high-value datasets of Croatia
+2026-12-12T09:40:43Z	GET	data.europa.eu	https://data.europa.eu/api/hub/search/search?q=radna%20mjesta&filter=dataset&limit=40&facets=%7B%22country%22%3A%5B%22hr%22%5D%7D	hr-deu-radna	200	application/json	1111238		rc=0		HR vacancy datasets of Croatia on data.europa.eu
+2026-12-12T09:40:55Z	GET	selekcija.gov.hr	https://selekcija.gov.hr/robots.txt	hr-selekcija-robots	200	text/html	1536		rc=0		HR civil-service recruitment system robots (address from a web search)
+2026-12-12T09:41:02Z	GET	eures.hzz.hr	https://eures.hzz.hr/	hr-eureshzz	200	text/html; charset=UTF-8	106832		rc=0		HR HZZ EURES site
+2026-12-12T09:41:14Z	GET	www.fininfo.hr	https://www.fininfo.hr/	hr-fininfo	200	text/html; charset=utf-8	35415		rc=0		HR Fininfo paid packages (named in passing)
+2026-12-12T09:41:21Z	GET	www.fininfo.hr	https://www.fininfo.hr/Content/documents/96533691227_Ured_Julija%20Knifera%202%20Zagreb_3_Usluga_1_20261117_1200.csv	hr-fininfo-cjenik	200	application/octet-stream	1092		rc=0		HR Fininfo price list CSV
+2026-12-12T09:43:27Z	GET	zenodo.org	https://zenodo.org/robots.txt	hr-zenodo-robots	200	text/plain; charset=utf-8	272		rc=0		HR archive gap: zenodo robots before one search
+2026-12-12T09:49:20Z	GET	diavgeia.gov.gr	https://diavgeia.gov.gr/opendata/organizations/50067.json	gr-diavgeia-org50067	200	application/json; charset=UTF-8	414		rc=0		GR claim 11: the body's name by a second call; host's 11th request of the check (10 on 2026-11-28)
+2026-12-12T09:49:33Z	GET	diavgeia.gov.gr	https://diavgeia.gov.gr/opendata/organizations/oaed.json	gr-diavgeia-org-oaed	200	application/json; charset=UTF-8	472		rc=0		GR claim: DYPA's Diavgeia address f/oaed (latinName oaed)
+2026-12-12T09:49:46Z	GET	diavgeia.gov.gr	https://diavgeia.gov.gr/opendata/search.json?org=asep&type=%CE%93.3.1&size=1	gr-diavgeia-asep-g31	200	application/json; charset=UTF-8	1585		rc=0		GR caveat: ASEP's notices on Diavgeia under type G.3.1
+2026-12-12T09:50:01Z	GET	diavgeia.gov.gr	https://diavgeia.gov.gr/views/static/termsOfUse.html	gr-diavgeia-terms	200	text/html	23487		rc=0		GR claims 12, publisher: terms re-read
+2026-12-12T09:50:10Z	GET	findbiz.gr	https://findbiz.gr/robots.txt	gr-findbiz-robots	200	text/plain	43		rc=0		GR claim 49: findbiz robots.txt; host's 3rd request of the check (2 on 2026-11-28)
+2026-12-12T09:50:26Z	GET	help.workable.com	https://help.workable.com/robots.txt	gr-workable-help-robots	200	text/plain; charset=utf-8	2443		rc=0		GR claim: Workable's article on Kariera; robots first
+2026-12-12T09:50:36Z	GET	help.workable.com	https://help.workable.com/hc/en-us/articles/11720966910103-Integrating-with-Kariera-gr	gr-workable-kariera	200	text/html; charset=utf-8	28956		rc=0		GR claim: Workable article on Kariera's API key
+2026-12-12T09:50:41Z	GET	stesiam-astro.pages.dev	https://stesiam-astro.pages.dev/robots.txt	gr-stesiam-robots	000		0		rc=6	curl: (6) Could not resolve host: stesiam-astro.pages.dev 	GR archive lead: xe.gr postings dataset (web search)
+2026-12-12T09:50:45Z	GET	skillscapes.csd.auth.gr	https://skillscapes.csd.auth.gr/robots.txt	gr-skillscapes-robots	404	text/html; charset=utf-8	38713		rc=0		GR archive lead: Skillscapes observatory (web search)
+2026-12-12T09:50:58Z	GET	skillscapes.csd.auth.gr	https://skillscapes.csd.auth.gr/observatory/dashboard/greek-labour-market/job-market-analysis	gr-skillscapes-jma	200	text/html; charset=utf-8	67003		rc=0		GR archive lead: Skillscapes job market analysis page
+2026-12-12T09:51:03Z	GET	www.sepe.gr	https://www.sepe.gr/robots.txt	gr-sepe-robots	200	text/plain; charset=utf-8	750		rc=0		GR claim: SEPE member list (negative)
+2026-12-12T09:51:11Z	GET	www.sepe.gr	https://www.sepe.gr/	gr-sepe-home	200	text/html; charset=utf-8	220060		rc=0		GR claim: SEPE member list - home page links
+2026-12-12T09:51:19Z	GET	www.sepe.gr	https://www.sepe.gr/members/sepe-members/	gr-sepe-members	200	text/html; charset=utf-8	150423		rc=0		GR claim: SEPE member list page
+2026-12-12T09:51:43Z	GET	data.europa.eu	https://data.europa.eu/api/hub/search/datasets/12412deb-6a6b-4135-be50-ce62db3ef8d4	gr-deu-elevate	200	application/json	42468		rc=0		GR claim 50: Elevate Greece record

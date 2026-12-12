@@ -10,10 +10,24 @@ each to data.gov.gr (robots.txt), www.asep.gr (robots.txt), publicity.businesspo
 mitos.gov.gr and docs.google.com (the register's access-request form, viewed only). No request to www.xe.gr or
 elevategreece.gov.gr (they refused the researcher today). No employer's board and no vendor's data endpoint
 was requested. Terms were read whole, in Greek, and searched with ρομπότ, robot, bot, crawler, spider, scrap,
-αυτοματ, αυτόματ, μαζικ, συστηματικ, εξόρυξη, βάση δεδομένων, απαγορεύ. Request log:
-`evidence/request-logs/southeast-europe-check.tsv`.
+αυτοματ, αυτόματ, μαζικ, συστηματικ, εξόρυξη, βάση δεδομένων, απαγορεύ.
 
-The research file has the section "Through the employers"; it is checked below (claims 38-50).
+**Finished on 2026-12-12 (11:32-11:52 EET, 09:32-09:52 UTC).** The check above was stopped by hand on
+2026-11-28 at the minute its file was written (22:03 EET): its table ended at claim 52, several claims of the
+research had no row, its request log was never written and the prohibited file stayed first pass. The second sitting kept every
+row of 2026-11-28 as it stood, except claims 8, 11 and 50 (settled or completed today, marked "2026-12-12"), and
+added claims 53-76 for the claims that had no row. Same client (curl 8.14.1, default User-Agent, no `-L`, capped
+at 20 MB, one request at a time); three web searches, for finding pages. Requests today: diavgeia.gov.gr 4 (14
+for the whole check), www.sepe.gr 3, help.workable.com 2 (robots.txt, one help article), skillscapes.csd.auth.gr
+2 (robots.txt 404, one page), and 1 each to www.dypa.gov.gr (robots.txt: the host's third request of the check),
+findbiz.gr (robots.txt: its third), data.europa.eu (one record) and stesiam-astro.pages.dev (host name did not
+resolve). No request to www.jobfind.gr (three spent on 2026-11-28), www.kariera.gr or www.skywalker.gr (both
+refused the check on 2026-11-28, and their robots.txt shut out Anthropic's agents by name), data.gov.gr (its
+robots.txt shuts out `curl` by name), www.xe.gr or elevategreece.gov.gr. Request log: the requests of 2026-11-28
+were not logged (the stopped writer never wrote the file); those of 2026-12-12 are in
+`evidence/request-logs/southeast-europe-check.tsv` (tags `gr-`).
+
+The research file has the section "Through the employers"; it is checked below (claims 38-52 and 67-76).
 
 **data.gov.gr was not read beyond robots.txt.** That file sets "Disallow: /" for a group of named clients that
 includes `curl` - the client of this check, under its own name. Its terms page therefore stays unread
@@ -47,7 +61,15 @@ includes `curl` - the client of this check, under its own name. Its terms page t
   account, 1,000 with one).
 - CORRECTED (claim 11): the employer is an identifier in the search answer, but the documentation gives the
   look-up `GET /organizations/:uid`, whose sample answer carries `label` (the body's name), `abbreviation`,
-  `category`, `vatNumber` and `website`. Not called (the host's ten requests were spent).
+  `category`, `vatNumber` and `website`. Called on 2026-12-12 for the record seen:
+  https://diavgeia.gov.gr/opendata/organizations/50067.json -> 200, `"label":"ΕΘΝΙΚΟ ΑΣΤΕΡΟΣΚΟΠΕΙΟ ΑΘΗΝΩΝ"`,
+  `"vatNumber":"090050779"`, `"website":"http://www.noa.gr/"`, `"latinName":"noa"`.
+- CORRECTED (claim 73, 2026-12-12): **the IT employers' federation publishes its member list.**
+  https://www.sepe.gr/members/sepe-members/ ("Οι Επιχειρήσεις - Μέλη του ΣΕΠΕ") lists member companies with
+  name, website, address, telephone and activities, filterable by letter and by category (Cloud Service
+  Providers, Distribution and Retail, Hardware Devices, IT Infrastructure, IT Services, Software, Telecom
+  services, Άλλες Δραστηριότητες); 12 entries on the first load, the rest by a "load more" script. robots.txt
+  closes only `/netvolution/`.
 - CORRECTED (claim 5): DYPA's all-vacancies page names three columns of its result table, each with a filter:
   "Επίπεδο Μόρφωσης" (level of education), "Είδος Απασχόλησης" (kind of employment), "Περιοχή Απασχόλησης"
   (area of employment). The table itself (`id="jobs-table"`) is empty in the HTML and is filled by the page's
@@ -87,17 +109,23 @@ includes `curl` - the client of this check, under its own name. Its terms page t
   Cloudflare challenge ("Just a moment...", header `cf-mitigated: challenge`). Host dropped.
 - UNVERIFIED (blocked): xe.gr and Elevate Greece - no request (they refused the researcher today).
 - UNVERIFIED: data.gov.gr's own terms and dataset pages - robots.txt shuts out `curl` by name (see above).
-- UNVERIFIED: DYPA's robots.txt, its home page, "Hot Jobs", JOBmatch and the two feeds' content - the host's two
-  requests went to the terms and the all-vacancies page.
+- UNVERIFIED: DYPA's home page, "Hot Jobs", JOBmatch, the `/eures` section and the two feeds' content - the
+  host's two requests of 2026-11-28 went to the terms and the all-vacancies page, its third (2026-12-12) to
+  robots.txt, which is now confirmed (claim 8).
 - UNVERIFIED: whether Jobfind's RSS feed is alive. A HEAD of the linked address
   `http://www.jobfind.gr/rss/rssjobfind_recentads.ashx` -> 301 to the same address on https; that was the
-  host's third request, so it was not followed. Jobfind's robots.txt was not requested again.
-- UNVERIFIED: that ASEP's notices appear on Diavgeia (not tested); the EURES count of 208 (EU-wide check, not
-  recounted); the press figure of 3,000 "Hot Jobs" postings; the Workable article on Kariera's API key;
-  Jobfind's "External ATS / Career Site Redirect" help page; the scrapers on apify.com; the third-party
-  statements on who gets a GEMI key and on 8 requests a minute; the news item on 22,000 datasets; the library
-  page on Findbiz; the Elevate Greece record on data.europa.eu (not requested: the host's requests were kept
-  for the vacancy and register records).
+  host's third request, so it was not followed. Jobfind's robots.txt was not requested again; nor were its list
+  address `/JobAdsSearch/GR/Theseis_Ergasias` and its "External ATS / Career Site Redirect" help page (claims
+  60, 61).
+- UNVERIFIED: Diavgeia's publisher as the research names it, "Υπουργείο Ψηφιακής Διακυβέρνησης" (claim 53):
+  the terms, read again today, say in clause 1 that the site "ανήκει στο Υπουργείο Διοικητικής Μεταρρύθμισης
+  και Ηλεκτρονικής Διακυβέρνησης" - an earlier name of the ministry; the research's wording was not seen.
+- UNVERIFIED: the EURES count of 208 (EU-wide check, not recounted); the press figure of 3,000 "Hot Jobs"
+  postings (claim 56); Kariera's publisher, "Kariera Group" (claim 62); the scrapers on apify.com (claim 64);
+  Indeed's and LinkedIn's terms (claim 66, EU-wide file); the third-party statements on who gets a GEMI key and
+  on 8 requests a minute (claim 68); how often GEMI's `url` and `email` are filled, its volume and update cycle
+  (claim 69, no key); Findbiz's company-page address and whether it shows the website (claim 71); the news item
+  on 22,000 datasets (claim 59); the library page on Findbiz (claim 75).
 
 ## Claims
 
@@ -110,10 +138,10 @@ includes `curl` - the client of this check, under its own name. Its terms page t
 | 5 | The all-vacancies page is a search form with three criteria - specialty, regional unit (74 listed), inside/outside a programme; the HTML holds no vacancy; fields of a vacancy not seen | CORRECTED | The vacancies page above: "Ειδικότητα", a selector with 74 options "ΠΕΡΙΦΕΡΕΙΑΚΗ ΕΝΟΤΗΤΑ ...", three check boxes "Εντός προγράμματος", "Εκτός προγράμματος", "Εντός & εκτός προγράμματος", buttons "Καθαρισμός" and "Αναζήτηση"; an empty table `jobs-table` (no cell); column filters "Επίπεδο Μόρφωσης", "Είδος Απασχόλησης", "Περιοχή Απασχόλησης"; scripts `job-search.js`, `datatables.js` | The form is as described; three result columns are named in the page (education level, kind of employment, area) |
 | 6 | The pages link JOBmatch and two feeds, `/feed` and `/feed-pr`; "Hot Jobs" at `/el/hotjobs` | CONFIRMED | Both pages read carry `<link rel="alternate" type="application/rss+xml" href="https://www.dypa.gov.gr/feed" title="ΔΥΠΑ">` and `.../feed-pr` titled "ΟΑΕΔ", and a link to https://www.dypa.gov.gr/jobmatch . "Hot Jobs" and the page `/psakhno-ghiathesi-erghasias` were not requested (two requests allowed) | Feeds and JOBmatch confirmed; "Hot Jobs" UNVERIFIED |
 | 7 | No open-data dump, documented API or vacancy feed of DYPA | NOT DISPROVED | data.europa.eu, Greece: "θέσεις εργασίας" -> 898 hits, 40 read; "ΓΕΜΗ ΔΥΠΑ ΟΑΕΔ" -> 58 hits, 40 read. The employment service's records are registered unemployment by month, benefits, programmes and one "Εγγεγραμμένοι Άνεργοι" CSV - no vacancies. data.gov.gr itself was not searched (robots.txt) | - |
-| 8 | DYPA robots.txt: "User-agent: * Disallow:" | UNVERIFIED | Not requested: the host's two requests went to the terms and the vacancies page | - |
+| 8 | DYPA robots.txt: "User-agent: * Disallow:" | CONFIRMED | 2026-12-12: https://www.dypa.gov.gr/robots.txt -> 200, text/plain, 24 bytes, Last-Modified 10 Jun 2021: "User-agent: *" / "Disallow:" (nothing closed). (Not requested on 2026-11-28: the host's two requests went to the terms and the vacancies page) | - |
 | 9 | Diavgeia's documentation at /api/help is a script page whose text a plain client cannot get | CORRECTED | https://diavgeia.gov.gr/api/help -> 200, text/html, 22,187 bytes (the shell); the route table https://diavgeia.gov.gr/js/app.js -> 200 maps `/api/help` to `/views/static/apiHelp.html`; https://diavgeia.gov.gr/views/static/apiHelp.html -> 200, text/html, 338,718 bytes: "Δι@ύγεια - API Ανοιχτών Δεδομένων", the whole documentation | The documentation is a plain file: https://diavgeia.gov.gr/views/static/apiHelp.html |
 | 10 | Diavgeia endpoints `opendata/types.json` and `opendata/search.json?type=Γ.3.1&size=1`; types "Γ.3.1 ΠΡΟΚΗΡΥΞΗ ΠΛΗΡΩΣΗΣ ΘΕΣΕΩΝ", "Γ.3.2 ΠΙΝΑΚΕΣ ΕΠΙΤΥΧΟΝΤΩΝ, ΔΙΟΡΙΣΤΕΩΝ & ΕΠΙΛΑΧΟΝΤΩΝ", "Γ.3.3 ΔΙΟΡΙΣΜΟΣ" | CONFIRMED | https://diavgeia.gov.gr/opendata/types.json -> 200, application/json, 5,743 bytes: 43 types, the three labels exactly. Search -> 200, application/json, 2,006 bytes | - |
-| 11 | One Γ.3.1 record carries `subject`, `protocolNumber`, `issueDate`, `organizationId`, `unitIds`, `signerIds`, `decisionTypeId`, `thematicCategoryIds`, `extraFieldValues.vacancyOpeningType`, `ada`, `publishTimestamp`, `status`, `url`, `documentUrl`; the employer is an identifier, not a name; no occupation code, place or deadline field | CORRECTED | The search answer: all the fields named, also `submissionTimestamp`, `versionId`, `privateData`, `attachments`, `correctedVersionId`; `organizationId` "50067"; `status` "PUBLISHED"; subject a call for one fixed-term post in a research project. Documentation: `GET /organizations/:uid` with `label`, `vatNumber`, `website` in its sample | The fields are as listed; the body's name and website come from a second documented call, `/opendata/organizations/<uid>` (not called) |
+| 11 | One Γ.3.1 record carries `subject`, `protocolNumber`, `issueDate`, `organizationId`, `unitIds`, `signerIds`, `decisionTypeId`, `thematicCategoryIds`, `extraFieldValues.vacancyOpeningType`, `ada`, `publishTimestamp`, `status`, `url`, `documentUrl`; the employer is an identifier, not a name; no occupation code, place or deadline field | CORRECTED | The search answer: all the fields named, also `submissionTimestamp`, `versionId`, `privateData`, `attachments`, `correctedVersionId`; `organizationId` "50067"; `status` "PUBLISHED"; subject a call for one fixed-term post in a research project. Documentation: `GET /organizations/:uid` with `label`, `vatNumber`, `website` in its sample. 2026-12-12: https://diavgeia.gov.gr/opendata/organizations/50067.json -> 200, application/json, 414 bytes: label "ΕΘΝΙΚΟ ΑΣΤΕΡΟΣΚΟΠΕΙΟ ΑΘΗΝΩΝ", vatNumber "090050779", website "http://www.noa.gr/", category "NPDD" | The fields are as listed; the body's name, tax number and website come from a second documented call, `/opendata/organizations/<uid>.json` (seen 2026-12-12) |
 | 12 | Diavgeia: licence or terms not read | CORRECTED | https://diavgeia.gov.gr/views/static/termsOfUse.html -> 200, text/html, 23,487 bytes, 14 clauses read whole: clauses 3 and 4 as quoted above | CC BY 4.0 for the site's content; public-sector documents reusable for any purpose with the source named |
 | 13 | No key: both requests answered without one | CONFIRMED | Four data requests answered 200 without credentials. Documentation: Basic Authentication only "Για την αποστολή requests σε προστατευμένους πόρους" (for protected resources - posting acts); unregistered users get 500 results a page | - |
 | 14 | 5,697 acts of type Γ.3.1 in the window the API applied by itself (2026-06-01 to 2026-11-28, status "Αναρτημένη") | CONFIRMED | The search answer: `"total": 5697`, `query` with both date ranges from 2026-06-01 and `status:"Αναρτημένη"`. The window is the documented default of 180 days | - |
@@ -152,9 +180,33 @@ includes `curl` - the client of this check, under its own name. Its terms page t
 | 47 | Archives: ASEP notices (45 files, 2016-2019, CC BY 4.0, employer in the title, no occupation field); Diavgeia - whether an older window can be asked for was not tested | CORRECTED | Claims 22-24; https://diavgeia.gov.gr/opendata/search.json?type=Γ.3.1&from_issue_date=2012-01-01&to_issue_date=2012-06-28&size=1 -> 200, 1,732 bytes: `"total": 3166`, a record of 2012-06-06 ("Πρόσκληση εκδήλωσης ενδιαφέροντος για μεταδιδακτορικό συνεργάτη ...") | ASEP: 2015-2019. Diavgeia: every 180-day window back to at least 2012 can be asked for |
 | 48 | Applicant-tracking vendors: none listed | CONFIRMED | The table has no vendor row; nothing to check, and no vendor's page was opened | - |
 | 49 | findbiz.gr (ICAP CRIF): a directory searchable by keyword over "κύριο NACE-2.1, Κλάδο ICAP, Περιγραφή Εταιρείας"; terms at `/el/terms-and-conditions/` not read | CORRECTED | https://findbiz.gr/ -> 200, 85,805 bytes: "Η αναζήτηση με keyword γίνεται στο κύριο NACE-2.1, Κλάδο ICAP, Περιγραφή Εταιρείας"; four countries (Greece, Bulgaria, Romania, Cyprus), ">1.5 εκ." companies, ">170.000" contacts. Terms -> 200, 77,045 bytes, read whole: use "μόνο προσωπική ή για εσωτερικές του ανάγκες"; "απαγορεύεται η δημοσίευση, μετάδοση, μεταβίβαση, αναπαραγωγή, [...] με οποιοδήποτε τρόπο ή μέσο για την εμπορική τους εκμετάλλευση ή για οποιονδήποτε άλλο ρητώς μη συμφωνημένο σκοπό"; no clause on robots. robots.txt not requested | Terms read: personal or internal use; no clause on robots |
-| 50 | Elevate Greece: 403; its record on the open data portal is a decision and a table of datasets, not the list of startups | UNVERIFIED | No request to the host (it refused the researcher); the record on data.europa.eu was not requested | - |
+| 50 | Elevate Greece: 403; its record on the open data portal is a decision and a table of datasets, not the list of startups | CONFIRMED | 2026-12-12, the record: https://data.europa.eu/api/hub/search/datasets/12412deb-6a6b-4135-be50-ce62db3ef8d4 -> 200, application/json, 42,468 bytes: "Απόφαση διάθεσης δεδομένων της εταιρείας «Εθνικό Μητρώο Νεοφυών Επιχειρήσεων Α.Ε.» (Elevate Greece) – Καταγραφή συνόλων δεδομένων ..."; two distributions, a PDF (the decision) and a CSV "Πίνακας Καταγραφής Δεδομένων" (table of datasets), both linked to a data.gov.gr page; issued 2026-10-21, modified 2026-11-25. No list of startups. The host's 403 was not re-tested (no request to elevategreece.gov.gr) | - |
 | 51 | Paid: certificate or copy from GEMI - "Κόστος" "5 €"; registered businesses get the first certificate of the year free; page last changed 10 November 2026; who can buy not established | CORRECTED | https://mitos.gov.gr/index.php/ΔΔ:Διαδικασία_λήψης_πιστοποιητικού_ή_αντιγράφου_από_το_Γ.Ε.ΜΗ. -> 200, text/html, 76,675 bytes: "Κόστος / 5 €"; "Οι επιχειρήσεις που είναι εγγεγραμμένες στο ΓΕΜΗ δικαιούνται να λάβουν ατελώς το πρώτο πιστοποιητικό που αιτούνται κατ΄ έτος, μετά την εξόφληση του ετήσιου τέλους ΓΕΜΗ"; "Η σελίδα αυτή τροποποιήθηκε τελευταία φορά στις 10 Νοεμβρίου 2026, στις 18:47"; "Κάθε ενδιαφερόμενος μπορεί να λάβει ..."; "Κατατίθεται από: Νομικά πρόσωπα, Φορείς του Δημοσίου, Φυσικά πρόσωπα" | 5 € a certificate, one company each; anyone interested may order |
 | 52 | Paid: Findbiz reports - "αγοράστε Κλαδικές Μελέτες και Business Reports με την πιστωτική σας κάρτα", "την μεγαλύτερη βάση δεδομένων στα Βαλκάνια"; price not published on the home page | CORRECTED | The home page: both phrases; no figure and no € sign on it; "ΔΩΡΕΑΝ ΔΟΚΙΜΗ" (free trial). The terms: an annual subscription for any businessman or professional, "Έναντι συμφέροντος τιμήματος", reports and studies bought singly; no figure | No price is published; the product is an annual subscription plus reports sold singly |
+| 53 | Diavgeia's publisher: Υπουργείο Ψηφιακής Διακυβέρνησης, "ΠΡΟΓΡΑΜΜΑ ΔΙΑΥΓΕΙΑ" | UNVERIFIED | 2026-12-12: https://diavgeia.gov.gr/views/static/termsOfUse.html -> 200, text/html, 23,487 bytes, Last-Modified 21 Oct 2026: clause 1 "Ο διαδικτυακός τόπος http://diavgeia.gov.gr «Δι@υγεια» ανήκει στο Υπουργείο Διοικητικής Μεταρρύθμισης και Ηλεκτρονικής Διακυβέρνησης (εφεξής, ΥΠΟΥΡΓΕΙΟ)". The research's wording was not seen (the page footer was not requested) | The terms name the ministry under an earlier name |
+| 54 | DYPA is the former OAED: its Diavgeia address is `diavgeia.gov.gr/f/oaed` | CONFIRMED | 2026-12-12: https://diavgeia.gov.gr/opendata/organizations/oaed.json -> 200, application/json, 472 bytes: uid "99219675", label "ΔΗΜΟΣΙΑ ΥΠΗΡΕΣΙΑ ΑΠΑΣΧΟΛΗΣΗΣ", abbreviation "Δ.ΥΠ.Α.", latinName "oaed", website "http://www.oaed.gr" (the old name's site) | - |
+| 55 | DYPA: web only; no registration to open the search form; free | CONFIRMED | 2026-11-28, claim 5's request: the all-vacancies page answered 200 with the form, no login; no price anywhere on it or in the terms. Searching was not tried (the result list is filled by script) | - |
+| 56 | A press release of June 2024 spoke of more than 3,000 postings on "Hot Jobs" (news site, third party) | UNVERIFIED | Third party; "Hot Jobs" not opened (the host's three requests are spent) | - |
+| 57 | DYPA's pages link "Hot Jobs" (`/el/hotjobs`) and a EURES section (`/eures`) | UNVERIFIED | Not requested; the 2026-11-28 reading of two pages confirmed JOBmatch and the feeds only (claim 6) | - |
+| 58 | ASEP's notices should also be on Diavgeia under type Γ.3.1 (not checked) | CONFIRMED | 2026-12-12: https://diavgeia.gov.gr/opendata/search.json?org=asep&type=Γ.3.1&size=1 -> 200, application/json, 1,585 bytes: `"total": 10` in the default window 2026-06-15 to 2026-12-12 (`organizationLatinName:"asep"`, status "Αναρτημένη"); newest subject "ΠΡΟΚΗΡΥΞΗ 4ΓΒ/2026", issued 2026-11-19, organizationId "7452" | ASEP's competition notices are readable through Diavgeia's open API, while www.asep.gr is closed to every agent |
+| 59 | A news item on data.europa.eu (search result) says data.gov.gr was relaunched with more than 22,000 datasets | UNVERIFIED | Third party; not requested. data.gov.gr itself may not be read with this client (claim 25) | - |
+| 60 | Jobfind: list at `/JobAdsSearch/GR/Theseis_Ergasias`; no registration to browse; free for job seekers | UNVERIFIED | The 2026-11-28 reading of the home page recorded the feed and company-list links (claim 29) only; the host's three requests are spent | - |
+| 61 | Jobfind's help page offers employers an "External ATS / Career Site Redirect" (search summary) | UNVERIFIED | Third party; Jobfind's three requests are spent | - |
+| 62 | Kariera.gr's publisher: "Kariera Group", with boards in other countries (search summary) | UNVERIFIED | Its terms answered 403 on 2026-11-28 (claim 32); its robots.txt shuts out Anthropic's agents by name, so nothing further was requested | - |
+| 63 | Workable's help article "Integrating with Kariera.gr": an API key from the employer's Kariera account, for posting adverts | CONFIRMED | 2026-12-12: https://help.workable.com/robots.txt -> 200 (articles open to every agent); https://help.workable.com/hc/en-us/articles/11720966910103-Integrating-with-Kariera-gr -> 200, text/html, 28,956 bytes: "Connect your accounts and use your prepaid Kariera job credits to post jobs directly via Workable"; "In your Kariera account: Visit the Integrations page in Kariera [...] Click Activate in the Workable Application and copy your API key"; "The integration supports only Simple posts" | - |
+| 64 | Scrapers of Kariera.gr are sold on apify.com (search result); not an offer of the board | UNVERIFIED | Third party; a search today lists "Kariera.gr Scraper" at apify.com again; not requested | - |
+| 65 | A scraper's listing on apify.com says Skywalker.gr sits behind a Cloudflare challenge | CONFIRMED | Claim 34 (2026-11-28): https://www.skywalker.gr/ -> 403, "Just a moment...", header `cf-mitigated: challenge` | - |
+| 66 | Indeed and LinkedIn forbid automated reading in their terms (EU-wide file) | UNVERIFIED | Not requested here; see check/00-EU-wide.md | - |
+| 67 | Links: Diavgeia names the public body by identifier and links the notice document, not a careers page | CONFIRMED | Claim 11: `organizationId` and `documentUrl`; the organisation record gives the body's website (its home page, `http://www.noa.gr/` for the record seen), no careers page | - |
+| 68 | Third parties on GEMI: "a free api_key"; only public bodies and financial institutions may sign up; 8 requests a minute | UNVERIFIED | Search summaries; none on the register's own pages. The access-request form (claim 42) names no class of applicant, no price and no rate; it asks for the expected requests a day | - |
+| 69 | GEMI: how often `url` and `email` are filled; volume and update cycle not stated | UNVERIFIED | No key; no data endpoint was called. The four pages and the specification read on 2026-11-28 state no number of companies and no update cycle | - |
+| 70 | findbiz.gr robots.txt: only "Sitemap: https://findbiz.gr/sitemap.xml" | CONFIRMED | 2026-12-12: https://findbiz.gr/robots.txt -> 200, text/plain, 43 bytes, Last-Modified 23 Feb 2022: that one line | - |
+| 71 | Findbiz company pages at `/el/company/<name>/<number>` | UNVERIFIED | The host's three requests are spent (home page and terms on 2026-11-28, robots.txt today); whether a company page shows the website was not looked at | - |
+| 72 | Jobfind's "Θέσεις Εργασίας ανά Εταιρεία" (vacancies by company) is under the board's terms | CONFIRMED | Claim 29: the link on the home page; the terms (claims 27-28) cover the whole site | - |
+| 73 | No list of members of the IT employers' federation (ΣΕΠΕ) was found by search | CORRECTED | 2026-12-12: https://www.sepe.gr/robots.txt -> 200, 750 bytes: "User-agent: *" / "Disallow: /netvolution/" and sitemaps; https://www.sepe.gr/ -> 200: menu "Μέλη" > "Επιχειρήσεις - Μέλη"; https://www.sepe.gr/members/sepe-members/ -> 200, text/html, 150,423 bytes: "Οι Επιχειρήσεις - Μέλη του ΣΕΠΕ", entries such as "01 SOLUTIONS HELLAS ΕΠΕ / www.01solutions.gr / Ριζαρείου 18, 152 33 Χαλάνδρι Αττικής / Τ 2155500880 / Δραστηριότητες: Software, IT Services", 12 on the first load, a "load more" script, filters by letter and by category. Its terms (footer "Όροι χρήσης") were not read | ΣΕΠΕ publishes its member list with each company's website |
+| 74 | Archives: Kaggle, Zenodo and Greek research repositories not searched; the employment service publishes no archive | NOT DISPROVED | One web search for Greek job-ad datasets (Kaggle, Zenodo, the Greek boards): no Kaggle or Zenodo dataset of Greek adverts. Leads: a scrape of xe.gr (5,093 adverts, January-February 2025) on stesiam-astro.pages.dev - the host name did not resolve (curl error 6); the Skillscapes observatory of the University of Thessaloniki (https://skillscapes.csd.auth.gr/observatory/dashboard/greek-labour-market/job-market-analysis -> 200) shows statistics drawn from online adverts, not the adverts. Zenodo's own search was not used: its robots.txt closes `/search` and `/api` to every agent (read by the Croatia check today). DYPA: claim 7 | - |
+| 75 | A university library page lists Findbiz as a subscription with user id and password (search summary) | UNVERIFIED | Third party; not requested. Findbiz's terms describe an annual subscription (claim 52) | - |
+| 76 | Nothing sold for reading: the register sells no data product (its API is free, the paid item is the certificate); DYPA offers no paid or partner feed; Kariera.gr has no data or API product for reading | NOT DISPROVED | Register: no price, fee or tariff on its four pages, the form or the specification (claim 44). DYPA: none in the terms or the vacancies page. Kariera: the only API key seen is the employers' key for posting adverts through vendors (claim 63); the board's own pages could not be read | - |
 
 ## For a personal job search and applications
 
@@ -172,7 +224,11 @@ includes `curl` - the client of this check, under its own name. Its terms page t
 | GEMI open data API (business register) | yes | ODC-BY-1.0, free; needs a key granted on request (a form asking for the purpose and volume) |
 | publicity.businessportal.gr (register's search site) | no | robots.txt: "User-agent: *" "Disallow: /*" |
 | findbiz.gr (ICAP CRIF directory) | unclear | Terms allow personal or internal use and name no robots; the data is a paid subscription |
-| Elevate Greece | unclear | Not requested (refused the researcher) |
+| Elevate Greece | unclear | Not requested (refused the researcher); its open-data record is a decision and a table of datasets, not the list of startups |
+| ΣΕΠΕ member list (sepe.gr) | unclear | Member companies with their websites; robots.txt closes only `/netvolution/`; the site's terms were not read |
+| Indeed (gr.indeed.com) | no | Its terms (EU-wide file); not requested here |
+| LinkedIn | no | Its user agreement (EU-wide file); not requested here |
+| GEMI certificates (mitos.gov.gr) | no | Paid: "Κόστος" "5 €" a certificate, one company each |
 
 ## Found beyond the research
 
@@ -199,3 +255,20 @@ includes `curl` - the client of this check, under its own name. Its terms page t
 - Kariera.gr and Skywalker.gr answer a plain client's page requests with Cloudflare refusals (403) while
   serving robots.txt; the address of Kariera's terms is https://www.kariera.gr/documents/terms-and-conditions
   (from a web search).
+- (2026-12-12) **ASEP's notices by program, through Diavgeia**: www.asep.gr is closed to every agent, but its
+  acts are on Diavgeia - 10 notices of type Γ.3.1 in the last 180 days (`org=asep`), newest "ΠΡΟΚΗΡΥΞΗ
+  4ΓΒ/2026" of 2026-11-19 - under Diavgeia's CC BY 4.0 terms (clauses 3 and 4 re-read today, word for word as
+  quoted above; still no clause on robots or automated reading). The search takes an organisation's latin name
+  (`org=asep`, `oaed`), so one body's notices can be followed.
+- (2026-12-12) **Diavgeia's organisation record** (`/opendata/organizations/<uid or latinName>.json`) gives the
+  body's name, tax number (`vatNumber`), category and `website` - the home page of the public employer, a step
+  towards its careers page. DYPA's own record still points to "http://www.oaed.gr".
+- (2026-12-12) **ΣΕΠΕ's member list** (https://www.sepe.gr/members/sepe-members/) is an employer directory for
+  the ICT sector, each entry with a website - a list of companies whose own careers pages can be looked for.
+  The site also has a section "Ευκαιρίες Καριέρας" (career opportunities; not opened).
+- (2026-12-12) Workable connects to Kariera.gr with a key from the employer's Kariera account, to post adverts
+  (help article read today): the employers' side, not a feed for job seekers.
+- (2026-12-12) No free archive of Greek adverts was found: the one lead, a scrape of xe.gr of early 2025, sits on
+  a host that no longer resolves (and xe.gr's own terms were never read); the Skillscapes observatory (AUTH)
+  publishes statistics only. A web search also listed a paid archive of Greek postings on AWS Marketplace
+  (Techmap; not opened - paid products are not looked for in this check).

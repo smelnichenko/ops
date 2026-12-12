@@ -299,8 +299,9 @@ Added on 2026-12-12 in the same add-on pass; not covered by the check of 2026-11
 | Techmap job data for Luxembourg (third party) | As above (Archives): live feed and history since January 2020 | "Free" (feed and historical dataset); "Jobs API $1 / 1,000 jobs" - read 2026-12-12 | Anyone with an AWS account | https://jobdatafeeds.com/data/countries/lu |
 | index Salesdriver, Textkernel Market IQ, Lightcast (third parties) | Advert data; Luxembourg is in index's list | On request (`00-EU-wide.md`, topic 11) | By contract | `00-EU-wide.md`, topic 11 |
 
-ADEM sells nothing; its vacancy data are either open (closed vacancies, above) or non-public. No paid feed of the
-commercial boards (jobs.lu, Moovijob, Jobfinder.lu) was found by search; none was requested.
+No paid product of ADEM is named on any page read for this file; its vacancy data are either open (closed
+vacancies, above) or non-public. Paid feeds of the commercial boards (jobs.lu, Moovijob, Jobfinder.lu) were not
+looked for in this pass.
 
 ## Gaps of the add-on pass (2026-12-12)
 
