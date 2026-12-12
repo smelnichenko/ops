@@ -38,8 +38,9 @@ for a country on the market list, its storage cost said before it is built.
    (308 municipalities) - held out until D1 decides a level for them. 85,587 municipalities in all; on the real files 1 of
    them (Île-d'Aix) lies in no NUTS 3 of its country and hangs under it; Eurostat's own LAU-NUTS table agrees with every other
    placement (the review, 2026-12-12). Guards: a run reading fewer than 90% of a country's current municipalities, or
-   renaming more than 5%, applies nothing; a run without the LAU file touches none. Cost: about 85,000 rows in `place` and
-   their names in `place_name` (measured in the PR); once written, changeset 135's rollback is refused (code before it
+   renaming more than 5%, applies nothing; a run without the LAU file touches none. Cost, measured on the real files against the test database: the first run
+   writes 85,587 municipalities in 1,001 s (the source's deadline raised to 3600 s), a run after it 54 s; `place` about 64
+   MB and `place_name` 22 MB after it; once written, changeset 135's rollback is refused (code before it
    cannot file kind LAU). GISCO's administrative units are "© EuroGeographics", non-commercial use
    - the terms the NUTS frame already runs under. A country whose own feed carries its municipalities with their LAU
    codes (Estonia's EHAK codes are its LAU codes) keeps its own rows; the frame does not write a second one.
