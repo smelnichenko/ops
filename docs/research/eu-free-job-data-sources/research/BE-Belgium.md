@@ -379,3 +379,84 @@ Talentsoft, Otys, Carerix, Bullhorn Connexys) were not examined for Belgium.
 - **Applicant-tracking vendors and employer directories**: no reliable source for Belgium; CVWarehouse's feed
   terms not read; Agoria's site not requested.
 - Belgium's EURES count is for the whole country and comes from this study's EU-wide file.
+
+## Archives of past adverts (added 2026-12-12)
+
+Added on 2026-12-12 in an add-on pass; this section belongs under "Through the employers" and is not covered by
+the check of 2026-11-28. Client: curl 8.14.1 with its default User-Agent, one capped request at a time
+(`--max-filesize 20000000 -m 30`), no `-L`; web search only to find addresses. No account, key or login. Requests
+of this pass for Belgium, per host: data.europa.eu 2, www.odwb.be 4 (one answered 400 to a malformed query of
+mine), www.leforem.be 1, www.vdab.be 2 (a redirect, then 403), huggingface.co 1, economie.fgov.be 1 (CAPTCHA),
+www.companyweb.be 1, jobdatafeeds.com 1. Every request is in
+`evidence/request-logs/western-europe-de-at-addon.txt`.
+
+**No free archive of past adverts was found for Belgium.** What was looked at:
+
+### Le Forem's open dataset "Offres d'emploi Forem" - live offers, not an archive
+- Documentation: the Wallonia-Brussels portal's catalogue entry (as in Sources), read through
+  `https://www.odwb.be/api/explore/v2.1/catalog/datasets?where=%22forem%22&limit=50`: `records_count` 25,455,
+  `modified` 2026-12-07, `data_processed` 2026-12-12T02:00:40, `update_frequency` "CONT", `license` "CC BY-SA
+  4.0", no `temporal` value; description: "Ce jeu de données met à votre disposition un résumé des offres d'emploi
+  publiées sur le site du Forem."
+- What a query of the records showed: 25,507 records; `datedebutdiffusion` from 2024-10-03 to 2026-12-12;
+  `datefindiffusion` from 2024-11-14 to 2027-06-08; **491** records have a `datefindiffusion` before 2026-12-12.
+  So the set is the offers on show plus a small tail whose end date has passed; it does not keep withdrawn offers
+  as a series.
+- Names the employer: yes, name only (`nomemployeur`). Occupation: `metier` with `metiercodedimeco`; sector with
+  NACE code (`secteurscodenace`). (Field list as in Sources; confirmed today in the catalogue answer.)
+- Usable for own job search: yes (as in Sources) - but as an archive it reaches back only as far as offers still
+  listed.
+- Seen on 2026-12-12: the catalogue query -> 200, application/json, 208,257 bytes (5 datasets match "forem", the
+  other four are statistics and a reference list); GET
+  `.../datasets/offres-d-emploi-forem/records?select=count(*) as n,min(datedebutdiffusion) as first_start,max(datedebutdiffusion) as last_start,min(datefindiffusion) as first_end,max(datefindiffusion) as last_end`
+  -> 200, 1,875 bytes; GET `.../records?select=count(*) as n&where=datefindiffusion<date'2026-12-12'` -> 200, 153
+  bytes, `n` 491. The record endpoint's headers read `x-ratelimit-limit: 10000`, `x-ratelimit-remaining: 3865` at
+  11:50 local time: more than 6,000 of the day's 10,000 anonymous calls had been used before this pass's first
+  record query. By whom is not known - the quota is either shared by all anonymous users or counted per address,
+  and this address is shared with a production system. The 429 met on 2026-11-28 came from the same quota.
+- The Forem's article "Optimisez la multidiffusion de vos offres d'emploi grâce à l'open data" ("Publié le 07
+  octobre 2024", https://www.leforem.be/articles/open-data-offres-emploi.html , GET -> 200, 169,789 bytes) names
+  as intended uses "rediffusion sur des sites agrégateurs d'offres d'emploi", "rediffusion sur des jobboards
+  spécialisés (sectoriels, régionaux…)" and "exploitation à des fins d'analyse et de recherche sur le marché de
+  l'emploi", and says "Le postulant, de son côté, sera toujours redirigé vers son espace personnel Forem pour
+  encoder sa candidature." It mentions no history of past offers.
+
+### VDAB's open data page - refused
+- https://www.vdab.be/trends/open_data -> 301 to `https://www.vdab.be/trends/open_data-`, which answered **403**
+  with VDAB's page "Geen toegang - Sorry, je hebt geen toegang tot deze pagina." (48,375 bytes); host not asked
+  again. A search summary says VDAB publishes open datasets there, updated monthly; what they hold was not seen.
+  The VDAB figures Statistiek Vlaanderen publishes ("VDAB-vacatures", search results) are counts.
+
+### Searched, nothing further
+- data.europa.eu limited to Belgium: `q=vacatures` -> 6 records (Statbel's two vacancy surveys, Infrabel's live
+  list twice, the Forem's dataset, a count of jobs on Namur's business parks); `q=offres emploi` -> 839 matches, the
+  first 40 read: the Forem, Infrabel, and statistics (Statbel, IWEPS, National Bank). No archive. GETs -> 200,
+  347,908 and 1,983,328 bytes.
+- Hugging Face, `search=vacature` -> 0 datasets (GET -> 200, 2 bytes).
+- Third parties sell scrapers of VDAB and Jobat on apify.com (search results, not opened).
+- Paid archives that hold Belgian adverts: Techmap's historical dataset (below, Paid products); index Salesdriver
+  (Belgium is in its list) and the other cross-border sellers in `00-EU-wide.md`, topic 11.
+
+## Paid products (added 2026-12-12)
+
+Added on 2026-12-12 in the same add-on pass; not covered by the check of 2026-11-28. One request to each price or
+product page.
+
+| Product and seller | What it gives | Price as published (with date) | Who can buy | Price or product page |
+|---|---|---|---|---|
+| KBO/BCE "Public Search" web service, FPS Economy | Owner: the register's public data by web service, one enterprise per request (e-Justice page, Business register block above) | Not read: the page answered a CAPTCHA ("This question is for testing whether you are a human visitor"), as the FPS's site did on 2026-11-28. A search summary of that page gives "for every 2,000 requests you pay 50 euro", packages paid by bank transfer, a free test account - not seen on the page | Not read (search summary: anyone who registers online) | https://economie.fgov.be/en/themes/enterprises/cbe-my-enterprise/services-everyone/cbe-public-search-web-service |
+| Companyweb (third party; Belgian company data) | Company reports, financial statements, directors, alerts; "Prospection": "Sélectionnez et exportez les profils de 1.000 entreprises"; integrations and API as an "Extension facultative" (price of the API not on the page) | Read 2026-12-12: "Basic € 755 par an", "Standard € 1011 par an", "Premium € 1267 par an"; extensions "Prospection 256 €par an", "Conformité 512 €par an", "Rechercher internationale 512 €par an"; "Tous les prix sont hors taxes."; "Période d'essai de 7 jours. Aucune carte de crédit n'est nécessaire." | Not stated; the page addresses firms ("Un abonnement adapté à votre société") | https://www.companyweb.be/fr/order |
+| Techmap job data for Belgium (third party; sold on AWS Data Exchange) | Belgian adverts "collected continuously from job boards, ATS career pages, and aggregators"; "5.9M since January 2020"; largest sources in November 2026 "VDAB Vind een job (180.4K), EURES (115.9K) and Jobsora (42.3K)"; top portals listed: VDAB Vind een job, EURES, Jobsora, Le Forem, Actiris. Buying it does not change those sites' own terms | Read 2026-12-12: "Data feed $69 / month" ("Daily JSON Lines files on AWS S3 with the last 3 months of postings"); "Historical dataset $199 one-time" ("All postings since January 2020, one-time payment"); "Jobs API $1 / 1,000 jobs"; "Prices as listed on AWS Data Exchange." | Anyone with an AWS account (per `00-EU-wide.md`, topic 11) | https://jobdatafeeds.com/data/countries/be |
+| index Salesdriver, Textkernel Market IQ, Lightcast (third parties) | Advert data that covers Belgium (named in index's list; Textkernel's and Lightcast's country lists not published) | On request (`00-EU-wide.md`, topic 11) | By contract | `00-EU-wide.md`, topic 11 |
+
+Nothing sold by VDAB, Le Forem, Actiris or ADG was found: their APIs are free for approved partners (Sources). The
+commercial boards (StepStone, Jobat) sell services to recruiters only, which are not job data.
+
+## Gaps of the add-on pass (2026-12-12)
+
+- VDAB's open datasets: the page refused the client; whether any holds advert-level records is not known.
+- The KBO/BCE web service price: not read at the source (CAPTCHA).
+- Actiris and the Brussels open data portal: not searched for an archive. ADG: not tried (it refused the client
+  on 2026-11-28).
+- Graydon/Creditsafe and Trends Top (other paid company data): not examined.
+- Kaggle and Zenodo were not searched for Belgian adverts.

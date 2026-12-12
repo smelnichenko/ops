@@ -25,7 +25,7 @@ if ! git diff --cached --quiet -- .; then
   git commit -q -F - -- . <<COMMIT_MSG_EU_JOBS
 [CI SKIP] docs: EU-27 free job data sources - $NOTE, $(date +%H:%M)
 
-Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 COMMIT_MSG_EU_JOBS
   rc=$?
   [ $rc -eq 0 ] || { echo "commit failed rc=$rc"; exit 1; }

@@ -400,3 +400,79 @@ pages read. What exists:
   found by search; hokify and others not examined. No evidence on which systems Austrian employers use most.
 - **Archives**: Kaggle and Hugging Face were not searched directly for Austrian data; the Graz corpus's
   availability was not established.
+
+## Archives of past adverts - add-on (added 2026-12-12)
+
+Added on 2026-12-12 in an add-on pass; not covered by the check of 2026-11-28. This file already had the
+sections "Through the employers" and "Archives of past adverts" (2026-11-28, checked as claims 59-62 of
+`check/AT-Austria.md`), and its paid products were checked there (claims 63-66); neither is redone here. This
+add-on takes up the two archive leads that check left UNVERIFIED (claim 62: the AMS's "Jobfeed" and the Graz
+corpus) and adds what was found since. Client: curl 8.14.1 with its default User-Agent, one capped request at a
+time (`--max-filesize 20000000 -m 30`), no `-L`; web search only to find addresses. No account, key or login.
+Requests for Austria, per host: forschungsnetzwerk.ams.at 1, historical-job-ads.uni-graz.at 1, static.uni-graz.at
+1, api.github.com 1. Every request is in `evidence/request-logs/western-europe-de-at-addon.txt`.
+
+### "Jobfeed AT" (Textkernel, with 3s Unternehmensberatung) - the AMS's licensed archive of online adverts
+- Source: AMS info 339, Claudia Plaimauer, "Big Data als Informationsquelle für regionales Arbeitsmarkt-
+  Monitoring: Online-Stellenanzeigen analysieren mittels »Jobfeed«",
+  https://forschungsnetzwerk.ams.at/dam/jcr:c0bbe2b4-ca41-4d58-af83-7b84d736dc4f/AMS_info_339.pdf (GET -> 200,
+  application/pdf, 838,736 bytes, 4 pages, created 2016-04-21).
+- What it says: "Mit Jobfeed hat das AMS nun erstmals eine Big-Data-Plattform zur Verfügung, die unzählige
+  Stellenanzeigen von Jobbörsen, Unternehmenskarriere-Seiten, Social-Media-Plattformen und anderen Webseiten
+  sammelt, in ein einheitliches Format bringt, speichert und mit minimalem Zeitverzug für systematische Abfragen
+  verfügbar macht." "Nach Frankreich, Deutschland, Belgien, Großbritannien und Italien gibt es seit März 2015 auch
+  einen ersten Prototypen für Österreich." "Das AMS ist als Schlüsselkunde zentral in den weiteren Ausbau
+  eingebunden." "Zugang zum System ist über Lizenz auch für AMS-fremde Personen möglich." On old adverts: "Sind
+  die Online-Inserate verarbeitet, bleiben extrahierte und normalisierte Informationen verfügbar, auch wenn das
+  Originalinserat (in Jobfeed über einen externen Link eingebunden) schon längst abgelaufen ist. Somit bleiben
+  auch historische Daten für Analysen zugänglich." with the footnote "Direkt über das Portal werden aber nur die
+  jeweils letzten fünf Jahre abfragbar sein." Size then: "Zum gegenwärtigen Zeitpunkt ruft Jobfeed bereits
+  regelmäßig Stellenangebote von annähernd 4.000 Webseiten ab. Für 2015 registrierte Jobfeed ca. 670.000
+  unique-Stellenanzeigen." Results "können [...] zur Gänze exportiert und offline weiterverarbeitet werden".
+- Years and size: from March 2015 (prototype); about 670,000 distinct adverts for 2015; the portal reaches back
+  five years. Names the employer: not stated in so many words (the paper lists job title, place, contract,
+  requirements among the extracted categories). Occupation or skills: job titles mapped to the AMS's occupation
+  groups ("AMS-Berufsuntergruppen"), requirements and competences.
+- How to get it and price: by licence (the paper, 2016); today the product is sold as Textkernel Market IQ,
+  "price on request" (`00-EU-wide.md`, topic 11; that Market IQ is the renamed Jobfeed is a third party's word
+  there). The paper's address for enquiries is the author's at 3s.
+- Usable for own job search: no - paid, by licence; a third party's collection from other sites (among them
+  boards whose terms forbid automated reading, this file's Sources).
+- Caveats: the paper is from 2016. It is the "AMS info 339" that the research of 2026-11-28 knew only from a
+  search summary ("an AMS-internal 'Jobfeed' platform"); read now, it describes a licensed third-party system,
+  not an AMS archive. Whether the AMS still licenses it was not looked for.
+
+### University of Graz "JobAds" (FWF P35783): what is published - 1850-1950 only
+- Project page https://historical-job-ads.uni-graz.at/en/research-results/ (GET -> 200, text/html, 121,802 bytes)
+  links "JobAds Gold Standard Dataset",
+  https://static.uni-graz.at/fileadmin/_files/_project_sites/_historical-job-ads/Output/JobAds_Gold_Standard_Dataset.pdf
+  (GET -> 200, application/pdf, 138,137 bytes, 3 pages, created 2026-09-17).
+- The PDF: "The Gold Standard is a manually corrected transcription dataset of 14,873 historical newspaper
+  job-advertisement segments created within the JobAds project at the University of Graz"; "The Ground Truth
+  contains 14,985 manually annotated segments [...] and is publicly available in CSV format via the
+  https://github.com/JobAds-FWFProject/Ground-Truth-CHR2024 repository on GitHub. The dataset can be reused under
+  the CC BY 4.0 license." The Gold Standard's columns: `pub`, `pub_date`, `page_num`, `page_id`, `uuid`, `label`
+  ("job offer, job search, service offer, heading, or mediation"), `x`, `y`, `width`, `height`, `ocr`,
+  `ocr_without_lb`, `text`, `text_without_lb`, `iiif`. Where the Gold Standard itself is published is not said in
+  the PDF ("is provided in CSV format").
+- GitHub: GET https://api.github.com/repos/JobAds-FWFProject/Ground-Truth-CHR2024 -> 200, application/json, 7,730
+  bytes: description "Coordinates of manually annotated job ads with a link to ANNO Corpus.", created 2024-07-01,
+  last push 2026-09-07, `license` null (GitHub detects no licence file; the CC BY 4.0 statement is the PDF's).
+- Years and size: adverts of 1850 to 1950 (the project's period, as checked on 2026-11-28); 14,985 segments
+  (Ground Truth), 14,873 transcriptions (Gold Standard). Names the employer: no field (in the text only).
+  Occupation or skills: none as a field; `label` is the kind of advert.
+- Usable for own job search: yes as open data (CC BY 4.0 per the project), but useless for picking today's
+  employers - a century too early.
+
+### Cross-border, found in this pass
+- Techmap's free one-month sample "International Job Postings September 2021" on Kaggle (3,470,305 postings,
+  CC BY-NC-ND 4.0, employer name and an optional registry ID per posting): described in the Germany file's add-on
+  of the same day; Austria's share is not stated.
+- Techmap's paid Austrian dataset (claim 65 of the check left the AWS listing UNVERIFIED): the vendor's pricing
+  page, as confirmed by the EU-wide check (claim 11.5), includes Austria in "DACH (DE, AT, CH): $799/mo"; the
+  Austrian country page was not requested (the pass's three requests to that host went to BE, NL and LU).
+
+### Gaps of the add-on
+- Jobfeed AT: whether it is still sold for Austria under that name, its present price (on request) and whether
+  adverts carry the employer's name or registration number - not read.
+- The Graz Gold Standard's download address: not found on the pages read.

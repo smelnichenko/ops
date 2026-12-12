@@ -211,3 +211,103 @@ read.
 - **Applicant-tracking vendors and employer directories**: nothing verified.
 - **data.europa.eu**: Luxembourg's entries were not requested again (the EU-wide file counts three for "job
   vacancies").
+
+## Archives of past adverts (added 2026-12-12)
+
+Added on 2026-12-12 in an add-on pass; this section belongs under "Through the employers" and is not covered by
+the check of 2026-11-28. Client: curl 8.14.1 with its default User-Agent, one capped request at a time
+(`--max-filesize 20000000 -m 30`), no `-L`; web search only to find addresses. No account, key or login. Requests
+of this pass for Luxembourg, per host: data.public.lu 3, data.europa.eu 1, jobdatafeeds.com 1, lbrcontent.public.lu
+1. Every request is in `evidence/request-logs/western-europe-de-at-addon.txt`.
+
+### "Skills required in ADEM job vacancies" (ADEM, data.public.lu) - closed vacancies since 2015
+The research's verdict "no" under Sources (for leaving out open vacancies) was withdrawn by the check of
+2026-11-28 (claim 7 there): as an archive of past adverts it counts. Re-read today:
+- Documentation: https://data.public.lu/fr/datasets/skills-required-in-adem-job-vacancies/ ; record
+  https://data.public.lu/api/1/datasets/skills-required-in-adem-job-vacancies/ (`license` "cc-zero", `frequency`
+  "quarterly", `created_at` 2024-09-04, `last_modified` 2026-11-20; `temporal_coverage` start 2015-01-01, end
+  2025-04-07 - the files themselves run to 2026).
+- What it is: "This dataset contains data on the skill requirements identified in each job vacancy that was
+  transferred to ADEM's database between 2015 and now. Employers in Luxembourg are legally obliged to transfer
+  their open job vacancies to ADEM." "Each row of the dataset corresponds to a vacancy-skill combination".
+  "Active job ads (i.e., vacancies that are currently open) are not displayed. The large majority of job ads stays
+  open for 2 months, and is then automatically closed. Therefore, the data for the last 2-3 months covered in the
+  database are typically incomplete."
+- Years and size: 2015 to 2026; six CSV files by two-year period, all dated 2026-11-20: 2015-2016 61,421,772
+  bytes; 2017-2018 97,317,719; 2019-2020 99,575,921; 2021-2022 146,764,770; 2023-2024 134,802,258; 2025-2026
+  130,986,979.
+- Names the employer: no. The variables listed are "Vacancy_id: Dataset-specific Id of the vacancy", "Skill",
+  "Skill_uri", "Positions", "Month", "Year", "Canton", "Occupation_code", "Occupation_label", "NACE_code" (the
+  description is cut at "NACE economic sector cod" in the record's text). No employer name or RCS number.
+- Occupation or skills: ESCO skill (label and URI), found by "an algorithm that automatically reads the job
+  vacancy description [...] based on fuzzy text matching"; ROME occupation code and label; NACE sector, "based on
+  information declared by the employers".
+- How to get it: bulk CSV, no key. Licence: CC0.
+- Usable for own job search: yes as an archive of which occupations and skills were asked for, by canton and
+  sector - but it cannot name a single employer.
+- Seen on 2026-12-12: GET of the record -> 200, application/json, 10,579 bytes (all of the above). A portal search
+  `https://data.public.lu/api/1/datasets/?q=vacancies&page_size=30` -> 200, `total` 1 (this dataset); `q=offres
+  emploi` -> 200, `total` 0.
+
+### ADEM "Offres d'emploi" - listed in the National Single Information Point, non-public
+- Record: https://data.europa.eu/api/hub/search/datasets/2deb97de-9787-11f0-ab9c-bee5960d250d (found by the check of
+  2026-11-28; re-read today -> 200, application/json, 10,075 bytes).
+- What it says: title "Offres d'emploi", description "Informations sur les offres d'emplois déclarés à l'ADEM par
+  les employeurs", publisher "Agence pour le développement de l'emploi (ADEM)", `accrual_periodicity` "daily",
+  `temporal` from "2015-01-01", `access_right` "non-public", `is_hvd` false; catalogue `nsip-lu`, "National
+  Single Information Point Luxemburg", described as "National catalogue of Datasets and Data services with
+  non-public or restricted access." The record names no distribution, no licence, no fields and no way to ask for
+  access; its only contact point is ADEM by name.
+- Years and size: from 2015, daily; size not stated. Names the employer: not established (by its description it
+  holds the vacancies "déclarés à l'ADEM par les employeurs", so the declaring employer is known to ADEM).
+  Occupation or skills: not established.
+- Usable for own job search: unclear - non-public; access would have to be asked of ADEM; conditions not read.
+
+### Techmap's free Luxembourg historical dataset and feed (third party, on AWS Data Exchange)
+- Publisher: Techmap (see `00-EU-wide.md`, topic 11). Page: https://jobdatafeeds.com/data/countries/lu
+- What it says: "In November 2026, Techmap collected 12,972 new job postings from Luxembourg on 61 portals, and
+  720.8K since January 2020. The largest sources were LinkedIn (8.8K), EURES (1.3K) and HelloWork (1.0K)." Top
+  portals: LinkedIn, EURES, HelloWork, Techmap, XING. "Each posting includes job title, description, company
+  name, location, employment type, skills, source portal, and many more."
+- Price and access: "Data feed Free" ("Daily JSON Lines files on AWS S3 with the last 3 months of postings"),
+  "Historical dataset Free" ("All postings since January 2020."), both on AWS Data Exchange
+  (https://aws.amazon.com/marketplace/pp/prodview-p2554p3tczbes for the dataset,
+  https://aws.amazon.com/marketplace/pp/prodview-fsbtggc4sskze for the feed; neither listing was requested). "Jobs
+  API $1 / 1,000 jobs".
+- Years and size: January 2020 on; 720.8K postings. Names the employer: yes, name ("company name"); whether the
+  employer's website comes with it rests on the data dictionary as recorded in `00-EU-wide.md` (`company.url`,
+  a claim that file's check left UNVERIFIED). No registration number there. Occupation or skills: "skills" (and,
+  per the same dictionary, ESCO-linked skills).
+- How to get it: an AWS account and a subscription on AWS Data Exchange, at no charge.
+- Usable for own job search: unclear - free, but behind an AWS account and the listing's terms (not read); and
+  most of it comes from LinkedIn and HelloWork, whose own terms forbid automated reading and copying
+  (`prohibited/00-EU-wide.md` and `prohibited/FR-France.md`). Buying or subscribing does not change those
+  sites' terms.
+- Seen on 2026-12-12: GET https://jobdatafeeds.com/data/countries/lu -> 200, text/html, 67,179 bytes.
+
+### Searched, nothing further
+- data.public.lu (above). No board in Luxembourg was found to publish an archive. EU-wide archives (Web Data
+  Commons) are in `00-EU-wide.md`, topic 8.
+
+## Paid products (added 2026-12-12)
+
+Added on 2026-12-12 in the same add-on pass; not covered by the check of 2026-11-28. One request to each price page.
+
+| Product and seller | What it gives | Price as published (with date) | Who can buy | Price or product page |
+|---|---|---|---|---|
+| Extracts and electronic consultation of the RCS, Luxembourg Business Registers (LBR) | Owner: one registered entity's extract or certified consultation; and a yearly fee for access to the electronic platform | "TARIFS", "VERSION 16.0" (PDF created 2025-09-19; read 2026-12-12), "(Montants en EUR hors TVA) Tarifs soumis à TVA au taux de 17 %": "Consultation par voie électronique certifié conforme 5,00 €"; "Frais d'accès à la plateforme électronique" "Annuellement : 5.000 €"; "Extrait sous format papier (pour le 1er extrait demandé [...]) avec signature 21,43 €"; "Extrait sous format électronique avec signature qualifiée 10,43 €"; "Mise à disposition d'informations publiques inscrites au RCS pour une personne ou entité immatriculée sous forme de données électroniques avec signature qualifiée automatique 10,43 €"; "Certificat sous format électronique avec signature qualifiée 4,75 €" | Not stated in the price list (e-Justice, Business register block: anyone may search) | https://lbrcontent.public.lu/dam-assets/informations/fr/tarifs-rcs.pdf |
+| Techmap job data for Luxembourg (third party) | As above (Archives): live feed and history since January 2020 | "Free" (feed and historical dataset); "Jobs API $1 / 1,000 jobs" - read 2026-12-12 | Anyone with an AWS account | https://jobdatafeeds.com/data/countries/lu |
+| index Salesdriver, Textkernel Market IQ, Lightcast (third parties) | Advert data; Luxembourg is in index's list | On request (`00-EU-wide.md`, topic 11) | By contract | `00-EU-wide.md`, topic 11 |
+
+ADEM sells nothing; its vacancy data are either open (closed vacancies, above) or non-public. No paid feed of the
+commercial boards (jobs.lu, Moovijob, Jobfinder.lu) was found by search; none was requested.
+
+## Gaps of the add-on pass (2026-12-12)
+
+- ADEM's non-public "Offres d'emploi": how to ask for access, the fields and whether employers are named - not
+  read anywhere.
+- Techmap's AWS listings for Luxembourg and their terms were not opened (the marketplace serves a script shell to
+  this client, per the EU-wide check).
+- LBR's yearly platform access fee ("5.000 €"): what it gives (bulk data or only electronic consultation) is not
+  explained in the price list.
+- Kaggle, Hugging Face and Zenodo were not searched for Luxembourg adverts.
