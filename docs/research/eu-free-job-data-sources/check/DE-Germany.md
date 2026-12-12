@@ -247,3 +247,86 @@ products the research names are in claims 81-91.
   gesamten Datenbank" only by enterprise contract.
 - data.europa.eu, `q=Stellenanzeigen` across all countries (19 records): nothing German beyond H-Soz-Kult;
   the listing datasets it shows belong to other countries (Sweden: Arbetsförmedlingen "Stellenanzeigen", CC0).
+
+## Check of the add-on (2026-12-12)
+
+Scope: only the research file's section "Archives of past adverts - add-on (added 2026-12-12)". Checked on
+2026-12-12. Client: curl 8.14.1 with its default User-Agent, no added headers, no `-L` (one redirect followed by
+hand, see D22), every transfer capped (`--max-filesize 20000000 -m 30`), one request at a time; web search only to
+find addresses. No account, key or login. Requests of this check for Germany, per host: fdz.iab.de 2,
+www.bibb.de 1, datasets-server.huggingface.co 1, huggingface.co 1 (the dataset card, the gap route),
+data.ub.uni-muenchen.de 2, www.kaggle.com 3 (robots.txt, the dataset's API answer, the download address),
+storage.googleapis.com 1 (Kaggle's redirect, 1,024 bytes); shared: forschungsnetzwerk.ams.at 1 (with Austria),
+www.jobdigger.nl and www.advertsdata.com 1 each (with the other countries). Every request is in
+`evidence/request-logs/western-europe-de-at-addon-check.tsv`. Claims are numbered D1... to keep them apart from
+the check of 2026-11-28.
+
+### Corrections and unverified claims (apply these first)
+- D22 CORRECTED - Techmap's Kaggle set needs no Kaggle account to download: Kaggle's API address
+  https://www.kaggle.com/api/v1/datasets/download/techmap/international-job-postings-september-2021 , asked with
+  no credentials, answered 302 to a signed address in Kaggle's storage bucket (valid 259,200 seconds); the first
+  1,024 bytes of it came back 206, application/zip, of 7,923,431,855 bytes, first entry
+  "techmap-jobs-dump-2021-09.json".
+- D23 CORRECTED - usable for own job search: yes (research: unclear). Its licence, CC BY-NC-ND 4.0, allows
+  non-commercial use; its limits on derivatives and sharing restrict passing on only, which the brief does not
+  count; no account is needed. The origin sites' own terms bind those who read those sites, not a reader of this
+  copy - recorded as a caveat. Details in check/00-EU-wide.md, "Check of the add-on (2026-12-12)".
+- D4 CORRECTED (gap closed) - the FDZ's access conditions are readable at
+  https://fdz.iab.de/datenzugang/rechtsgrundlagen/ : access "nur für Mitarbeiter/innen in wissenschaftlichen
+  Forschungseinrichtungen unter bestimmten Bedingungen", and "Alle vier Datenzugangswege stehen ausschließlich der
+  nicht-kommerziellen Forschung offen." This confirms at the source what the research had from a search summary.
+- D3, D5 UNVERIFIED - the IAB-Stellenerhebung as an establishment survey, and the Kompetenz-Kompass project under
+  "Datenübermittlungsverträge §75 SGB X": search summaries only, not read at the source.
+- D10 still open - the Hugging Face scrape's field names: the dataset viewer has none; the dataset card (read
+  today) gives "Rows in this dataset 23,612", "Fields 30" but not their names.
+
+### Claims
+
+| # | Claim | Verdict | Evidence (URL, status, what was seen) | Corrected statement |
+|---|---|---|---|---|
+| D1 | FDZ https://fdz.iab.de/datenzugang/ -> 200, 102,626 bytes; under "Betriebs- und Unternehmensdaten": "BIZA", "BHP", "IAB BeCovid", "IAB-Betriebspanel", "IAB-Stellenerhebung", "IAB/ZEW Gründungspanel", "MUP-BHP", "THA-BHP"; person and integrated data SIAB, PASS, LIAB and others | CONFIRMED | Same URL -> 200, text/html, 102,626 bytes: that menu in that order; SIAB and PASS under "Personen- und Haushaltsdaten", LIAB under "Integrierte Betriebs- und Personendaten" | |
+| D2 | No dataset of job adverts and no "Kompetenz-Kompass" entry | NOT DISPROVED | Neither "Kompetenz" nor "Stellenanzeig" occurs on the page; the sub-page "Weitere FDZ-Datenprodukte" was not opened | |
+| D3 | "IAB-Stellenerhebung" is the IAB's job vacancy survey of establishments (search summary) | UNVERIFIED | Not read at the source; the menu files it under establishment data | |
+| D4 | The page's text on access conditions is loaded by script and was not seen; a search summary says the FDZ gives micro data for non-commercial labour-market research under a contract with the researcher's institution | CORRECTED (gap closed) | https://fdz.iab.de/datenzugang/rechtsgrundlagen/ -> 200, text/html, 91,865 bytes: "der Zugang zu diesen Daten nur für Mitarbeiter/innen in wissenschaftlichen Forschungseinrichtungen unter bestimmten Bedingungen und unter besonderen datenschutzrechtlichen Auflagen möglich"; "Die Daten dürfen nur für die unabhängige wissenschaftliche Forschung genutzt werden."; "Alle vier Datenzugangswege stehen ausschließlich der nicht-kommerziellen Forschung offen." | The conditions are published: research institutions' staff only, non-commercial research only |
+| D5 | An IAB project list names the Kompetenz-Kompass project (2023) under "Datenübermittlungsverträge §75 SGB X" | UNVERIFIED | Not requested (search summary only) | |
+| D6 | Usable for own job search: no route found | CONFIRMED | D4: the FDZ serves research institutions only | |
+| D7 | BIBB https://www.bibb.de/de/212168.php: "Das BIBB nutzt seit 2011 online Stellenanzeigen zur Beobachtung des Arbeitsmarktes. Für diese Auswertung dienen online Stellenanzeigen aus diversen Webseiten (z. B. Jobbörse der Bundesagentur für Arbeit, Indeed, usw.)."; "die Klassifizierung des Datenlieferanten"; "von 300.000 Stellenanzeigen in 2016 bis zu 600.000 in 2024" | CONFIRMED | Same URL -> 200, text/html; charset=UTF-8, 53,829 bytes: all three passages word for word | |
+| D8 | The page names no download of the adverts | CONFIRMED | No "Download" or "Datensatz" on the page | |
+| D9 | `datasets-server.huggingface.co/info?dataset=reapxdev/arbeitsagentur-scraper` -> 200, 158 bytes, `"failed": [{"kind": "config-info", ...}]` | CONFIRMED | Same answer today, 158 bytes, `dataset_info` empty | |
+| D10 | Its 30 fields remain unread | CONFIRMED (still unread) | Gap route: https://huggingface.co/datasets/reapxdev/arbeitsagentur-scraper/raw/main/README.md -> 200, text/plain, 3,939 bytes: "Rows in this dataset 23,612", "Fields 30", "Most recent observation 2026-08-04", "one structured row per posting, with employer, occupation, location, coordinates, dates and a direct link"; no field names | |
+| D11 | H-Soz-Kult description file (record page -> 200, 24,596 bytes; the file -> 200, text/plain, 9,472 bytes, ISO-8859-1) | CONFIRMED | https://data.ub.uni-muenchen.de/110/ -> 200, 24,596 bytes; https://data.ub.uni-muenchen.de/110/2/20180308_auswertung_doku.txt -> 200, text/plain, 9,472 bytes, decoded as ISO-8859-1 | |
+| D12 | "Stellenbörse der Onlineplattform HSozKult", "Erfassungszeitraum 09.01.2002 [...] bis 30.06.2017"; "Die Daten wurden mit Hilfe eines Skripts automatisch erfasst und lokal gespeichert."; "Ausgangswert für den Zeitraum 2002-2017 (1. Halbjahr): 12995 Datensätze"; "10131 relevante Datensätze" | CONFIRMED | Same file, lines 9-11, 19 and 40, word for word | |
+| D13 | Table `ausschreibungen` with `a_text`, `a_veroeffentlichung`, `a_stellenangebot`, `a_praktika_hiwi`, `a_kurzzeit`, `a_no_it`; no employer column named; IT terms searched in the text | CONFIRMED | Same file: those six columns in its SQL queries; search terms include "datenbank", "Python", "XML". The 34 MB SQL file itself (`20190308_hsozkult.sql`) was not opened, so other columns are not excluded | |
+| D14 | Licence ODC-ODbL v1.0 | CONFIRMED | Record page: "Dieser auf "Open Data LMU" veröffentlichte Datensatz steht unter der "ODC-ODbL" v1.0" | |
+| D15 | Usable for own job search: yes, a small open archive of history posts | CONFIRMED | D12-D14 | |
+| D16 | Kaggle's `/robots.txt` answered 404 | CONFIRMED | https://www.kaggle.com/robots.txt -> 404, text/html, 5,518 bytes (an HTML page) | |
+| D17 | Kaggle API `datasets/view/techmap/international-job-postings-september-2021` -> 200, application/json, 21,257 bytes: owner "Techmap.io", title, subtitle "One month cut of international job postings scraped by Techmap.io"; "Total Records Count: 3.470.305"; "Sources: 29 job boards (174 with country-portals) such as CareerBuilder, EURES, Monster, or Seek"; "Date Range: 1. Sept. 2021 - 30. Sept. 2021"; "File Extension: JSON"; `totalBytes` 50,392,797,034; `lastUpdated` 2021-11-25; CC BY-NC-ND 4.0 | CONFIRMED | Same URL -> 200, application/json, 21,257 bytes: every value word for word | |
+| D18 | Employer fields `orgCompany.name`, `orgCompany.nameOrg`, `orgCompany.registryID` ("ID in the legal registry of the country"), `orgCompany.url` ("URL to the company page on the source's website"), `url`, `contact.email` | CONFIRMED | Same answer, field table: all six with those explanations; how often `registryID` is filled is not stated | |
+| D19 | Occupation or skills: `name`, `position.name`, `position.careerLevel`, `position.department`, `orgTags`, `text`, `html`; no occupation code | CONFIRMED | Same table: 62 fields, none an occupation code | |
+| D20 | Share of German postings not stated; sources by example (`xing_de`) | CONFIRMED | Same answer; the fields `sourceCC` and `orgAddress.countryCode` would let it be counted after download | |
+| D21 | Sources' own terms: some forbid automated reading (Indeed, Kleinanzeigen) | CONFIRMED | `prohibited/DE-Germany.md` and `prohibited/00-EU-wide.md`, read today, carry those rows | |
+| D22 | How to get it: a download from Kaggle; whether an account is needed was not read | CORRECTED | https://www.kaggle.com/api/v1/datasets/download/techmap/international-job-postings-september-2021 -> 302, `location` https://storage.googleapis.com/kaggle-data-sets/1745088/2850696/bundle/archive.zip?X-Goog-...&X-Goog-Expires=259200 (signature masked in the log); that address, bytes 0-1023 -> 206, application/zip, `content-range: bytes 0-1023/7923431855`, first entry "techmap-jobs-dump-2021-09.json" | No account needed: one ZIP of 7.9 GB (50.4 GB unpacked) |
+| D23 | Usable for own job search: unclear | CORRECTED | Licence and access as above; see check/00-EU-wide.md | yes - CC BY-NC-ND 4.0 allows non-commercial use; no account; one month of 2021 |
+| D24 | Techmap Germany: "Germany $699/month or $4,999", "DACH (DE, AT, CH): $799/mo", data "from January 2020 onwards" | CONFIRMED (as a citation) | check/00-EU-wide.md claim 11.5, read today, carries the two prices; the BE, NL and LU country pages read today say "All postings since January 2020" | |
+| D25 | AMS info 339 (2016): Textkernel offered Jobfeed for Germany before Austria's prototype of March 2015; extracted data kept after an advert expires ("Somit bleiben auch historische Daten für Analysen zugänglich") | CONFIRMED | https://forschungsnetzwerk.ams.at/dam/jcr:c0bbe2b4-ca41-4d58-af83-7b84d736dc4f/AMS_info_339.pdf -> 200 (check/AT-Austria.md T1): "Nach Frankreich, Deutschland, Belgien, Großbritannien und Italien gibt es seit März 2015 auch einen ersten Prototypen für Österreich."; the second sentence word for word | |
+| D26 | Jobdigger has a German-language version (`DE`); coverage of Germany not read | CONFIRMED | https://www.jobdigger.nl/ (check/NL-Netherlands.md N15): menu "NL BE (NL) BE (FR) FR DE" | |
+| D27 | index Salesdriver: Germany in its list; on request | CONFIRMED | https://www.advertsdata.com/faq/: "Germany" first in its list of job markets; "an individual quotation" | |
+
+### For a personal job search and applications
+
+| Source | Usable for own job search | Why (the deciding clause if "no") |
+|---|---|---|
+| IAB "Kompetenz-Kompass" data (FDZ) | no | "Alle vier Datenzugangswege stehen ausschließlich der nicht-kommerziellen Forschung offen." - research institutions only |
+| BIBB online-advert data | no | Statistics only; the adverts are a supplier's and are not published |
+| reapxdev "arbeitsagentur-scraper" (Hugging Face) | unclear | Card: "the underlying records remain under the terms of their originating source" - the Bundesagentur, whose terms forbid robots (`prohibited/DE-Germany.md`) |
+| H-Soz-Kult adverts 2002-2017 (LMU) | yes | ODC-ODbL v1.0; 10,131 history and art-history posts |
+| Techmap "International Job Postings September 2021" (Kaggle) | yes | CC BY-NC-ND 4.0, no account; one month of 2021 |
+| Techmap Germany, Textkernel Market IQ (Jobfeed), Jobdigger, index Salesdriver | no | Paid ("Germany $699/month or $4,999") or on request |
+
+### Found beyond the research
+- The Hugging Face scrape's card names its collector, a public Apify actor (`apify.com/reapx/arbeitsagentur-scraper`),
+  and a browsable copy of 3,577 entity pages; it licenses only "This metadata and the published pages" under
+  CC BY 4.0 and says "the underlying records remain under the terms of their originating source".
+- The LMU record carries the data itself as a 34 MB MySQL dump (`20190308_hsozkult.sql`).
+- Kaggle's description says Techmap sells "More job posting data exports starting from January 2020 [...] as
+  monthly, weekly, or daily exports"; the dataset has been downloaded 1,001 times (`downloadCount`).

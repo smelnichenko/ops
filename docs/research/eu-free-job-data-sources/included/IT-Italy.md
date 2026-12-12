@@ -1,0 +1,10 @@
+# Italy (IT) - included sources
+
+Date: 2026-11-28
+
+| Hosts | Source | What it gives | How to read it | Key | Why it is allowed | Kind |
+|---|---|---|---|---|---|---|
+| www.inpa.gov.it | inPA - Portale del Reclutamento, calls and notices (Dipartimento della Funzione Pubblica) | live public-sector calls of all of Italy, with filters for category, area, status, sector, period, salary band and body | web pages, `https://www.inpa.gov.it/bandi-e-avvisi/?text=&categoriaId=&regioneId=&status=&settoreId=&periodo=&ral=&ente=&page_num=0`; the list is filled by script, not in the HTML; robots.txt closes `/wp-json/` to every agent | none | the legal notes it links (https://www.funzionepubblica.gov.it/it/note-legali/): "i contenuti pubblicati sul presente sito (testi, immagini, fotografie, video, ecc.) sono messi a disposizione con licenza CC-BY 3.0 ... liberamente distribuibili e riutilizzabili, a patto che sia sempre citata la fonte" | vacancies |
+| www.inpa.gov.it | inPA closed calls (status filter "Chiuso") | past public-sector calls | the same pages with the status filter set to "Chiuso"; list filled by script | none | the same legal notes, CC-BY 3.0 | archive |
+| dati.regione.sicilia.it | "Offerte di Lavoro" (Regione Siciliana) | 18 offers with closing dates of February and March 2022: title, posts, employer or body (`EnteDitta`), place, ISTAT town code, a link to the offer on lavoro.regione.sicilia.it | bulk CSV, `https://dati.regione.sicilia.it/download/dataset/offerte-lavoro/filesystem/offerte-lavoro_csv.csv`; last modified 17 March 2022 | none | CC BY 4.0 on the catalogue record | archive |
+| www.dati.gov.it | "Gli annunci di lavoro per studenti e laureati/e dell'Università di Torino" (on the national catalogue's own address) | past adverts from March 2013 with the employer's name and sector, contract, start, duration, hours, place, closing date; no title or text | bulk JSON, `https://www.dati.gov.it/sites/default/files/unito_gli-annunci-di-lavoro-per-studenti-e-laureati-e-dell-universita-di-torino.json` (more than 2 MB) | none | CC BY 4.0 on its record | archive |

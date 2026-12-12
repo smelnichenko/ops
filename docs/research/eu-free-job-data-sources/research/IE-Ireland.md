@@ -171,3 +171,47 @@ No source was found on which systems Irish employers use most.
 - **Applicant-tracking vendors and employer directories**: nothing verified beyond the publicjobs link; HireHive's
   documentation was not found at its old address.
 - Ireland's data.europa.eu entries were not requested again (the EU-wide file counts two, both statistics).
+
+## Archives of past adverts (added 2026-12-12)
+
+Added on 2026-12-12 in an add-on pass; this section belongs under "Through the employers" and is not covered by
+the check of 2026-11-28. Client: curl 8.14.1 with its default User-Agent, one capped request at a time
+(`--max-filesize 20000000 -m 30`), no `-L`; web search only to find addresses. No account, key or login. Requests
+of this pass for Ireland, per host: data.gov.ie 2, cro.ie 1 (bot check), vision-net.ie 1 (a redirect),
+www.vision-net.ie 2 (a redirect, then the page). Every request is in
+`evidence/request-logs/western-europe-de-at-addon.txt`.
+
+**No archive of past adverts, free or open, was found for Ireland.** What was looked at:
+- data.gov.ie: `https://data.gov.ie/api/3/action/package_search?q=jobs%20advertised&rows=40` -> 200, `count` 0;
+  `...?q=vacancies&rows=40` -> 200, application/json, 260,851 bytes, `count` 50 - the first 40 read are CSO tables:
+  job vacancies (EHQ16, EHQ59, F2098 "Vacancy Rate", VAC17 "Vacancy Flows") and, under the same word, housing
+  vacancy rates. No dataset of adverts.
+- One web search for Irish job-posting datasets on Kaggle, Hugging Face or Zenodo found none; it found Indeed
+  Hiring Lab's Irish job postings index (aggregates; `00-EU-wide.md`, topic 8) and Techmap's Irish historical
+  dataset on AWS Data Exchange (paid; below).
+- JobsIreland and publicjobs.ie publish no archive (Sources; nothing new read).
+- Paid archives that hold Irish adverts: Techmap (below), Lightcast and Textkernel (`00-EU-wide.md`, topic 11; their
+  country lists were not published). index Salesdriver's list of markets does not include Ireland
+  (`00-EU-wide.md`).
+
+## Paid products (added 2026-12-12)
+
+Added on 2026-12-12 in the same add-on pass; not covered by the check of 2026-11-28. One request to each price page
+(redirects counted).
+
+| Product and seller | What it gives | Price as published (with date) | Who can buy | Price or product page |
+|---|---|---|---|---|
+| Documents and bulk data, Companies Registration Office (CRO) | Owner: filed documents per company; a "Bulk Data" fee schedule exists (its title is in a search result, https://cro.ie/publications/fees/bulk-data/ ); the basic company file itself is free (Business register block above) | Not read: https://cro.ie/publications/fees/ answered **403** with a bot check ("Just a moment... Checking your browser...", Cloudflare) that sends the browser on to a `?ki-cf-botcl=1` address; not followed, host not asked again | Not read (search summaries: documents can be bought by card without a CORE account) | https://cro.ie/publications/fees/ |
+| CRIFVision-Net (third party; Irish company data) | Company and document searches on Irish companies, business names, director searches; UK documents | Read 2026-12-12, column "CRIFVision-Net Price": "Full Company Search" "€2.10"; "Document Ordering" "€2.10"; "Advanced Director Search" "FREE"; "Liquidation Search", "Examinership Search", "Receivership Search" "FREE"; "Business Name Search" "€2.50"; "Document View - Docs Now" (UK) "€5.00"; "Annual Subscription" "FREE" (beside "Closest Price We Found" "€300"). Footer: "Data Updated: 08 Dec 2026". VAT not stated on the page | Anyone who registers ("Register Now"); terms not read | https://www.vision-net.ie/prices/ (reached from https://vision-net.ie/prices by two redirects) |
+| Techmap job data for Ireland (third party; sold on AWS Data Exchange) | Irish adverts collected from job boards, ATS pages and aggregators, from January 2020 | Ireland's own country page was not requested (the three requests this pass allowed to jobdatafeeds.com went to Belgium, the Netherlands and Luxembourg). Confirmed on 2026-11-28 by the EU-wide check (claim 11.5): Ireland is in the bundle "Anglosphere (US, UK, CA, AU, NZ, IE): $1,499/mo", and a country's historic dataset costs "$49 - $5,999* per country, one-time" | Anyone with an AWS or RapidAPI account | https://jobdatafeeds.com/pricing ; country page https://jobdatafeeds.com/data/countries/ie (not read) |
+| Textkernel Market IQ, Lightcast (third parties) | Advert data; whether Ireland is covered is not published on the pages the EU-wide pass read | On request (`00-EU-wide.md`, topic 11) | By contract | `00-EU-wide.md`, topic 11 |
+
+No paid product of JobsIreland, publicjobs.ie or the CSO is named on any page read for this file. Paid data
+offers of IrishJobs.ie and Jobs.ie were not looked for in this pass.
+
+## Gaps of the add-on pass (2026-12-12)
+
+- The CRO's fee schedules (documents, bulk data): not read - bot check.
+- Techmap's price for Ireland alone: not read (request cap on the host).
+- Other Irish company-data sellers (SoloCheck, Creditsafe Ireland) were not examined.
+- Kaggle, Hugging Face and Zenodo were not searched directly (one web search only).

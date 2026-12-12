@@ -26,39 +26,21 @@ written before 18:43 get this in an add-on pass.
 **State: see [STATUS.md](STATUS.md)** - per country, whether its research, its independent check
 and its report section exist, with the check's verdict counts.
 
-## Where the work stands and how to resume (written 2026-11-28 22:05)
+## Where the work stands (finished 2026-12-12)
 
-STOPPED at 22:05 on the operator's instruction, near the usage limit. Merged to main as it stood on
-2026-12-11, unfinished, so nothing depends on its branch: resume from main, on a new branch.
-[STATUS.md](STATUS.md) says which country has which layer.
+FINISHED on 2026-12-12. The report is [docs/eu-free-job-data-sources.md](../../eu-free-job-data-sources.md),
+built by `python3 -I build_report.py` from `report/`.
 
-Done:
-- Research (first layer): all 28 units. The six Nordic and Baltic files also have the added
-  sections "Through the employers" and "Paid products" (first pass, NOT yet checked).
-- Independent check: EU-wide; EE DK FI SE LV LT; FR BE NL LU IE; DE AT; PL CZ SK HU SI;
-  ES PT IT MT. 23 of 28 units.
-- The exclude list (`EXCLUDE-LIST.md`, `exclude-list.tsv`) for every unit; rows of the five
-  unchecked countries are marked "first pass".
-
-Stopped mid-way (both were stopped by hand, not by an error):
-1. The check of Southeast Europe (GR, CY, HR, RO, BG): Greece's check file was written at 22:03,
-   the minute it was stopped - read its end before trusting it as complete; Cyprus, Croatia,
-   Romania and Bulgaria have no check file. Look at the "Status" line of each `prohibited/` file
-   to see whether it is still first pass.
-2. The EU-wide report writer: it had written no file yet.
-
-Still to do, in order:
-1. Check Southeast Europe (resume the stopped pass).
-2. Check the sections added to the six Nordic and Baltic research files; add the two candidate
-   rows it reported to the exclude list if confirmed (crawling of Denmark's cvr.dk; Lursoft).
-3. The same add-on for France, Belgium, Netherlands, Luxembourg, Ireland (archives of past
-   adverts, paid products) and for Germany and Austria (paid products are already checked), then
-   its check.
-4. Report sections and the five lists per unit, EU-wide first (resume the stopped writer): one
-   writer per zone, by `briefs/WRITER-BRIEF.md`.
-5. `python3 -I build_report.py` writes `docs/eu-free-job-data-sources.md`; copy it to
-   `/home/sm/src/monitor/reports/EU free job data sources.md`; open the pull request with
-   [CI SKIP] in its title; merge only when no upgrade run is freezing ops main.
+- Research (first layer): all 28 units, with the employer-route, archives and paid-products sections
+  (the six Nordic and Baltic files and FR BE NL LU IE DE AT got theirs in add-on passes, the last on
+  2026-12-12).
+- Independent check: all 28 units; the add-on sections are checked in dated sections at the end of
+  each check file (2026-12-12). Southeast Europe (GR CY HR RO BG) was checked on 2026-12-12.
+- Report: `report/INTRO.md`, `report/00-EU-wide.md` and 27 country sections, with every unit's five
+  lists (`included/`, `pending/`, `prohibited/`, `paid/`, `archives/`); a final consistency pass made
+  the units agree (one row per source, nothing on both the exclude and the investigate list).
+- Readable by a program for own job search, by the sections' summary rows: 3 yes (CZ SE SK), 20
+  partly, 4 no (CY IE MT SI).
 
 ## Layout
 

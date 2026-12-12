@@ -1,0 +1,9 @@
+# Poland (PL) - archives of past adverts
+
+Date: 2026-11-28
+
+| Hosts | Archive | Years and size | Names the employer | Occupation or skills | How to get it | Terms or price | Access |
+|---|---|---|---|---|---|---|---|
+| api.dane.gov.pl | "Oferty rekrutacyjne polskich portali rekrutacyjnych z okresu 2021-01-01 2021-01-31" - dane.gov.pl record 3288 (Emplocity S.A.) | January 2021; one CSV of 201,917,277 bytes; adverts from commercial job boards (the first row links www.pracuj.pl) | no (no employer column) | title, parsed title and a free-text summary of requirements, qualifications and competences; no occupation code | one CSV, no key (`https://api.dane.gov.pl/media/resources/20230808/2021-01.csv`) | CC BY 4.0 on the catalogue record; the depositor's licence does not change the terms of the boards the adverts came from | included |
+| nabory.kprm.gov.pl | Civil-service vacancy base - archived notices (status "Archiwalne"), Chancellery of the Prime Minister | notices past their deadline; years and count not stated; the base stays up "do przyszłego roku" | yes, name only (the government office, as in the active notices) | not established for archived notices; active notices carry post, duties and requirements | web search with the status "Archiwalne"; the XML file holds active notices only | no terms found; robots.txt closes nothing - unclear for reading by a program | investigate |
+| www.praca.pl | Praca.pl - expired adverts kept on the site, listed per employer under `archiwum_...` addresses | not stated (seen in search results only) | not established (listed per employer) | not established | web pages only | the site's footer notice: "Powielanie, drukowanie, kopiowanie lub rozpowszechnianie w jakikolwiek sposób materiałów zawartych na stronach Praca.pl jest zabronione." | prohibited |

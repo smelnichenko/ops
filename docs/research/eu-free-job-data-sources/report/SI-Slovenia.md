@@ -1,0 +1,41 @@
+## Slovenia (SI)
+
+| Readable by a program for own job search | Best source | How to read it | Terms in short | Live vacancies | Full text | Update cycle |
+|---|---|---|---|---|---|---|
+| No | GOV.SI "Delovna mesta" (public sector, manual use) | server-rendered HTML pages, no feed | legal notice not read; robots.txt leaves it open | 7 pages of 20 on GOV.SI; EURES first-pass count 3,085 | not established | continuous |
+
+**In short.** No Slovenian vacancy source is open to a program, and Slovenia's include list is empty. The Employment Service (Zavod Republike Slovenije za zaposlovanje) forbids robots and automated queries on all its sites, the vacancy portal PoiščiDelo.si included; the government portal's list of public-sector vacancies is plain HTML with an unread legal notice, and the private boards' terms are unreadable (MojeDelo), silent on programs (Optius) or were not reached (Deloglasnik). The business register's free basic list (number, name, address, legal form) is declared free for re-use, but the open data portal refused a plain client with HTTP 407, and everything fuller is sold by tariff. What most likely trips a developer: the Employment Service's robots.txt says "Allow: /" to every agent while its terms forbid robots.
+
+[[LISTS]]
+
+### Through the employers
+
+| Company register free | Register and how to get it | Licence | Website or e-mail in the data | Activity codes |
+|---|---|---|---|---|
+| Partly | AJPES PRS: free basic list (CSV, XML) twice a month | free for re-use per AJPES; no licence named | neither in the free list | not in the free list; sold |
+
+- **Company register:** the Slovenian Business Register (Poslovni register Slovenije, PRS) of AJPES (Agencija Republike Slovenije za javnopravne evidence in storitve, the agency for public legal records), documented in "Uporaba podatkov Poslovnega registra Slovenije (PRS)", https://www.ajpes.si/Doc/AJPES/UpravniPostopki_ZDSMA/Uporaba_podatkov_Poslovnega_registra_Slovenije.pdf (2 pages, 22 July 2026).
+  - Free: "Uporabnikom je za ponovno uporabo brezplačno javno dostopen seznam subjektov, vpisanih v PRS, z osnovnimi javnimi podatki na portalu OPSI (Odprti podatki Slovenije). Seznam se osvežuje dvakrat mesečno." (a list of registered subjects with basic public data, free for re-use, refreshed twice a month). Per its catalogue record it holds registration number, full name, business address, legal form and registering authority; no status, activity code, website or e-mail. File: `https://podatki.gov.si/dataset/9ee1a9aa-c224-4995-b2ad-3760d7af0748/resource/beb70929-3d0d-41c6-9af2-25d525d906d3/download/opsiprs.csv` (also XML and a ZIP). The catalogue record names no licence and is not flagged high-value. podatki.gov.si answered a plain client with 407 "Proxy Authentication Required" on its API and its dataset pages alike, so the file was never fetched; on the investigation list.
+  - Free after registration: the search application ePRS, "Število zadetkov je omejeno na največ 100" (at most 100 hits); not opened; on the investigation list.
+  - Paid: the whole register on AJPES's SFTP server with daily, weekly or monthly changes, the web service restPrsInfo (JSON or XML, search by tax number, name, address, activity, sector, legal form; "ni namenjen masovnemu prevzemu podatkov PRS v uporabniške podatkovne zbirke", not meant for mass retrieval), and selections by activity (SKD) or size on order; fees at https://www.ajpes.si/Registri/Poslovni_register/Nadomestila (see the paid list). AJPES charges "za pridobitni namen" (for use for gain); whether a buyer not acting for gain pays is not stated. The content of its "minimal", "narrower" and "wider" data sets was not read.
+- **Where links to employers' own pages come from:** none found among free sources. GOV.SI's list names the institution of each notice and links to the notice on the portal itself. Bizi's paid API lists "WWW naslov" and "E-pošta" among its attributes. EURES records name the employer; their website field is often empty (EU-wide section).
+- **Past adverts (which employers hire for which skills):** none found as data. GOV.SI's list can be filtered to closed notices ("Zaključeno") of state bodies, as web pages, with title, institution, kind of notice and type of employment; legal notice unread, so on the investigation list. The EU data portal shows no Slovenian dataset of adverts; Kaggle, Zenodo and Slovenian research repositories were not searched.
+
+| Applicant-tracking vendor | Public feed for an employer's board | Documentation | Check |
+|---|---|---|---|
+| none examined for Slovenia | none found: no vendor documentation for Slovenia was read | none | none found |
+
+The vendors documented in the EU-wide section are not tied to a country and apply here too.
+
+### Caveats and recent changes
+
+- The Employment Service's terms (https://www.ess.gov.si/splosni-pogoji/ ; English version https://www.ess.gov.si/en/general-terms-and-conditions , "Last update: December 2025"): "Prepovedana je uporaba avtomatskih posegov, poizvedb ali drugih robotov, ki avtomatsko pridobivajo podatke s spletnih strani Zavoda, iz spletnih aplikacij, portalov ali programov Zavoda [...]". The exception for meta-search covers general web search engines ("splošnih spletnih iskalnikov"); the English version says "browsers". The Slovenian list of the service's sites has one more than the English: www.ess.gov.si, www.PoisciDelo.si, www.ZaDelodajalce.si, https://trgdela.si/, https://esvetovanje.ess.gov.si/, www.KamInKako.si and https://sdg.ess.gov.si - all on the exclude list. The same terms forbid copying without written permission and any use "other than exclusively for personal, non-commercial purposes".
+- No open-data dump, documented API or feed of the Employment Service's vacancies was found. The national open data portal (podatki.gov.si) could not be searched directly (HTTP 407); on the EU data portal's copy, 460 hits for "prosta delovna mesta" (vacancies) began with the Statistical Office's tables, so a vacancy dataset on the national portal is not ruled out. No Slovenian dataset on the EU data portal is flagged high-value.
+- EURES lists 3,085 vacancies with a workplace in Slovenia (a first-pass count of 28 November 2026, not recounted). The Employment Service's terms have a section on transferring jobseekers' profiles to the EURES portal.
+- GOV.SI "Delovna mesta", https://www.gov.si/zbirke/delovna-mesta/ : a table "Seznam razpisov za prosta delovna mesta" with title, date of publication, deadline, institution, kind of notice, kind and type of employment and status, 20 a page (`?start=`), filter "Vsa / V teku / Zaključeno" (all, open, closed); no feed link. The portal's legal notice was not read; whether municipalities and public institutes publish there was not established. On the investigation list.
+- Optius.com (Moja zaposlitev d.o.o., terms last changed 4. 11. 2026): no clause on robots; point 14 forbids copying the portal's content without written permission and allows "tiskanje in nalaganje vsebin z namenom branja in uporabe za nekomercialne namene" (printing and downloading for reading and non-commercial use). Its footer links an RSS page (`/rss/`), not requested. On the investigation list.
+- MojeDelo.com: the terms page is a script shell; the page names an undocumented data host, `https://api.mojedelo.com` (not requested). robots.txt closes only advert previews. On the investigation list.
+- AJPES's re-use document still calls the web service wsPrsInfo and the file server FTP; AJPES's re-use page now presents restPrsInfo and an SFTP server. A developers' description of restPrsInfo exists as a PDF (not opened).
+- Paid: AJPES sells the register by tariff, from "173,00" EUR (without VAT) for 500 queries to "16.335,00" EUR a year for the narrower set with daily changes; Bizi (TSmedia) sells an API with telephone, e-mail, website, activity and number of employees from "69 EUR +DDV/mesec".
+- Could not be verified: Deloglasnik.si (it refused a plain client with 403; nothing read); a scraper of the Employment Service sold on apify.com (search result); that AJPES's permission to charge for re-use "expires on 24.4.2026" (a search summary; the fee page still lists the fees).
+- Not looked at: other Slovenian boards and Jooble's Slovenian pages. Indeed and LinkedIn are in the EU-wide section.

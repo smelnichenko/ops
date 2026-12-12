@@ -632,3 +632,52 @@ Topics checked (all of the research file): Topic 1 - EURES; Topic 2 - EU legal f
 - Five of the sellers collect from boards whose own terms forbid automated collection and are on the exclude
   list (Indeed, LinkedIn; Welcome to the Jungle in the France file; Wellfound added today): Mantiks, Bright Data,
   JSearch (through Google), Fantastic.jobs (its LinkedIn and Wellfound part), Techmap ("LinkedIn & more").
+
+## Check of the add-on (2026-12-12)
+
+Scope: one cross-border claim from the Germany file's add-on of 2026-12-12 (`research/DE-Germany.md`, "Techmap's
+'International Job Postings September 2021' on Kaggle"). Checked on 2026-12-12. Client: curl 8.14.1 with its
+default User-Agent, no added headers, no `-L` (Kaggle's one redirect followed by hand, to Kaggle's own storage
+bucket, for 1,024 bytes), every transfer capped (`--max-filesize 20000000 -m 30`), one request at a time. No
+account, key or login. Requests: www.kaggle.com 3 (robots.txt, the dataset's API answer, the download address),
+storage.googleapis.com 1. Every request is in `evidence/request-logs/western-europe-de-at-addon-check.tsv` (the
+signed address's signature is masked there). Claims are numbered K1... to keep them apart from the check of
+2026-11-28.
+
+### Corrections and unverified claims (apply these first)
+- K6 CORRECTED - downloading needs no Kaggle account. Kaggle's download address for the set, asked with no
+  credentials, answered 302 to a signed address in Kaggle's storage bucket (valid 259,200 seconds); its first
+  1,024 bytes came back 206, application/zip, of 7,923,431,855 bytes - one ZIP holding
+  "techmap-jobs-dump-2021-09.json".
+- K8 CORRECTED - usable for own job search: yes (the Germany add-on: unclear). CC BY-NC-ND 4.0 allows use for
+  non-commercial purposes; its "NoDerivatives" and attribution terms limit sharing, which the brief does not count.
+  Caveat kept: the postings were scraped from boards, some of whose own terms forbid automated reading (Indeed,
+  LinkedIn, Kleinanzeigen - `prohibited/`); those terms bind readers of those sites, and no clause of Kaggle's or
+  Techmap's was read that forbids this use.
+- K5 UNVERIFIED - how often `orgCompany.registryID` is filled, and each country's share: not stated; would need
+  the 50 GB file.
+
+### Claims
+
+| # | Claim | Verdict | Evidence (URL, status, what was seen) | Corrected statement |
+|---|---|---|---|---|
+| K1 | Kaggle dataset "International Job Postings September 2021" by Techmap ("Techmap.io"), "One month cut of international job postings scraped by Techmap.io" | CONFIRMED | https://www.kaggle.com/api/v1/datasets/view/techmap/international-job-postings-september-2021 -> 200, application/json, 21,257 bytes: `ownerName` "Techmap.io", `title`, `subtitle` as quoted; `isPrivate` false; one version, "Initial release", 2021-11-25 | |
+| K2 | 3,470,305 postings | CONFIRMED | Same answer: "Total Records Count: 3.470.305"; "Date Range: 1. Sept. 2021 - 30. Sept. 2021"; "Sources: 29 job boards (174 with country-portals) such as CareerBuilder, EURES, Monster, or Seek" | |
+| K3 | About 50 GB | CONFIRMED | `totalBytes` 50,392,797,034 (unpacked JSON); the download itself is a 7,923,431,855-byte ZIP (K6) | |
+| K4 | Licence CC BY-NC-ND 4.0 | CONFIRMED | `licenseName` "Attribution-NonCommercial-NoDerivatives 4.0 International (CC BY-NC-ND 4.0)"; the description: "This work is licensed under CC BY-NC-ND 4.0" | |
+| K5 | Fields `orgCompany.name` and `orgCompany.registryID` | CONFIRMED | Description's field table (62 fields): `orgCompany.name` "Name of the company with legal forms removed (e.g., Inc, GmbH, ...)", `orgCompany.registryID` "ID in the legal registry of the country"; also `orgCompany.nameOrg`, `orgCompany.url`, `url`, `contact.email`, `sourceCC`, `orgAddress.countryCode`. Fill rates not stated | |
+| K6 | Whether downloading needs a Kaggle account (not read by the research) | CORRECTED | https://www.kaggle.com/api/v1/datasets/download/techmap/international-job-postings-september-2021 -> 302 to `https://storage.googleapis.com/kaggle-data-sets/1745088/2850696/bundle/archive.zip?...X-Goog-Expires=259200...`; that address with bytes 0-1023 -> 206, application/zip, `content-range: bytes 0-1023/7923431855`, `last-modified` 2021-11-25; first ZIP entry "techmap-jobs-dump-2021-09.json" | No account needed |
+| K7 | Kaggle's `/robots.txt` answered 404 | CONFIRMED | https://www.kaggle.com/robots.txt -> 404, text/html, 5,518 bytes | |
+| K8 | Usable for own job search: unclear | CORRECTED | K4, K6 | yes - non-commercial use allowed, no account |
+
+### For a personal job search and applications
+
+| Source | Usable for own job search | Why (the deciding clause if "no") |
+|---|---|---|
+| Techmap "International Job Postings September 2021" (Kaggle) | yes | CC BY-NC-ND 4.0, free download without an account; one month (September 2021), employer name and an optional registry ID per posting |
+
+### Found beyond the research
+- The set is one ZIP of 7.9 GB (7,923,431,855 bytes) holding a single JSON-lines file, so a country's postings
+  (`sourceCC`, `orgAddress.countryCode`) can be selected only after the whole download.
+- Kaggle's description offers more: "More job posting data exports starting from January 2020 can be bought from
+  us as monthly, weekly, or daily exports." `downloadCount` 1,001.

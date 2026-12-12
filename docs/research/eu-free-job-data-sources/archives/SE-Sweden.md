@@ -1,0 +1,9 @@
+# Sweden (SE) - archives of past adverts
+
+Date: 2026-12-12
+
+| Hosts | Archive | Years and size | Names the employer | Occupation or skills | How to get it | Terms or price | Access |
+|---|---|---|---|---|---|---|---|
+| data.jobtechdev.se | Historical adverts, bulk files - Arbetsförmedlingen (Platsbanken) | 2006 to 2026-Q3; "fler än 7 miljoner annonser" (the dataset page says "cirka 6,9 miljoner"); one file a year of 105,620,693 bytes (2006) to 1,488,544,519 bytes (2022), quarters of 2026 176-219 MB; enriched files in `berikade/` | not established for the files (the API's records, 2016 on, carry the organisation number) | not established for the files (the API's records carry the occupation taxonomy and skills); "Missing fields (e.g. no 'description') in some ads from the early years" | bulk zipped JSON-lines files, no key (`https://data.jobtechdev.se/annonser/historiska/index.html`) | CC0 ("Ads are licensed with CC0"); duplicates of republished adverts | included |
+| historical.api.jobtechdev.se | Historical adverts API - Arbetsförmedlingen | 2016 to the day before; 7,862,150 adverts (15,987,338 positions) on 2026-12-12 | yes, with registration number (`employer.organization_number`, with name, workplace, url) | occupation, occupation group and field (concept id, label, legacy id); `must_have` and `nice_to_have` with skills, languages, work experiences, education | JSON API, no key (`https://historical.api.jobtechdev.se/search`) | CC0 | included |
+| data.jobtechdev.se | Past JobAd Links records - Arbetsförmedlingen (folder `jobad_links` beside the yearly files) | not stated | yes, name only (as in a live JobAd Links record) | occupation group and field; a short text | bulk files, no key, in `https://data.jobtechdev.se/annonser/historiska/` | CC0 (JobAd Links and its files) | included |

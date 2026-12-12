@@ -1,0 +1,9 @@
+# Slovakia (SK) - included sources
+
+Date: 2026-11-28
+
+| Hosts | Source | What it gives | How to read it | Key | Why it is allowed | Kind |
+|---|---|---|---|---|---|---|
+| data.mpsvr.gov.sk | "Voľné pracovné miesta" - open data of the Ministry of Labour, Social Affairs and Family (author ÚPSVaR) | live vacancies reported through the employment services: employer name, IČO, legal form, SK NACE and head-count, occupation code, pay, place, required skills and languages; no description, no publication date, no link | bulk JSON, daily per the page, `https://data.mpsvr.gov.sk/dataset/98180e54-c3eb-4002-91c7-4508df264f85/resource/cc3374c8-3a73-49c9-bd16-284f83bc9b29/download/volne-pracovne-miesta.json` | none | "Licencia CC BY Creative Commons Attribution („uvedenie autora“) 4.0" (https://data.mpsvr.gov.sk/dataset/volne-pracovne-miesta) | vacancies |
+| www.registeruz.sk | RÚZ Open API - Register účtovných závierok (Ministry of Finance) | basic data on every accounting entity: IČO, tax number, name, address, founding date, legal form, SK NACE, size class; no contacts | JSON API, `https://www.registeruz.sk/cruz-public/api/uctovne-jednotky?zmenene-od=2000-01-01` (up to 10,000 identifiers a call, `pokracovat-za-id`), then `https://www.registeruz.sk/cruz-public/api/uctovna-jednotka?id=` | none | "Všetky dáta v rámci RÚZ Open API sú zverejňované pod licenciou CC0." | company-register |
+| api.statistics.sk | RPO API - Register právnických osôb, podnikateľov a orgánov verejnej moci (Statistical Office) | basic data on legal persons and entrepreneurs by identifier: identifiers, names, addresses, date of establishment, source register; flagged high-value | JSON API, `https://api.statistics.sk/rpo/v1/search?identifier=...` and `https://api.statistics.sk/rpo/v1/entity/` | none | every answer states "medzinárodnú verejnú licenciu Creative Commons Attribution License (cc-by) 4.0" | company-register |

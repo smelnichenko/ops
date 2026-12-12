@@ -26,8 +26,8 @@ Notes for the reader of this file (not rows):
 - Indeed is the same in every country and has its row in the EU-wide file. Its Spanish terms were read today at
   https://es.indeed.com/legal ("Última actualización: 1 de abril de 2026"): "use ningún sistema automatizado
   (bots, scrapers, arañas, IA o Agentic AI) para acceder, extraer datos o enviar contenido al Sitio, de forma
-  masiva o de otro modo, sin el permiso expreso por escrito de Indeed" - so `es.indeed.com` belongs with the
-  hosts of that row. LinkedIn likewise (not requested).
+  masiva o de otro modo, sin el permiso expreso por escrito de Indeed" - so `es.indeed.com` is among the hosts
+  of that row. LinkedIn likewise (not requested).
 - Not rows, with a rule worth knowing: administracion.gob.es (robots.txt, every agent: "Disallow: /buscador",
   "Crawl-delay: 60", "Visit-time: 0100-0645", "Request-rate: 1/1m"; the public-employment pages are not closed);
   www.sepe.es (every agent: "Crawl-delay: 10", "Disallow: /*?", "Disallow: /HomeSepe/rssgen/"; it holds no

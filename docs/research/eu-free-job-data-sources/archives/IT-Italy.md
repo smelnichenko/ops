@@ -1,0 +1,11 @@
+# Italy (IT) - archives of past adverts
+
+Date: 2026-11-28
+
+| Hosts | Archive | Years and size | Names the employer | Occupation or skills | How to get it | Terms or price | Access |
+|---|---|---|---|---|---|---|---|
+| www.dati.gov.it | "Gli annunci di lavoro per studenti e laureati/e dell'Università di Torino" (University of Turin, on the national catalogue's own address) | from March 2013; the first 600,000 bytes hold 1,450 adverts, March 2013 to July 2017; the file is larger than 2 MB (its record says 3,427 bytes); where it ends not established | yes, name only (`RAGIONE SOCIALE`, in all records read; 623 distinct names) | company sector (`SETTORE AZIENDALE`), type of offer, contract, hours; no job title, no text, no occupation code | bulk JSON, no key: `https://www.dati.gov.it/sites/default/files/unito_gli-annunci-di-lavoro-per-studenti-e-laureati-e-dell-universita-di-torino.json` | CC BY 4.0 | included |
+| www.unito.it | History of job and internship adverts of the University of Turin (XML, CSV) | "a partire dall'anno 2013"; record last modified 2019-06-04; size not stated | not established | not established | bulk XML and CSV, e.g. `https://www.unito.it/sites/default/files/open_data_annunci_unijob.csv`; answered 403 with a Cloudflare challenge | Italian Open Data License 2.0 on its record; host refused the request | investigate |
+| dati.regione.sicilia.it | "Offerte di Lavoro" (Regione Siciliana) | closing dates 2022-02-15 to 2022-03-31; 18 offers; 3,141 bytes | yes, name only (`EnteDitta`, in all rows) | title (`Titolo`) only | bulk CSV, no key: `https://dati.regione.sicilia.it/download/dataset/offerte-lavoro/filesystem/offerte-lavoro_csv.csv` | CC BY 4.0 | included |
+| www.inpa.gov.it | inPA closed calls (Dipartimento della Funzione Pubblica) | not stated | not established (the list filters by "Ente di riferimento"; the list did not render) | category and sector filters; contents not established | web pages with the status filter "Chiuso"; the list is filled by script | CC-BY 3.0 (the legal notes inPA links) | included |
+| www.dati.gov.it | "Offerte di lavoro Eures - test #ODHB2019" (Provincia Autonoma di Trento) | 2019, a test selection; size not stated | not established | not established | ODS file on the catalogue; not opened | CC0 on its record; file not opened | investigate |

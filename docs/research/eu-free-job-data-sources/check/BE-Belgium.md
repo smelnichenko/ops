@@ -158,3 +158,72 @@ The research file has the section "Through the employers"; it is checked below (
 - **Carerix** (used by staffing firms in Belgium and the Netherlands; use not established) documents per-employer
   XML feeds at `{application}.carerix.com/cxtools/` - a possible employer-route feed where the application name
   and medium code are known.
+
+## Check of the add-on (2026-12-12)
+
+Scope: only the research file's sections "Archives of past adverts (added 2026-12-12)" and "Paid products (added
+2026-12-12)". Checked on 2026-12-12. Client: curl 8.14.1 with its default User-Agent, no added headers, no `-L`
+(a redirect followed only by a second, separate request), every transfer capped (`--max-filesize 20000000 -m 30`),
+one request at a time; web search only to find addresses. No account, key or login. Requests of this check for
+Belgium, per host: www.odwb.be 3, data.europa.eu 2, www.vdab.be 2 (a 301, then 403), www.leforem.be 1,
+huggingface.co 1, economie.fgov.be 1 (CAPTCHA), www.companyweb.be 1, jobdatafeeds.com 1; shared with the other
+countries of this check: www.advertsdata.com 1, www.textkernel.com 1, lightcast.io 1. Every request is in
+`evidence/request-logs/western-europe-de-at-addon-check.tsv`. Claims are numbered B1... to keep them apart from
+the check of 2026-11-28.
+
+### Corrections and unverified claims (apply these first)
+- B9 CORRECTED (detail) - the ODWB quota reading: the research gives "`x-ratelimit-remaining: 3865` at 11:50 local
+  time", but its own request log puts that request at 11:38:23. At 11:58 today the same counter read 3,752 before
+  this check's first record query: about 113 calls not made by this check in 20 minutes, so the quota is being
+  drawn on by others while the passes run. The catalogue endpoint has a separate limit (`x-ratelimit-limit: 20000`).
+- B12 UNVERIFIED - that VDAB publishes open datasets on its page, updated monthly: the page refused the client
+  again (403); a web search found only Statistiek Vlaanderen's "VDAB-vacatures" counts and third-party scrapers.
+- B16 UNVERIFIED - the KBO/BCE web service price ("for every 2,000 requests you pay 50 euro"): the page answered a
+  CAPTCHA again; the figure is a search summary's only.
+- B14 UNVERIFIED in part - scrapers of Jobat on apify.com: this check's search showed four VDAB scrapers on
+  apify.com, none for Jobat.
+
+### Claims
+
+| # | Claim | Verdict | Evidence (URL, status, what was seen) | Corrected statement |
+|---|---|---|---|---|
+| B1 | data.europa.eu limited to Belgium, `q=vacatures`: 6 records (Statbel's two vacancy surveys, Infrabel's live list twice, the Forem's dataset, jobs on Namur's business parks) | CONFIRMED | https://data.europa.eu/api/hub/search/search?q=vacatures&filter=dataset&limit=40&facets=%7B%22country%22%3A%5B%22be%22%5D%7D -> 200, application/json, 347,908 bytes: count 6 - "Job vacancy" and "Vacant salaried jobs in Belgium" (Statbel), "Open job vacancies by Infrabel" (twice), "Job offers Forem", "Number of jobs in our Business Parks" (Bureau Economique Namur) | |
+| B2 | `q=offres emploi`: 839 matches; the first 40 are the Forem, Infrabel and statistics; no archive | CONFIRMED | Same search with `q=offres%20emploi` -> 200, 1,983,328 bytes: count 839; the first 40 are the Forem, Infrabel (twice), statistics of Statbel, IWEPS, the National Bank and FOD BOSA, and also "Tourist offers in Wallonia" (twice), an ARES reference list and a Namur count. No advert archive | |
+| B3 | ODWB catalogue entry for "Offres d'emploi Forem": `records_count` 25,455, `modified` 2026-12-07, `data_processed` 2026-12-12T02:00:40, `update_frequency` "CONT", `license` "CC BY-SA 4.0", no `temporal`; "Ce jeu de données met à votre disposition un résumé des offres d'emploi publiées sur le site du Forem." | CONFIRMED | https://www.odwb.be/api/explore/v2.1/catalog/datasets?where=%22forem%22&limit=50 -> 200, application/json, 208,257 bytes: all values as given (`modified` 2026-12-07T10:00:50, `data_processed` 2026-12-12T02:00:40.505); dcat `temporal` null; the sentence word for word | |
+| B4 | 5 datasets match "forem"; the other four are statistics and a reference list | CONFIRMED | Same answer: `total_count` 5 - three WalStat series (ILO unemployment, DEI jobseekers, Maison de l'emploi) and the ARES reference list of training-employment areas | |
+| B5 | Records: 25,507; `datedebutdiffusion` 2024-10-03 to 2026-12-12; `datefindiffusion` 2024-11-14 to 2027-06-08 | CONFIRMED | https://www.odwb.be/api/explore/v2.1/catalog/datasets/offres-d-emploi-forem/records?select=count(*) as n,min(datedebutdiffusion) as first_start,max(datedebutdiffusion) as last_start,min(datefindiffusion) as first_end,max(datefindiffusion) as last_end -> 200, 1,875 bytes: the four dates as given; `n` 25,529 at 11:58 (the set is live and grew during the morning) | |
+| B6 | 491 records have a `datefindiffusion` before 2026-12-12 | CONFIRMED | `.../records?select=count(*) as n&where=datefindiffusion<date'2026-12-12'` -> 200, 153 bytes: `n` 491 | |
+| B7 | So the set is the offers on show plus a small tail; it does not keep withdrawn offers as a series | CONFIRMED (as an inference) | B5-B6: nothing starts before 2024-10-03 and only 491 of 25,529 (1.9 %) have ended | |
+| B8 | Employer `nomemployeur`; occupation `metier` with `metiercodedimeco`; sector `secteurscodenace` | CONFIRMED | Catalogue answer (B3), field list of 26: all four, with `url`, `referenceexterne` and `source` | |
+| B9 | `x-ratelimit-limit: 10000`, `x-ratelimit-remaining: 3865` "at 11:50 local time"; the quota is shared or per address | CORRECTED (detail) | Record endpoint headers today: `x-ratelimit-limit: 10000`, `x-ratelimit-remaining: 3751` after this check's first record query (Date 09:58 GMT = 11:58 local), 3750 after the second; reset "2026-12-13 00:00:00+00:00". The research's log has its request at 11:38:23, not 11:50 | 3,865 remaining at 11:38; 3,752 at 11:58 before this check's first query |
+| B10 | Forem article "Optimisez la multidiffusion de vos offres d'emploi grâce à l'open data", "Publié le 07 octobre 2024", names reuse on aggregators, specialised boards and research; "Le postulant, de son côté, sera toujours redirigé vers son espace personnel Forem pour encoder sa candidature."; no history of past offers | CONFIRMED | https://www.leforem.be/articles/open-data-offres-emploi.html -> 200, text/html, 169,789 bytes: the date, the three uses and the sentence word for word; no "historique" or "archive" on the page | |
+| B11 | https://www.vdab.be/trends/open_data -> 301 to `.../open_data-`, which answers 403, "Geen toegang - Sorry, je hebt geen toegang tot deze pagina." (48,375 bytes) | CONFIRMED | Same two answers today: 301 (394 bytes), then 403, text/html, 48,375 bytes with that text; host not asked again | |
+| B12 | A search summary says VDAB publishes open datasets there, updated monthly; Statistiek Vlaanderen's "VDAB-vacatures" are counts | UNVERIFIED | Page refused (B11). One web search ("VDAB open data vacatures dataset download") returned Statistiek Vlaanderen's "VDAB-vacatures" pages (a yearly count of vacancies received, by area) and scrapers; no VDAB dataset page | |
+| B13 | Hugging Face `search=vacature` -> 0 datasets | CONFIRMED | https://huggingface.co/api/datasets?search=vacature&limit=50 -> 200, 2 bytes, `[]` | |
+| B14 | Third parties sell scrapers of VDAB and Jobat on apify.com (search results) | CONFIRMED for VDAB / UNVERIFIED for Jobat | Search results today: `bovi/vdab-scraper`, `solidcode/vdab-be-scraper`, `blackfalcondata/vdab-jobs-feed`, `shahidirfan/vdab-be-scraper` on apify.com (not opened); none for Jobat | |
+| B15 | No free archive of past adverts for Belgium | NOT DISPROVED | B1, B2, B13 and the VDAB search found none | |
+| B16 | KBO/BCE "Public Search" web service page answers a CAPTCHA; search summary: "for every 2,000 requests you pay 50 euro", bank transfer, free test account | CONFIRMED (CAPTCHA) / UNVERIFIED (price) | https://economie.fgov.be/en/themes/enterprises/cbe-my-enterprise/services-everyone/cbe-public-search-web-service -> 200, text/html, 46,867 bytes: "This question is for testing whether you are a human visitor and to prevent automated spam submission." No price seen; host not asked again | |
+| B17 | Companyweb: "Basic € 755 par an", "Standard € 1011 par an", "Premium € 1267 par an"; "Prospection 256 €par an" ("Sélectionnez et exportez les profils de 1.000 entreprises"), "Conformité 512 €par an", "Rechercher internationale 512 €par an"; "Tous les prix sont hors taxes."; "Période d'essai de 7 jours. Aucune carte de crédit n'est nécessaire."; integrations and API an "Extension facultative"; "Un abonnement adapté à votre société" | CONFIRMED | https://www.companyweb.be/fr/order -> 200, text/html, 173,340 bytes: every figure and sentence. The comparison table lists "Intégrations plug & play" and "Intégrations personnalisées", each "Extension facultative"; the word "API" is not on the page (a "Developers" link is) | |
+| B18 | Techmap Belgium: "collected continuously from job boards, ATS career pages, and aggregators"; "5.9M since January 2020"; largest sources in November 2026 "VDAB Vind een job (180.4K), EURES (115.9K) and Jobsora (42.3K)"; top portals VDAB Vind een job, EURES, Jobsora, Le Forem, Actiris; "Data feed $69 / month"; "Historical dataset $199 one-time"; "Jobs API $1 / 1,000 jobs"; "Prices as listed on AWS Data Exchange." | CONFIRMED | https://jobdatafeeds.com/data/countries/be -> 200, text/html, 67,512 bytes: every phrase and figure; also "438,970 new job postings from Belgium on 97 portals" in November 2026, "Subscribe on AWS", "Buy on AWS" | |
+| B19 | Techmap: anyone with an AWS account can buy | CONFIRMED | Same page: "Subscribe on AWS", "pay per use on your AWS bill"; EU-wide check 11.5 | |
+| B20 | index Salesdriver covers Belgium; Textkernel's and Lightcast's country lists not published; on request | CONFIRMED | https://www.advertsdata.com/faq/ -> 200: "Belgium" in "We currently evaluate the following job markets for you"; Textkernel and Lightcast pages: no country list, no price (see check/FR-France.md, A41-A43) | |
+| B21 | No paid product of VDAB, Le Forem, Actiris or ADG on any page read | NOT DISPROVED | The Forem article offers publishing "gratuitement"; no price on the pages read today | |
+
+### For a personal job search and applications
+
+| Source | Usable for own job search | Why (the deciding clause if "no") |
+|---|---|---|
+| Le Forem "Offres d'emploi Forem" as an archive | yes | CC BY-SA 4.0, no key; but it reaches back only to offers still listed (earliest start 2024-10-03) |
+| VDAB open data page | unclear | Page refused (403) |
+| KBO/BCE Public Search web service | unclear | Page behind a CAPTCHA; price not read |
+| Companyweb | no | Paid: "Basic € 755 par an" and up |
+| Techmap Belgium | no | Paid: "Data feed $69 / month", "Historical dataset $199 one-time" |
+| index Salesdriver, Textkernel Market IQ, Lightcast | no | Paid, price on request |
+
+### Found beyond the research
+- The Forem dataset's description adds: offers come "directement par des employeurs ou [...] de partenaires tels
+  que des sociétés d'intérim ou d'autres services régionaux de l'emploi via des flux informatiques", and "Dans le
+  cas des offres issues du VDAB, seules les offres traduites en français sont exposées dans ce jeu de données."
+  The dataset was created 2024-04-16; contact "opendata@forem.be" (the article gives "opendata-offres@forem.be").
+- Techmap's Belgium page: "~358.0K new job postings per month"; "Free test with all postings from Luxembourg";
+  RapidAPI "Free Basic plan: 100 requests = 1,000 job postings per month". Its largest Belgian source is VDAB.

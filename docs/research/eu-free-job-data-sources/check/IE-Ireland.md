@@ -108,3 +108,52 @@ The research file has the section "Through the employers"; it is checked below (
   program must look at the status codes before selecting live companies.
 - **publicjobs.ie links three boards** on the vendor system (`/vacancy/3/`, `/6/`, `/7/`), not one.
 - **Occupop's address now leads to Cezanne HR** (cezannehr.com); the product may have changed hands.
+
+## Check of the add-on (2026-12-12)
+
+Scope: only the research file's sections "Archives of past adverts (added 2026-12-12)" and "Paid products (added
+2026-12-12)". Checked on 2026-12-12. Client: curl 8.14.1 with its default User-Agent, no added headers, no `-L`
+(each redirect followed by a separate request, same publisher only), every transfer capped (`--max-filesize
+20000000 -m 30`), one request at a time; web search only to find addresses. No account, key or login. Requests of
+this check for Ireland, per host: data.gov.ie 2, cro.ie 1 (bot check), vision-net.ie 1 (301), www.vision-net.ie 2
+(302, then the page), zenodo.org 2 (the gap: a direct search); shared: www.advertsdata.com, www.textkernel.com,
+lightcast.io 1 each. Every request is in `evidence/request-logs/western-europe-de-at-addon-check.tsv`. Claims are
+numbered I1... to keep them apart from the check of 2026-11-28.
+
+### Corrections and unverified claims (apply these first)
+- No claim was found wrong or in need of correction.
+- I7 UNVERIFIED - the CRO's "Bulk Data" fee schedule: known from a search result title only; the CRO's site
+  answered a bot check again.
+- I9 confirmed only as a citation - Techmap's Irish price rests on the EU-wide check (claim 11.5); the vendor's
+  Irish page was not requested (this check's three requests to that host went to BE, NL and LU).
+
+### Claims
+
+| # | Claim | Verdict | Evidence (URL, status, what was seen) | Corrected statement |
+|---|---|---|---|---|
+| I1 | data.gov.ie `q=jobs advertised` -> 200, `count` 0 | CONFIRMED | https://data.gov.ie/api/3/action/package_search?q=jobs%20advertised&rows=40 -> 200, application/json;charset=utf-8, 223 bytes, `count` 0 | |
+| I2 | `q=vacancies&rows=40` -> 200, 260,851 bytes, `count` 50; the first 40 are CSO tables - job vacancies (EHQ16, EHQ59, F2098 "Vacancy Rate", VAC17 "Vacancy Flows") and housing vacancy rates; no dataset of adverts | CONFIRMED | https://data.gov.ie/api/3/action/package_search?q=vacancies&rows=40 -> 200, 260,851 bytes, `count` 50; all 40 returned are by the Central Statistics Office: "EHQ59 - Job Vacancies", "F2098 - Vacancy Rate", "EHQ16 - Job Vacancies", "VAC17 - Vacancy Flows", "F2027 - Vacancy Rate", then housing and census vacancy rates | |
+| I3 | No job-posting dataset for Ireland on Kaggle, Hugging Face or Zenodo (one web search) | NOT DISPROVED | Zenodo searched directly: https://zenodo.org/api/records?q=%22job%20postings%22%20AND%20Ireland&size=25 -> 200, `total` 0; `?q=Ireland job vacancies OR Ireland job advertisements&type=dataset&size=25` -> 200, `total` 5,129, none of the first 25 an Irish advert set. Kaggle and Hugging Face not searched by this check | |
+| I4 | index Salesdriver's list of markets does not include Ireland | CONFIRMED | https://www.advertsdata.com/faq/ -> 200: "We currently evaluate the following job markets for you: Germany Austria Switzerland Denmark Sweden Norway France Belgium the Netherlands Luxembourg". The same page has a country chooser "UK Ireland Belgium Netherlands Luxembourg Sweden Denmark Finland" | |
+| I5 | CRO https://cro.ie/publications/fees/ answers 403 with a Cloudflare bot check ("Just a moment... Checking your browser...") pointing to a `?ki-cf-botcl=1` address | CONFIRMED | Same URL -> 403, text/html, 1,370 bytes, `server: cloudflare`, "Just a moment... Checking your browser... This may take a few seconds.", `ki-cf-botcl=1` in the page; not followed, host not asked again | |
+| I6 | The basic company file is free (Business register block) | CONFIRMED (as a citation) | Not requested again: the check of 2026-11-28, claim 13 (read today), found the CRO's company records as a daily CSV and a keyless API under CC BY 4.0 | |
+| I7 | A "Bulk Data" fee schedule exists, https://cro.ie/publications/fees/bulk-data/ (search result title) | UNVERIFIED | Not requested: the host refused the client (I5) | |
+| I8 | CRIFVision-Net, column "CRIFVision-Net Price": "Full Company Search" "€2.10"; "Document Ordering" "€2.10"; "Advanced Director Search" "FREE"; "Liquidation Search", "Examinership Search", "Receivership Search" "FREE"; "Business Name Search" "€2.50"; "Document View - Docs Now" (UK) "€5.00"; "Annual Subscription" "FREE" (beside "€300"); "Data Updated: 08 Dec 2026"; VAT not stated; "Register Now"; reached from https://vision-net.ie/prices by two redirects | CONFIRMED | https://vision-net.ie/prices -> 301 to https://www.vision-net.ie:443/prices -> 302 to https://www.vision-net.ie/prices/ -> 200, text/html, 28,710 bytes: every figure; "Closest Price We Found" column "€2.50", "€2.50", "€6.00", "€0.10 Per Name", "€5.00", "€8.00", "€300"; no mention of VAT | |
+| I9 | Techmap Ireland: in "Anglosphere (US, UK, CA, AU, NZ, IE): $1,499/mo"; a country's historic dataset "$49 - $5,999* per country, one-time" | CONFIRMED (as a citation) | check/00-EU-wide.md claim 11.5, read today, carries both | |
+| I10 | Textkernel Market IQ and Lightcast: whether Ireland is covered is not published | CONFIRMED | Textkernel's page names "15 countries" without a list (Ireland appears only in a customer's job title, "Head of Service UK & Ireland"); Lightcast's API page describes "the demand for US workers"; see check/FR-France.md A42-A43 | |
+| I11 | No paid product of JobsIreland, publicjobs.ie or the CSO on any page read | NOT DISPROVED | Nothing seen today | |
+
+### For a personal job search and applications
+
+| Source | Usable for own job search | Why (the deciding clause if "no") |
+|---|---|---|
+| CRO documents and bulk data | unclear | Fee pages refused the client (bot check) |
+| CRIFVision-Net | no | Paid: "Full Company Search" "€2.10" a search |
+| Techmap Ireland | no | Paid: in the "Anglosphere" bundle "$1,499/mo" (EU-wide check 11.5) |
+| Textkernel Market IQ, Lightcast | no | Paid, price on request |
+
+### Found beyond the research
+- Zenodo's direct search (I3) turned up, for Austria, the JobAds Gold Standard of the University of Graz as a
+  dataset with a file (recorded in check/AT-Austria.md).
+- index Salesdriver's site offers a country chooser that includes Ireland and the UK, though its FAQ does not list
+  either as an evaluated market; what the Irish choice gives was not looked at.

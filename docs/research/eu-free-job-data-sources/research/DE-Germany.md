@@ -535,3 +535,103 @@ Bundesagentur, its research institute IAB and service.bund.de. What exists:
   H-Soz-Kult file's fields were not seen. Kaggle was not searched directly.
 - **Indeed**: the date of the terms differs between this file (29 June 2026, German page) and the France file
   (1 April 2026, French page).
+
+## Archives of past adverts - add-on (added 2026-12-12)
+
+Added on 2026-12-12 in an add-on pass; not covered by the check of 2026-11-28. This file already had the
+sections "Through the employers" and "Archives of past adverts" (2026-11-28, checked as claims 71-76 of
+`check/DE-Germany.md`), and its paid products were checked there (claims 81-91); neither is redone here. What
+this add-on does is take up the archive gaps that section left open (the IAB data's access, the Hugging Face
+file's fields, the H-Soz-Kult fields, Kaggle) and add archives not looked at then. Client: curl 8.14.1 with its
+default User-Agent, one capped request at a time (`--max-filesize 20000000 -m 30`), no `-L`; web search only to
+find addresses. No account, key or login. Requests for Germany, per host: fdz.iab.de 1, www.bibb.de 1,
+datasets-server.huggingface.co 1, data.ub.uni-muenchen.de 2, www.kaggle.com 2 (robots.txt, then one API
+answer). Every request is in `evidence/request-logs/western-europe-de-at-addon.txt`.
+
+### IAB "Kompetenz-Kompass" data - not in the research data centre's catalogue
+- The research data centre of the BA at the IAB (FDZ), https://fdz.iab.de/datenzugang/ (GET -> 200, text/html,
+  102,626 bytes): its menu of data products lists, under "Betriebs- und Unternehmensdaten", "BIZA", "BHP", "IAB
+  BeCovid", "IAB-Betriebspanel", "IAB-Stellenerhebung", "IAB/ZEW Gründungspanel", "MUP-BHP", "THA-BHP", and under
+  person and integrated data SIAB, PASS, LIAB and others. **No dataset of job adverts and no "Kompetenz-Kompass"
+  entry.** The "IAB-Stellenerhebung" is, by a search summary (not read at the source), the IAB's job vacancy
+  survey of establishments, not a set of adverts. The page's text on access conditions is loaded by script and
+  was not seen.
+- A search summary (not a page read) says the FDZ gives micro data "for non-commercial empirical labour market
+  research" under a usage contract with the researcher's institution; and an IAB project list names the
+  Kompetenz-Kompass project (2023) under "Datenübermittlungsverträge §75 SGB X" - a legal basis for passing
+  social data to research bodies. Both would exclude an individual's job search; neither was read at the source.
+- Usable for own job search: no route found - the dataset is not offered by the FDZ, and the IAB pages read name
+  no way to obtain it (as the section of 2026-11-28 said).
+
+### BIBB's online-advert data (Berufe- und Kompetenzradar)
+- https://www.bibb.de/de/212168.php ("Online-Stellenanzeigen: Ein Werkzeug zur Beobachtung des
+  Ausbildungsmarkts"; GET -> 200, text/html, 53,829 bytes): "Das BIBB nutzt seit 2011 online Stellenanzeigen zur
+  Beobachtung des Arbeitsmarktes. Für diese Auswertung dienen online Stellenanzeigen aus diversen Webseiten (z. B.
+  Jobbörse der Bundesagentur für Arbeit, Indeed, usw.)." The adverts come from an unnamed "Datenlieferant"
+  ("die Klassifizierung des Datenlieferanten"). The page publishes counts ("von 300.000 Stellenanzeigen in 2016 bis
+  zu 600.000 in 2024" for training places) and names no download of the adverts.
+- Years and size: 2011 on (BIBB's use); the adverts themselves are not published. Names the employer: not
+  established. Usable for own job search: no - statistics only on the page read; the advert data is a supplier's.
+
+### Third-party scrape of the Bundesagentur on Hugging Face - field names still not seen
+- GET `https://datasets-server.huggingface.co/info?dataset=reapxdev/arbeitsagentur-scraper` -> 200,
+  application/json, 158 bytes: `"failed": [{"kind": "config-info", ...}]` - the dataset viewer has no information
+  on this dataset, so its 30 fields remain unread (the data files were not requested, as before).
+
+### H-Soz-Kult adverts 2002-2017 (LMU Munich) - description read
+- Description file https://data.ub.uni-muenchen.de/110/2/20180308_auswertung_doku.txt (linked from the record
+  page https://data.ub.uni-muenchen.de/110/ , GET -> 200, 24,596 bytes; the file -> 200, text/plain, 9,472 bytes,
+  ISO-8859-1).
+- Origin: "Stellenbörse der Onlineplattform HSozKult", "Erfassungszeitraum 09.01.2002 [...] bis 30.06.2017";
+  "Die Daten wurden mit Hilfe eines Skripts automatisch erfasst und lokal gespeichert." "Ausgangswert für den
+  Zeitraum 2002-2017 (1. Halbjahr): 12995 Datensätze"; after cleaning "10131 relevante Datensätze".
+- Fields named in the description: table `ausschreibungen` with `a_text` (the advert's full text),
+  `a_veroeffentlichung` (year of publication), and the researchers' own flags `a_stellenangebot`,
+  `a_praktika_hiwi`, `a_kurzzeit`, `a_no_it`. No employer column is named; the employer is only in the text.
+  Occupation or skills: none as a field; the researchers searched the text for IT terms (e.g. "datenbank",
+  "Python", "XML").
+- Names the employer: not established as a field (inside `a_text` only). Licence: ODC-ODbL v1.0 (record page, as
+  checked on 2026-11-28).
+- Usable for own job search: yes as a small open archive of history and art-history posts (universities, museums,
+  archives) - of little use outside that field.
+
+### Techmap's "International Job Postings September 2021" on Kaggle (cross-border; free sample)
+- Found by a web search; read through Kaggle's API: GET
+  `https://www.kaggle.com/api/v1/datasets/view/techmap/international-job-postings-september-2021` -> 200,
+  application/json, 21,257 bytes (Kaggle's `/robots.txt` answered 404 just before).
+- What it says: owner "Techmap.io", title "International Job Postings September 2021", subtitle "One month cut of
+  international job postings scraped by Techmap.io"; "Total Records Count: 3.470.305"; "Sources: 29 job boards (174
+  with country-portals) such as CareerBuilder, EURES, Monster, or Seek"; "Date Range: 1. Sept. 2021 - 30. Sept.
+  2021"; "File Extension: JSON"; `totalBytes` 50,392,797,034; `lastUpdated` 2021-11-25; licence "Attribution-
+  NonCommercial-NoDerivatives 4.0 International (CC BY-NC-ND 4.0)".
+- Names the employer: yes - `orgCompany.name`, `orgCompany.nameOrg`, and `orgCompany.registryID` ("ID in the
+  legal registry of the country"; how often it is filled is not stated); also `orgCompany.url` ("URL to the company
+  page on the source's website"), `url` ("URL of the job posting"), `contact.email`.
+- Occupation or skills: `name` (title), `position.name`, `position.careerLevel`, `position.department`,
+  `orgTags`, `text`, `html`; no occupation code.
+- Share of German (or any one country's) postings: not stated. Sources are named by example only (`source` values
+  such as "xing_de").
+- How to get it: a download from Kaggle (whether an account is needed was not read). Terms: CC BY-NC-ND 4.0 -
+  non-commercial use of the unmodified set; the adverts' origin sites keep their own terms (some forbid
+  automated reading - Indeed and Kleinanzeigen in this file's Sources).
+- Usable for own job search: unclear - a free one-month snapshot of 2021 under a non-commercial licence, but a
+  scrape of sites whose terms the licence cannot override. It belongs to the EU-wide layer; it is recorded here
+  because it was found in this pass.
+
+### Paid archives (already named; prices from other files, no new request)
+- Techmap's historical dataset for Germany (claim 88 of the check left the AWS listing UNVERIFIED): the vendor's own
+  pricing page, as confirmed by the EU-wide check (claim 11.5), gives "Germany $699/month or $4,999" and the bundle
+  "DACH (DE, AT, CH): $799/mo"; data "from January 2020 onwards" (`00-EU-wide.md`, topic 11).
+- Textkernel's Jobfeed (now Market IQ, price on request, `00-EU-wide.md`): AMS info 339 (2016, read for the Austria
+  file of this pass) says Textkernel offered it for Germany before Austria's prototype of March 2015, and that it
+  keeps extracted data after an advert has expired ("Somit bleiben auch historische Daten für Analysen
+  zugänglich").
+- Jobdigger (Dutch; on request): its site has a German-language version (`DE`, seen on its home page for the
+  Netherlands file of this pass); its coverage of Germany was not read.
+- index Salesdriver (Berlin; Germany in its list; on request): `00-EU-wide.md`, topic 11.
+
+### Gaps of the add-on
+- The FDZ's access conditions were not readable (script); the Kompetenz-Kompass data's availability rests on its
+  absence from the FDZ catalogue and on search summaries.
+- The Hugging Face scrape's fields and the Kaggle sample's German share: not read.
+- GESIS and the Leibniz research data centres were not searched for advert corpora.

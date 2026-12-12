@@ -200,3 +200,64 @@ The research file has the section "Through the employers"; it is checked below (
   further paid products).
 - Hugging Face lists a third party's dataset named `companies-directory/austria-companies-official` among the
   31 with "austria" in the name; not opened, origin unknown.
+
+## Check of the add-on (2026-12-12)
+
+Scope: only the research file's section "Archives of past adverts - add-on (added 2026-12-12)". Checked on
+2026-12-12. Client: curl 8.14.1 with its default User-Agent, no added headers, no `-L`, every transfer capped
+(`--max-filesize 20000000 -m 30`), one request at a time; web search only to find addresses. No account, key or
+login. Requests of this check for Austria, per host: forschungsnetzwerk.ams.at 1, historical-job-ads.uni-graz.at 1,
+static.uni-graz.at 1, api.github.com 1, zenodo.org 1 (the Gold Standard's record, found by a Zenodo search made
+for Ireland); shared: www.textkernel.com 1. Every request is in
+`evidence/request-logs/western-europe-de-at-addon-check.tsv`. Claims are numbered T1... to keep them apart from
+the check of 2026-11-28.
+
+### Corrections and unverified claims (apply these first)
+- T13 CORRECTED (gap closed) - the Graz Gold Standard is published: Zenodo record
+  https://zenodo.org/records/23099895 (DOI 10.5281/zenodo.23099895, published 2026-10-02, licence CC BY 4.0, open),
+  one file `gold_standard_final.csv`, 14,338,152 bytes.
+- T15 CORRECTED - its size: the published record describes "14,226 historical newspaper job-advertisement
+  segments", not the 14,873 of the project PDF of 2026-09-17; it gives the reason - illegible segments dropped,
+  "and the indicators are missing in comparison to the Ground-Truth, as they were not relevant for future work."
+  The 14,873 is right for the PDF only.
+- T6 UNVERIFIED in part - "Market IQ is the renamed Jobfeed": Textkernel's Market IQ page does not contain the
+  word "Jobfeed" today; the link rests on a third party, as the research says.
+
+### Claims
+
+| # | Claim | Verdict | Evidence (URL, status, what was seen) | Corrected statement |
+|---|---|---|---|---|
+| T1 | AMS info 339, Claudia Plaimauer, "Big Data als Informationsquelle für regionales Arbeitsmarkt-Monitoring: Online-Stellenanzeigen analysieren mittels »Jobfeed«" -> 200, application/pdf, 838,736 bytes, 4 pages, created 2016-04-21 | CONFIRMED | https://forschungsnetzwerk.ams.at/dam/jcr:c0bbe2b4-ca41-4d58-af83-7b84d736dc4f/AMS_info_339.pdf -> 200, application/pdf;charset=UTF-8, 838,736 bytes; pdfinfo 4 pages, created 2016-04-21; author and title on page 1 as quoted | |
+| T2 | "Mit Jobfeed hat das AMS nun erstmals eine Big-Data-Plattform zur Verfügung, die unzählige Stellenanzeigen von Jobbörsen, Unternehmenskarriere-Seiten, Social-Media-Plattformen und anderen Webseiten sammelt, in ein einheitliches Format bringt, speichert und mit minimalem Zeitverzug für systematische Abfragen verfügbar macht." | CONFIRMED | Same PDF, word for word | |
+| T3 | "Nach Frankreich, Deutschland, Belgien, Großbritannien und Italien gibt es seit März 2015 auch einen ersten Prototypen für Österreich."; "Das AMS ist als Schlüsselkunde zentral in den weiteren Ausbau eingebunden."; "Zugang zum System ist über Lizenz auch für AMS-fremde Personen möglich." | CONFIRMED | Same PDF, word for word (a soft hyphen before "Lizenz") | |
+| T4 | Old adverts: "Sind die Online-Inserate verarbeitet, bleiben extrahierte und normalisierte Informationen verfügbar, auch wenn das Originalinserat [...] schon längst abgelaufen ist. Somit bleiben auch historische Daten für Analysen zugänglich." with footnote "Direkt über das Portal werden aber nur die jeweils letzten fünf Jahre abfragbar sein." | CONFIRMED | Same PDF, both word for word (footnote 11) | |
+| T5 | "annähernd 4.000 Webseiten"; "Für 2015 registrierte Jobfeed ca. 670.000 unique-Stellenanzeigen."; results "können [...] zur Gänze exportiert und offline weiterverarbeitet werden" | CONFIRMED | Same PDF, word for word | |
+| T6 | Employer not stated in so many words; categories job title, place, contract, requirements; job titles mapped to "AMS-Berufsuntergruppen"; today sold as Textkernel Market IQ, price on request; that Market IQ is the renamed Jobfeed is a third party's word | CONFIRMED / UNVERIFIED (renaming) | PDF: "alle relevanten Kategorien, etwa Job-Titel, Arbeitsort, Vertragsart, Anforderungen etc." - no employer category; "AMS-Berufsuntergruppen" twice. https://www.textkernel.com/products-solutions/labour-market-insights/market-iq/ -> 200: plans end in "Contact us"; no "Jobfeed" on the page | |
+| T7 | Enquiries go to the author at 3s | CONFIRMED | PDF footnote 10: "Anfragen bitte an die Autorin unter E-Mail: [an address at 3s.co.at]" | |
+| T8 | Usable for own job search: no - paid, by licence | CONFIRMED | T3 | |
+| T9 | It describes a licensed third-party system, not an AMS archive | CONFIRMED | T2-T3: "Textkernel entwickelte dieses Service erstmals 2003 für den niederländischen Arbeitsmarkt"; 3s is "lokaler Partner von Textkernel" | |
+| T10 | Graz project page https://historical-job-ads.uni-graz.at/en/research-results/ -> 200, 121,802 bytes, links "JobAds Gold Standard Dataset" (a PDF on static.uni-graz.at) | CONFIRMED | Same URL -> 200, text/html; charset=utf-8, 121,802 bytes; the link to `.../Output/JobAds_Gold_Standard_Dataset.pdf`; no link to Zenodo or GitHub on the page | |
+| T11 | The PDF -> 200, application/pdf, 138,137 bytes, 3 pages, created 2026-09-17: "The Gold Standard is a manually corrected transcription dataset of 14,873 historical newspaper job-advertisement segments [...]"; "The Ground Truth contains 14,985 manually annotated segments [...] publicly available in CSV format via the https://github.com/JobAds-FWFProject/Ground-Truth-CHR2024 repository on GitHub. The dataset can be reused under the CC BY 4.0 license." | CONFIRMED | https://static.uni-graz.at/fileadmin/_files/_project_sites/_historical-job-ads/Output/JobAds_Gold_Standard_Dataset.pdf -> 200, application/pdf, 138,137 bytes, 3 pages, created 2026-09-17: both passages | |
+| T12 | Columns `pub`, `pub_date`, `page_num`, `page_id`, `uuid`, `label` ("job offer, job search, service offer, heading, or mediation"), `x`, `y`, `width`, `height`, `ocr`, `ocr_without_lb`, `text`, `text_without_lb`, `iiif` | CONFIRMED | Same PDF: all fifteen, the label list as quoted | |
+| T13 | Where the Gold Standard itself is published is not said in the PDF; download address not found | CORRECTED (gap closed) | The PDF indeed names no address. https://zenodo.org/api/records/23099895 -> 200, application/json, 12,651 bytes: "JobAds Gold Standard", DOI 10.5281/zenodo.23099895, published 2026-10-02, `cc-by-4.0`, file `gold_standard_final.csv` 14,338,152 bytes; creators include Raven Adam, Klara Venglarova, Georg Vogeler | Published on Zenodo, CC BY 4.0 |
+| T14 | GitHub https://api.github.com/repos/JobAds-FWFProject/Ground-Truth-CHR2024 -> 200, 7,730 bytes: "Coordinates of manually annotated job ads with a link to ANNO Corpus.", created 2024-07-01, last push 2026-09-07, `license` null | CONFIRMED | Same answer, all values | |
+| T15 | Size: 14,985 segments (Ground Truth), 14,873 transcriptions (Gold Standard) | CORRECTED | Zenodo record (T13): "14,226 historical newspaper job-advertisement segments"; "This is slightly fewer than the 14,985 segments in the Ground Truth, for two reasons: [...] illegible [...]; and the indicators are missing" | Ground Truth 14,985; published Gold Standard 14,226 |
+| T16 | Names the employer: no field (text only); `label` is the kind of advert | CONFIRMED | T12 | |
+| T17 | Usable: yes as open data (CC BY 4.0), useless for picking today's employers | CONFIRMED | T13: CC BY 4.0 on the published record | |
+| T18 | Techmap's Kaggle sample: Austria's share not stated | CONFIRMED | See check/DE-Germany.md D17-D20 | |
+| T19 | Techmap's Austrian data in "DACH (DE, AT, CH): $799/mo" (EU-wide check 11.5) | CONFIRMED (as a citation) | check/00-EU-wide.md 11.5, read today | |
+| T20 | Whether Jobfeed AT is still sold under that name: not read | NOT DISPROVED | Textkernel's page names no "Jobfeed" (T6); the PDF's footnote 9 gives "www.jobfeed.com/at/home.php" (not requested) | |
+
+### For a personal job search and applications
+
+| Source | Usable for own job search | Why (the deciding clause if "no") |
+|---|---|---|
+| Jobfeed AT / Textkernel Market IQ | no | Paid: "Zugang zum System ist über Lizenz"; today "Contact us" |
+| University of Graz JobAds Gold Standard (Zenodo) | yes | CC BY 4.0; adverts of 1850-1950 only |
+| JobAds Ground Truth (GitHub) | yes | CC BY 4.0 per the project PDF; coordinates and labels, no text |
+| Techmap "International Job Postings September 2021" (Kaggle) | yes | CC BY-NC-ND 4.0, no account (check/00-EU-wide.md) |
+
+### Found beyond the research
+- The Gold Standard on Zenodo: https://zenodo.org/records/23099895 (details in T13, T15).
+- AMS info 339 gives the AMS's own count for 2015, "2015 hat das AMS 420.451 offene Stellen registriert", and the
+  address of the Austrian portal of that time, "www.jobfeed.com/at/home.php" (footnote 9).

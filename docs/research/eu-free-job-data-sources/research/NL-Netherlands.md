@@ -288,3 +288,80 @@ No source was found on which systems Dutch employers use most.
   requested; Carerix, OTYS, AFAS, Connexys not examined.
 - **Employer directories**: none verified at the publisher.
 - CBS table identifiers and licence were not re-read.
+
+## Archives of past adverts (added 2026-12-12)
+
+Added on 2026-12-12 in an add-on pass; this section belongs under "Through the employers" and is not covered by
+the check of 2026-11-28. Client: curl 8.14.1 with its default User-Agent, one capped request at a time
+(`--max-filesize 20000000 -m 30`), no `-L`; web search only to find addresses. No account, key or login. Requests
+of this pass for the Netherlands, per host: data.overheid.nl 3 (a catalogue search, a HEAD and one small file),
+huggingface.co 1 (the search shared with Belgium), developers.kvk.nl 1, www.kvk.nl 2,
+production-site-nl.kvk.bloomreach.cloud 1 (KVK's tariff PDF), www.jobdigger.nl 1, jobdatafeeds.com 1. No request to
+Nationale Vacaturebank or Intermediair (their robots.txt shut out ClaudeBot by name; see the check of 2026-11-28).
+Every request is in `evidence/request-logs/western-europe-de-at-addon.txt`.
+
+**No free archive of past adverts was found for the Netherlands.** What was looked at:
+
+### data.overheid.nl - the 61 records that match "vacatures"
+- GET `https://data.overheid.nl/data/api/3/action/package_search?q=vacatures&rows=70` -> 200, application/json,
+  651,655 bytes, `count` 61, all read. They are CBS statistics tables (CC BY 4.0), CBS microdata descriptions
+  (closed licence, e.g. "Aantal openstaande, vervulde, ontstane en vervallen vacatures bij bedrijven en
+  overheidsinstellingen [...] (vanaf 01-01-2010)"), regional labour-market reports, and the four records below.
+  None holds adverts with an employer and an occupation.
+- "UWV Open Match Data" (UWV, CC BY 4.0): "Deze dataset start per draaidatum 25-11-2019 en komt in plaats van de
+  UWV Beroepenkaart-data (actueel t/m 20-11-2018)." and "De gegevens onder de open match data zijn vacatures en
+  geanonimiseerde CVs in werk.nl. Voor deze set worden deze geaggregeerd 1) per beroep en 2) per viercijferig
+  postcodegebied." 182 weekly ZIP resources, named from "UWV Open Match Data 26-11-19" to "UWV Open Match Data
+  04-05-21" (record `modified` 2023-11-28). Counts, not adverts - not an archive in the sense of this study.
+- "Diversiteitsstatement in organisatiebeschrijving bij vacatureteksten op Werken voor Nederland" (P-Direkt, CC0,
+  `modified` 2023-05-11): "De dataset bevat de omschrijving van overheidsorganisaties (onder andere ministeries)
+  of ze een diversiteitsstatement bevatten of niet." One XLSX (`labeled_data_diversiteit.xlsx`, HEAD -> 200,
+  194,546 bytes; read once as a small sample and deleted): one sheet, 582 rows, two columns `text` and `label`
+  ("ja"/"nee"), e.g. "Het ministerie van Infrastructuur en Waterstaat zet in op leefbaarheid en bereikbaarheid
+  [...]". No vacancy title, date, place or occupation; the employer appears only inside the text. Not an archive
+  of adverts.
+- "Vactures ABD" (Ministry of the Interior): "De onderliggende data zijn niet beschikbaar omdat het
+  personeelsvertrouwelijke informatie betreft." and "Deze dataset is niet beschikbaar voor hergebruik."
+  (`access_rights` NON_PUBLIC). Aggregates of the senior civil service, closed.
+- "Startersvacatures hoger opgeleiden (Metropoolregio Amsterdam)" (Gemeente Amsterdam, CC BY 4.0, 2017): "een
+  eenmalige analyse van startersvacatures [...] naar ISCO indeling van beroepen in de kwartaalreeks: Q1 2015, Q1
+  2016, Q1 2017" - "12 diverse informatiepunten"; aggregates, one XLSX (not requested).
+
+### Nationale Vacaturebank's `/archief/` - closed to robots
+- Its robots.txt (read on 2026-11-28; this study's `prohibited/NL-Netherlands.md`) has, for every agent,
+  "Disallow: /archief/", and shuts out "ClaudeBot" from the whole site. By its name the path holds old adverts; it
+  was not requested, and nothing about its content is known.
+
+### Searched, nothing further
+- Hugging Face: `search=vacature` -> 0 datasets (the request shared with Belgium).
+- Werken voor Nederland's vacancy sitemap lists live vacancies only (the check of 2026-11-28, claim 8); the
+  withdrawn CSO Vacature API is the only feed it ever had.
+- Paid archives that hold Dutch adverts: Jobdigger and Techmap (below, Paid products), Textkernel and index
+  Salesdriver (`00-EU-wide.md`, topic 11).
+
+## Paid products (added 2026-12-12)
+
+Added on 2026-12-12 in the same add-on pass; not covered by the check of 2026-11-28. One request to each price or
+product page, except KVK, whose product page pointed to its price list (two requests).
+
+| Product and seller | What it gives | Price as published (with date) | Who can buy | Price or product page |
+|---|---|---|---|---|
+| KVK APIs, Kamer van Koophandel | Owner: named company data from the Handelsregister by API - "Zoeken", "Basisprofiel", "Vestigingsprofiel", "Naamgeving"; no selection by SBI code (Business register block above) | Read 2026-12-12: "To use the KVK APIs, you need a subscription." "Per month € 6.40"; "Price per query": "Zoeken € 0", "Basisprofiel € 0.02", "Vestigingsprofiel € 0.02", "Naamgeving € 0.02"; "Mutatieservice [...] Per year € 1,279"; "Because the KVK APIs are exempt from VAT, you will receive an invoice without VAT." The tariff list of 1 January 2026 gives the same figures ("Maandelijkse kosten voor aansluiting (= API key) € 6,40") | Anyone who requests a subscription (the page does not limit buyers) | https://developers.kvk.nl/pricing |
+| KVK Handelsregister selecties (offline address file), Kamer van Koophandel | Owner: a file of companies chosen by "branchecodes (SBI-codes)", region, legal form, "aantal werkzame personen"; "standaard NAW-gegevens" plus optional "extra rubrieken" - the one way found to get a named list of Dutch employers by activity | Tariff list "TARIEVENOVERZICHT KVK PER 1 JANUARI 2026" (read 2026-12-12): "KVK Handelsregister selecties - Startkosten € 334,00", "Adressen (KVK-nummer en NAW), per record € 0,05", "Extra rubrieken, per geleverd gegeven € 0,04", "Verwerkingskosten additionele rubriek per levering per rubriek € 192,00"; "vrijgesteld van btw". Ordered by e-mail; "Binnen twee werkdagen ontvang je een telling en kostenindicatie." then a quote to sign | Not limited on the page; the buyer must state the intended use, which decides whether the AVG and the Telecommunicatiewet apply ("Bepaal of je moet voldoen aan de AVG en Telecommunicatiewet") | https://www.kvk.nl/producten-bestellen/kvk-handelsregister-adressen-offline/ ; prices: https://production-site-nl.kvk.bloomreach.cloud/binaries/content/assets/kvkwebsite-nl/categorie/handelsregister/tarievenoverzicht_1_januari_2026.pdf |
+| Extracts, KVK | Owner: one company's extract | Same list: "Online inzien Uittreksel Handelsregister Kamer van Koophandel® [...] € 2,95"; "Digitaal gewaarmerkt [...] € 9,60" | Anyone | same PDF |
+| Jobdigger Data (third party; Dutch) | "Wij leveren datafeeds van zowel actuele als historische data op maat" for analyses and job boards; the home page claims "Geverifieerde, ontdubbelde vacatures" and "95% bedrijfsherkenning"; its site has language versions NL, BE (NL), BE (FR), FR, DE. Origin: adverts collected online (a search summary; not on the page read) | Not published - "Online demo aanvragen" | By contract (the page addresses intermediaries, career coaches, analysts, journalists, job-board owners) | https://www.jobdigger.nl/ |
+| Techmap job data for the Netherlands (third party; sold on AWS Data Exchange) | Dutch adverts "collected continuously from job boards, ATS career pages, and aggregators"; "7.5M since January 2020"; largest sources in November 2026 "werk.nl (313.4K), LinkedIn (44.6K) and SimplyHired (13.1K)"; top portals werk.nl, LinkedIn, SimplyHired, Techmap, Recruitee. Buying it does not change those sites' own terms | Read 2026-12-12: "Data feed $79 / month"; "Historical dataset $499 one-time" ("All postings since January 2020, one-time payment"); "Jobs API $1 / 1,000 jobs" | Anyone with an AWS account (per `00-EU-wide.md`, topic 11) | https://jobdatafeeds.com/data/countries/nl |
+| Textkernel Market IQ, index Salesdriver, Lightcast (third parties) | Advert data that covers the Netherlands (named in index's list) | On request (`00-EU-wide.md`, topic 11) | By contract | `00-EU-wide.md`, topic 11 |
+
+No paid product of UWV is named on any page read for this file (UWV has no API at all, Sources). Paid data
+offers of the boards (Nationale Vacaturebank, Jobbird) were not looked for in this pass.
+
+## Gaps of the add-on pass (2026-12-12)
+
+- KVK's extra rubrics for the selection file (whether a website or e-mail address can be ordered) were not read:
+  the page "Rubrieken van een selectiebestand" was not requested (two requests to www.kvk.nl spent).
+- Jobdigger: price, history depth and terms not published on the page read; a search summary of a UWV note of
+  December 2025 says UWV's online-vacancy figures come from Jobdigger from the first quarter of 2023 on - not read
+  at the source.
+- Nationale Vacaturebank's `/archief/`: content unknown (closed to robots).
+- Kaggle and Zenodo were not searched for Dutch adverts.

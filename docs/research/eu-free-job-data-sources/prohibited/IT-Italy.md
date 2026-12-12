@@ -38,4 +38,4 @@ Notes for the reader of this file (not rows):
   record); the register's startup section (no request made; it had shown the researcher a human check); the
   Registro Imprese (paid lists; legal notes unread; not a job source); ClicLavoro Veneto (robots.txt closes
   "/documents/*" only).
-- Indeed and LinkedIn are the same in every country and go in the EU-wide file; it.indeed.com was not requested.
+- Indeed and LinkedIn are the same in every country and go in the EU-wide file; it.indeed.com was not requested and is among the hosts of the EU-wide Indeed row.

@@ -1,6 +1,6 @@
 # Latvia (LV) - check of the research
 
-The research file has no section on the employer route; it is added in a later pass.
+The research file's sections on the employer route and paid products were added later; they are checked in "Check of the added sections, 2026-12-12" at the end of this file.
 
 Checked on 2026-11-28. Client: curl 8.14.1 with its default User-Agent, one capped GET per URL, one at a time;
 web search for leads. No account, key or login. At most three requests per job-board host; the open data portal
@@ -92,3 +92,87 @@ the check.
 - CVVP's terms define the user as "jebkura persona" and carry no date.
 - Still unchecked, as in the research: ss.lv job classifieds, prakse.lv, LinkedIn and other boards; a separate
   civil-service portal.
+
+## Check of the added sections, 2026-12-12
+
+The research file's sections "Through the employers" and "Paid products" (added 2026-11-28 in a later pass)
+checked claim by claim. Client: curl 8.14.1 with its default User-Agent, one capped GET per URL, one at a time, no
+account, key or login; web search for leads and for trying to disprove the negative claims. At most three requests to
+any vendor host (Lursoft: three); none to an employer's board or a vendor's data endpoint. `data.gov.lv` got five
+small requests (two records, one search, two table queries of one and three rows); no bulk file. Every request is in
+`evidence/request-logs/nordics-baltics-addon-check.tsv`.
+
+### Corrections and unverified claims of the added sections (apply these first)
+
+- CORRECTED: the State Chancellery's frozen table holds 973 adverts, not 974: of its 974 rows the first repeats the
+  column names (this file's claim 20).
+- UNVERIFIED: a search summary of Teamdash's own job advert of 2023 naming Latvia among its customers' countries - not
+  opened.
+
+### Claims of the added sections
+
+| # | Claim | Verdict | Evidence (URL, status, what was seen) | Corrected statement |
+|---|---|---|---|---|
+| A1 | Publisher Uzņēmumu reģistrs; dataset "Uzņēmumu reģistrs" on data.gov.lv, record `package_show?id=4de9697f-...` | CONFIRMED | GET `https://data.gov.lv/dati/api/3/action/package_show?id=4de9697f-850b-45ec-8bba-61fa09ce932f` -> 200, 5 381 bytes: title "Uzņēmumu reģistrs" | - |
+| A2 | Bulk file `.../download/register.csv` (129 140 181 bytes); API `datastore_search?resource_id=25e80bf3-...` | CONFIRMED | Record: resource URL as quoted, size 129 250 902 today, last modified 2026-12-11T21:25:09; the API answered (A11) | - |
+| A3 | Fields: `regcode`, `sepa`, `name` and its parts, `regtype`/`regtype_text`, `type`/`type_text`, `registered`, `terminated`, `closed`, `address`, `index`, `addressid`, `region`, `city`, `atvk`, `reregistration_term` | CONFIRMED | `datastore_search` fields: exactly these, plus `without_quotes` | - |
+| A4 | The record's own words: "tiesību subjekta veids; juridiskā adrese; aktuālais nosaukums; reģistrācijas numurs; vienotās euro maksājumu telpas maksājuma saņēmēja identifikators (ja tāds ir piešķirts); reģistrācijas datums; datums, kad tiesību subjekts izslēgts no reģistra" | CONFIRMED | In the record's notes, followed by "(vai reorganizācijas datums, ...)" and the religious organisations' re-registration term | - |
+| A5 | Of the eight attributes: name, status, registration date, address, legal form, registration number are there; no activity code, no Member State field; no website, e-mail, telephone or employees; removed entities included | CONFIRMED | A3; the sample row is a removed entity | - |
+| A6 | Access: bulk CSV and the portal's API | CONFIRMED | A2, A11 | - |
+| A7 | No key; free | CONFIRMED | All requests answered without a key; no price on the record | - |
+| A8 | Licence: `license_id` "CC0-1.0" | CONFIRMED | Record: `"license_id": "CC0-1.0"` | - |
+| A9 | High-value dataset: `hvd_category` "http://data.europa.eu/bna/c_a9135398", `applicable_legislation` ".../reg_impl/2023/138/oj", tag "augstvērtīgā datu kopa"; data.europa.eu copy dated 2024-07-01, no licence | CONFIRMED | All three in the record; data.europa.eu, country lv, category companies: 2 records, this one modified and issued 2024-07-01, licence empty (and "Årsregnskabets finansielle oplysninger", the annual-report data) | - |
+| A10 | Volume: file 129 MB; a search for "SIA" through the API matched 340 534 rows | CONFIRMED | Today 129 250 902 bytes; GET `datastore_search?...&limit=1&q=SIA` -> 200, 2 146 bytes, `total` 340 941 | - |
+| A11 | Update: "Uzņēmumu reģistrs piedāvātos datus aktualizē katru dienu"; DAILY; last modified 2026-11-27T21:25 | CONFIRMED | Sentence in the notes; `frequency` DAILY; last modified today 2026-12-11T21:25 | - |
+| A12 | Sample: a partnership registered 2000-03-20, removed 2013-01-03 | CONFIRMED | Same record: "Komercreģistrs", "Pilnsabiedrība", `registered` 2000-03-20, `terminated` 2013-01-03, `closed` "L" | - |
+| A13 | `package_search` for "uzņēmumu reģistrs": 35 datasets | CONFIRMED | GET -> 200, 7 778 bytes, count 35 | - |
+| A14 | Some 25 further CC0 datasets of the register, most modified 2026-11-27, among them "Tiesību subjektu darbības mērķi un veidi", historical names, beneficial owners, capital, annual-report figures, insolvency, public persons and bodies; none suggests contact data | CONFIRMED | 26 further datasets of the organisation `ur` in the result, all CC0-1.0, most modified 2026-12-11 (daily); the titles as listed; none about contacts | - |
+| A15 | Teamdash: no public feed documented ("Teamdash Feed" an export channel) | CONFIRMED | The help article (see the Estonia file's A25) | - |
+| A16 | The production system's source list: Helmes' Teamdash page showed 4 jobs on 2026-09-22, "all Latvia/Lithuania today" | CONFIRMED | `docs/sources.md`, row `teamdash:helmes`: "ran 2026-09-22: 4 (all Latvia/Lithuania today)" | - |
+| A17 | A search summary of the vendor's own job advert of 2023 names Latvia among its customers' countries | UNVERIFIED | Not opened | - |
+| A18 | No Latvian vendor found by one web search, which returned only marketing lists | NOT DISPROVED | Today's search for ATS vendors in Latvia and Lithuania returned marketing lists (iSmartRecruit, Qureos) and no vendor documentation | - |
+| A19 | cv.lv's site mentions an API key by which an employer links its own systems to its cv.lv account | CONFIRMED | This file's claim 24 | - |
+| A20 | The State Chancellery's table (not refreshed since 2026-07-18) has an external-link field, the page address on the institution's website and the institution's registration number | CONFIRMED | This file's claims 19 and 20 | - |
+| A21 | NVA's "Vakances" dataset links each row to the advert on the agency's portal, not to the employer | CONFIRMED | This file's claim 8 (`https://cvvp.nva.gov.lv/#/pub/vakances/<id>`) | - |
+| A22 | The Register of Enterprises' files carry no websites | CONFIRMED | A3, A14 | - |
+| A23 | LIKTA: "kopumā vairāk nekā 140 biedrus"; no links out to members' websites; no terms on the page | CONFIRMED | GET `https://likta.lv/biedri-un-partneri/` -> 200, 338 342 bytes: the phrase; outside links only to social media, `www.rtu.lv`, `www.gudralatvija.lv`, `wordpress.org` and the like; no terms wording | - |
+| A24 | "Vakances" is a daily snapshot, one file renamed each day; update dates 2025-06-02 to 2026-11-27; employer by registration number only (`Iestades_registracijas_numurs`), a category, no occupation code | CONFIRMED | This file's claims 5, 7 and the addition on `Aktualizacijas_datums` | - |
+| A25 | The State Chancellery's table is in effect a small set of past state-sector adverts: 974 rows with the institution's registration number, title, category, description and place | CORRECTED | This file's claim 20: "974 rows, the first one the column names" | 973 adverts |
+| A26 | Archives of past adverts: none found; a search aimed at cv.lv returned only commercial sellers and third-party scrapers | NOT DISPROVED | No archive found by this check either; today's search for scrapers found only apify.com actors (A34) | - |
+| A27 | "Datu atlase" of the register: "3 stundas 50,70"; "Par katru nākamo stundu ... 1 stunda 17,00"; "Cena euro bez PVN"; "Minimālais informācijas sagatavošanas laiks ir trīs stundas"; Cabinet Regulation No. 23 of 7 January 2020, in force | CONFIRMED | GET `https://likumi.lv/ta/id/311890-print` -> 200, 85 863 bytes: items 1.5.1 and 1.5.2 as quoted, "Cena euro bez PVN", "Maksa tiek piemērota par pilnām stundām. Minimālais informācijas sagatavošanas laiks ir trīs stundas."; status "Spēkā esošs"; in force from 11.01.2020, "Latvijas Vēstnesis, 7, 10.01.2020" | - |
+| A28 | The fee is paid first (search summary) | CONFIRMED | Point 19: "Persona par maksas pakalpojumu norēķinās pirms iesnieguma iesniegšanas pakalpojuma saņemšanai." | - |
+| A29 | A statement from the registers: "1 tiesību subjekts/1 persona 9,00" | CONFIRMED | Item 1.2.1 | - |
+| A30 | Lursoft: "Diennakts abonements" "9 .90 EUR"; "Mazais biznesa komplekts no 21 .00 EUR *mēnesī līdz 3 lietotājiem"; "Profesionāļu komplekts no 35 .00 EUR *mēnesī līdz 5 lietotājiem"; "AML komplekts no 24 .00 EUR"; "Klientu portfelis ... no 15 EUR*/mēnesī par 100 objektiem" | CONFIRMED | GET `https://www.lursoft.lv/lv/abonesana` -> 200, 66 732 bytes: all as quoted ("Lursoft IT datu bāzu 24h abonements", 9.90 EUR); English page `/en/subscription` -> 200 with the same figures | - |
+| A31 | Lursoft covers Latvia, Estonia and Lithuania (basic data, officers, annual-report indicators, encumbrances); monitoring; a "1188 catalogue"; data selections and API by arrangement, no price for them | CONFIRMED | The page's menu: "1188 KATALOGS", "Datu atlase", "API risinājumi"; the 24-hour subscription lists Latvia, Estonia and Lithuania; no price for selections or API | - |
+| A32 | Footer: "Lietotājam aizliegts izmantot jebkādas automatizētas sistēmas vai robotus piekļuvei sistēmai bez rakstiskas saskaņošanas ar Lursoft IT." | CONFIRMED | On the subscription page and on the terms page `https://www.lursoft.lv/lv/izmantosanas-noteikumi` (200, 47 864 bytes, "Aktuālā noteikumu redakcija uz 16.06.2026."); English: "The user is forbidden to use any automatic systems or robots in order to access the system without a written approval from Lursoft IT." | - |
+| A33 | NVA sells no feed; its open datasets are CC0 | CONFIRMED | This file's checks of "Vakances" (CC0-1.0) | - |
+| A34 | Third-party scrapers of cv.lv, cvmarket.lv, visidarbi.lv and the NVA portal are sold on apify.com | CONFIRMED | Today's search results: `apify.com/unfenced-group/cv-lv-job-scraper`, `apify.com/studio-amba/cv-lv-scraper`, `apify.com/unfenced-group/cvmarket-lv-scraper`, `apify.com/unfenced-group/visidarbi-lv-scraper` (whose listing says it covers nva.gov.lv adverts through Visidarbi). Not opened | - |
+| A35 | Whether Lursoft's data include companies' websites or e-mail addresses is not on the page | NOT DISPROVED | Not on the subscription page | - |
+
+Counts of this section: 30 confirmed, 1 corrected, 0 wrong, 1 unverified, 3 not disproved.
+
+### For a personal job search and applications (sources of the added sections)
+
+| Source | Usable for own job search | Why (the deciding clause if "no") |
+|---|---|---|
+| Register of Enterprises open data (`register.csv` and API) | yes | CC0, no key, daily; no activity code, website or contact data |
+| Register's "Tiesību subjektu darbības mērķi un veidi" (area of activity) | yes | CC0, no key; free text, not activity codes (see below) |
+| Teamdash employers' career pages | unclear | No public feed documented; vendor terms not read |
+| LIKTA member page | unclear | No terms on the page; no links to members' websites |
+| Register's paid data selection and statements | no | Paid: "3 stundas 50,70" euro without VAT, then "17,00" an hour; "9,00" a statement |
+| Lursoft IT | no | A ban on robots: "Lietotājam aizliegts izmantot jebkādas automatizētas sistēmas vai robotus piekļuvei sistēmai bez rakstiskas saskaņošanas ar Lursoft IT."; also paid, from "9 .90 EUR" a day |
+
+### Found beyond the research (added sections)
+
+- The register's dataset "Tiesību subjektu darbības mērķi un veidi" (`https://data.gov.lv/dati/api/3/action/package_show?id=area-of-activity`,
+  CC0-1.0, "Aktuālo tiesību subjektu norādītie darbības mērķi un veidi.") holds free text, not NACE codes: its table
+  (`datastore_search?resource_id=49bbd751-3fa2-4d78-8c35-ae0e1c5250d6`, 200) has `legal_entity_registration_number`,
+  `name`, `legal_form_code`, `legal_form_code_text` and `area_of_activity` ("rūpnieciskā dizaina, interjera
+  projektēšana" and the like), 63 049 rows - only entities that stated purposes, the sample all individual
+  undertakings. It settles the research's gap: no free activity codes for Latvian companies were found.
+- Lursoft's terms of use (edition of 16.06.2026) go further than the footer: "Lietotājs nedrīkst veikt sistēmas vai
+  tās daļu nelegālu kopēšanu (par nelegālām darbībām ar sistēmu tiek uzskatītas visas tās darbības, ... kuras tiek
+  izpildītas automātiski, bez cilvēka tiešas līdzdalības datu apstrādes pakalpojumu pieprasījumu procesā (izmantojot
+  jebkura veida programmas, piem., robotus), neatkarīgi no šo darbību mērķa)"; commercial use needs written agreement;
+  more than 100 requests a day from one IP address to the free public search may be blocked.
+- Regulation No. 23's print view shows the text in force from 11.01.2020 with no later version marked.
