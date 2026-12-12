@@ -206,3 +206,109 @@ The research file has the section "Through the employers"; it is checked below (
   redirects to Cegid's "Talent Acquisition" product page.
 - **Choisir le service public** has a sitemap index, but all six sitemaps date from 2023-04-14 and none lists
   offers.
+
+## Check of the add-on (2026-12-12)
+
+Scope: only the research file's sections "Archives of past adverts (added 2026-12-12)" and "Paid products (added
+2026-12-12)". Checked on 2026-12-12. Client: curl 8.14.1 with its default User-Agent, no added headers, no `-L`
+(a redirect followed only by a second, separate request), every transfer capped (`--max-filesize 20000000 -m 30`),
+one request at a time; web search only to find addresses. No account, key or login. Requests of this check for
+France, per host: static.data.gouv.fr 6 (five byte ranges of 2,000-200,000 bytes and the documentation PDF),
+www.data.gouv.fr 2, huggingface.co 3, datasets-server.huggingface.co 1, ssphub.netlify.app 1, ssphub.fr 1,
+dares.travail-emploi.gouv.fr 1 (CAPTCHA), travail-emploi.gouv.fr 1 (CAPTCHA), www.infogreffe.fr 1,
+www.pappers.fr 1 (challenge), societeinfo.com 1; shared with the other countries of this check:
+www.advertsdata.com 1, www.textkernel.com 1, lightcast.io 1. Every request is in
+`evidence/request-logs/western-europe-de-at-addon-check.tsv`. Claims are numbered A1... to keep them apart from
+the check of 2026-11-28.
+
+### Corrections and unverified claims (apply these first)
+- A9 CORRECTED - Choisir le service public's files name the employer only partly. In a sample of contiguous rows
+  read today, "Employeur" was filled in 317 of 390 rows of the 2022 file, but in only 70 of 426 rows of the 2024
+  file and 95 of 435 of the 2026 file (and in none of the 2026 file's first three rows). From 2024 on, territorial
+  offers (about two-thirds of the rows) leave it empty, and "Organisme de rattachement" then gives only the kind
+  of body ("Communes", "Structures de coopération territoriale"); the employer is left to the address in "Lieu
+  d'affectation". Where filled, the cell is sometimes a description or an address rather than a name. Right value:
+  "Names the employer: in 2022 mostly (column 'Employeur'); from 2024 mostly not - filled for State and hospital
+  offers, empty for most territorial ones; no SIREN."
+- A20 and A23 NOT DISPROVED (gap stays) - Jocas' years, fields and whether employers are named: Dares' page answered a
+  CAPTCHA again, and the one other route tried (the Dares processing register on travail-emploi.gouv.fr) answered
+  the same CAPTCHA.
+- A32 UNVERIFIED in part - "the card has no description": the card's metadata holds only the licence, but the
+  README itself was not requested.
+- A39-A40 confirmed only as a citation - Techmap's French price rests on the EU-wide check (claim 11.5), whose text
+  was read today and carries the figure; the vendor's page was not asked again (this check's three requests to that
+  host went to BE, NL and LU).
+
+### Claims
+
+| # | Claim | Verdict | Evidence (URL, status, what was seen) | Corrected statement |
+|---|---|---|---|---|
+| A1 | Choisir le service public dataset record: `created_at` 2022-09-15, `frequency` "weekly", `license` "lov2" | CONFIRMED | https://www.data.gouv.fr/api/1/datasets/les-offres-diffusees-sur-choisir-le-service-public/ -> 200, application/json, 21,469 bytes: `created_at` 2022-09-15T11:00:14, `frequency` "weekly", `license` "lov2"; publisher "Direction Générale de l'Administration et de la Fonction Publique" | |
+| A2 | `temporal_coverage` start "2021-01-01", end "2023-12-31", not updated though the files run to 2026 | CONFIRMED | Same record: `{'end': '2023-12-31', 'start': '2021-01-01'}`; files to `offres-datagouv-20261122.csv` | |
+| A3 | Files with sizes and dates: 20221225 141,408,675 (2022-12-28); 20231224 167,427,099 (2024-02-20); 20241229 168,159,826 (2024-12-30); 20251221 163,994,301 (2025-12-29); 20251228 1,680,032 (2026-01-05); 20261122 151,904,521 (2026-11-23) | CONFIRMED | Same record: every `filesize` and `last_modified` date as listed | |
+| A4 | `documentation.pdf`, 201,701 bytes, one page, no text extractable with pdftotext | CONFIRMED | https://static.data.gouv.fr/resources/les-offres-diffusees-sur-la-place-de-lemploi-public/20230110-182631/documentation.pdf -> 200, application/pdf, 201,701 bytes; pdfinfo "Pages: 1" (Word 2016, 2023-01-10); pdftotext gave 1 byte | |
+| A5 | `referentiels-csp.xlsx` (job, field and diploma reference lists) is among the resources | CONFIRMED | Listed in the record (38,784 bytes); its contents were not opened | |
+| A6 | Years 2022 to 2026; the 2022 file's first rows have "Date de première publication" 01/02/2022 | CONFIRMED | 2022 file, bytes 0-3999 -> 206, text/csv, 4,000 bytes: the first three rows carry 01/02/2022 in that column | |
+| A7 | Five yearly files of 141-168 MB plus one of 1.7 MB | CONFIRMED | Sizes as in A3 (the 2026 file, 151.9 MB, is the running year) | |
+| A8 | Number of rows not stated in the record | CONFIRMED | No row count in the record or its resources' `extras` (the portal notes "File too large to download" for its own analysis of the 2026 file) | |
+| A9 | Names the employer: yes, name only - "Employeur" (e.g. "COMMUNE DE MIMIZAN" in the 2022 file) and "Organisme de rattachement" (e.g. "Communes"); no SIREN | CORRECTED | 2022 file bytes 0-3999: "COMMUNE DE MIMIZAN", "MAIRIE DE  LUMBIN", "COMMUNAUTE DE COMMUNES DU PAYS DE SAVERNE" in "Employeur". Samples of 200,000 bytes from mid-file (ranges logged): 2022 - 317 of 390 rows filled; 2024 (bytes 80,000,000-80,199,999, rows of 17/06/2024) - 70 of 426, of which 1 territorial; 2026 (bytes 75,000,000-75,199,999, rows of 10/06/2026) - 95 of 435, of which 2 territorial; 2026 bytes 0-1999 - 0 of 3. Filled cells include descriptions and addresses (e.g. "Direction Départementale des Finances Publiques / Service des Impôts des Particuliers de Sceaux / 130 rue Houdan [...]"). No SIREN column | Employer named in most 2022 rows; from 2024 only in about one row in five (State and hospital offers); territorial offers leave "Employeur" empty and "Organisme de rattachement" gives only the kind of body. No SIREN |
+| A10 | Occupation or skills: "Métier" (e.g. "Responsable de la logistique"), "Spécialisation", "Compétences attendues", "Niveau d'études", "Niveau d'expérience min. requis", "Catégorie" (A, B, C), "Versant" | CONFIRMED | Header of the 2022 and 2026 files: all seven columns; "Responsable de la logistique" in the 2022 file's third row; "Catégorie C (employé)", "Catégorie B (profession intermédiaire)", "Catégorie A (cadre)" in rows | |
+| A11 | The 2022 file has the same 30 columns, in the same order, as the 2026 file | CONFIRMED | Both headers read today (2022 bytes 0-3999; 2026 bytes 0-1999 -> 206, text/csv, 2,000 bytes): 30 columns each, identical and in the same order, "Organisme de rattachement;Référence;Versant;Métier" to "Nature de contrat" | |
+| A12 | Place ("Localisation du poste", "Lieu d'affectation") and four dates; no URL and no contact column | CONFIRMED | Header: "Date de vacance de l'emploi", "Date de début de publication par défaut", "Date de fin de publication par défaut", "Date de première publication"; no URL, e-mail or telephone column | |
+| A13 | Bulk CSV, no key; licence Licence Ouverte 2.0 | CONFIRMED | Files answered byte ranges without a key; `license` "lov2" | |
+| A14 | A copy on Hugging Face, `Data-Gouv-ML/les-offres-diffusees-sur-choisir-le-service-public`, tags `size_categories:1M<n<10M`, `license:other` | CONFIRMED | https://huggingface.co/api/datasets?search=offres&limit=50&full=false -> 200, 20,428 bytes: that id, created 2026-05-29, both tags | |
+| A15 | Jocas documentation on SSPHub, https://ssphub.fr/en/project/2022_jocas/ , reached from ssphub.netlify.app by a 301 | CONFIRMED | https://ssphub.netlify.app/en/project/2022_jocas/ -> 301 to https://ssphub.fr/en/project/2022_jocas/ ; that page -> 200, text/html, 47,757 bytes | |
+| A16 | SSPHub: "Dares decided to collect online job offers published on around fifteen websites to create a new database of job offers: Jocas [...] webscraping, automatic text classification algorithms and de-duplication." | CONFIRMED | Same page, word for word | |
+| A17 | SSPHub: "Jocas data is freely accessible to students, researchers and civil servants. Access to the data may also be granted for statistical and non-commercial use, on request from DARES. The database is accessible on the INSEE's SSPCloud pl[atform] by following the path 'projet-jocas-prod/diffusion/JOCAS'." | CONFIRMED | Same page, word for word (the page itself breaks off at "pl") | |
+| A18 | Years and size not stated; compared with other sources "for 2019"; project dated "1 January 2022" | CONFIRMED | Same page: "For 2019, the Jocas database can be compared with the usual sources [...]"; "Published 1 January 2022"; no years or size of the data | |
+| A19 | Dares' own page answers 200 with a CAPTCHA ("Vérification de sécurité [...] veuillez confirmer que vous êtes un utilisateur humain", a TSPD script) | CONFIRMED | https://dares.travail-emploi.gouv.fr/enquete-source/job-offers-collection-and-analysis-system -> 200, text/html, 57,047 bytes: the same CAPTCHA text and a TSPD script; host not asked again | |
+| A20 | Jocas: employer and occupation not established | NOT DISPROVED | Not on the SSPHub page; the page names "automatic coding" and says "Jocas covers occupations unevenly". The other route (A23) was refused | |
+| A21 | Jocas usable for own job search: unclear | CONFIRMED | Access clause A17 | |
+| A22 | Hugging Face organisation `France-Travail-ML`: full name "France-Travail-Community", `isVerified` false, `numUsers` 1, 2 datasets, 1 space; description "1) Totalité des offres d'emplois dispo en format .parquet" and "2) Org HF Souveraine, But premier stopper le ghosting pro" | CONFIRMED | https://huggingface.co/api/organizations/France-Travail-ML/overview -> 200, 573 bytes: all as quoted, and a third line "3) Modèle en BF16 , backend flash-attention"; nothing ties it to France Travail | |
+| A23 | (gap route) Jocas' fields and employer names from another Dares document | NOT DISPROVED | https://travail-emploi.gouv.fr/sites/travail-emploi/files/2025-01/DARES%20-%20Registre%20art30%20RGPD%202025.pdf (found by web search) -> 200, text/html, 56,015 bytes: the same CAPTCHA page, not the PDF; host not asked again | |
+| A24 | `France-Travail-ML/Offres-Emplois-JAN-26-JUIN-26-RAW`: two Parquet files, created 2026-06-07 | CONFIRMED | https://huggingface.co/api/datasets/France-Travail-ML/Offres-Emplois-JAN-26-JUIN-26-RAW -> 200, 739 bytes: siblings `train-00000-of-00002.parquet`, `train-00001-of-00002.parquet`; `createdAt` 2026-06-07T19:38:10; `gated` false | |
+| A25 | Second set `France-Travail-ML/Offres-Emplois-DB-Sql-Lite` (2026-06-12, `size_categories:100K<n<1M`) | CONFIRMED | Search answer (A14): that id, created 2026-06-12, tags `license:apache-2.0`, `size_categories:100K<n<1M` | |
+| A26 | `num_examples` 601,213 and `num_bytes` 1,497,760,191 | CONFIRMED | https://datasets-server.huggingface.co/info?dataset=France-Travail-ML/Offres-Emplois-JAN-26-JUIN-26-RAW -> 200, application/json, 5,457 bytes: split "train", `num_examples` 601213, `num_bytes` 1497760191; 89 columns | |
+| A27 | Employer fields `entreprise.nom`, `entreprise.url`, `entreprise.description`, `codeNAF`, `secteurActiviteLibelle`, `trancheEffectifEtab`; no SIREN | CONFIRMED | Same answer: all six; no SIREN or SIRET column among the 89 | |
+| A28 | Occupation or skills: `romeCode`, `romeLibelle`, `appellationlibelle`, `competences[].code`, `competences[].libelle`, `qualitesProfessionnelles[].libelle`, `formations[].*`, `langues[].*` | CONFIRMED | Same answer: all present | |
+| A29 | Links and contacts: `origineOffre.urlOrigine`, `origineOffre.partenaires[].url`, `contact.urlPostulation`; `contact.nom`, `contact.courriel`, `contact.telephone` | CONFIRMED | Same answer: all present | |
+| A30 | Parquet download, no key for the metadata | CONFIRMED | The three metadata answers came without a key; files not requested | |
+| A31 | Licence: the card's only metadata is `license: apache-2.0`, set by the uploader | CONFIRMED | A24: `cardData` {"license":"apache-2.0"}, nothing else | |
+| A32 | The card has no description | UNVERIFIED | The README was not requested | |
+| A33 | Hugging Face `search=offres`: 14 datasets (the two above, the Data-Gouv-ML mirror, copies of France Travail's statistics series) | CONFIRMED | A14: 14 entries - also `french-open-data/...` copies of "offres collectées et satisfaites par France Travail" series and a second mirror of the Choisir le service public set (Found beyond) | |
+| A34 | Usable for own job search, the Hugging Face copy: unclear | CONFIRMED | Origin's reuse licence not read; uploader's label only | |
+| A35 | data.gouv.fr `q=offres d'emploi`, 50 per page: 24 datasets (Tours twice, Île-de-France, Besançon, Agen, ministry and France Travail statistics, Corsica's OEE counts); no archive of France Travail's own adverts | CONFIRMED / NOT DISPROVED | https://www.data.gouv.fr/api/1/datasets/?q=offres%20d%27emploi&page_size=50 -> 200, application/json, 178,865 bytes: `total` 24, those titles; "Offres d'emploi diffusées à France Travail" is a quarterly count series (one XLS, "Séries CVS-CJO"); Corsica has two OEE records (raw and seasonally adjusted). No advert archive found | |
+| A36 | Infogreffe: "Mis à jour le 1er mars 2026", "arrêté du 26 février 2026", TTC: Kbis "Sur place, au greffe 2,44 €", "Transmission par voie électronique 3,06 €", "Envoi par courrier 4,00 €"; history "7,88 €"; statutes "9,08 €"; full accounts "9,08 €"; "Bilan simple (données saisies)" "5,42 €"; yearly subscription "102,00 €" | CONFIRMED | https://www.infogreffe.fr/tarifs -> 200, text/html, 41,660 bytes: every figure and phrase as quoted ("paru au Journal Officiel le 28 février 2026"). Who can buy: not stated | |
+| A37 | SocieteInfo: yearly Starter "39€ /mois Soit 468€/an" (3 600), Pro "99€" (12 000), Growth "199€" (36 000), Scale "299€" (72 000), Entreprise "Sur devis"; monthly "59€ /mois HT" (300), "159€" (1 000), "319€" (3 000), "449€" (6 000); a second block "39€ 32€ /mois soit 384€/an" ... "329€ 259€ /mois soit 3 108€/an"; "Affichage de contacts 1 crédit /contact"; "SOUSCRIRE", "Sans Engagement"; "plus de 10 millions d'entreprises" | CONFIRMED | https://societeinfo.com/tarifs -> 200, text/html, 204,763 bytes: all as quoted; a third block repeats "39€ /mois HT Starter 300 crédits/mois", "99€ /mois HT", "199€ /mois HT"; the comparison table also has a "Gratuit" plan | |
+| A38 | Pappers API page answered a Cloudflare challenge (403) | CONFIRMED | https://www.pappers.fr/api -> 403, text/html, 4,956 bytes, `cf-mitigated: challenge`, "Just a moment..." ; host not asked again | |
+| A39 | Techmap France: "France $649/month or $1,999", origin "crawlers, ATS pages, employment offices, LinkedIn & more", from January 2020 | CONFIRMED (as a citation) | check/00-EU-wide.md claim 11.5 (read today) carries "France $649/month or $1,999"; its "Found beyond" carries the origin phrase. The vendor page was not requested by this check | |
+| A40 | Anyone with an AWS or RapidAPI account can buy | CONFIRMED (as a citation) | 11.5: "sold through RapidAPI and AWS Data Exchange", "Techmap does not invoice directly." | |
+| A41 | index Salesdriver: France is in its list; on request | CONFIRMED | https://www.advertsdata.com/faq/ -> 200, text/html, 291,934 bytes: "We currently evaluate the following job markets for you: Germany Austria Switzerland Denmark Sweden Norway France Belgium the Netherlands Luxembourg"; "to give you an individual quotation" | |
+| A42 | Textkernel Market IQ: on request; its 15 countries not listed | CONFIRMED | https://www.textkernel.com/products-solutions/labour-market-insights/market-iq/ -> 200, 215,171 bytes: "across 15 countries", "15 key North American, European and APAC markets", "We cover all major European countries", plans end in "Contact us"; no price and no country list | |
+| A43 | Lightcast: on request | CONFIRMED | https://lightcast.io/our-data/api/menu -> 200, 304,588 bytes: "Speak with a Data Pro", "Get In Touch", no figure; its Job Postings API is described as data on "the demand for US workers" - no country list for Europe | |
+
+### For a personal job search and applications
+
+| Source | Usable for own job search | Why (the deciding clause if "no") |
+|---|---|---|
+| Choisir le service public - yearly files 2022-2026 | yes | Licence Ouverte 2.0, bulk CSV, no key; occupation and skills fields; employer named in most 2022 rows but in only about one row in five from 2024 |
+| Jocas (Dares) | unclear | Access open to "students, researchers and civil servants", otherwise "on request [...] for statistical and non-commercial use"; fields unread |
+| France-Travail-ML copy on Hugging Face | unclear | Uploader's Apache-2.0 label; France Travail's own reuse licence not read |
+| Infogreffe documents | no | Paid: e.g. Kbis "Transmission par voie électronique 3,06 €" |
+| SocieteInfo | no | Paid: from "39€ /mois" (yearly) or "59€ /mois HT" (monthly) |
+| Pappers API | unclear | Page not readable (challenge) |
+| Techmap France | no | Paid: "$649/month or $1,999" (EU-wide check 11.5) |
+| index Salesdriver, Textkernel Market IQ, Lightcast | no | Paid, price on request |
+
+### Found beyond the research
+- The Choisir le service public record has a ninth resource the research does not name:
+  `guide-pedagogique-csp-rmfp.pdf` (1,308,994 bytes, 2023-04-24).
+- data.gouv.fr has made a Parquet copy of these files for its own preview (`analysis:parsing:parquet_url` in each
+  resource's `extras`; 13,520,457 bytes for the 2026 file).
+- A second Hugging Face mirror of the same dataset: `french-open-data/les-offres-diffusees-sur-choisir-le-service-public`
+  (created 2025-11-21; seen in the search answer, not opened).
+- SSPHub's Jocas page links the project's code on GitHub (organisation "OnlineJob...", name cut in the page text) -
+  code, not data.
+- The Dares register of processing on travail-emploi.gouv.fr is behind the same CAPTCHA as Dares' site.
+- index Salesdriver's site has a country chooser "UK Ireland Belgium Netherlands Luxembourg Sweden Denmark
+  Finland" that differs from its FAQ list of evaluated job markets.

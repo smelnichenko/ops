@@ -152,8 +152,8 @@ time, no account, key or login; web search for leads and for trying to disprove 
 requests to any vendor host; none to an employer's board or a vendor's data endpoint. The register's host
 `avaandmed.ariregister.rik.ee` (read weekly by the production system) got six: four pages, one HEAD, and one byte range
 (0-65535) of the general-data file, from which only field names and contact-type codes were counted, no contact value
-read. Every request is in `evidence/request-logs/nordics-baltics-addon-check.tsv`. Counts of this section: 38
-confirmed, 2 corrected, 0 wrong, 0 unverified, 3 not disproved.
+read. Every request is in `evidence/request-logs/nordics-baltics-addon-check.tsv`. Counts of this section: see the line
+after the claims table.
 
 ### Corrections and unverified claims of the added sections (apply these first)
 
@@ -172,7 +172,7 @@ confirmed, 2 corrected, 0 wrong, 0 unverified, 3 not disproved.
 |---|---|---|---|---|
 | A1 | Publisher RIK (Centre of Registers and Information Systems), which runs the e-Business Register | CONFIRMED | API introduction page: "it is necessary to sign an agreement with the Registers and Information Systems Center"; the open data site is headed "e-Business Register" | - |
 | A2 | Documentation: the open data page; two help pages dated 29.09.2022; XML description PDF "Uuendatud 02.04.2019", 76 pages | CONFIRMED | GET `https://avaandmed.ariregister.rik.ee/en/downloading-open-data` -> 200, 48 581 bytes; the help page and FAQ -> 200, 71 049 and 74 002 bytes, both " 29.09.2022"; GET of the PDF -> 200, application/pdf, 1 200 983 bytes, 76 pages, "Uuendatud 02.04.2019" | - |
-| A3 | Files linked from the open data page: basic data (CSV, XML), general data (JSON, XML), registry cards, persons on and off the card, shareholders, beneficial owners, commercial pledges, rulings (JSON and XML); ten CSV zips of annual-report data "until 31.10.2026" | CONFIRMED | All linked under `/sites/default/files/avaandmed/`; the ten annual-report zips (general information, sales by EMTAK, sales by region, key indicators 2019-2025) now read "(until 30.11.2026)" - the monthly refresh. Also linked today: Parquet versions of the basic and general data (`/sites/default/files/13_11_lihtandmed.parquet_1.zip`, `13_11_yldandmed.parquet_2.zip`) | - |
+| A3 | Files linked from the open data page: basic data (CSV, XML), general data (JSON, XML), registry cards, persons on and off the card, shareholders, beneficial owners, commercial pledges, rulings (JSON and XML); ten CSV zips of annual-report data "until 31.10.2026" | CONFIRMED | The register files are linked under `/sites/default/files/avaandmed/`; the ten annual-report zips, under `/sites/default/files/` (general information, sales by EMTAK, sales by region, key indicators 2019-2025) now read "(until 30.11.2026)" - the monthly refresh. Also linked today: Parquet versions of the basic and general data (`/sites/default/files/13_11_lihtandmed.parquet_1.zip`, `13_11_yldandmed.parquet_2.zip`) | - |
 | A4 | API services (XML over SOAP, REST with an API key, X-tee) are described on the same site | CONFIRMED | The site's menu: "Introduction to API Services", "Business registry REST API", "API key authentication", "REST X-ROAD"; WSDL `https://ariregxmlv6.rik.ee/?wsdl` | - |
 | A5 | Basic data: "Name of the legal person, Registry code, Legal form and subtype, VAT number, Current status, Date of first entry, Address" | CONFIRMED | Same list on the open data page | - |
 | A6 | General data adds "Capital", "List of annual reports", "Contacts", "Areas of activity", the list of registry cards | CONFIRMED | Same items on the page, with "Internal ID", accounting obligation, legal succession and others | - |
@@ -213,6 +213,8 @@ confirmed, 2 corrected, 0 wrong, 0 unverified, 3 not disproved.
 | A41 | Inforegister's prices not read | CORRECTED | GET `https://apidocs.inforegister.ee/en/pricing` -> 200, 37 391 bytes: "Standard customer €60 per month + VAT" (minimum fee, up to 500 requests); "Visibility plan customer €40 per month + VAT"; "Visibility plan: €26.90 per month + VAT"; test key "up to 100 free requests"; above 50 000 requests a month by quote. Prices of the tiers between are computed by a calculator in the page script | Prices published: from €60 a month + VAT |
 | A42 | Töötukassa, cv.ee and CV Keskus sell no data, feed or API product for reading adverts | NOT DISPROVED | This file's claim 53 (terms pages: employer-side integrations only); no new search | - |
 | A43 | Third-party scrapers of cv.ee, CV Keskus and tootukassa.ee are sold on apify.com | CONFIRMED | Today's search results: `apify.com/studio-amba/cv-ee-scraper`, `apify.com/unfenced-group/cv-ee-scraper`, `apify.com/studio-amba/cvkeskus-scraper`, `apify.com/unfenced-group/cvkeskus-ee-scraper`; tootukassa.ee in this file's claim 54 (not opened) | - |
+
+Counts of this section: 37 confirmed, 2 corrected, 0 wrong, 0 unverified, 4 not disproved.
 
 ### For a personal job search and applications (sources of the added sections)
 

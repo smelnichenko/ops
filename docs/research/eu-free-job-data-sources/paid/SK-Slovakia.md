@@ -1,0 +1,10 @@
+# Slovakia (SK) - paid products
+
+Date: 2026-11-28
+
+| Hosts | Product | What it gives | Price as published | Who can buy | Where the price is stated | Sold by | Check |
+|---|---|---|---|---|---|---|---|
+| finstat.sk | FinStat PREMIUM, ELITE and ULTIMATE - FinStat | a commercial database of Slovak companies with an API per tier ("PREMIUM API", "ELITE API", "ULTIMATE API"), exports and, in the higher tiers, CSV datasets: "Dataset firiem a organizácií (SK)", "Dataset živnostníkov (SK)", "Datasety kontaktov", "Datasety českých firiem a organizácií"; the origin of the data is not recorded | "FinStat PREMIUM 350 € / rok (350 € bez DPH, 430,5 € s DPH)"; "FinStat ELITE 1 200 € / rok (1 200 € bez DPH, 1 476 € s DPH)"; "FinStat ULTIMATE 2 750 € / rok (2 750 € bez DPH, 3 382,5 € s DPH)" (2026-11-28) | not stated on the page | https://finstat.sk/Sluzby | third party | confirmed |
+| finstat.sk | FinStat DATASETY and FinStat API - FinStat | company datasets and API as separate products | on request: "Kontaktujte nás" (2026-11-28) | not stated on the page | https://finstat.sk/Sluzby | third party | confirmed |
+| slovak.statistics.sk | Extracts from the Register of Organisations - Statistical Office of the Slovak Republic | selections of organisations from the statistical register | not read: the page titled "Price List of Services of the Statistical Office of the Slovak Republic" answered 403 (a challenge page) on 2026-11-28 | not read | `https://slovak.statistics.sk/wps/portal/ext/services/!ut/p/z0/lY7BDsFAEIafxaHHzUxJOPeiIUhKlO5FtmsxWrN0tw2eXuvkQuI2k-__5xuQsAXJqqGj8mRZle2eyeEuSpJkNUtTjNP-GCeDMMbFeo3xfAArwzAF-T2Ey1F3hc63m4xAasve3D1sbe7USRgO0PnWpsWbsA_wWtl9XfhHO9V5SYXSZH47ukf-c7iyfuatAUNBfLDVRWl-CGeqhlyA2jBT8UH0SXQNMjlci3gjZNZ7AcHs5n0!/` | owner | first pass |
+| apify.com | Third-party scrapers of Profesia.sk on the Apify store | adverts collected from www.profesia.sk (its robots.txt rule is on the Slovakia exclude list); seen in search results only, not opened | not read | not stated | no address recorded (search results only) | third party | first pass |

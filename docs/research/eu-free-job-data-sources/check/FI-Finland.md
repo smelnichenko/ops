@@ -112,3 +112,86 @@ call to `api.ahtp.fi`. At most three requests per host. Statistics Finland was n
   (`https://tyomarkkinatori.fi/dam/jcr:e9f1db95-5aad-4db4-bd7e-2d010479979a/definitions.zip`, not requested).
 - Still unchecked, as in the research: LinkedIn, Indeed, Monster and sector boards in Finland; whether the State
   Treasury's RSS feed is a feed of valtiolle.fi.
+
+## Check of the added sections, 2026-12-12
+
+The research file's sections "Through the employers" and "Paid products" (added 2026-11-28 in a later pass)
+checked claim by claim. Client: curl 8.14.1 with its default User-Agent, one capped GET or HEAD per URL, one at a
+time, no account, key or login; web search for leads and for trying to disprove the negative claims. At most three
+requests to any vendor host; none to an employer's board or a vendor's data endpoint. The bulk file was not
+downloaded (one HEAD). Every request is in `evidence/request-logs/nordics-baltics-addon-check.tsv`.
+
+### Corrections and unverified claims of the added sections (apply these first)
+
+- CORRECTED: the sentence "Sähköisen kaupparekisteriotteen voi ladata maksutta Virre-tietopalvelusta" is not on PRH's
+  price page (216 014 bytes, the same size as on 2026-11-28). The page says: "Saat maksutta yrityksen perustietoja ja
+  kaupparekisteriotteen Virre-tietopalvelusta."
+- UNVERIFIED: the sister datasets of FSD3894 for 2006, 2008, 2009, 2014, 2016, 2019 and 2022 - not opened; a search
+  result today shows a 2006 record on b2find.eudat.eu, nothing more.
+
+### Claims of the added sections
+
+| # | Claim | Verdict | Evidence (URL, status, what was seen) | Corrected statement |
+|---|---|---|---|---|
+| A1 | Publisher PRH; the data come from the Business Information System YTJ | CONFIRMED | `https://avoindata.prh.fi/fi/info/swagger-ui` -> 200, 16 451 bytes: "Rajapinta sisältää perustiedot yritys- ja yhteisötietojärjestelmään (YTJ) tallennetuista tiedoista". That PRH keeps YTJ with the Tax Administration is not on the pages read | - |
+| A2 | Documentation: `https://avoindata.prh.fi/fi`, `/fi/info/swagger-ui`, the interface description (OpenAPI 3.0.1, "Opendata YTJ-Api", version 2.0) | CONFIRMED | GET of the three -> 200 (11 361, 16 451 and 24 436 bytes); the description opens "openapi: 3.0.1", "title: Opendata YTJ-Api", "version: 2.0" | - |
+| A3 | Endpoints: `/v3/companies` (name, place, business ID, company form, main line of business, registration dates, postcode; 100 results a page), `/v3/all_companies` ("Hae kaikki kaupparekisterissä olevat ja vireillä olevat yritykset JSON tiedostona (päivitetään kerran päivässä)"), `/v3/description`, `/v3/post_codes` | CONFIRMED | All four paths and parameters in the description; "Jos haku palauttaa yli 100 tulosta, tulokset palautetaan sivutettuina" | - |
+| A4 | Fields per company: `businessId`, `euId`, `names`, `mainBusinessLine`, `website` ("Yrityksen verkkosivut": url, registration date, source), `companyForms`, `companySituations`, `registeredEntries`, `addresses`, `tradeRegisterStatus`, `status`, `registrationDate`, `endDate`, `lastModified` | CONFIRMED | All in the schema; `website` "Yrityksen verkkosivut" with `url`, `registrationDate`, `source`; `euId` "EUID-tunnus, esim FIFPRO.0116297-6" | - |
+| A5 | All eight minimum attributes are there (Member State in `euId`); beyond them, the website where registered | CONFIRMED | A4; sample `euId` "FIFPRO.0112038-9" | - |
+| A6 | Not in it: "Et saa tietoja yksityisistä elinkeinonharjoittajista (toiminimiyrittäjistä) etkä yritysten sähköpostiosoitteita ja puhelinnumeroja"; no number of employees | CONFIRMED | Info page: "Huomaa: Et saa tietoja yksityisistä elinkeinonharjoittajista (toiminimiyrittäjistä) etkä yritysten sähköpostiosoitteita ja puhelinnumeroja."; no employee field in the schema | - |
+| A7 | Access: API and bulk file; no key | CONFIRMED | The sample and the HEAD below answered without a key | - |
+| A8 | Cost: "PRH:n avoin data -palvelusta saatavat tiedot ovat digitaalisessa muodossa ja maksuttomia." | CONFIRMED | Word for word on the info page | - |
+| A9 | Licence: "Mainitse alkuperäinen lähde. Tietojen pohjalta tarjottavissa palveluissa ei saa käyttää PRH:n tai YTJ:n logoa ... Tiedot ovat vapaasti käytettävissä Creative Commonsin Nimeä 4.0 Kansainvälinen -lisenssin ehtojen mukaisesti."; schema licence CC BY 4.0 | CONFIRMED | Word for word on the info page; schema `license: name: Creative Commons Nimeä 4.0, url: https://creativecommons.org/licenses/by/4.0/` | - |
+| A10 | High-value dataset: no Finnish record in data.europa.eu's category "Companies and company ownership" | CONFIRMED | Hub search for the six countries in that category: country facet lt 28, dk 2, lv 2, se 1, no fi | - |
+| A11 | Bulk file 98 520 946 bytes zipped (`all_companies_20261127.zip`); company count not read; only companies in the Trade Register or pending | CONFIRMED | HEAD `https://avoindata.prh.fi/opendata-ytj-api/v3/all_companies` -> 200, application/zip, `content-disposition: attachment; filename="all_companies_20261211.zip"`, `content-length: 98645081` (today's file); "Saat tiedot vain kaupparekisteriin merkityistä ja vireillä olevista yrityksistä" | - |
+| A12 | Updated once a day | CONFIRMED | "Tiedot päivitetään kerran vuorokaudessa"; the file was last modified Fri, 11 Dec 2026 05:41:47 GMT | - |
+| A13 | Sample: Nokia Oyj with `"website": {"url": "www.nokia.com", "registrationDate": "2019-07-01", "source": "0"}`, main line 70100, "Public limited company", two addresses | CONFIRMED | GET `.../v3/companies?businessId=0112038-9` -> 200, application/json, 5 156 bytes: exactly that | - |
+| A14 | The schema lists an HTTP 429 answer for every operation; the limit is not stated | CONFIRMED | 429 "Liian monta pyyntöä" under each of the four paths; no figure | - |
+| A15 | Two more open interfaces: registered notices (from 7.11.2014) and digital financial statements (iXBRL only, "noin 5 prosenttia") | CONFIRMED | "Rajapinta sisältää tietoja kaupparekisteriin 7.11.2014 alkaen rekisteröidyistä ilmoituksista"; "Näitä on kaikista tilinpäätöksistä noin 5 prosenttia" | - |
+| A16 | TalentAdore: RSS and JSON feeds built by the employer ("RSS feed" button on the Positions page; filters for external or internal positions, language, tags; content from heading to the complete advert); "To get the same information from a JSON-feed, simply replace the "/rss" with "/json" in the URL link of the RSS feed."; no key mentioned; article of October 28, 2026 | CONFIRMED | GET `https://help.talentadore.com/en/articles/272352-how-does-rss-and-json-feed-builder-work` -> 200, 102 729 bytes: all as described; no key named. Terms not read | - |
+| A17 | TalentAdore's help centre is offered in English, Finnish and Swedish; the example has "English and Finnish versions of career pages" | CONFIRMED | Locales en, fi, sv; "if your company has English and Finnish versions of career pages" | - |
+| A18 | Teamtailor's support centre is offered in Finnish | CONFIRMED | The RSS article's locales: de, en, es, fi, fr, it, nl, sv | - |
+| A19 | One web search for documentation of Laura and Sympa found nothing | NOT DISPROVED | Today's search: a search summary says Laura's product page mentions an RSS job feed and a REST API; that address (`https://laura.fi/rekrytointi/en/solutions/recruitment-software/`) now answers 301 to `https://laura.fi/yrityksille/` (200), which names no feed or interface. No documentation found | - |
+| A20 | The YTJ open data carry each company's registered website: a free bulk list of employers' websites | CONFIRMED | A4, A13 | - |
+| A21 | The City of Vantaa's API gives a link to each advert in the city's own recruitment system | CONFIRMED | This file's claim 28 (`linkki` to `www.tyonhaku.vantaa.fi`) | - |
+| A22 | No open vacancy dataset with an external-link field was found for Finland | NOT DISPROVED | No new search; this file's checks of the portals found none | - |
+| A23 | Teknologiateollisuus member list: PDF of 84 pages, columns "Yritys" and "Kotipaikka", branch offices too, no websites, no business IDs, dated 16.9.2024, no terms | CONFIRMED | GET of the PDF -> 200, application/pdf, 1 684 264 bytes, 84 pages, "Teknologiateollisuuden jäsenyritykset (16.9.2024)", "Yritys  Kotipaikka"; the only web address and business ID in it are the association's own (footer) | - |
+| A24 | TIVIA: member texts with links to members' websites, 222 outside hosts; no terms on the page | CONFIRMED | GET `https://tivia.fi/yritysjasenet` -> 200, 102 647 bytes: 222 distinct outside hosts. The page's only "ehdot" link is `/it-sopimusehdot`, TIVIA's IT contract terms (a product), not terms for the list | - |
+| A25 | FSD3894: "Julkiseen työnvälitykseen ilmoitettujen avointen työpaikkojen rekisteriaineisto 2023"; author the Ministry of Economic Affairs and Employment; unit the job advert; 487 587 records, 41 variables; fields as listed; no employer name or business ID; "Aineisto on käytettävissä (B) tutkimukseen, opetukseen ja opiskeluun" | CONFIRMED | GET `https://services.fsd.tuni.fi/catalogue/FSD3894/DDI/FSD3894_fin.xml` -> 200, 53 943 bytes: AuthEnty "Työ- ja elinkeinoministeriö. Työllisyys ja toimivat markkinat -osasto"; anlyUnit "Työpaikkailmoitus"; caseQnty 487587; varQnty 41 (3 FSD variables + q1-q38: office, municipality, "Työpaikan ammatti", "Työnantajan toimiala", education, working time, duration, "Henkilökunnan koko", "Työnantajan sektori", dates, filled ...); no employer name or business ID | - |
+| A26 | Sister datasets exist for 2006, 2008, 2009, 2014, 2016, 2019 and 2022 | UNVERIFIED | Not opened; a search result today shows a 2006 record on b2find.eudat.eu | - |
+| A27 | Job Market Finland's interface terms forbid keeping removed postings | CONFIRMED | This file's claim 12 | - |
+| A28 | No free archive of past Finnish adverts that names the employer was found | NOT DISPROVED | No new search; A25 has no employer field | - |
+| A29 | "YTJ-tietoaineiston massaluovutus": "1 500,00 /liittymismaksu", "5 200,00/ vuosimaksu"; with VAT 25,5 % "1 882,50/ liittymismaksu", "6 256,00/vuosimaksu" as printed (net and VAT columns 5 200,00 + 1 326,00); "Viimeksi päivitetty 04.09.2026"; descriptions by e-mail to tietopalvelut@prh.fi | CONFIRMED | GET `https://www.prh.fi/fi/hinnastot/kaupparekisterin-hinnastot/p_18.html` -> 200, 216 014 bytes: all figures as printed, the misprint included; "Palveluiden kuvaukset, sopimusehdot ja hinnastot voi pyytää sähköpostitse tietopalvelut@prh.fi osoitteesta." | - |
+| A30 | "YTJ-rajapintahaut": "1 500,00/ liittymismaksu", with VAT "1 882,50"; no per-search price | CONFIRMED | Same page | - |
+| A31 | "Kaupparekisterin rajapintapalvelu": "1 500,00 /liittymismaksu", "0,00 - 10,00/ kysely"; with VAT "1 882,50", "0,00 - 12,55/kysely" | CONFIRMED | Same page | - |
+| A32 | "Kaupparekisterin muutostietopalvelu": "1 500,00 /liittymismaksu", "15 000,00/3 kk"; with VAT "1 882,50", "18 825,00/3 kk" | CONFIRMED | Same page | - |
+| A33 | Vainu: "Reach from 250 € per month", "Data Sync from 417 € per month", "Discover from 583 € per month", "Billed annually"; "Enterprise Custom"; "Premium +83 € per month", "Full +167 € per month"; "Monthly prices on an annual licence, excluding VAT."; Basic package includes "basic company data, characteristics, website and technologies, and contacts"; "We confirm your price on the call"; delivery "over API, MCP and CLI"; offices in Helsinki and Stockholm | CONFIRMED | GET `https://www.vainu.com/pricing` -> 200, 138 317 bytes: all quoted ("Data and agents over API, MCP and CLI"; "Siltasaarenkatu 8–10, 00530 Helsinki", "Drottninggatan 55, 111 21 Stockholm") | - |
+| A34 | PRH's page prices a Trade Register extract as a document "15,00" and a translated extract "40,00" | CONFIRMED | "Kaupparekisteriote 15,00", "Kaupparekisteritietojen käännösote 40,00" | - |
+| A35 | The page says "Sähköisen kaupparekisteriotteen voi ladata maksutta Virre-tietopalvelusta" | CORRECTED | Not on the page. It says "Saat maksutta yrityksen perustietoja ja kaupparekisteriotteen Virre-tietopalvelusta." | Same meaning, other words |
+| A36 | The page says "Voit hakea maksutta PRH:n avoin data -palvelun rajapinnasta perustietoja ..." | CONFIRMED | Word for word | - |
+| A37 | KEHA sells no feed: the retrieval interface is free under its terms | CONFIRMED | This file's claim 14 | - |
+| A38 | Duunitori sells no official data, feed or API product for reading adverts | NOT DISPROVED | No new search; its site not requested (robots.txt shuts out unnamed agents) | - |
+| A39 | Third-party scrapers of duunitori.fi are sold on apify.com | CONFIRMED | Today's search results: `apify.com/blackfalcondata/duunitori-scraper` (not opened). This settles this file's claim 42 | - |
+
+Counts of this section: 33 confirmed, 1 corrected, 0 wrong, 1 unverified, 4 not disproved.
+
+### For a personal job search and applications (sources of the added sections)
+
+| Source | Usable for own job search | Why (the deciding clause if "no") |
+|---|---|---|
+| PRH / YTJ open data (API and daily bulk file) | yes | CC BY 4.0, free, no key; carries the registered website, no e-mail or telephone |
+| TalentAdore employers' RSS and JSON feeds | unclear | Feed addresses are made by each employer and not predictable; vendor terms not read |
+| Teknologiateollisuus member list (PDF) | unclear | No terms in the file; names and towns only |
+| TIVIA member page | unclear | No terms for the list; links to members' websites |
+| FSD3894 (vacancy register 2023) | no | For research, teaching and study only: "Aineisto on käytettävissä (B) tutkimukseen, opetukseen ja opiskeluun"; no employer name anyway |
+| PRH's paid YTJ and Trade Register services | no | Paid, contract customers: "1 500,00 /liittymismaksu" and yearly or per-query fees |
+| Vainu | no | Paid: "Reach from 250 € per month", annual licence |
+
+### Found beyond the research (added sections)
+
+- The daily YTJ bulk file of 2026-12-11 is `all_companies_20261211.zip`, 98 645 081 bytes.
+- PRH's price page also lists change-data services for financial statements ("6 000,00/3 kk") and beneficial owners
+  ("2 100,00/ 3kk"), and a beneficial-owner register interface ("0,00 - 2,00/kysely"), each with "1 500,00
+  /liittymismaksu".
+- A third-party scraper of duunitori.fi is sold on apify.com (`blackfalcondata/duunitori-scraper`), which settles this
+  file's claim 42.
