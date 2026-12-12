@@ -45,4 +45,5 @@ Notes for the reader of this file (not rows):
   Fina info.BIZ - paid, not prohibited.
 - Zenodo (not a Croatian source) closes "/search" and "/api" to every agent in https://zenodo.org/robots.txt ;
   noted here because it blocks a search for archives of adverts by program.
-- Indeed and LinkedIn are the same in every country and go in the EU-wide file.
+- Indeed and LinkedIn are the same in every country and go in the EU-wide file; hr.indeed.com (named by the check, not
+  requested) is among the hosts of the EU-wide Indeed row.

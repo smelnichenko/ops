@@ -11,6 +11,10 @@ Date: 2026-11-28
 Notes for the reader of this file (not rows):
 - Landing.jobs' terms say "These terms were last updated on 13 November 2026"; the clauses stand under the
   heading "PROHIBITED USE OF THE PLATFORM". Its robots.txt was not requested (one request to the host).
+- Landing.jobs has its one row here, not in the EU-wide file: it is one board on one host, researched and
+  checked as a Portugal source (publisher Landing.Jobs, Unipessoal, Lda., 2.5), and this file carries the clause
+  numbers the Portugal check confirmed (8.2(vii), 8.2(ix), 5.7). The EU-wide check read the same terms page on
+  2026-11-28 (its claim 6.10).
 - SAPO Emprego's row rests on robots.txt alone and closes only some addresses. Its own terms
   (https://ajuda.sapo.pt/condicoes-de-utilizacao-emprego-53404/ , page dated 16 November 2026, read whole) hold
   no clause on automated reading or copying; 4.6 limits the portal to "a procura e a oferta de emprego, estágio,
@@ -25,4 +29,4 @@ Notes for the reader of this file (not rows):
   policy); BEP (redirects to a login helper; nothing read); Net-Empregos (connection reset - a technical
   refusal, no clause read); SICAE (no connection); the commercial register's publications site (no terms on
   its home page; not a job source).
-- Indeed and LinkedIn are the same in every country and go in the EU-wide file; pt.indeed.com was not requested.
+- Indeed and LinkedIn are the same in every country and go in the EU-wide file; pt.indeed.com was not requested and is among the hosts of the EU-wide Indeed row.

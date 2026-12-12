@@ -38,4 +38,5 @@ Notes for the reader of this file (not rows):
 - Jobfind.gr's robots.txt admitted every agent on 2026-11-28 by the research ("User-agent: * Allow: /"; not
   re-read by the check); its terms are the stricter text.
 - robots.txt rules were read on the host named in each row; the bare domains were not requested separately.
-- Indeed and LinkedIn are the same in every country and go in the EU-wide file.
+- Indeed and LinkedIn are the same in every country and go in the EU-wide file; gr.indeed.com (named by the check, not
+  requested) is among the hosts of the EU-wide Indeed row.
