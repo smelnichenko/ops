@@ -62,7 +62,7 @@
     # so Renovate moves each with infra's chart in the same unit and the copy's proof follows them (copy-unit.sh's
     # FOLLOW) - on the tasks themselves a moved version was a changed task, refused by the proof
     # renovate: datasource=helm depName=cloudnative-pg registryUrl=https://cloudnative-pg.github.io/charts
-    cnpg_chart_version: "0.29.2"
+    cnpg_chart_version: "0.30.0"
     # the Barman Cloud plugin beside the operator (production's Argo app plugin-barman-cloud): every cluster's backups
     # go through it - CNPG's in-tree Barman Cloud goes in 1.32
     # renovate: datasource=helm depName=plugin-barman-cloud registryUrl=https://cloudnative-pg.github.io/charts
