@@ -1,0 +1,9 @@
+# Lithuania (LT) - paid products
+
+Date: 2026-12-12
+
+| Hosts | Product | What it gives | Price as published | Who can buy | Where the price is stated | Sold by | Check |
+|---|---|---|---|---|---|---|---|
+| www.registrucentras.lt | Data, extracts and copies of documents from the Register of Legal Entities - Registrų centras | register data and information beyond the open datasets, certified extracts, copies of filed documents | not published: "Už Registro duomenų, informacijos ir dokumentų kopijų teikimą imamas Lietuvos Respublikos Vyriausybės nustatyto dydžio atlyginimas"; "Nemokai dokumentų gauti negalima" (EU e-Justice page, last updated 07/04/2023) | not stated; ordered "internetu per Savitarnos sistemą, el. paštu, paštu arba atvykus" | https://e-justice.europa.eu/topics/registers-business-insolvency-land/business-registers-eu-countries/lt_lt | owner | confirmed |
+| www.lursoft.lv | Lursoft IT databases - Lithuanian company data (SIA Lursoft IT, Latvia) | "Lietuva - pamatdati, finanšu dati, apdrošināto personu dati, sociālās apdrošināšanas parāda informācija, transporlīdzekļi" (as the page spells it) inside its 24-hour and permanent subscriptions; robots forbidden without written agreement (Latvia exclude list) | "Diennakts abonements" "9 .90 EUR"; "Mazais biznesa komplekts no 21 .00 EUR *mēnesī līdz 3 lietotājiem" and other packages (2026-12-12) | by subscription | https://www.lursoft.lv/lv/abonesana | third party | confirmed |
+| apify.com | Third-party scrapers of CVbankas on the Apify store (`apify.com/bovi/cvbankas-scraper`, `apify.com/studio-amba/cvbankas-scraper`, `apify.com/unfenced-group/cvbankas-lt-scraper`) | adverts collected from www.cvbankas.lt (CVbankas forbids bots and scraping); seen in search results only, not opened | not read | not stated | no price page read (search results only) | third party | first pass |
