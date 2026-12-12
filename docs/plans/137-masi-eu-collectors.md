@@ -90,9 +90,11 @@ retires that country's `LAU-<code>` rows, each with its successor the feed's mun
 anything pointing at the old row follows it, and a retired row ranks below the current one in search. Rollout order: the
 feed's PR seeds `places:<cc>`, then places:eu is run by hand once.
 
-## Decision needed
+## Decisions
 
-**D1. Places between a municipality and a settlement.** Latvia's 511 parishes (pagasti) lie inside its 43 municipalities
+**D1. Places between a municipality and a settlement - DECIDED 2026-12-12: a new level, SUBDIVISION** (the operator's yes to the
+proposal below; Latvia's parishes, Lithuania's elderships; Eurostat's LAU units of Greece, Ireland and Portugal belong
+here too, filed when their municipalities are known). Latvia's 511 parishes (pagasti) lie inside its 43 municipalities
 and hold its 6,255 villages; Lithuania's elderships (seniūnijos) are the same; and Eurostat's LAU units of Greece, Ireland
 and Portugal are this level too (communities, electoral areas, parishes). Plan 115's levels (country, NUTS 1-3,
 LAU, settlement, district) have no level for them. Proposed: a new level, SUBDIVISION, between MUNICIPALITY and
