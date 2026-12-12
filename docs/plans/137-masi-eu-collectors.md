@@ -32,7 +32,15 @@ for a country on the market list, its storage cost said before it is built.
 1. **Municipalities of all 27 from one source: GISCO's LAU 2024** (Eurostat; 95,066 units in the EU-27 - 43 in Latvia,
    60 in Lithuania, 34,946 in France; names, population, area, boundaries in a 1:1M shapefile or a 150 MB GeoJSON). Added
    to the EU frame (`places:eu`), each LAU under the NUTS 3 that holds its point (the frame's own rule for a country's
-   regions), kind `LAU`, level MUNICIPALITY. GISCO's administrative units are "© EuroGeographics", non-commercial use
+   regions), kind `LAU`, level MUNICIPALITY - **points only, no boundary** (so layer 2 places settlements by code, or by
+   NUTS 3, or loads LAU boundaries then). **Not for Greece, Ireland and Portugal:** their LAU units are not municipalities -
+   Greece's 6,142 local communities (332 municipalities), Ireland's 166 local electoral areas, Portugal's 3,092 parishes
+   (308 municipalities) - held out until D1 decides a level for them. 85,587 municipalities in all; on the real files 1 of
+   them (Île-d'Aix) lies in no NUTS 3 of its country and hangs under it; Eurostat's own LAU-NUTS table agrees with every other
+   placement (the review, 2026-12-12). Guards: a run reading fewer than 90% of a country's current municipalities, or
+   renaming more than 5%, applies nothing; a run without the LAU file touches none. Cost: about 85,000 rows in `place` and
+   their names in `place_name` (measured in the PR); once written, changeset 135's rollback is refused (code before it
+   cannot file kind LAU). GISCO's administrative units are "© EuroGeographics", non-commercial use
    - the terms the NUTS frame already runs under. A country whose own feed carries its municipalities with their LAU
    codes (Estonia's EHAK codes are its LAU codes) keeps its own rows; the frame does not write a second one.
 2. **Settlements and postal codes per country** (`places:<cc>`, one feed each, as `places:ee`): the official files where
@@ -65,7 +73,7 @@ not updated (nothing closed or deleted). Until then every new collector is built
 
 | # | What |
 |---|---|
-| P1 | The LAU frame: GISCO LAU 2024 in `places:eu`, every EU country's municipalities under their NUTS 3 |
+| P1 | **masi PR 302.** The LAU frame, as above |
 | P2 | Latvia's places (`places:lv`: VZD's cities, municipalities, parishes, villages, former names from the historic files, postal codes from the building addresses) - the pattern for the others |
 | P3... | The other ready countries, one each: LT, AT, CZ, FR, LU, MT, SK; then "needs work"; then GeoNames' |
 | G | Plan 114 phases 4-5: the gate reads the list; a country can be turned on once its places are in |
@@ -73,10 +81,19 @@ not updated (nothing closed or deleted). Until then every new collector is built
 | J1... | Job sources per country from the include list |
 | H... | House-level addresses per country on, each measured first |
 
+## Handing a country's municipalities from the frame to its own feed (P2 on)
+
+A country whose own feed carries its municipalities with their LAU codes (Estonia's does; Latvia's will, by its ATVK
+codes) gets none from the frame. When such a feed lands for a country the frame already filled, the frame's next run
+retires that country's `LAU-<code>` rows, each with its successor the feed's municipality of the same LAU code - so
+anything pointing at the old row follows it, and a retired row ranks below the current one in search. Rollout order: the
+feed's PR seeds `places:<cc>`, then places:eu is run by hand once.
+
 ## Decision needed
 
 **D1. Places between a municipality and a settlement.** Latvia's 511 parishes (pagasti) lie inside its 43 municipalities
-and hold its 6,255 villages; Lithuania's elderships (seniūnijos) are the same. Plan 115's levels (country, NUTS 1-3,
+and hold its 6,255 villages; Lithuania's elderships (seniūnijos) are the same; and Eurostat's LAU units of Greece, Ireland
+and Portugal are this level too (communities, electoral areas, parishes). Plan 115's levels (country, NUTS 1-3,
 LAU, settlement, district) have no level for them. Proposed: a new level, SUBDIVISION, between MUNICIPALITY and
 SETTLEMENT - a settlement under its subdivision where the country has one, so "anywhere in Kaunatas pagasts" holds its
 villages. The alternative: parishes as settlements beside their villages (no new level; a parish then holds nothing).
