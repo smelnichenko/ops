@@ -4,14 +4,22 @@
 # bootstrap, plus the `schnappy-postgres-<svc>` Secrets that the
 # chart wires into pod env vars.
 #
-# Same operator-managed shape as production — just smaller and
-# without backups. Replaces the prior hand-rolled raw Deployment.
+# Same operator-managed shape as production — just smaller, and
+# without backups unless test_postgres_backups (the DR drill): then
+# through the Barman Cloud plugin, as production's - its store from
+# tasks/test-postgres-objectstore.yml. Replaces the prior hand-rolled
+# raw Deployment.
 #
-# Prereqs: CNPG operator must be installed cluster-wide
-# (setup-kubeadm.yml's Phase 13 handles this).
+# Prereqs: CNPG operator must be installed cluster-wide, and for
+# backups the Barman Cloud plugin beside it (setup-kubeadm.yml's
+# Phase 13 handles both); for backups the test versitygw up first
+# (tasks/setup-test-versitygw.yml - the bucket must exist).
 #
 # Required vars:
 #   ns:  Kubernetes namespace
+# Optional:
+#   test_postgres_backups: true - WAL archive and base backups to the
+#     test versitygw (default false: none, no plugin needed)
 # The PostgreSQL image: production's (scripts/production-cnpg-image.py - the chart as Argo renders it for production,
 # at infra's and platform's main), so the DR drill restores the major production runs; -e test_pg_image=<image>
 # names another.
@@ -88,6 +96,10 @@
           DB_PASSWORD: vagrant
   no_log: true
 
+- name: The Barman Cloud plugin's store for the test Postgres (its backups)
+  ansible.builtin.include_tasks: test-postgres-objectstore.yml
+  when: test_postgres_backups | default(false) | bool
+
 - name: Ephemeral CNPG Cluster `schnappy-postgres`
   kubernetes.core.k8s:
     kubeconfig: /etc/kubernetes/admin.conf
@@ -143,21 +155,15 @@
         inheritedMetadata:
           annotations:
             traffic.sidecar.istio.io/excludeOutboundPorts: "9000"
-        backup:
-          barmanObjectStore:
-            destinationPath: s3://postgres-backups/
-            endpointURL: http://versitygw-test.velero.svc:9000
-            s3Credentials:
-              accessKeyId:
-                name: schnappy-postgres-minio-backup
-                key: MINIO_ROOT_USER
-              secretAccessKey:
-                name: schnappy-postgres-minio-backup
-                key: MINIO_ROOT_PASSWORD
-            wal:
-              compression: gzip
-            data:
-              compression: gzip
+        # backups (test_postgres_backups) through the Barman Cloud plugin: WAL archive and base backups into the
+        # ObjectStore under serverName schnappy-postgres - the archive test-dr.yml's recovered Clusters read. None
+        # otherwise: no plugins entry, no plugin needed
+        plugins: "{{ [_test_pg_barman] if test_postgres_backups | default(false) | bool else [] }}"
+  vars:
+    _test_pg_barman:
+      name: barman-cloud.cloudnative-pg.io
+      isWALArchiver: true
+      parameters: { barmanObjectName: schnappy-postgres-objectstore, serverName: schnappy-postgres }
 
 - name: Wait for postgres cluster Ready
   kubernetes.core.k8s_info:

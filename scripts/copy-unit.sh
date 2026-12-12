@@ -117,6 +117,7 @@ INFRA, INFRA_REF, OPS, OPS_REF = (os.environ[k] for k in ("INFRA", "INFRA_REF", 
 APPS, KUBEADM = "clusters/production/argocd/apps", "deploy/ansible/playbooks/setup-kubeadm.yml"
 CHARTS = {"cert_manager_version": "cert-manager", "external_secrets_chart_version": "external-secrets",
           "metrics_server_chart_version": "metrics-server", "cnpg_chart_version": "cloudnative-pg",
+          "plugin_barman_cloud_chart_version": "plugin-barman-cloud",
           "strimzi_chart_version": "strimzi-kafka-operator", "scylla_operator_chart_version": "scylla-operator",
           "scylla_manager_chart_version": "scylla-manager"}
 def show(repo, ref, path):
@@ -175,7 +176,8 @@ def istio_moves(path):
 # the values ops restates from production's Argo charts (defaults-follow-production): they move with the infra unit
 FOLLOW = {"cert_manager_version", "external_secrets_chart_version", "metrics_server_chart_version", "istio_version",
           "argocd_chart_version", "local_path_provisioner_version", "gateway_api_version", "gateway_api_sha256",
-          "cnpg_chart_version", "strimzi_chart_version", "scylla_operator_chart_version", "scylla_manager_chart_version"}
+          "cnpg_chart_version", "plugin_barman_cloud_chart_version", "strimzi_chart_version", "scylla_operator_chart_version",
+          "scylla_manager_chart_version"}
 # the packages kubeadm's upgrade brings along with Kubernetes (upgrade-kubeadm.yml's minor_packages): no step of their own
 KUBEADM_PACKAGES = {"k8s_version", "k8s_cni_version", "k8s_cri_tools_version"}
 def play_vars(text):

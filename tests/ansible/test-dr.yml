@@ -266,22 +266,12 @@
     # object store writes backups here, and the bucket must already exist.
     - ansible.builtin.import_tasks: tasks/setup-test-versitygw.yml
 
-    - name: CNPG barman backup credentials Secret (schnappy-postgres-minio-backup)
-      kubernetes.core.k8s:
-        kubeconfig: /etc/kubernetes/admin.conf
-        state: present
-        definition:
-          apiVersion: v1
-          kind: Secret
-          metadata: { name: schnappy-postgres-minio-backup, namespace: "{{ ns }}" }
-          type: Opaque
-          stringData:
-            MINIO_ROOT_USER: minioadmin
-            MINIO_ROOT_PASSWORD: minioadmin
-      no_log: true
-
+    # with its backups, the production way: through the Barman Cloud plugin into
+    # the ObjectStore (and its credentials Secret) tasks/test-postgres-objectstore.yml makes
     - name: Stand up in-cluster test postgres + per-service DB Secrets
       ansible.builtin.import_tasks: tasks/setup-test-postgres.yml
+      vars:
+        test_postgres_backups: true
 
     - name: Stand up in-cluster test valkey
       ansible.builtin.import_tasks: tasks/setup-test-valkey.yml
@@ -964,8 +954,10 @@
 
     # ── Step 3: Create Velero backup ──
 
-    # Postgres is backed up the production way: a CNPG barman Backup to the
-    # test MinIO `postgres-backups` bucket. The CNPG Cluster + PVCs are
+    # Postgres is backed up the production way: a CNPG barman Backup through the
+    # Barman Cloud plugin to the test MinIO `postgres-backups` bucket (method plugin:
+    # without it, CNPG's in-tree barmanObjectStore, which the Cluster no longer has).
+    # The CNPG Cluster + PVCs are
     # excluded from the Velero backup (Velero-restoring a CNPG cluster is
     # broken upstream — CNPG issue #5912); Postgres is recovered later by a
     # fresh Cluster with bootstrap.recovery from this barman backup.
@@ -979,7 +971,9 @@
             name: dr-pg-backup
             namespace: "{{ ns }}"
           spec:
-            method: barmanObjectStore
+            method: plugin
+            pluginConfiguration:
+              name: barman-cloud.cloudnative-pg.io
             cluster:
               name: schnappy-postgres
       register: pg_backup_result
@@ -1116,21 +1110,11 @@
     # The CNPG Cluster + PVCs were excluded from the Velero backup (restoring
     # them is broken upstream — CNPG issue #5912). Recover Postgres the
     # production way: a fresh Cluster that bootstraps via barman recovery from
-    # the dr-pg-backup written to the test MinIO `postgres-backups` bucket.
+    # the dr-pg-backup written to the test MinIO `postgres-backups` bucket,
+    # read through the Barman Cloud plugin from the namespace's ObjectStore.
 
-    - name: "DR: Re-create CNPG barman backup credentials Secret"
-      kubernetes.core.k8s:
-        kubeconfig: /etc/kubernetes/admin.conf
-        state: present
-        definition:
-          apiVersion: v1
-          kind: Secret
-          metadata: { name: schnappy-postgres-minio-backup, namespace: "{{ ns }}" }
-          type: Opaque
-          stringData:
-            MINIO_ROOT_USER: minioadmin
-            MINIO_ROOT_PASSWORD: minioadmin
-      no_log: true
+    - name: "DR: Re-create the Barman Cloud store (its credentials Secret and ObjectStore)"
+      ansible.builtin.include_tasks: tasks/test-postgres-objectstore.yml
 
     - name: "DR: Recover Postgres via CNPG bootstrap.recovery"
       kubernetes.core.k8s:
@@ -1156,21 +1140,15 @@
             bootstrap:
               recovery:
                 source: backup-source
+            # the archive setup-test-postgres.yml's Cluster wrote (serverName schnappy-postgres), read through the
+            # plugin - recovery alone: no plugins entry, this Cluster archives nowhere
             externalClusters:
               - name: backup-source
-                barmanObjectStore:
-                  destinationPath: s3://postgres-backups/
-                  endpointURL: http://versitygw-test.velero.svc:9000
-                  serverName: schnappy-postgres
-                  s3Credentials:
-                    accessKeyId:
-                      name: schnappy-postgres-minio-backup
-                      key: MINIO_ROOT_USER
-                    secretAccessKey:
-                      name: schnappy-postgres-minio-backup
-                      key: MINIO_ROOT_PASSWORD
-                  wal:
-                    maxParallel: 4
+                plugin:
+                  name: barman-cloud.cloudnative-pg.io
+                  parameters:
+                    barmanObjectName: schnappy-postgres-objectstore
+                    serverName: schnappy-postgres
 
     # ── Step 6: Wait for pods to recover ──
 
@@ -1514,21 +1492,11 @@
     #
     # As in Suite 2: the CNPG Cluster was excluded from Velero (CNPG #5912),
     # so recover Postgres via a fresh Cluster bootstrapping from the barman
-    # backup now restored into the MinIO `postgres-backups` bucket.
+    # backup now restored into the MinIO `postgres-backups` bucket, read
+    # through the Barman Cloud plugin from the namespace's ObjectStore.
 
-    - name: "OFFSITE: Re-create CNPG barman backup credentials Secret"
-      kubernetes.core.k8s:
-        kubeconfig: /etc/kubernetes/admin.conf
-        state: present
-        definition:
-          apiVersion: v1
-          kind: Secret
-          metadata: { name: schnappy-postgres-minio-backup, namespace: "{{ ns }}" }
-          type: Opaque
-          stringData:
-            MINIO_ROOT_USER: minioadmin
-            MINIO_ROOT_PASSWORD: minioadmin
-      no_log: true
+    - name: "OFFSITE: Re-create the Barman Cloud store (its credentials Secret and ObjectStore)"
+      ansible.builtin.include_tasks: tasks/test-postgres-objectstore.yml
 
     - name: "OFFSITE: Recover Postgres via CNPG bootstrap.recovery"
       kubernetes.core.k8s:
@@ -1554,21 +1522,15 @@
             bootstrap:
               recovery:
                 source: backup-source
+            # the archive setup-test-postgres.yml's Cluster wrote (serverName schnappy-postgres), read through the
+            # plugin - recovery alone: no plugins entry, this Cluster archives nowhere
             externalClusters:
               - name: backup-source
-                barmanObjectStore:
-                  destinationPath: s3://postgres-backups/
-                  endpointURL: http://versitygw-test.velero.svc:9000
-                  serverName: schnappy-postgres
-                  s3Credentials:
-                    accessKeyId:
-                      name: schnappy-postgres-minio-backup
-                      key: MINIO_ROOT_USER
-                    secretAccessKey:
-                      name: schnappy-postgres-minio-backup
-                      key: MINIO_ROOT_PASSWORD
-                  wal:
-                    maxParallel: 4
+                plugin:
+                  name: barman-cloud.cloudnative-pg.io
+                  parameters:
+                    barmanObjectName: schnappy-postgres-objectstore
+                    serverName: schnappy-postgres
 
     # ── Step 6: Verify app + data integrity ──
 

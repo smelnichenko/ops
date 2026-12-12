@@ -282,8 +282,9 @@ check("the merge: the snapshot still there after it - failed, said", (r.returnco
 check("finish is an action", condition(a, action="finish", name="pre-a"), True)
 
 # ── the merge's CNPG clusters: fenced across it, each under its new archive before the fence lifts ─────────────────
-# A kubectl played by a state file: the Clusters (one without a store, one whose serverName is its name, one with a
-# backup section but no barmanObjectStore), each instance's container and PostgreSQL (up for some probes after its
+# A kubectl played by a state file: the Clusters (each archiving through the Barman Cloud plugin as production's do -
+# one without a store, one whose serverName is its name, one with a backup section of volume snapshots alone), each
+# instance's container and PostgreSQL (up for some probes after its
 # fence, or for ever), the data on each volume (its PG_VERSION, standby.signal or not). It answers only the calls the
 # playbook makes - an unknown jsonpath or an exec into another container fails - and refuses a fence while the record
 # is missing, and a fence lifted before the record says unfenced. Every call logged.
@@ -362,10 +363,15 @@ echo '  2026-12-01 00:00:00 +0000'
 """)
 os.chmod(os.path.join(kb, "lvs"), 0o755)
 TAKEN = int(datetime.datetime(2026, 12, 1, tzinfo=datetime.timezone.utc).timestamp())
+BARMAN = "barman-cloud.cloudnative-pg.io"
 def cnpg(name, ns, instances, server=None, store=True, primary=None, major=18, backup=None):
-    b = backup if backup is not None else ({"barmanObjectStore": {"destinationPath": "s3://postgres-backups/", **({"serverName": server} if server else {})}} if store else None)
+    # a store: the Barman Cloud plugin's entry - its ObjectStore, the archive's name its serverName parameter (unset: the
+    # cluster's); a backup section given instead (volume snapshots, an in-tree store) - no entry
+    pl = [{"name": BARMAN, "isWALArchiver": True,
+           "parameters": {"barmanObjectName": name + "-objectstore", **({"serverName": server} if server else {})}}] if store and backup is None else None
     p = primary or name + "-1"
-    return {"metadata": {"name": name, "namespace": ns}, "spec": {"instances": instances, **({"backup": b} if b is not None else {})},
+    return {"metadata": {"name": name, "namespace": ns},
+            "spec": {"instances": instances, **({"backup": backup} if backup is not None else {}), **({"plugins": pl} if pl else {})},
             "status": {"phase": "Cluster in healthy state", "readyInstances": instances, "currentPrimary": p, "targetPrimary": p,
                        "pgDataImageInfo": {"majorVersion": major}}}
 def kstate(**over):
@@ -411,18 +417,26 @@ check("a snapshot's name: dots and dashes between letters and digits - on; one t
 # the read (take and merge)
 kstate()
 r, out = read()
-check("the read: each cluster with a barmanObjectStore (serverName, or its name), its new name - the snapshot's name and UTC minute; one without a store, one backing up otherwise, left out",
+check("the read: each cluster with a Barman Cloud plugin entry (its serverName parameter, or its name), its new name - the snapshot's name and UTC minute; one without a store, one backing up otherwise, left out",
       (r.returncode, out),
       (0, {"snapshot": "pre-a", "taken": TAKEN, "cnpg": [
           {"namespace": "prod", "name": "pg", "serverName": "pg-pg18", "newServerName": "pg-pg18-pre-a-202612010000"},
           {"namespace": "infra", "name": "gr", "serverName": "gr", "newServerName": "gr-pre-a-202612010000"}]}))
-kstate(); edit(lambda st: st["clusters"]["prod/pg"]["spec"]["backup"]["barmanObjectStore"].update(serverName="pg-pg18-pre-scylladb-2026.2-202611300912"))
+kstate(); edit(lambda st: st["clusters"]["prod/pg"]["spec"]["plugins"][0]["parameters"].update(serverName="pg-pg18-pre-scylladb-2026.2-202611300912"))
 r, out = read()
 check("the read: an earlier merge's suffix replaced, never stacked", out["cnpg"][0]["newServerName"], "pg-pg18-pre-a-202612010000")
-kstate(); edit(lambda st: st["clusters"].update({"x/p": dict(cnpg("p", "x", 1, store=False), spec={"instances": 1, "plugins": [{"name": "barman-cloud.cloudnative-pg.io", "isWALArchiver": True}]})}))
+kstate(); edit(lambda st: st["clusters"].update({"x/p": cnpg("p", "x", 1, store=False, backup={"barmanObjectStore": {"destinationPath": "s3://postgres-backups/", "serverName": "p-pg18"}})}))
 r, out = read()
-check("the read: a cluster archiving through a plugin - refused, named (its serverName lives elsewhere; never passed over unfenced)",
-      (r.returncode != 0, "x/p archive WAL through a plugin" in r.stderr, r.stdout), (True, True, ""))
+check("the read: a cluster archiving through CNPG's in-tree barmanObjectStore - refused, named (its serverName lives elsewhere; never passed over unfenced)",
+      (r.returncode != 0, "x/p archive WAL otherwise than through the Barman Cloud plugin" in r.stderr, r.stdout), (True, True, ""))
+kstate(); edit(lambda st: st["clusters"].update({"x/p": dict(cnpg("p", "x", 1, store=False), spec={"instances": 1, "plugins": [{"name": "other.example.io", "isWALArchiver": True}]})}))
+r, out = read()
+check("the read: a cluster archiving through another plugin - refused, named",
+      (r.returncode != 0, "x/p archive WAL otherwise than through the Barman Cloud plugin" in r.stderr, r.stdout), (True, True, ""))
+kstate(); edit(lambda st: st["clusters"]["infra/gr"]["spec"]["plugins"][0].pop("isWALArchiver"))
+r, out = read()
+check("the read: a Barman Cloud plugin entry that does not archive WAL (base backups alone, under its serverName) - recorded all the same",
+      (r.returncode, [c["name"] for c in (out or {}).get("cnpg", [])]), (0, ["pg", "gr"]))
 kstate(); edit(lambda st: st["clusters"]["prod/pg"]["metadata"].update(annotations={"cnpg.io/fencedInstances": '["pg-2"]'}))
 r, out = read()
 check("the read: a cluster fenced by someone else - refused, named (finish would lift that fence)",
@@ -510,9 +524,10 @@ r, log, s = run_task(STILL, waits=1)
 check("merge: the API server not back - failed by its deadline", (r.returncode != 0, "API server not ready" in r.stderr), (True, True))
 mm = " ".join(" ".join(render(m, name="pre-a", _merge={"stdout": "merged in 1 s"}, _still_fenced={"stdout_lines": ["prod/pg"]},
                               _cnpg={"cnpg": rec["cnpg"]}).split()) for m in vt("Merged")["ansible.builtin.debug"]["msg"])
-check("merge: the message - still fenced, the pull requests opened before it to merge now, each name old -> new, then finish",
+check("merge: the message - still fenced, the pull requests opened before it to merge now (woodpecker's in its plugin entry), each name old -> new, then finish",
       ("Still fenced, PostgreSQL down: prod/pg" in mm, "opened before this merge" in mm, "prod/pg pg-pg18 -> pg-pg18-pre-a-202612010000" in mm,
-       "action=finish -e name=pre-a" in mm), (True, True, True, True))
+       "action=finish -e name=pre-a" in mm, "the Barman Cloud plugin entry's serverName parameter in woodpecker's manifest" in mm),
+      (True, True, True, True, True))
 
 # the rescue: nothing started unless the volume is mounted from the LV
 rs = render(vt("Failed - the volume mounted if it can be")["ansible.builtin.shell"]["cmd"], volumes_vg="data", volumes_lv="volumes",
@@ -549,7 +564,7 @@ check("finish: refused while the Pi restore check still names an old archive; it
       [False, True])
 def renamed(**names):
     def f(st):
-        for k, v in names.items(): st["clusters"][k.replace("_", "/")]["spec"]["backup"]["barmanObjectStore"]["serverName"] = v
+        for k, v in names.items(): st["clusters"][k.replace("_", "/")]["spec"]["plugins"][0]["parameters"]["serverName"] = v
     edit(f)
 NEW = dict(prod_pg="pg-pg18-pre-a-202612010000", infra_gr="gr-pre-a-202612010000")
 kstate(); fence()
@@ -563,6 +578,12 @@ check("finish: a changed name that is not the one recorded (an old archive's) - 
 renamed(**NEW)
 r, log, s = run_task(CHECK)
 check("finish: every one under its new name, fenced, its primary data where CNPG names it - on", (r.returncode, r.stderr), (0, ""))
+st0 = json.load(open(KSTATE)); st0["clusters"]["prod/pg"]["spec"]["backup"] = {"barmanObjectStore": {"serverName": NEW["prod_pg"]}}
+st0["clusters"]["prod/pg"]["spec"].pop("plugins"); json.dump(st0, open(KSTATE, "w"))
+r, log, s = run_task(CHECK)
+check("finish: one moved off the Barman Cloud plugin (its new name in an in-tree barmanObjectStore) - refused, its archive unread (-)",
+      (r.returncode != 0, "prod/pg archives under -, not pg-pg18-pre-a-202612010000" in r.stderr), (True, True))
+kstate(); fence(); renamed(**NEW)
 edit(lambda st: st["clusters"]["prod/pg"]["metadata"].update(annotations={}))
 r, log, s = run_task(CHECK)
 check("finish: one unfenced by hand before this finish - refused (its replicas may have mixed the histories)",

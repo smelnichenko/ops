@@ -3,7 +3,8 @@
 # (become dropped, retries cut to 2 with no delay, the backup itself a no-op), kubectl a stub: CNPG's ContinuousArchiving
 # condition alone was the gate, and right after a major upgrade it can still be the old major's True. Now a WAL file is
 # switched on the primary and must reach the store (pg_stat_archiver): archived passes; the archiver behind - the
-# condition True all the while - fails.
+# condition True all the while - fails. First of all the cluster archives through the Barman Cloud plugin (the backup is
+# the plugin's): no plugin entry, or one that is not the WAL archiver - refused before any WAL is switched.
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 AP=$(command -v ansible-playbook || echo deploy/ansible/venv/bin/ansible-playbook)
@@ -17,6 +18,8 @@ cat > "$W/bin/kubectl" <<'STUB'
 #!/bin/bash
 echo "$*" >> "$CALLS"
 case "$*" in
+  # the jsonpath as the shell hands it over: the plugin's entry by its name, its isWALArchiver ("" without the entry)
+  *'{.spec.plugins[?(@.name=="barman-cloud.cloudnative-pg.io")].isWALArchiver}'*) echo -n "${PLUGIN-true}" ;;
   *ContinuousArchiving*) echo -n True ;;
   *"get backups.postgresql.cnpg.io -o json"*)
     [ -n "${BACKUPS:-}" ] && echo "$BACKUPS" || echo '{"items": []}'
@@ -62,6 +65,11 @@ rec=$(grep -c 'pg_walfile_name(pg_logical_emit_message' "$W/calls"); sw=$(grep -
 if [ "$rec $sw" = "1 1" ] && grep -q 'emit_message.*pg_switch_wal' "$W/calls"; then echo "PASS the record written, its file named, then the switch - one psql"
 else echo "FAIL the record written, its file named, then the switch - one psql: got '$rec $sw'"; fails=$((fails + 1)); fi
 case_ "archived past it: the backup taken" 000000010000000000000007 0 1
+# the plugin's backup needs the plugin's archive: a cluster archiving otherwise refused first, nothing switched
+PLUGIN= case_ "no Barman Cloud plugin entry (an in-tree barmanObjectStore cluster): refused, no WAL switched, no backup" \
+  000000010000000000000005 1 0 0
+PLUGIN=false case_ "the plugin entry not the WAL archiver: refused, no WAL switched, no backup" \
+  000000010000000000000005 1 0 0
 case_ "the archiver behind it, the condition True: refused, no backup" 000000010000000000000003 1 0
 case_ "nothing archived yet: refused" "" 1 0
 SWITCHED= case_ "the switch answering no WAL file name: refused (anything archived would pass)" \

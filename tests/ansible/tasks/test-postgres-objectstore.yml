@@ -1,0 +1,56 @@
+---
+# The test Postgres' store for the Barman Cloud plugin (CNPG-I), as production's clusters have theirs: the ObjectStore
+# schnappy-postgres-objectstore (<cluster>-objectstore) beside the Cluster - the test versitygw's postgres-backups
+# bucket - and the credentials Secret it reads. setup-test-postgres.yml's Cluster archives and backs up into it
+# (test_postgres_backups: its spec.plugins entry, serverName schnappy-postgres); test-dr.yml applies both again before
+# each recovery, its namespace gone and back (the recovered Cluster reads the archive through it). Applying them again
+# is harmless: the same definitions.
+#
+# The plugin (setup-kubeadm.yml installs it beside the CNPG operator) needs spec.serverName EMPTY here - the archive's
+# name is the Cluster's plugin parameter, never the store's.
+#
+# Required vars:
+#   ns:  Kubernetes namespace
+- name: The test Postgres' backup store credentials Secret (schnappy-postgres-minio-backup)
+  kubernetes.core.k8s:
+    kubeconfig: /etc/kubernetes/admin.conf
+    state: present
+    definition:
+      apiVersion: v1
+      kind: Secret
+      metadata: { name: schnappy-postgres-minio-backup, namespace: "{{ ns }}" }
+      type: Opaque
+      stringData:
+        MINIO_ROOT_USER: minioadmin
+        MINIO_ROOT_PASSWORD: minioadmin
+  no_log: true
+
+# apart from the Secret: its errors shown (no_log hides a missing CRD - the plugin not installed - as well as a key)
+- name: The test Postgres' Barman Cloud ObjectStore (schnappy-postgres-objectstore)
+  kubernetes.core.k8s:
+    kubeconfig: /etc/kubernetes/admin.conf
+    state: present
+    definition:
+      apiVersion: barmancloud.cnpg.io/v1
+      kind: ObjectStore
+      metadata: { name: schnappy-postgres-objectstore, namespace: "{{ ns }}" }
+      spec:
+        configuration:
+          destinationPath: s3://postgres-backups/
+          endpointURL: http://versitygw-test.velero.svc:9000
+          s3Credentials:
+            accessKeyId:
+              name: schnappy-postgres-minio-backup
+              key: MINIO_ROOT_USER
+            secretAccessKey:
+              name: schnappy-postgres-minio-backup
+              key: MINIO_ROOT_PASSWORD
+          wal:
+            compression: gzip
+          data:
+            compression: gzip
+        # the sidecar the plugin adds to each instance pod (its archiving and backups), sized as production's
+        instanceSidecarConfiguration:
+          resources:
+            requests: { cpu: 20m, memory: 64Mi }
+            limits: { memory: 256Mi }
