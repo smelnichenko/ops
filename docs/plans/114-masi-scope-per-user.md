@@ -12,6 +12,12 @@ Phase 0 (Estonia's official places, kept current by masi), then 1-3, are next. A
 scope and remote jobs configurable per user account in the app's settings (2026-11-11), after deciding that where a
 company posting remote or work-from-home positions is located does not matter (2026-11-10).
 
+> **2026-12-12: masi works at EU level** (the operator: the Estonia-only rule is revoked). The market list is the EU's 27
+> member states, Estonia on from the start; collectors for every EU country follow (places, company registers, job
+> sources - the ops studies `docs/eu-free-address-data-sources.md` and `docs/eu-free-job-data-sources.md`, masi
+> `docs/places-feeds.md`), each switched on with its country. Phase 1 shipped as masi PR 301, amended by its full
+> review: below, "A scope", "The admin settings page" and the phase table say what changed.
+
 > **2026-11-12:** jobs', companies' and people's addresses and the search by address and by range moved to
 > [plan 115](115-masi-addresses.md): its address model (many addresses per entity with roles, a full level hierarchy,
 > Estonia's house level, OpenSearch as the search index) replaces this plan's "Every entity has a location"
@@ -27,8 +33,8 @@ company posting remote or work-from-home positions is located does not matter (2
 3. **masi collects for the countries an admin has turned on, and nothing beyond them** (plan 110's rule, generalised:
    the list starts as `{EE}`). Jobs and people alike. **Turning a country on is entering a new market.**
 
-Until this ships, Estonia stays the only scope. A user with no saved scope has the default, exactly today's: `{EE}`,
-remote open to it counted. So the first phases change nothing anyone sees.
+Until this ships, Estonia stays the only scope. A user with no saved scope has the default: every country that is on,
+remote open to them counted - today exactly `{EE}`, so the first phases change nothing anyone sees.
 
 ## The one choice that shapes the rest
 
@@ -68,7 +74,8 @@ remote open to it counted. So the first phases change nothing anyone sees.
 
 `Scope = (jobs: countries + remote, companies: countries, people: countries)`, each a non-empty set of ISO-2 codes of
 countries that are on.
-- **jobs.countries:** where the user can work. Default `{EE}`. At least one; only countries that are on.
+- **jobs.countries:** where the user can work. None (null) follows the list: every country that is on, one turned on
+  later included - the default, and what a user with nothing saved has. Otherwise at least one, only countries that are on.
 - **companies.countries, people.countries:** default "the same as jobs" (one list for most users, kept in step when the
   jobs list changes); a user may set either separately - Estonian companies but people from every market, say.
 - **remote:** `ALSO` (default, today's rule): on-site and hybrid jobs in the countries, and remote jobs that can be done
@@ -433,8 +440,18 @@ to the activity log with who and when.
 - **Turning a country off** hides it and stops its updates (above) - nothing is deleted or closed. For the users it is as if
   every user's list lost that entry (the operator, 2026-11-11): **a user's effective scope = their saved countries ∩ the
   market list**, computed at read time; their saved choice is never rewritten, so the country comes back to everyone who had
-  it when it is turned on again. One whose effective list is empty sees the list's first country until they choose.
-- At least one country stays on.
+  it when it is turned on again. One whose effective list is empty sees the floor country (Estonia, always on) until they choose. **A save keeps the saved
+countries that are off** (the user could not see them to keep them): the new list plus the old one's countries that are
+off, merged in the database's one upsert (`user_scope_merge`), so a concurrent save by the same user is never lost.
+- At least one country stays on: Estonia, the floor - refused by the API (409) and by the database (a CHECK), so not even
+  a hand edit turns it off. A code that is no EU member state's: 404.
+- **A country ever on keeps its row for good** (`first_on_at` says since when; a delete is refused by a trigger) - "ever on"
+  is what ScopeWatch closes against. A country ever on may be turned on again at once; one never on is refused (409)
+  until its places are in masi. Each change is kept in `market_country_change` with who (the admin, from `masi.actor`;
+  "a migration"; "manual") and when (`clock_timestamp()`). On and off run in one transaction under the country's own
+  advisory lock (`masi.market:<code>`).
+- **What a user may pick** is in their own scope's answer (`available`: the countries on, code and name), so the settings
+  page needs no admin call.
 - **Each country's address source, on the same page** (the operator, 2026-11-11: admin settings in the UI for each
   country's address collector - how often it runs, a manual update and a reset): per market country
   its places source's schedule (how often: monthly by default, a day of the month and a time, shown in words and saved as
@@ -456,14 +473,14 @@ mirrored can still save). Only users with masi access ever write one.
 | 0a | Tables `place` and `place_name` (trigram index built concurrently), the snapshot seed, the monthly source `places:ee` (EHAK + GeoNames postal codes, diff-only, renames kept), `/places/search` | place search; a new run row each month |
 | 0a' | The source row `places:ee` (disabled, the 12th of each month) and its collector bean - one deploy after 0a, so every pod knows `SourceScope.PLACES` (an older build cannot load a row of an unknown scope); the chart's allow-list default; alerts `MasiPlacesEmpty` and `MasiPlacesNotChecked` with a runbook; then Estonia's postal codes from the Board's own `sihtnumbrid.zip` (streamed; joined by settlement and municipality name), GeoNames kept for former names | the source on the Sources page |
 | 0b | The gate reads the places in place fields (postings and people), the places' version in the sweep stamp, `READING` raised; the old-vs-new verdict difference over production listed and checked in the PR | postings in Estonian villages no longer dropped |
-| 1 | `market_country` (seeded `EE`) and `user_scope` (the next changeset), `GET/PUT /me/scope`, `GET /admin/countries`, `PUT /admin/countries/{code}` (`MANAGE_USERS`; turning on refused until phase 4), refusal of a country that is off | none |
+| 1 | **Shipped as masi PR 301 (2026-12-12).** `market_country` (seeded `EE`; never deleted; history; the floor a CHECK) and `user_scope` (changeset 134), `GET/PUT /me/scope` (with `available`), `GET /admin/countries`, `PUT /admin/countries/{code}` (`MANAGE_USERS`; a country never on refused until phase 4, one ever on may come back), refusal of a country that is off. **ScopeWatch closes and counts nothing while any country but Estonia is on** - so any build from phase 1 on is safe to be left behind in a rollout or reverted to once phase 4 turns a country on. | none |
 | 2 | Site pages: Settings (every user) and Admin (admins only), samples first | the pages |
 | 3a | location columns and `loc_sort` on the root entities; `job_listing` place columns; reach arrays on listings, jobs, companies and people with GIN indexes, written at ingest, registration, close and merge only when changed; batched idempotent backfill of every row (open, closed, manual); gauge `masi_rows_without_reach{kind}` with an alert and runbook; EXPLAIN on the standby | none |
 | 3b | a sortable `Location` column on every list (plan 112's header and server-side sort); read filters on every list path (jobs, similar, listings, companies and their figures and contacts, persons, contacts, dashboard, stats), scoped lanes (scoring, matching, tuning), match alerts owner-only; an architecture test that every `Job` list query goes through the scope spec. Only after 3a is fully rolled out and the gauge is 0 | remote `OFF`/`ONLY` work; nothing else while all scopes are `{EE}` |
 | 3c | Per-reader report figures and the scoped digest | each reader's own figures |
 | 3d | Points on every place (EHAK polygons, converted; GeoNames cross-check), `loc_place_id` on job, company, person; `cube` + `earthdistance`; `user_reach_origin` and `user_reach` (the per-user cache) and the reach filter by distance (km/mi) from a place or map point, with the coarse-place switch; Settings: the origin and radius | "within N km of ..." |
 | 3e | The routing engine as a cluster service (after its spike; the service OK'd 2026-11-11), its minutes in `user_reach`, the travel-time reach by mode | "within N min by transit/car/bike/walk" |
-| 4 | Country data, `CountryReach`, `ScopeGate` on the list for postings AND people; the EE verdict replay over production's open postings and people pinned against the merged gate; ScopeWatch closing only what reaches no country ever on the list, with the empty-list guard; off = filtered and not updated, never closed; list digest in the sweep stamp, snapshotted per run; the admin page may turn countries on | none until an admin turns a country on |
+| 4 | **Ship "a country never on may be turned on" one deploy AFTER the gate that reads the list** (as 0a and 0a' were split), and the staged turn-on (picked, its places loading, ready, on) never sets `first_on_at` before the country is on - its pick and readiness live on its places source row. Country data, `CountryReach`, `ScopeGate` on the list for postings AND people; the EE verdict replay over production's open postings and people pinned against the merged gate; ScopeWatch closing only what reaches no country ever on the list, with the empty-list guard; off = filtered and not updated, never closed; list digest in the sweep stamp, snapshotted per run; the admin page may turn countries on | none until an admin turns a country on |
 | 5 | Every Estonia filter in collector code and config takes the list (ATS, SmartRecruiters, MeetFrank, GitHub people searches) | a new market's jobs and people from global sources |
 | 6+ | A market's own boards and registers (its job boards, its company register), one by one, each with numbers and the operator's OK | per source |
 
@@ -490,6 +507,8 @@ settings page; Sonar complexity checked by eye on `CountryReach`.
    Velero; `vm.max_map_count` is 524288 on ten already (setup-kubeadm.yml). See "Search: OpenSearch" above.
 9. **Production Postgres restart for statement statistics and the exporter's metrics**: yes (the operator,
    2026-11-11), after `task test:cnpg-stats` passes, at a quiet minute (no masi source run, no deploy).
+10. **masi works at EU level** (the operator, 2026-12-12): the Estonia-only rule revoked; the market list is the EU's 27
+    member states; collectors for every EU country follow, each switched on with its country.
 
 ## Risks
 
