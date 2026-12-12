@@ -119,7 +119,7 @@ check("the test Postgres without backups (the other tests: no store made there):
 inc = task(stp, "The Barman Cloud plugin's store for the test Postgres")
 stp_names = [t.get("name", "") for t in stp]
 check("the test Postgres: its store made first, only when backups are asked for",
-      (inc["ansible.builtin.include_tasks"], condition(inc["when"], test_postgres_backups=True), condition(inc["when"]),
+      (inc["ansible.builtin.include_tasks"], condition(inc.get("when", True), test_postgres_backups=True), condition(inc.get("when", True)),
        stp_names.index(inc["name"]) < stp_names.index(ct["name"])),
       ("test-postgres-objectstore.yml", True, False, True))
 dr = yaml.safe_load(open("tests/ansible/test-dr.yml"))
