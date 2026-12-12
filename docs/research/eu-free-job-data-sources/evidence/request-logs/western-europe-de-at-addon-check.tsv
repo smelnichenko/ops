@@ -49,3 +49,6 @@
 2026-12-12T12:02:01+02:00	GET	www.jobdigger.nl	https://www.jobdigger.nl/	nl-jobdigger-home	200	text/html; charset=UTF-8	160369		rc=0		
 2026-12-12T12:02:11+02:00	GET	jobdatafeeds.com	https://jobdatafeeds.com/data/countries/nl	techmap-country-nl	200	text/html; charset=utf-8	67749		rc=0		request 2 of 3 to this host
 2026-12-12T12:02:17+02:00	GET	www.nationalevacaturebank.nl	https://www.nationalevacaturebank.nl/robots.txt	nl-nvb-robots	200	text/plain	2788		rc=0		robots.txt only, for the /archief/ claim
+2026-12-12T12:03:24+02:00	GET	data.public.lu	https://data.public.lu/api/1/datasets/skills-required-in-adem-job-vacancies/	lu-dpl-skills-dataset	200	application/json	10579		rc=0		
+2026-12-12T12:03:32+02:00	GET	data.public.lu	https://data.public.lu/api/1/datasets/?q=vacancies&page_size=30	lu-dpl-search-vacancies	200	application/json	10673		rc=0		
+2026-12-12T12:03:34+02:00	GET	data.public.lu	https://data.public.lu/api/1/datasets/?q=offres%20emploi&page_size=30	lu-dpl-search-offres	200	application/json	94		rc=0		

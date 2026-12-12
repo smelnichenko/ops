@@ -1,6 +1,6 @@
 # Finland (FI) - check of the research
 
-The research file has no section on the employer route; it is added in a later pass.
+The research file's sections on the employer route and paid products were added later; they are checked in "Check of the added sections, 2026-12-12" at the end of this file.
 
 Checked on 2026-11-28. Client: curl 8.14.1 with its default User-Agent, one capped GET per URL, one at a time;
 the Claude Code WebFetch tool for one page (Duunitori's terms: the site's robots.txt shuts out unnamed agents

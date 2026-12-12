@@ -141,3 +141,76 @@ The research file has the section "Through the employers"; it is checked below (
   requests a minute.
 - **KVK's developer page** repeats the licence in English: "It is not permitted to enrich this HVDS in such a way
   that the data can be traced back to an individual person."
+
+## Check of the add-on (2026-12-12)
+
+Scope: only the research file's sections "Archives of past adverts (added 2026-12-12)" and "Paid products (added
+2026-12-12)". Checked on 2026-12-12. Client: curl 8.14.1 with its default User-Agent, no added headers, no `-L`,
+every transfer capped (`--max-filesize 20000000 -m 30`), one request at a time; web search only to find
+addresses. No account, key or login. Requests of this check for the Netherlands, per host: data.overheid.nl 2 (the
+catalogue search and the one small XLSX), developers.kvk.nl 1, www.kvk.nl 1,
+production-site-nl.kvk.bloomreach.cloud 1, www.jobdigger.nl 1, jobdatafeeds.com 1, www.nationalevacaturebank.nl 1
+(robots.txt only); shared: huggingface.co 1 (with Belgium), www.advertsdata.com, www.textkernel.com, lightcast.io
+1 each (with all countries). Every request is in `evidence/request-logs/western-europe-de-at-addon-check.tsv`.
+Claims are numbered N1... to keep them apart from the check of 2026-11-28.
+
+### Corrections and unverified claims (apply these first)
+- N3 CORRECTED - "UWV Open Match Data" has 182 resources, but they are 181 weekly ZIP files running from
+  "UWV Open Match Data 26-11-19" to "UWV Open Match Data 16-05-2023" (6 in 2019, 52 in 2020, 51 in 2021, 48 in
+  2022, 20 in 2023; four of the 2021-2022 files are named only "De UWV Open Match Data") plus one PDF,
+  "20230712 Specificatie UWV open match data v1.4". The research's last name, "04-05-21", is one file in the middle
+  of the series. Still counts, not adverts.
+- N15 UNVERIFIED - Jobdigger's origin ("adverts collected online") and the UWV note of December 2025 (UWV's
+  online-vacancy figures from Jobdigger from 2023 Q1): neither is on Jobdigger's home page; both are search
+  summaries only.
+- N9 not re-checked - "Werken voor Nederland's vacancy sitemap lists live vacancies only" rests on the check of
+  2026-11-28 (claim 8), which counted 1,309 vacancy pages but did not test whether withdrawn ones are kept.
+
+### Claims
+
+| # | Claim | Verdict | Evidence (URL, status, what was seen) | Corrected statement |
+|---|---|---|---|---|
+| N1 | data.overheid.nl `package_search?q=vacatures&rows=70` -> 200, 651,655 bytes, `count` 61 | CONFIRMED | https://data.overheid.nl/data/api/3/action/package_search?q=vacatures&rows=70 -> 200, application/json;charset=utf-8, 651,655 bytes, `count` 61, all 61 returned | |
+| N2 | The 61 are CBS statistics tables (CC BY 4.0), CBS microdata descriptions (closed licence), regional labour-market reports and four records; none holds adverts with an employer and an occupation | CONFIRMED / NOT DISPROVED | Same answer, by organisation: CBS OpenData 27, CBS Microdata 12, CBS DataDerden 11, DONL Dataregister 7, Gemeente Groningen 2, Gemeente Amsterdam 1, Gemeente Den Haag 1. None of the 61 is a file of adverts | |
+| N3 | "UWV Open Match Data" (UWV, CC BY 4.0): "Deze dataset start per draaidatum 25-11-2019 en komt in plaats van de UWV Beroepenkaart-data (actueel t/m 20-11-2018)."; "[...] geaggregeerd 1) per beroep en 2) per viercijferig postcodegebied."; 182 weekly ZIP resources from "26-11-19" to "04-05-21"; `modified` 2023-11-28 | CORRECTED | Same answer: publisher UWV, licence CC BY 4.0, both sentences word for word, `modified` 2023-11-28T14:01:08. 182 resources = 181 ZIP (URLs `UWVopenmatch 20191126.zip` to `UWVopenmatch 20230516.zip`) + 1 PDF specification v1.4 | 181 weekly ZIPs from 26-11-2019 to 16-05-2023, plus a PDF specification |
+| N4 | "Diversiteitsstatement in organisatiebeschrijving bij vacatureteksten op Werken voor Nederland" (P-Direkt, CC0, `modified` 2023-05-11): "De dataset bevat de omschrijving van overheidsorganisaties (onder andere ministeries) of ze een diversiteitsstatement bevatten of niet." | CONFIRMED | Same answer: publisher P-Direkt, CC0 1.0, `modified` 2023-05-11T12:19:49, the sentence word for word | |
+| N5 | Its XLSX `labeled_data_diversiteit.xlsx`, 194,546 bytes: one sheet, 582 rows, two columns `text` and `label` ("ja"/"nee"), e.g. "Het ministerie van Infrastructuur en Waterstaat zet in op leefbaarheid en bereikbaarheid [...]"; no title, date, place or occupation | CONFIRMED | https://data.overheid.nl/sites/default/files/dataset/64cc55b3-325b-4511-83dd-4b68bd103fe0/resources/labeled_data_diversiteit.xlsx -> 200, 194,546 bytes (read with the standard library, then deleted): one sheet, 582 rows (header + 581 texts: 395 "nee", 186 "ja"), columns `text`, `label`; first text as quoted | |
+| N6 | "Vactures ABD" (Ministry of the Interior): "De onderliggende data zijn niet beschikbaar omdat het personeelsvertrouwelijke informatie betreft." and "Deze dataset is niet beschikbaar voor hergebruik." (`access_rights` NON_PUBLIC) | CONFIRMED | Same answer: publisher Ministerie van Binnenlandse Zaken en Koninkrijksrelaties, closed licence, access right NON_PUBLIC, both sentences word for word. A twin record "Feiten en cijfers ABD" carries the same text | |
+| N7 | "Startersvacatures hoger opgeleiden (Metropoolregio Amsterdam)" (Gemeente Amsterdam, CC BY 4.0, 2017): one-off analysis "naar ISCO indeling van beroepen in de kwartaalreeks: Q1 2015, Q1 2016, Q1 2017", "12 diverse informatiepunten"; aggregates | CONFIRMED | Same answer: publisher Amsterdam, CC BY 4.0, `modified` 2017-09-14, both phrases word for word, one resource | |
+| N8 | Nationale Vacaturebank's robots.txt has, for every agent, "Disallow: /archief/", and shuts out "ClaudeBot" from the whole site | CONFIRMED | https://www.nationalevacaturebank.nl/robots.txt -> 200, text/plain, 2,788 bytes: line 1 "User-agent: *", line 40 "Disallow: /archief/" in that group; lines 63-64 "User-agent: ClaudeBot", "Disallow: /". `/archief/` itself not requested. The row in `prohibited/NL-Netherlands.md` already names `/archief/` and stands as written | |
+| N9 | Werken voor Nederland's vacancy sitemap lists live vacancies only | NOT DISPROVED | Not requested again; the check of 2026-11-28 (claim 8) counted 1,309 vacancy pages | |
+| N10 | Hugging Face `search=vacature` -> 0 datasets | CONFIRMED | See check/BE-Belgium.md B13 | |
+| N11 | KVK APIs: "To use the KVK APIs, you need a subscription." "Per month € 6.40"; "Zoeken € 0", "Basisprofiel € 0.02", "Vestigingsprofiel € 0.02", "Naamgeving € 0.02"; "Mutatieservice [...] Per year € 1,279"; "Because the KVK APIs are exempt from VAT, you will receive an invoice without VAT." | CONFIRMED | https://developers.kvk.nl/pricing -> 200, text/html, 71,275 bytes: every figure and sentence. Buyers are not limited on the page ("Request subscription") | |
+| N12 | KVK Handelsregister selecties offline: selection by "branchecodes (SBI-codes)", region, legal form, "aantal werkzame personen"; "standaard NAW-gegevens" plus "extra rubrieken"; ordered by e-mail; "Binnen twee werkdagen ontvang je een telling en kostenindicatie."; "Bepaal of je moet voldoen aan de AVG en Telecommunicatiewet" | CONFIRMED | https://www.kvk.nl/producten-bestellen/kvk-handelsregister-adressen-offline/ -> 200, text/html, 186,761 bytes: all as quoted; orders to "account@kvk.nl"; delivery "In Excel of CSV" | |
+| N13 | Tariff list "TARIEVENOVERZICHT KVK PER 1 JANUARI 2026": selecties "Startkosten € 334,00", "Adressen (KVK-nummer en NAW), per record € 0,05", "Extra rubrieken, per geleverd gegeven € 0,04", "Verwerkingskosten additionele rubriek per levering per rubriek € 192,00"; "vrijgesteld van btw"; "Maandelijkse kosten voor aansluiting (= API key) € 6,40" | CONFIRMED | https://production-site-nl.kvk.bloomreach.cloud/binaries/content/assets/kvkwebsite-nl/categorie/handelsregister/tarievenoverzicht_1_januari_2026.pdf -> 200, application/pdf, 250,781 bytes, 6 pages: every figure; "zijn vrijgesteld van btw" | |
+| N14 | Extracts: "Online inzien Uittreksel Handelsregister Kamer van Koophandel® [...] € 2,95"; "Digitaal gewaarmerkt [...] € 9,60" | CONFIRMED | Same PDF: both lines; also "Papier gewaarmerkt [...] € 19,20" | |
+| N15 | Jobdigger: "Wij leveren datafeeds van zowel actuele als historische data op maat"; "Geverifieerde, ontdubbelde vacatures"; "95% bedrijfsherkenning"; language versions NL, BE (NL), BE (FR), FR, DE; price not published ("Online demo aanvragen"); origin adverts collected online (search summary) | CONFIRMED / UNVERIFIED (origin) | https://www.jobdigger.nl/ -> 200, text/html, 160,369 bytes: every quoted phrase; the menu "NL BE (NL) BE (FR) FR DE"; no price. The page does not say where the adverts come from | |
+| N16 | Techmap Netherlands: "7.5M since January 2020"; largest sources "werk.nl (313.4K), LinkedIn (44.6K) and SimplyHired (13.1K)"; top portals werk.nl, LinkedIn, SimplyHired, Techmap, Recruitee; "Data feed $79 / month"; "Historical dataset $499 one-time"; "Jobs API $1 / 1,000 jobs" | CONFIRMED | https://jobdatafeeds.com/data/countries/nl -> 200, text/html, 67,749 bytes: every figure; "390,855 new job postings from the Netherlands on 101 portals" in November 2026 | |
+| N17 | index Salesdriver covers the Netherlands; Textkernel, Lightcast on request | CONFIRMED | https://www.advertsdata.com/faq/: "the Netherlands" in its list of job markets; see check/FR-France.md A41-A43 | |
+| N18 | No paid product of UWV named on any page read | NOT DISPROVED | None seen today | |
+| N19 | No free archive of past adverts for the Netherlands | NOT DISPROVED | N1-N8, N10 | |
+
+### For a personal job search and applications
+
+| Source | Usable for own job search | Why (the deciding clause if "no") |
+|---|---|---|
+| UWV Open Match Data | yes (counts only) | CC BY 4.0; aggregates per occupation and postcode area, no employers - not an advert archive |
+| Diversiteitsstatement dataset | yes (of no use) | CC0; 581 organisation texts with a label, no vacancy fields |
+| Vactures ABD | no | "Deze dataset is niet beschikbaar voor hergebruik." |
+| Startersvacatures (Amsterdam) | yes (counts only) | CC BY 4.0; aggregates 2015-2017 |
+| Nationale Vacaturebank `/archief/` | no | robots.txt, every agent: "Disallow: /archief/" |
+| KVK APIs | no | Paid: "Per month € 6.40" plus "€ 0.02" a profile |
+| KVK Handelsregister selecties | no | Paid: "Startkosten € 334,00", "€ 0,05" a record |
+| Jobdigger | no | Paid, by quote ("Online demo aanvragen") |
+| Techmap Netherlands | no | Paid: "Data feed $79 / month", "Historical dataset $499 one-time" |
+| Textkernel Market IQ, index Salesdriver, Lightcast | no | Paid, price on request |
+
+### Found beyond the research
+- Jobdigger's home page says it handles "jaarlijks tussen de 60 en 70 miljoen vacatures over verschillende
+  Europese..." (cut in the page text) and that it has delivered "op maat gemaakte datafeeds" to the Gemeente
+  Amsterdam "sinds begin 2021".
+- KVK's selection page names a free tool, "KVK Bedrijventeller", that gives only "een eenvoudige telling van het
+  aantal bedrijven in een bepaalde branche én gebied"; the address file comes "In Excel of CSV".
+- The KVK tariff PDF does not list the extra rubrics either; whether a website or e-mail address can be ordered
+  stays open.
+- Techmap's largest Dutch source is werk.nl (313.4K of 390,855 in November 2026).
