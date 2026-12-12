@@ -1,9 +1,10 @@
 ---
-# CNPG backs Postgres up after a change to CNPG, PostgreSQL or their store: the cluster's WAL archiving works (its
-# ContinuousArchiving condition) and a fresh base backup to its object store completes. This is the backup the data
-# depends on - Velero holds no data volume (local-path hostPath PVs). After a PostgreSQL major upgrade it is also the
-# first base backup the new major has: the old major's WAL cannot restore it, and the daily ScheduledBackup may be up
-# to a day away. The Backup object is removed afterwards; its data stays in the store.
+# CNPG backs Postgres up after a change to CNPG, PostgreSQL or their store: the cluster archives through the Barman
+# Cloud plugin, its WAL archiving works (its ContinuousArchiving condition - CNPG sets it for a plugin's archiving as
+# for its in-tree one) and a fresh base backup through the plugin to its ObjectStore completes. This is the backup the
+# data depends on - Velero holds no data volume (local-path hostPath PVs). After a PostgreSQL major upgrade it is also
+# the first base backup the new major has: the old major's WAL cannot restore it, and the daily ScheduledBackup may be
+# up to a day away. The Backup object is removed afterwards; its data stays in the store.
 #
 # Usage: task deploy:postgres:base-backup -- <-e vars>   (production; the copy: task test:copy:check runs it
 #        (barman-check.yml)) - its variables: -e pg_namespace, -e cluster, -e pg_major
@@ -20,6 +21,18 @@
     - name: The backup's name (fixed once - a lookup in vars is re-run on every use)
       ansible.builtin.set_fact:
         cnpg_backup: "upgrade-base-backup-{{ lookup('ansible.builtin.pipe', 'date +%s') }}"
+
+    # the backup is the plugin's (tasks/cnpg-backup.yml: method plugin): a cluster archiving otherwise - CNPG's in-tree
+    # barmanObjectStore (removed in 1.32), or no plugin entry that archives - refused before anything is asked of it,
+    # never a Backup that fails or a 5-minute wait on a condition no archiver sets.
+    # shell, not command: the command module strips the filter's double quotes
+    - name: The cluster archives through the Barman Cloud plugin (its spec.plugins entry, the WAL archiver)
+      ansible.builtin.shell: >-
+        {{ kubectl }} get clusters.postgresql.cnpg.io {{ cluster }}
+        -o jsonpath='{.spec.plugins[?(@.name=="barman-cloud.cloudnative-pg.io")].isWALArchiver}'
+      register: _plugin
+      changed_when: false
+      failed_when: _plugin.rc != 0 or _plugin.stdout != 'true'
 
     # shell, not command: the command module strips the filter's double quotes
     - name: WAL archiving works (the cluster's ContinuousArchiving condition)

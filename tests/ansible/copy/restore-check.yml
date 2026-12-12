@@ -2,11 +2,12 @@
 # Backups restore on the Vagrant copy (task test:copy:check runs it). Nothing of production's namespace is replaced:
 #
 #   1. Postgres, the production way: an on-demand CNPG barman backup of schnappy-production-postgres to the Vagrant
-#      store, then a marker row written after it and its WAL segment archived, then a side cluster
-#      (upgrade-restore-check) recovered from that object store - base backup and WAL, as a real recovery would - must
-#      hold exactly the seeded rows (count and md5, computed here) and the marker: a recovery that replayed no WAL
-#      would lack it. The recovery starts from that base backup by its ID (recoveryTarget.backupID), not from
-#      whichever is newest.
+#      store through the Barman Cloud plugin, then a marker row written after it and its WAL segment archived, then a
+#      side cluster (upgrade-restore-check) recovered through the plugin from the cluster's own ObjectStore and archive
+#      (its serverName) - base backup and WAL, as a real recovery would - must hold exactly the seeded rows (count and
+#      md5, computed here) and the marker: a recovery that replayed no WAL would lack it. The recovery starts from that
+#      base backup by its ID (recoveryTarget.backupID), not from whichever is newest. The side cluster lives in the
+#      cluster's namespace, beside its ObjectStore, and archives nowhere (no plugins entry of its own).
 #   2. Velero with data: a namespace whose pod writes a random token to an emptyDir once, a file-system backup of it,
 #      the namespace deleted, the backup restored - the pod must come back with the same token. Without the
 #      restored volume it would write a new one. (Velero holds no data volume of production's - its data volumes are local-path hostPath PVs - so
@@ -43,11 +44,17 @@
         _spec: "{{ (_cluster.stdout | from_json).spec }}"
         _backup: "{{ recovered }}-{{ lookup('ansible.builtin.pipe', 'date +%s') }}"
 
-    - name: What is recovered - the cluster's own server, with its image
+    # its archive: the Barman Cloud plugin entry's serverName (unset or empty - the cluster's name, as the plugin takes
+    # it) in the ObjectStore the entry names
+    - name: What is recovered - the cluster's archive and ObjectStore (its Barman Cloud plugin entry), with its image
       ansible.builtin.set_fact:
-        _server: "{{ _spec.backup.barmanObjectStore.serverName | default(cluster) }}"
+        _server: "{{ (_plugin.parameters | default({})).serverName | default(cluster, true) }}"
+        _store: "{{ (_plugin.parameters | default({})).barmanObjectName | default('') }}"
+        _archiver: "{{ _plugin.isWALArchiver | default(false) | bool }}"
         _image: "{{ _spec.imageName }}"
         _marker: "restore-{{ _backup }}"
+      vars:
+        _plugin: "{{ _spec.plugins | default([]) | selectattr('name', 'eq', 'barman-cloud.cloudnative-pg.io') | first | default({}) }}"
 
     - name: Its names are the fixed ones - what it deletes cannot be redirected with -e
       ansible.builtin.assert:
@@ -58,10 +65,14 @@
         fail_msg: "REFUSED: recovered={{ recovered }} backup={{ _backup }} cluster={{ cluster }}"
         quiet: true
 
-    - name: The cluster backs up to an object store
+    - name: The cluster archives to an object store through the Barman Cloud plugin
       ansible.builtin.assert:
-        that: _spec.backup.barmanObjectStore is defined
-        fail_msg: "{{ cluster }} has no spec.backup.barmanObjectStore"
+        that:
+          - _archiver | bool
+          - _store | length > 0
+        fail_msg: >-
+          {{ cluster }} archives through no Barman Cloud plugin entry naming an ObjectStore (spec.plugins
+          barman-cloud.cloudnative-pg.io with isWALArchiver and parameters.barmanObjectName)
 
     - name: No side cluster left from an earlier run
       ansible.builtin.include_tasks: tasks/side-cluster-delete.yml
@@ -140,9 +151,13 @@
                 resources: { requests: { cpu: 100m, memory: 256Mi }, limits: { memory: 1Gi } }
                 bootstrap:
                   recovery: { source: origin, recoveryTarget: { backupID: "{{ _base.stdout.split()[1] }}" } }
+                # the cluster's archive read through the plugin from its own ObjectStore (this namespace's) - recovery
+                # alone: no plugins entry, so the side cluster never archives into it
                 externalClusters:
                   - name: origin
-                    barmanObjectStore: "{{ _spec.backup.barmanObjectStore | combine({'serverName': _server}) }}"
+                    plugin:
+                      name: barman-cloud.cloudnative-pg.io
+                      parameters: { barmanObjectName: "{{ _store }}", serverName: "{{ _server }}" }
 
         - name: The side cluster is healthy
           ansible.builtin.command: >-

@@ -4,8 +4,8 @@
 #   take    before a unit that touches a store, with writes stopped (the apps' replicas at 0 through git, their CronJobs
 #           suspended). All stores in one instant, in milliseconds. Refused when the pool is over 50% used (the reserve
 #           for the snapshot's changes), another snapshot exists (one at a time), a merge is unfinished, or a CNPG
-#           cluster could not be undone (it archives through a plugin, or someone fenced it). Prints the serverName
-#           each archiving CNPG cluster would need after a merge of this snapshot.
+#           cluster could not be undone (it archives otherwise than through the Barman Cloud plugin, or someone fenced
+#           it). Prints the serverName each archiving CNPG cluster would need after a merge of this snapshot.
 #   remove  the unit verified: the snapshot dropped - within 24 hours of the take (platform's LvmThinSnapshotOld fires then).
 #   merge   the unit failed: the volumes back exactly as they were at `take`. Refused unless the unit is reverted in git
 #           first (-e unit_reverted=true): etcd is not on the volumes, so the unit's new version must not start again on
@@ -138,13 +138,16 @@
       when: action == 'merge'
 
     # Read before anything changes on a merge, and right after the snapshot on a take - a take refused here drops it.
-    # A cluster archiving through a plugin (CNPG's barman-cloud plugin, its native barmanObjectStore removed in 1.32)
-    # has its serverName elsewhere: refused, never passed over unfenced. A fence someone else set would be lifted by
-    # finish: refused (this merge's own, from a run of it stopped earlier, is taken up again).
+    # A cluster archives to a store through the Barman Cloud plugin (its spec.plugins entry
+    # barman-cloud.cloudnative-pg.io, the ObjectStore it names): its archive's name is the entry's serverName parameter -
+    # the cluster's name when unset, as the plugin takes it. One archiving otherwise (CNPG's in-tree barmanObjectStore,
+    # removed in 1.32, or another plugin) keeps its archive's name elsewhere: refused, never passed over unfenced. A fence
+    # someone else set would be lifted by finish: refused (this merge's own, from a run of it stopped earlier, is taken
+    # up again).
     - name: Take or merge - the CNPG clusters that archive to a store, with the serverName each needs after a merge
       when: action in ['take', 'merge']
       block:
-        - name: Read them (refused - a plugin archiving, a fence of someone else's)
+        - name: Read them (refused - archiving otherwise than through the Barman Cloud plugin, a fence of someone else's)
           ansible.builtin.shell:
             executable: /bin/bash
             cmd: |
@@ -163,23 +166,27 @@
               printf '%s' "$json" | python3 -c '
               import json, re, sys, time
               snap, taken, prev = sys.argv[1], int(sys.argv[2]), sys.argv[3].split()
-              cs, plugin, fenced = [], [], []
+              barman = "barman-cloud.cloudnative-pg.io"
+              cs, other, fenced = [], [], []
               for c in json.load(sys.stdin)["items"]:
                   m, s = c["metadata"], c["spec"]
                   key = m["namespace"] + "/" + m["name"]
-                  if any(p.get("isWALArchiver") for p in s.get("plugins") or []):
-                      plugin.append(key)
-                  store = (s.get("backup") or {}).get("barmanObjectStore")
+                  plugins = s.get("plugins") or []
+                  if (s.get("backup") or {}).get("barmanObjectStore") \
+                          or any(p.get("isWALArchiver") and p.get("name") != barman for p in plugins):
+                      other.append(key)
+                  store = next((p for p in plugins if p.get("name") == barman), None)
                   if not store:
                       continue
                   fence = json.loads((m.get("annotations") or {}).get("cnpg.io/fencedInstances") or "[]")
                   if fence and not (fence == ["*"] and key in prev):
                       fenced.append(key)
-                  old = store.get("serverName") or m["name"]
+                  old = (store.get("parameters") or {}).get("serverName") or m["name"]
                   cs.append({"namespace": m["namespace"], "name": m["name"], "serverName": old,
                              "newServerName": {{ volumes_new_server_name_py }}})
-              if plugin:
-                  sys.exit("REFUSED: " + ", ".join(plugin) + " archive WAL through a plugin - this playbook fences and renames barmanObjectStore archives only")
+              if other:
+                  sys.exit("REFUSED: " + ", ".join(other) + " archive WAL otherwise than through the Barman Cloud plugin (an"
+                           " in-tree barmanObjectStore, another plugin) - this playbook fences and renames the plugin archives only")
               if fenced:
                   sys.exit("REFUSED: " + ", ".join(fenced) + " fenced by someone else - finish would lift that fence: lift or keep it by hand first")
               print(json.dumps({"snapshot": snap, "taken": taken, "cnpg": cs}))' "{{ name }}" "$taken" "$prev"
@@ -350,7 +357,7 @@
               - "MERGED: the volumes are as they were at {{ name }} ({{ _merge.stdout | trim }})"
               - "Still fenced, PostgreSQL down: {{ _still_fenced.stdout_lines | join(', ') }}."
               - "Merge the pull requests opened before this merge, naming each cluster's new serverName (infra: backupServerName in a chart's
-                values and recoveryServerName where set, spec.backup.barmanObjectStore.serverName in woodpecker's manifest; ops:
+                values and recoveryServerName where set, the Barman Cloud plugin entry's serverName parameter in woodpecker's manifest; ops:
                 pi_restore_check_pg_server): {% for c in _cnpg.cnpg %}{{ c.namespace }}/{{ c.name }} {{ c.serverName }} -> {{ c.newServerName }};
                 {% endfor %}then, once each Cluster's spec carries its new name (Argo may not finish a sync while PostgreSQL is down):
                 action=finish -e name={{ name }}"
@@ -439,7 +446,9 @@
             read -r server fence current target major < <($K -n "$ns" get "clusters.postgresql.cnpg.io/$c" -o json | python3 -c '
           import json, sys
           c = json.load(sys.stdin); m, s = c["metadata"], c.get("status") or {}
-          print(c["spec"]["backup"]["barmanObjectStore"].get("serverName") or m["name"],
+          # its archive: the serverName of its Barman Cloud plugin entry (else the cluster name); no entry: "-", no match
+          p = next((p for p in c["spec"].get("plugins") or [] if p.get("name") == "barman-cloud.cloudnative-pg.io"), None)
+          print(((p.get("parameters") or {}).get("serverName") or m["name"]) if p else "-",
                 (m.get("annotations") or {}).get("cnpg.io/fencedInstances") or "none",
                 s.get("currentPrimary") or "-", s.get("targetPrimary") or "-",
                 (s.get("pgDataImageInfo") or {}).get("majorVersion") or "-")') || { echo "$ns/$c not read" >&2; exit 1; }

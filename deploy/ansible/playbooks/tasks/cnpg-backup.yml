@@ -1,7 +1,9 @@
 ---
 # A CNPG barman base backup of {{ cluster }} (namespace {{ pg_namespace }}) named {{ cnpg_backup }}, to the object
-# store the cluster archives to; it must complete. Used by postgres-base-backup.yml and the Vagrant copy's
-# restore-check.yml.
+# store the cluster archives to; it must complete. Through the Barman Cloud plugin (CNPG-I) the cluster archives with
+# (its spec.plugins entry, its ObjectStore): a Backup without method plugin is CNPG's in-tree barmanObjectStore, which
+# the cluster no longer has - failed at once ("the cluster has no backup section"). Used by postgres-base-backup.yml
+# and the Vagrant copy's restore-check.yml.
 - name: Back the cluster up now ({{ cnpg_backup }})
   kubernetes.core.k8s:
     kubeconfig: "{{ kubeconfig }}"
@@ -10,7 +12,8 @@
       kind: Backup
       metadata: { name: "{{ cnpg_backup }}", namespace: "{{ pg_namespace }}" }
       spec:
-        method: barmanObjectStore
+        method: plugin
+        pluginConfiguration: { name: barman-cloud.cloudnative-pg.io }
         cluster: { name: "{{ cluster }}" }
 
 - name: The backup completes ({{ cnpg_backup }})
@@ -22,7 +25,8 @@
   retries: 60
   delay: 10
   # CNPG's ended phases (its IsDone(), as the runner's BACKUP_ENDED_PHASES) - and the two it retries for ever (as the
-  # runner's BACKUP_RETRIED_PHASES): a Backup failing on its WAL or its definition fails the wait at once
+  # runner's BACKUP_RETRIED_PHASES): a Backup failing on its WAL or its definition fails the wait at once. A plugin
+  # backup ends completed or failed alone (CNPG 1.30: a missing plugin, the plugin's own error - failed)
   until: >-
     _cnpg_backup_phase.stdout in ['completed', 'failed', 'walArchivingFailing']
     or _cnpg_backup_phase.stdout.startswith('invalid')

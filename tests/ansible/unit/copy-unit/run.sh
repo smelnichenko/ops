@@ -32,6 +32,7 @@ cat > "$W/src/ops/deploy/ansible/playbooks/setup-kubeadm.yml" <<'Y'
     cilium_version: "1.20.4"
     cert_manager_version: "v1.21.3"
     cnpg_chart_version: "0.29.1"
+    plugin_barman_cloud_chart_version: "0.9.0"
     istio_version: "1.31.1"
     some_other_version: "1.0"
   tasks: []
@@ -112,8 +113,9 @@ spec:
       targetRevision: main
       ref: values
 Y
-# the charts ops restates (setup-kubeadm's cert_manager_version, cnpg_chart_version) as production's Argo apps carry them
-for c in "cert-manager cert-manager v1.21.3" "cnpg cloudnative-pg 0.29.1"; do
+# the charts ops restates (setup-kubeadm's cert_manager_version, cnpg_chart_version, plugin_barman_cloud_chart_version)
+# as production's Argo apps carry them
+for c in "cert-manager cert-manager v1.21.3" "cnpg cloudnative-pg 0.29.1" "plugin-barman-cloud plugin-barman-cloud 0.9.0"; do
   set -- $c
   printf 'apiVersion: argoproj.io/v1alpha1\nkind: Application\nmetadata:\n  name: %s\nspec:\n  sources:\n    - repoURL: https://charts.example\n      chart: %s\n      targetRevision: %s\n' \
     "$1" "$2" "$3" > "$W/src/infra/clusters/production/argocd/apps/$1.yaml"
@@ -150,6 +152,10 @@ unit ops follows 's/v1.21.3/v1.21.4/' deploy/ansible/playbooks/setup-kubeadm.yml
 unit infra cnpg-chart 's/targetRevision: 0.29.1/targetRevision: 0.29.2/' clusters/production/argocd/apps/cnpg.yaml
 unit infra cnpg-both 's/targetRevision: 0.29.1/targetRevision: 0.29.2/' clusters/production/argocd/apps/cnpg.yaml
 unit ops cnpg-both 's/cnpg_chart_version: "0.29.1"/cnpg_chart_version: "0.29.2"/' deploy/ansible/playbooks/setup-kubeadm.yml
+# the Barman Cloud plugin's chart beside the operator's (2026-12-12): restated the same way
+unit infra plugin-chart 's/targetRevision: 0.9.0/targetRevision: 0.9.1/' clusters/production/argocd/apps/plugin-barman-cloud.yaml
+unit infra plugin-both 's/targetRevision: 0.9.0/targetRevision: 0.9.1/' clusters/production/argocd/apps/plugin-barman-cloud.yaml
+unit ops plugin-both 's/plugin_barman_cloud_chart_version: "0.9.0"/plugin_barman_cloud_chart_version: "0.9.1"/' deploy/ansible/playbooks/setup-kubeadm.yml
 unit ops unknown 's/"1.0"/"1.1"/' deploy/ansible/playbooks/setup-kubeadm.yml
 unit ops bad-value 's/"1.20.4"/"1.21.0; rm -rf x"/' deploy/ansible/playbooks/setup-kubeadm.yml
 unit ops argocd 's/"10.9.7"/"10.18.0"/' deploy/ansible/playbooks/setup-argocd.yml
@@ -276,6 +282,12 @@ check "an infra unit moving a chart ops restates, ops not moved with it: refused
   "$rc $(grep -c 'REFUSED: ops restates' <<< "$out") $(grep -c "cnpg_chart_version 0.29.1 .*cloudnative-pg \['0.29.2'\]" <<< "$out")" "1 1 1"
 out=$(plan cnpg-both); rc=$?
 check "  both moved together: not refused for it" "$(grep -c 'REFUSED: ops restates' <<< "$out")" "0"
+out=$(plan plugin-chart); rc=$?
+check "  the Barman Cloud plugin's chart moved in infra alone: refused, the value and the chart named" \
+  "$rc $(grep -c "plugin_barman_cloud_chart_version 0.9.0 .*plugin-barman-cloud \['0.9.1'\]" <<< "$out")" "1 1"
+out=$(plan plugin-both); rc=$?
+check "  both moved together: no ops step of its own (Argo on the copy)" \
+  "$rc $out" "0 test:copy:change INFRA_REF=renovate/plugin-both PLATFORM_REF=main"
 out=$(plan unknown); rc=$?
 check "a changed value with no known proof: refused, named" "$rc $(grep -c 'REFUSED.*some_other_version' <<< "$out")" "1 1"
 out=$(plan bad-value); rc=$?

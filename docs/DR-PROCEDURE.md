@@ -138,8 +138,10 @@ In infra's `clusters/production/schnappy-production-data/values.yaml`, under `cn
 The names below are the ones in use when this was written. A merge back of a volume snapshot (plan 132) moves every
 archiving cluster to a new name, `<old>-pre-<unit>-<UTC minute>`. The archive under the old name then ends in the
 history the merge undid, and recovering it without a target replays that history. Recover from the name the cluster
-archives under now, as read from it:
-`kubectl -n <ns> get clusters.postgresql.cnpg.io <name> -o jsonpath='{.spec.backup.barmanObjectStore.serverName}'`
+archives under now, as read from it - every cluster archives through the Barman Cloud plugin (CNPG-I; the in-tree
+`barmanObjectStore` goes in CNPG 1.32), the name its plugin entry's `serverName` parameter, the store the ObjectStore
+`<name>-objectstore` beside it:
+`kubectl -n <ns> get clusters.postgresql.cnpg.io <name> -o jsonpath='{.spec.plugins[?(@.name=="barman-cloud.cloudnative-pg.io")].parameters.serverName}'`
 (for production's cluster, `recoveryServerName` in infra's values moves with it).
 
 Rehearsed in Vagrant: `task test:dr` recovers Postgres on the image production's Cluster runs
