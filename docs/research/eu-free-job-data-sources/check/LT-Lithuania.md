@@ -190,6 +190,7 @@ Counts of this section: 32 confirmed, 0 corrected, 0 wrong, 3 unverified, 2 not 
 ### Found beyond the research (added sections)
 
 - The vacancy dataset grows while being read: a `count()` taken minutes apart gave 3 258 466 and then 3 259 179; the
-  newest record today was loaded on 2026-12-10, so adverts reach the open data within days in December.
+  newest record today was loaded on 2026-12-10 and is valid from 2026-12-09 to 2026-12-18 - one record, a live
+  advert loaded a day after it opened.
 - Of the 28 Lithuanian high-value company records on data.europa.eu, 20 are the register's; the other eight are
   patents, trademarks, designs and state property.
