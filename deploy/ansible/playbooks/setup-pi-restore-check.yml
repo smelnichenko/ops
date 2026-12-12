@@ -40,13 +40,14 @@
     pi_restore_check_databases: [monitor, admin, chat, chess, masi]
     # production's CNPG server in the store (infra's schnappy-production-data cnpg.backupServerName): the one restored -
     # never the newest of any cluster's (SonarQube's and Woodpecker's back up there too)
-    pi_restore_check_pg_server: schnappy-production-postgres-pg18
-    # production's Postgres image per major: the 17 its chart ran (by its tag alone, never a digest), the 18 production
-    # runs now, by its digest (infra's schnappy-production-data cnpg.imageName - 18.7-system-trixie since 2026-11-22: the
-    # bullseye line ended at 18.6)
+    pi_restore_check_pg_server: schnappy-production-postgres-pg19
+    # production's Postgres image per major: the 17 its chart ran (by its tag alone, never a digest), the 18 it ran to
+    # 2026-12-12 (18.7-system-trixie: the bullseye line ended at 18.6), the 19 it runs now, by its digest (infra's
+    # schnappy-production-data cnpg.imageName) - each kept: the check restores the major its backup holds
     pi_restore_check_pg_images:
       "17": "ghcr.io/cloudnative-pg/postgresql:17"
       "18": "ghcr.io/cloudnative-pg/postgresql:18.7-system-trixie@sha256:12865265f2a0f5bb63c3acd644bc8dc6c3bdf688e7c8a6cf77978d69bfbfca28"
+      "19": "ghcr.io/cloudnative-pg/postgresql:19.0-system-trixie@sha256:d8fa1853a8fa8f124d1396b410ab1f94ba5d143dc631ce8b017e32122225e4b3"
     # the etcd production runs after the upgrade (its etcdutl reads the snapshot), by the digest ten's kubelet pulled
     pi_restore_check_etcd_image: "registry.k8s.io/etcd:3.6.8-0@sha256:397189418d1a00e500c0605ad18d1baf3b541a1004d768448c367e48071622e5"
     # how old each backup may be: CNPG's base backup daily at 01:30 (platform schnappy-data, "0 30 1 * * *"), this
