@@ -35,7 +35,7 @@ for a country on the market list, its storage cost said before it is built.
    regions), kind `LAU`, level MUNICIPALITY - **points only, no boundary** (so layer 2 places settlements by code, or by
    NUTS 3, or loads LAU boundaries then). **Not for Greece, Ireland and Portugal:** their LAU units are not municipalities -
    Greece's 6,142 local communities (332 municipalities), Ireland's 166 local electoral areas, Portugal's 3,092 parishes
-   (308 municipalities) - held out until D1 decides a level for them. 85,587 municipalities in all; on the real files 1 of
+   (308 municipalities) - held out: by D1 they are subdivisions, filed when the municipalities they lie in are known. 85,587 municipalities in all; on the real files 1 of
    them (Île-d'Aix) lies in no NUTS 3 of its country and hangs under it; Eurostat's own LAU-NUTS table agrees with every other
    placement (the review, 2026-12-12). Guards: a run reading fewer than 90% of a country's current municipalities, or
    renaming more than 5%, applies nothing; a run without the LAU file touches none. Cost, measured on the real files against the test database: the first run
@@ -47,7 +47,8 @@ for a country on the market list, its storage cost said before it is built.
 2. **Settlements and postal codes per country** (`places:<cc>`, one feed each, as `places:ee`): the official files where
    `places-feeds.md` judges them ready - AT, CZ, FR, LV, LT, LU, MT, SK - then the "needs work" ones; GeoNames' postal file
    (CC BY 4.0, 26 countries, none for Greece) where nothing official is open: DE, IE, PT, SE. Each settlement under its
-   LAU municipality, by code where the country's file gives it, else by the point inside the LAU boundary.
+   LAU municipality - and under its subdivision where the country has one (D1) - by code where the country's file gives
+   it, else by the point inside the LAU boundary.
 3. **House-level addresses last**, per country turned on, only where plan 115's connections need them: Estonia's
    1,369,879 addresses take part of a 1.4 GB database; the EU's national files, scaled by population, are 100-300 times
    that - tens of GB a copy, two copies, and every base backup on the Pi store. Measured per country before each.
@@ -59,6 +60,27 @@ Ireland, Latvia, Lithuania, Malta, Romania, Slovakia, Sweden - one `register:<cc
 that carries its country (today's `register_company` is Estonia's alone). What each gives of website and e-mail is in the
 study's "Company registers by country" table (most give neither). The other 14 allow one company per request or a key
 on application: read per company, when masi meets one.
+
+**Researched 2026-12-12** (each register requested and measured; notes kept with the session's research):
+
+| Country | Bulk source | Format, size | Live companies | Website in it | Activity code | Storage | Readiness |
+|---|---|---|---|---|---|---|---|
+| FI | PRH YTJ open data (all companies) | zip of one JSON, daily, 99 MB | 354,630 | 20.9% (the only bulk register with websites) | TOL 2008 main, 99.8% | ~160 MB | ready, Estonia's shape |
+| SE | Bolagsverket / SCB bulk file | zip of one TSV (cp1252), weekly, 71 MB | 758,651 | none | SNI main, 99.5% | ~340 MB | ready; sole traders (JurForm 10, personal ID) dropped |
+| IE | CRO companies.csv | zip of one CSV, daily, 48 MB | 321,571 | none | NACE v2, 64% | ~145 MB | ready |
+| CZ | CSU RES (res_data.csv) | CSV, twice a month, 546 MB raw | 803,395 | none | CZ-NACE, 100% | ~360 MB | ready; 2.08 M natural persons dropped |
+| LV | data.gov.lv register + VID tax file (main NACE, CC0) | CSV, daily, 129 + 46 MB | 173,994 | none | from VID, 86% | ~80 MB | ready |
+| MT | MBR open data CSV | 22.5 MB | 52,676 | none | NACE titles, 69% | ~24 MB | ready |
+| CY | data.gov.cy (2 CSVs joined) | monthly, 93 + 21 MB | 216,314 | none | none | ~100 MB | ready with a join |
+| RO | ONRC on data.gov.ro (3 CSVs, a new slug a month) | 699 + 93 MB | 1,316,937 | 0.46% (and junk) | CAEN, all authorised, no main | ~590 MB | ready with joins |
+| LT | Register of Legal Entities CSV | monthly, 146 MB | 221,742 | none | none | ~100 MB | partly: no address, 10 weeks old |
+| FR | Sirene (legal units + establishments) | 1 GB + 2.9 GB zipped | 1.25-2.5 M companies (publisher) | none | NAF main | ~0.6-1.1 GB | heavy: a decision on size |
+| HR | Sudski registar API (OAuth2) | paged API | 182,724 (publisher) | e-mail table | NKD main | ~80 MB | blocked: needs the operator's registration |
+| SK | RÚZ API, one call per company | API only | ~1.95 M ids ever | none | SK NACE main | ~150 MB (est.) | a decision: ~1.95 M calls |
+
+About 6-7.5 M rows and 3-3.5 GB with Estonia. Every register: the key becomes country + code (a Czech or Slovak 8-digit
+IČO looks like an Estonian code); natural persons are dropped by legal form before storing. Build first: Finland, Sweden,
+Ireland; then Czechia, Latvia.
 
 ### Job sources
 
@@ -93,8 +115,11 @@ feed's PR seeds `places:<cc>`, then places:eu is run by hand once.
 ## Decisions
 
 **D1. Places between a municipality and a settlement - DECIDED 2026-12-12: a new level, SUBDIVISION** (the operator's yes to the
-proposal below; Latvia's parishes, Lithuania's elderships; Eurostat's LAU units of Greece, Ireland and Portugal belong
-here too, filed when their municipalities are known). Latvia's 511 parishes (pagasti) lie inside its 43 municipalities
+proposal below; Latvia's parishes, Lithuania's elderships; Eurostat's LAU units of Greece and Portugal belong here too,
+filed when their municipalities are known; Ireland's local electoral areas cut through towns - Dublin and Cork span
+several - so a settlement cannot lie under one: Ireland's are decided when it is filed). **Built:** masi PR 303 -
+changeset 136 (`place.subdivision_code`, SUBDIVISION in the level check), a settlement under its subdivision where it names
+a current one of its own municipality, else its municipality. Latvia's 511 parishes (pagasti) lie inside its 43 municipalities
 and hold its 6,255 villages; Lithuania's elderships (seniūnijos) are the same; and Eurostat's LAU units of Greece, Ireland
 and Portugal are this level too (communities, electoral areas, parishes). Plan 115's levels (country, NUTS 1-3,
 LAU, settlement, district) have no level for them. Proposed: a new level, SUBDIVISION, between MUNICIPALITY and
