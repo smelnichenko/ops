@@ -49,6 +49,8 @@ MAP = [
     (P + "setup-woodpecker.yml", "woodpecker_chart_version", r"argo-chart woodpecker woodpecker@(\S+)",
      ("docker", "ghcr.io/woodpecker-ci/helm/woodpecker")),
     (P + "setup-kubeadm.yml", "cnpg_chart_version", r"argo-chart cnpg cloudnative-pg@(\S+)", ("helm", "cloudnative-pg")),
+    (P + "setup-kubeadm.yml", "plugin_barman_cloud_chart_version", r"argo-chart plugin-barman-cloud plugin-barman-cloud@(\S+)",
+     ("helm", "plugin-barman-cloud")),
     (P + "setup-kubeadm.yml", "strimzi_chart_version", r"argo-chart strimzi strimzi-kafka-operator@(\S+)",
      ("helm", "strimzi-kafka-operator")),
     (P + "setup-kubeadm.yml", "scylla_operator_chart_version", r"argo-chart scylla-operator scylla-operator@(\S+)",

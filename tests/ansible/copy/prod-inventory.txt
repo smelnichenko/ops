@@ -1,5 +1,5 @@
 argo-chart cert-manager cert-manager@v1.21.3
-argo-chart cnpg cloudnative-pg@0.29.2
+argo-chart cnpg cloudnative-pg@0.30.0
 argo-chart external-secrets external-secrets@2.15.0
 argo-chart istio-base base@1.32.1
 argo-chart istio-cni cni@1.32.1
@@ -7,6 +7,7 @@ argo-chart istiod istiod@1.32.1
 argo-chart kagent kagent@0.9.9
 argo-chart kagent-crds kagent-crds@0.9.9
 argo-chart metrics-server metrics-server@3.14.0
+argo-chart plugin-barman-cloud plugin-barman-cloud@0.9.0
 argo-chart porkbun-webhook cert-manager-webhook-porkbun@1.0.0
 argo-chart prometheus kube-prometheus-stack@94.5.0
 argo-chart scylla-manager scylla-manager@v1.23.0
@@ -93,6 +94,7 @@ crd-name mfas.generators.external-secrets.io
 crd-name modelconfigs.kagent.dev
 crd-name modelproviderconfigs.kagent.dev
 crd-name nodeconfigs.scylla.scylladb.com
+crd-name objectstores.barmancloud.cnpg.io
 crd-name orders.acme.cert-manager.io
 crd-name passwords.generators.external-secrets.io
 crd-name peerauthentications.security.istio.io
@@ -171,14 +173,16 @@ image docker.io/woodpeckerci/woodpecker-agent v3.21.0
 image docker.io/woodpeckerci/woodpecker-server v3.21.0
 image ecr-public.aws.com/docker/library/redis 8.6.4-alpine
 image ghcr.io/browserless/chromium v2.65.2
-image ghcr.io/cloudnative-pg/cloudnative-pg 1.30.2
-image ghcr.io/cloudnative-pg/postgresql 18.7-system-trixie
+image ghcr.io/cloudnative-pg/cloudnative-pg 1.31.0
+image ghcr.io/cloudnative-pg/plugin-barman-cloud v0.16.0
+image ghcr.io/cloudnative-pg/plugin-barman-cloud-sidecar v0.16.0
+image ghcr.io/cloudnative-pg/postgresql 19.0-system-trixie
 image ghcr.io/external-secrets/external-secrets v2.15.0
 image ghcr.io/versity/versitygw v1.12.0
-image git.pmon.dev/schnappy/admin 43ee565
+image git.pmon.dev/schnappy/admin d3bc3ae
 image git.pmon.dev/schnappy/apt-cacher-ng 7b46aea
-image git.pmon.dev/schnappy/chat e169046
-image git.pmon.dev/schnappy/chess e014633
+image git.pmon.dev/schnappy/chat 8bbec25
+image git.pmon.dev/schnappy/chess 7e12bbc
 image git.pmon.dev/schnappy/game-scp eff8727
 image git.pmon.dev/schnappy/hyperfoil latest
 image git.pmon.dev/schnappy/masi fa2f6c8
@@ -230,7 +234,7 @@ image velero/velero-plugin-for-aws v1.14.5
 image-digest amazon/aws-cli 2.43.7 7c55c4b
 image-digest curlimages/curl 8.23.0 3fb7e13
 image-digest ghcr.io/browserless/chromium v2.65.2 d422775
-image-digest ghcr.io/cloudnative-pg/postgresql 18.7-system-trixie 1286526
+image-digest ghcr.io/cloudnative-pg/postgresql 19.0-system-trixie d8fa185
 image-digest grafana/k6 2.4.0 d41bb79
 image-digest opensearchproject/opensearch 3.10.1 02358b2
 image-digest postgres 18-alpine 160c9d7
