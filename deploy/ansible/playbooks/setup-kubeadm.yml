@@ -1141,6 +1141,8 @@
         release_namespace: cnpg-system
         create_namespace: true
         values:
+          # as production's (infra's cnpg values): the operator outlives a node under pressure
+          priorityClassName: infra-critical
           resources:
             requests:
               cpu: 50m
@@ -1163,6 +1165,7 @@
         chart_version: "{{ plugin_barman_cloud_chart_version }}"
         release_namespace: cnpg-system
         values:
+          priorityClassName: infra-critical
           resources:
             requests:
               cpu: 20m
