@@ -306,6 +306,7 @@ PYPRESET
 [('alpine/k8s', '1.35.9', False), ('rclone/rclone', '1.75.1', True)] [('nginx', '1.27-alpine', False), ('prom/alertmanager', 'v0.34.1', False), ('clickhouse/clickhouse-server', '26.8.34.13-alpine', False), ('rclone/rclone', '1.71.2', False), ('ghcr.io/cloudnative-pg/postgresql', '18.6-system-bullseye', False)]"
 # the Pis' restore check's Postgres image moves with production's: the preset finds its digest-pinned entry (one depName with
 # infra's data cluster image - one branch moves both), never its 17 entry (a tag alone), never a major (a digest move left the Pis on an image production no longer ran)
+# - since PostgreSQL 19 (2026-12-12) its 19 entry and the 18 one it keeps for 18's backups, each digest-pinned
 check "the Pis' restore check's Postgres pin found as production's image is (depName, tag, digest); its 17 entry not; no major" \
   "$("$PY" - <<'PYPIPIN'
 import json, re
@@ -319,7 +320,7 @@ no_major = any(r.get("enabled") is False and r.get("matchUpdateTypes") == ["majo
                for r in d["packageRules"])
 print(found, no_major)
 PYPIPIN
-)" "[('ghcr.io/cloudnative-pg/postgresql', '18.7-system-trixie', True)] True"
+)" "[('ghcr.io/cloudnative-pg/postgresql', '18.7-system-trixie', True), ('ghcr.io/cloudnative-pg/postgresql', '19.0-system-trixie', True)] True"
 # what Renovate moves in ops, the copy can prove: each ops value the preset reads (renovate_preset.reads: its managers,
 # ignorePaths, the rules turning a dependency off) is one copy-unit.sh follows or proves - its file a vars file it hands
 # over, or its key one that file's branch accepts - unless every dependency in the file goes to a manual- unit (never
