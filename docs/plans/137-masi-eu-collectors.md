@@ -7,8 +7,10 @@ next plan is "other EU countries' address collectors" - this one.
 
 **Progress (2026-12-13):** P1 live (masi PR 302); D1 live (PR 303); P2 Latvia live (PR 304, 8,610 places); Lithuania
 live (PR 305, 24,132 places); Czechia live (PR 306, 21,614 places, seeded in 15 s); Austria live (PR 307, 19,565
-places, 14 s); France live (PR 308, 43,756 places, 27 s). Each source seeded off. The company registers
-wait on R0 (a company's identity = country + register code, the partner API included), asked and not yet answered.
+places, 14 s); France live (PR 308, 43,756 places, 27 s); Luxembourg merged (PR 309, 752 places: cantons, communes by
+their LAU2 - the code most of their addresses carry - localités, Luxembourg City's quartiers). Each source seeded off.
+**R0 decided 2026-12-13:** a company's identity is country + register code, the partner API included - the company
+registers (R1...) go ahead.
 
 Sources: the ops reports `docs/eu-free-address-data-sources.md` and `docs/eu-free-job-data-sources.md` (with their
 include, investigate, exclude, paid and archive lists in `docs/research/eu-free-job-data-sources/`), and masi
@@ -103,9 +105,10 @@ not updated (nothing closed or deleted). Until then every new collector is built
 |---|---|
 | P1 | **masi PR 302.** The LAU frame, as above |
 | P2 | **masi PR 304, live 2026-12-13.** Latvia's places (`places:lv`: VZD's cities, municipalities, parishes, villages, former names from the historic files, postal codes from the building addresses) - the pattern for the others |
-| P3... | The other ready countries, one each: **LT (PR 305), CZ (PR 306), AT (PR 307), FR (PR 308), all live 2026-12-13**; LU, MT, SK next; then "needs work"; then GeoNames' |
+| P3... | The other ready countries, one each: **LT (PR 305), CZ (PR 306), AT (PR 307), FR (PR 308), all live 2026-12-13; LU (PR 309) merged 2026-12-13**; MT, SK next; then "needs work"; then GeoNames' |
 | G | Plan 114 phases 4-5: the gate reads the list; a country can be turned on once its places are in |
-| R1... | Company registers, one country each, the bulk ones first |
+| R0 | The registers' foundation: the register table carries its country, a company's key is (country, register code) - Estonia's rows EE - and the partner API takes and gives a company's country with its code |
+| R1... | Company registers, one country each, the bulk ones first: Finland, Sweden, Ireland, then Czechia, Latvia |
 | J1... | Job sources per country from the include list |
 | H... | House-level addresses per country on, each measured first |
 
@@ -139,6 +142,10 @@ rows on 2026-12-13), so each country's regions sit directly under the country. P
 (its rows not read - no database read there). The frame's first run places the own municipalities by their LAU codes.
 
 ## Decisions
+
+**R0. A company's identity - DECIDED 2026-12-13: country + register code, the partner API included** (the operator's
+answer). A Czech or Slovak 8-digit IČO looks like an Estonian registry code: a code alone would merge two countries'
+companies. Every register row, company and figure carries its country; the partner API names a company by both.
 
 **D1. Places between a municipality and a settlement - DECIDED 2026-12-12: a new level, SUBDIVISION** (the operator's yes to the
 proposal below; Latvia's parishes, Lithuania's elderships; Eurostat's LAU units of Greece and Portugal belong here too,
