@@ -5,6 +5,10 @@ rest that the two EU studies found, masi working at EU level (the Estonia-only r
 market list - phase 1 live, masi PR 301) and plan 115 (Estonia's address model, A1-A4 live); plan 115's own note says the
 next plan is "other EU countries' address collectors" - this one.
 
+**Progress (2026-12-13):** P1 live (masi PR 302); D1 live (PR 303); P2 Latvia live (PR 304, 8,610 places); Lithuania
+live (PR 305, 24,132 places); Czechia live (PR 306, 21,614 places, seeded in 15 s). Each source seeded off. The company registers
+wait on R0 (a company's identity = country + register code, the partner API included), asked and not yet answered.
+
 Sources: the ops reports `docs/eu-free-address-data-sources.md` and `docs/eu-free-job-data-sources.md` (with their
 include, investigate, exclude, paid and archive lists in `docs/research/eu-free-job-data-sources/`), and masi
 `docs/places-feeds.md` (one places feed per country, judged ready / needs work / GeoNames only).
@@ -97,8 +101,8 @@ not updated (nothing closed or deleted). Until then every new collector is built
 | # | What |
 |---|---|
 | P1 | **masi PR 302.** The LAU frame, as above |
-| P2 | Latvia's places (`places:lv`: VZD's cities, municipalities, parishes, villages, former names from the historic files, postal codes from the building addresses) - the pattern for the others |
-| P3... | The other ready countries, one each: LT, AT, CZ, FR, LU, MT, SK; then "needs work"; then GeoNames' |
+| P2 | **masi PR 304, live 2026-12-13.** Latvia's places (`places:lv`: VZD's cities, municipalities, parishes, villages, former names from the historic files, postal codes from the building addresses) - the pattern for the others |
+| P3... | The other ready countries, one each: **LT (PR 305, live 2026-12-13), CZ (PR 306, live 2026-12-13)**; AT, FR, LU, MT, SK next; then "needs work"; then GeoNames' |
 | G | Plan 114 phases 4-5: the gate reads the list; a country can be turned on once its places are in |
 | R1... | Company registers, one country each, the bulk ones first |
 | J1... | Job sources per country from the include list |
@@ -111,6 +115,22 @@ codes) gets none from the frame. When such a feed lands for a country the frame 
 retires that country's `LAU-<code>` rows, each with its successor the feed's municipality of the same LAU code - so
 anything pointing at the old row follows it, and a retired row ranks below the current one in search. Rollout order: the
 feed's PR seeds `places:<cc>`, then places:eu is run by hand once.
+
+## Seeding a country from its snapshot (found 2026-12-13)
+
+A fresh country is seeded at masi's start from its feed's snapshot. Latvia's 8,610 places took 4 min 45 s on the cluster
+(the pod unready, its rollout 547 of its 600 s), against 7 s on a workstation. The cause, proven with EXPLAIN: inside the
+seed's transaction the table's statistics still counted none of the country's rows, so the planner took the new rows
+for one and ran the hierarchy link's self-joins as nested loops. masi PR 305 analyzes the table after a write of 1,000
+or more new places (in the same transaction, before the link), and seeds in a background thread. A country's
+`masi_places` reads NaN while it is being seeded (for 45 minutes at most), not 0 - only before a pod's first count, 60 s
+after its start, does every country read 0. Every empty country is marked as
+being seeded from the start (PR 306), so none reads empty while the countries before it seed. Lithuania's 24,132 places
+then seeded in 14 s in production (write 10.1 s, link 3.7 s), Czechia's 21,614 in 15 s (write 10.7 s, link 3.6 s).
+
+The hand-over above has had nothing to hand over in test: places:eu is seeded off and has never run there (no NUTS or LAU
+rows on 2026-12-13), so each country's regions sit directly under the country. Production's places:eu is seeded off too
+(its rows not read - no database read there). The frame's first run places the own municipalities by their LAU codes.
 
 ## Decisions
 
