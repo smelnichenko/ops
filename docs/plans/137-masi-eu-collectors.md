@@ -7,10 +7,14 @@ next plan is "other EU countries' address collectors" - this one.
 
 **Progress (2026-12-13):** P1 live (masi PR 302); D1 live (PR 303); P2 Latvia live (PR 304, 8,610 places); Lithuania
 live (PR 305, 24,132 places); Czechia live (PR 306, 21,614 places, seeded in 15 s); Austria live (PR 307, 19,565
-places, 14 s); France live (PR 308, 43,756 places, 27 s); Luxembourg merged (PR 309, 752 places: cantons, communes by
-their LAU2 - the code most of their addresses carry - localités, Luxembourg City's quartiers). Each source seeded off.
-**R0 decided 2026-12-13:** a company's identity is country + register code, the partner API included - the company
-registers (R1...) go ahead.
+places, 14 s); France live (PR 308, 43,756 places, 27 s); Luxembourg live (PR 309, 752 places: cantons, communes by
+their LAU2 - the code most of their addresses carry - localités, Luxembourg City's quartiers); Malta live (PR 310, 91
+places: regions, local councils, localities); Slovakia live (PR 311, 4,774 places: okresy, obce, their parts; the
+address register read in keyset pages). Each source seeded off.
+**R0 decided 2026-12-13:** a company's identity is country + register code, the partner API included - built and
+reviewed (security, architecture, code, test quality), its findings being folded in; R1 Finland built on it.
+**In build 2026-12-13:** the Netherlands, Spain, Belgium, Poland (one branch each); their hosts and Finland's register's
+in platform PR 135. **In research:** Finland's, Italy's, Denmark's and Romania's places.
 
 Sources: the ops reports `docs/eu-free-address-data-sources.md` and `docs/eu-free-job-data-sources.md` (with their
 include, investigate, exclude, paid and archive lists in `docs/research/eu-free-job-data-sources/`), and masi
@@ -105,10 +109,10 @@ not updated (nothing closed or deleted). Until then every new collector is built
 |---|---|
 | P1 | **masi PR 302.** The LAU frame, as above |
 | P2 | **masi PR 304, live 2026-12-13.** Latvia's places (`places:lv`: VZD's cities, municipalities, parishes, villages, former names from the historic files, postal codes from the building addresses) - the pattern for the others |
-| P3... | The other ready countries, one each: **LT (PR 305), CZ (PR 306), AT (PR 307), FR (PR 308), all live 2026-12-13; LU (PR 309) merged 2026-12-13**; MT, SK next; then "needs work"; then GeoNames' |
+| P3... | The other ready countries, one each: **LT (PR 305), CZ (PR 306), AT (PR 307), FR (PR 308), LU (PR 309), MT (PR 310), SK (PR 311), all live 2026-12-13**; NL, ES, BE, PL in build; then "needs work" (BG, HR, CY, HU, SI); then GeoNames' (DE, GR, IE, PT, SE) |
 | G | Plan 114 phases 4-5: the gate reads the list; a country can be turned on once its places are in |
-| R0 | The registers' foundation: the register table carries its country, a company's key is (country, register code) - Estonia's rows EE - and the partner API takes and gives a company's country with its code |
-| R1... | Company registers, one country each, the bulk ones first: Finland, Sweden, Ireland, then Czechia, Latvia |
+| R0 | The registers' foundation: the register table carries its country, a company's key is (country, register code) - Estonia's rows EE - and the partner API takes and gives a company's country with its code. Changeset 144; its rollback refuses (RAISE) while any row of another country is held - past the first foreign register it is one-way. The 12 bulk registers' notes go in masi `docs/register-research/` with it |
+| R1... | Company registers, one country each, the bulk ones first: Finland (in build: `register:fi` from PRH's YTJ), Sweden, Ireland, then Czechia, Latvia. Each needs, beyond its feed: the register index's read mark per country (one mark today), Estonia's matcher and the dormant rule kept to Estonia's rows until a country's own forms are written, and one rule for a domain two countries' registers both give |
 | J1... | Job sources per country from the include list |
 | H... | House-level addresses per country on, each measured first |
 
