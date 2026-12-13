@@ -27,7 +27,7 @@
     copy_min_share: 50
     copy_user: backup-copy
   tasks:
-    - name: rclone, Debian's
+    - name: The rclone client, Debian's
       ansible.builtin.apt:
         name: [rclone]
         state: present
