@@ -1,0 +1,161 @@
+---
+# The second copy of the Pi backup store, on karabas (the operator, 2026-12-13): every bucket the Pis' versitygw serves
+# (CNPG's base backups and WAL, Velero's, ten's etcd snapshots, Scylla's, the Pis' own tier 0) mirrored nightly into
+# the ZFS dataset karabas/backup - other disks, another machine than the Pis' Gluster - and a dated read-only snapshot
+# taken after each good run, kept copy_keep_days. files/backup-copy.sh syncs (as the unprivileged user backup-copy) and
+# writes restore-checks/karabas-copy/last-success in the store; files/backup-copy-snapshot.sh snapshots and prunes (as
+# root). infra's restore-check-age fails (KubeJobFailed) when that last-success is older than its limit.
+#
+# The store's credentials are the ones its other readers hold (ten's CNPG and Velero, the Pis' restore check), root's
+# alone on karabas. Not off-site: the same house as the Pis.
+#
+# Usage: task deploy:karabas-backup-copy
+# A run by hand (as the unit runs it):  sudo systemctl start backup-copy.service; journalctl -u backup-copy -f
+- name: The backup copy on karabas
+  hosts: karabas
+  become: true
+  gather_facts: false
+  vars:
+    # after every backup window (CNPG's base backup 01:30, Velero 02:00, the Pis' 02:40, Scylla 03:00) and the Pis'
+    # restore check (05:30) - UTC
+    copy_on_calendar: "*-*-* 06:30:00 UTC"
+    copy_pool: karabas
+    copy_dataset: "{{ copy_pool }}/backup"
+    copy_dir: /karabas/backup/store
+    copy_keep_days: 30
+    # a bucket the store lists with under this share of the objects the copy holds fails the run, synced not
+    copy_min_share: 50
+    copy_user: backup-copy
+  tasks:
+    - name: The rclone client, Debian's
+      ansible.builtin.apt:
+        name: [rclone]
+        state: present
+
+    - name: The copy's user, no login
+      ansible.builtin.user:
+        name: "{{ copy_user }}"
+        system: true
+        shell: /usr/sbin/nologin
+        home: /var/lib/backup-copy
+        create_home: false
+
+    # created once, its properties the pool's (lz4, atime off); never destroyed here
+    - name: The copy's dataset
+      ansible.builtin.command: zfs create -o mountpoint=/karabas/backup {{ copy_dataset }}
+      args:
+        creates: /karabas/backup
+      register: _dataset
+
+    - name: The dataset is mounted where the copy writes
+      ansible.builtin.command: zfs get -H -o value mounted,mountpoint {{ copy_dataset }}
+      register: _mounted
+      changed_when: false
+      failed_when: _mounted.stdout_lines != ['yes', '/karabas/backup']
+
+    - name: The copy's directory, its user's alone
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        owner: "{{ copy_user }}"
+        group: "{{ copy_user }}"
+        mode: '0750'
+      loop: [/karabas/backup, "{{ copy_dir }}"]
+
+    - name: The copy's settings directory, root only
+      ansible.builtin.file:
+        path: /etc/backup-copy
+        state: directory
+        mode: '0700'
+
+    # an empty one would leave the copy failing with nothing but the unit to say why
+    - name: Its credentials are all there
+      ansible.builtin.assert:
+        that:
+          - backup_root_user | length > 0
+          - backup_root_password | length > 0
+        fail_msg: "REFUSED: an empty credential (BACKUP_ACCESS_KEY or BACKUP_SECRET_KEY in .env)"
+        quiet: true
+      no_log: true
+
+    - name: Its settings and the store's credentials, root only
+      ansible.builtin.copy:
+        dest: /etc/backup-copy/env
+        mode: '0600'
+        content: |
+          RCLONE_CONFIG=
+          RCLONE_CONFIG_STORE_TYPE=s3
+          RCLONE_CONFIG_STORE_PROVIDER=Other
+          RCLONE_CONFIG_STORE_ENDPOINT=http://{{ keepalived_vip }}:9000
+          RCLONE_CONFIG_STORE_ACCESS_KEY_ID={{ backup_root_user }}
+          RCLONE_CONFIG_STORE_SECRET_ACCESS_KEY={{ backup_root_password }}
+          COPY_DIR={{ copy_dir }}
+          COPY_STATE=/var/lib/backup-copy
+          COPY_MIN_SHARE={{ copy_min_share }}
+          COPY_DATASET={{ copy_dataset }}
+          COPY_KEEP_DAYS={{ copy_keep_days }}
+      no_log: true
+
+    - name: The copy's scripts
+      ansible.builtin.copy:
+        src: "files/{{ item }}"
+        dest: "/usr/local/sbin/{{ item }}"
+        mode: '0755'
+      loop: [backup-copy.sh, backup-copy-snapshot.sh]
+
+    - name: The service and its daily timer
+      ansible.builtin.copy:
+        dest: "/etc/systemd/system/{{ item.name }}"
+        mode: '0644'
+        content: "{{ item.content }}"
+      loop:
+        - name: backup-copy.service
+          content: |
+            [Unit]
+            Description=The second copy of the Pi backup store, into karabas/backup
+            After=network-online.target zfs-mount.service
+            Wants=network-online.target
+            # a blip (the VIP moving, the Pis busy) is retried twice, 20 minutes apart, within the night
+            StartLimitIntervalSec=12h
+            StartLimitBurst=3
+            [Service]
+            Type=oneshot
+            User={{ copy_user }}
+            Group={{ copy_user }}
+            UMask=0077
+            EnvironmentFile=/etc/backup-copy/env
+            StateDirectory=backup-copy
+            Environment=HOME=/var/lib/backup-copy
+            ExecStart=/usr/local/sbin/backup-copy.sh sync
+            # root's (the '+'): the copy's user can neither take nor destroy a snapshot
+            ExecStartPost=+/usr/local/sbin/backup-copy-snapshot.sh
+            ExecStartPost=/usr/local/sbin/backup-copy.sh mark
+            Nice=10
+            IOSchedulingClass=idle
+            ProtectSystem=strict
+            ReadWritePaths=/karabas/backup
+            ProtectHome=true
+            PrivateTmp=true
+            NoNewPrivileges=true
+            TimeoutStartSec=4h
+            Restart=on-failure
+            RestartSec=20min
+        - name: backup-copy.timer
+          content: |
+            [Unit]
+            Description=The backup copy, nightly
+            [Timer]
+            OnCalendar={{ copy_on_calendar }}
+            RandomizedDelaySec=300
+            Persistent=true
+            [Install]
+            WantedBy=timers.target
+      loop_control:
+        label: "{{ item.name }}"
+
+    - name: The timer on
+      ansible.builtin.systemd:
+        name: backup-copy.timer
+        enabled: true
+        state: started
+        daemon_reload: true

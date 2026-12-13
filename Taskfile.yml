@@ -1399,6 +1399,15 @@ tasks:
     cmds:
       - venv/bin/ansible-playbook -i inventory/production.yml playbooks/setup-pi-restore-check.yml {{.CLI_ARGS}}
 
+  deploy:karabas-backup-copy:
+    desc: "PRODUCTION: the second copy of the Pi backup store - nightly into karabas's ZFS dataset karabas/backup, a dated snapshot after each good run (setup-karabas-backup-copy.yml)"
+    dir: deploy/ansible
+    deps: [deploy:install]
+    dotenv: ['../../.env']
+    prompt: "Install the nightly backup copy on karabas?"
+    cmds:
+      - venv/bin/ansible-playbook -i inventory/production.yml playbooks/setup-karabas-backup-copy.yml {{.CLI_ARGS}}
+
   deploy:patroni:upgrade:
     desc: "PRODUCTION: Patroni on both Pis to vars/patroni.yml's version - the cluster paused (Postgres keeps serving, no failover), each node upgraded and restarted, resumed"
     dir: deploy/ansible
