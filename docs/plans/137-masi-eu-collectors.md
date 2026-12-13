@@ -6,7 +6,8 @@ market list - phase 1 live, masi PR 301) and plan 115 (Estonia's address model, 
 next plan is "other EU countries' address collectors" - this one.
 
 **Progress (2026-12-13):** P1 live (masi PR 302); D1 live (PR 303); P2 Latvia live (PR 304, 8,610 places); Lithuania
-live (PR 305, 24,132 places); Czechia live (PR 306, 21,614 places, seeded in 15 s). Each source seeded off. The company registers
+live (PR 305, 24,132 places); Czechia live (PR 306, 21,614 places, seeded in 15 s); Austria live (PR 307, 19,565
+places, 14 s); France live (PR 308, 43,756 places, 27 s). Each source seeded off. The company registers
 wait on R0 (a company's identity = country + register code, the partner API included), asked and not yet answered.
 
 Sources: the ops reports `docs/eu-free-address-data-sources.md` and `docs/eu-free-job-data-sources.md` (with their
@@ -102,7 +103,7 @@ not updated (nothing closed or deleted). Until then every new collector is built
 |---|---|
 | P1 | **masi PR 302.** The LAU frame, as above |
 | P2 | **masi PR 304, live 2026-12-13.** Latvia's places (`places:lv`: VZD's cities, municipalities, parishes, villages, former names from the historic files, postal codes from the building addresses) - the pattern for the others |
-| P3... | The other ready countries, one each: **LT (PR 305, live 2026-12-13), CZ (PR 306, live 2026-12-13)**; AT, FR, LU, MT, SK next; then "needs work"; then GeoNames' |
+| P3... | The other ready countries, one each: **LT (PR 305), CZ (PR 306), AT (PR 307), FR (PR 308), all live 2026-12-13**; LU, MT, SK next; then "needs work"; then GeoNames' |
 | G | Plan 114 phases 4-5: the gate reads the list; a country can be turned on once its places are in |
 | R1... | Company registers, one country each, the bulk ones first |
 | J1... | Job sources per country from the include list |
@@ -127,6 +128,11 @@ or more new places (in the same transaction, before the link), and seeds in a ba
 after its start, does every country read 0. Every empty country is marked as
 being seeded from the start (PR 306), so none reads empty while the countries before it seed. Lithuania's 24,132 places
 then seeded in 14 s in production (write 10.1 s, link 3.7 s), Czechia's 21,614 in 15 s (write 10.7 s, link 3.6 s).
+
+The hand-over's order, from masi PR 308 on: the unit's code, then its code's latest former name (F + code, or F + code
++ . + n numbered in the order they ended), then the one municipality of its name - the name came first before, and would
+have given LAU 2024's Filain (Aisne, merged into Pargny-et-Filain) to the Filain of Haute-Saône. It is one set-based
+statement: France's 34,946 units took 347 s as a subquery a row, 0.35 s so.
 
 The hand-over above has had nothing to hand over in test: places:eu is seeded off and has never run there (no NUTS or LAU
 rows on 2026-12-13), so each country's regions sit directly under the country. Production's places:eu is seeded off too
