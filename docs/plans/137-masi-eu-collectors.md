@@ -11,10 +11,16 @@ places, 14 s); France live (PR 308, 43,756 places, 27 s); Luxembourg live (PR 30
 their LAU2 - the code most of their addresses carry - localités, Luxembourg City's quartiers); Malta live (PR 310, 91
 places: regions, local councils, localities); Slovakia live (PR 311, 4,774 places: okresy, obce, their parts; the
 address register read in keyset pages). Each source seeded off.
-**R0 decided 2026-12-13:** a company's identity is country + register code, the partner API included - built and
-reviewed (security, architecture, code, test quality), its findings being folded in; R1 Finland built on it.
-**In build 2026-12-13:** the Netherlands, Spain, Belgium, Poland (one branch each); their hosts and Finland's register's
-in platform PR 135. **In research:** Finland's, Italy's, Denmark's and Romania's places.
+**R0 live 2026-12-13 (masi PR 313):** a company's identity is country + register code, the partner API included;
+changeset 144 ran in production in 2.7 s. Reverting its merge would not roll 144 back: its way back is forward. Search: a
+handed-over frame row answers as the place it is (PR 312, live).
+**Built 2026-12-13, merged in batches** (one PR, one CI run and one deploy per batch; the shared files joined once):
+- batch 1, the Netherlands (3,099 places) and Romania (16,978): PR 314;
+- batch 2, Spain (75,575; www.ine.es sends no intermediate certificate - it fetches once INE fixes its chain), Italy
+  (67,267), Finland (2,848), Denmark (3,783, Statistics Denmark only - every other Danish service needs a key), Belgium
+  (5,225), Poland (70,414; its long codes make changeset 135 one-way once seeded): being integrated.
+- R1, Finland's company register (354,629 rows from PRH's YTJ): its review findings being fixed.
+Every country's hosts are allowed (platform PRs 135-137).
 
 Sources: the ops reports `docs/eu-free-address-data-sources.md` and `docs/eu-free-job-data-sources.md` (with their
 include, investigate, exclude, paid and archive lists in `docs/research/eu-free-job-data-sources/`), and masi
