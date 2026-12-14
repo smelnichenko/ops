@@ -1,7 +1,8 @@
 #!/bin/bash
 # The playbook defaults that restate what production runs - cert-manager, External Secrets, metrics-server, Istio,
 # Gateway API, Cilium, local-path, the Kubernetes packages, containerd.io, the Argo CD chart, the data operators' charts,
-# Scylla Manager's and its agents' images (tag@digest, against the inventory's image-digest lines) - equal
+# Scylla Manager's and its agents' images (tag@digest, against the inventory's image-digest lines), its backend's
+# ScyllaDB (one of the scylladb/scylla versions production runs) - equal
 # production's inventory (tests/ansible/copy/prod-inventory.txt): they build the Vagrant copy's node layer and a DR
 # rebuild (task deploy:kubeadm). One moved without the other (two sources of truth) fails here, naming both - not at
 # the end of a two-hour build. A pull request (CI's, an upgrade unit's) may move one: the unit moves the default with
@@ -59,13 +60,19 @@ MAP = [
      ("helm", "scylla-manager")),
     # Scylla Manager's own and its agents' images, tag@digest as infra pins them: judged against the inventory's
     # image-digest line ("<tag> <first 7 hex>") - restated here by hand, they went unchecked (the data-operators review,
-    # 2026-11-29). Its backend's ScyllaDB tag (scylla_manager_scylla_tag) is not: the inventory names scylladb/scylla at
-    # each cluster's version with no namespace, the app's and Manager's apart
+    # 2026-11-29)
     (P + "setup-kubeadm.yml", "scylla_manager_tag", r"image-digest scylladb/scylla-manager (\S+ \S+)",
      "infra's scylla-manager values pin it by hand (image.tag), no Renovate annotation there either"),
     (P + "setup-kubeadm.yml", "scylla_manager_agent_tag", r"image-digest scylladb/scylla-manager-agent (\S+ \S+)",
      "infra's scylla-manager values pin it by hand (scylla.agentImage.tag), no Renovate annotation there either"),
+    # its backend's ScyllaDB (scylla.scyllaImage.tag in infra's scylla-manager values): the inventory names scylladb/scylla
+    # at each cluster's version with no namespace, the app's and Manager's - so one production runs (ONE_OF); which one,
+    # copy-unit.sh holds against infra's values at a unit's refs. Unchecked, it was hand-copied (the 2026-11-29 backlog)
+    (P + "setup-kubeadm.yml", "scylla_manager_scylla_tag", r"image scylladb/scylla (\S+)",
+     "infra's scylla-manager values pin it by hand (scylla.scyllaImage.tag), moved on purpose only"),
 ]
+# the defaults the inventory names beside other clusters' versions of the same image: one of production's, not the one
+ONE_OF = {"scylla_manager_scylla_tag"}
 
 
 def locate(text, key):
@@ -103,23 +110,27 @@ for path, key, pat, reading in MAP:
     text = texts.setdefault(path, open(path).read())
     found = locate(text, key)
     d = norm(value(found))
-    live = sorted({m.group(1) for m in (re.fullmatch(pat, l) for l in have) if m})
-    ok = len(live) == 1 and same(d, live[0])
+    live = sorted({m.group(1) for m in (re.fullmatch(pat, l) for l in have) if m}, key=numbers)
+    # production's version: its one - or, ONE_OF, the newest of those named (a branch moving ahead moves past every one)
+    prod = live[-1] if live and (len(live) == 1 or key in ONE_OF) else None
+    is_prod = lambda v: any(same(v, x) for x in live) if key in ONE_OF else prod is not None and same(v, prod)
+    ok = is_prod(d)
     why = ""
-    if not ok and len(live) == 1 and d is not None and BRANCH:
-        ok = numbers(d) > numbers(live[0])
+    if not ok and prod is not None and d is not None and BRANCH:
+        ok = numbers(d) > numbers(prod)
         why = (f" (branch {BRANCH}'s push moves it ahead: passes here - main's push judges it against production after the "
                "apply)" if ok else f" (branch {BRANCH}'s push moves it BACK, below production: a unit only moves ahead)")
-    elif not ok and len(live) == 1 and d is not None:
+    elif not ok and prod is not None and d is not None:
         t = target_text(path)
         if t is not None:
             td = norm(value(locate(t, key)))
-            ok = same(td, live[0]) and not same(d, td)
+            ok = is_prod(td) and not same(d, td)
             why = (f" (this pull request does not move it: its target's is {td} too)" if same(d, td) else
                    f" (this pull request moves it from {td}" + (", its target's - as production" if ok else "") + ")")
     fails += not ok
     name = path.split("/")[-1]
-    print(f"{'PASS' if ok else 'FAIL'} {name} {key}: default {d}, production {live or 'none'}{why}")
+    print(f"{'PASS' if ok else 'FAIL'} {name} {key}: default {d}, production {live or 'none'}"
+          + (" (one of them)" if key in ONE_OF else "") + why)
     if isinstance(reading, str):
         print(f"SKIP {name} {key}: not Renovate's - {reading}")
         continue

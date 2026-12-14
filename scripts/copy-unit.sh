@@ -139,10 +139,17 @@ for var, chart in sorted(CHARTS.items()):
     got = sorted(revs.get(chart, ()))
     if got != [str(ops_vars[var])]:
         print(f"{var} {ops_vars[var]} ({KUBEADM} at {OPS_REF}), production's Argo chart {chart} {got or 'not found'} (infra at {INFRA_REF})")
+# Scylla Manager's backend ScyllaDB: infra pins it by hand in production's scylla-manager values, ops restates it - the
+# inventory cannot tell it from the app's ScyllaDB (no namespace), so here it is held to infra's value itself
+MANAGER = "clusters/production/scylla-manager/values.yaml"
+pinned = (((yaml.safe_load(show(INFRA, INFRA_REF, MANAGER)) or {}).get("scylla") or {}).get("scyllaImage") or {}).get("tag")
+if "scylla_manager_scylla_tag" in ops_vars and str(pinned) != str(ops_vars["scylla_manager_scylla_tag"]):
+    print(f"scylla_manager_scylla_tag {ops_vars['scylla_manager_scylla_tag']} ({KUBEADM} at {OPS_REF}), production's {MANAGER} "
+          f"scylla.scyllaImage.tag {pinned} (infra at {INFRA_REF})")
 PY
   ) || { echo "REFUSED: ops' restated Argo chart versions not read"; exit 1; }
   if [ -n "$follow_bad" ]; then
-    echo "REFUSED: ops restates production's Argo charts (defaults-follow-production) and they disagree at the unit's refs - they move together:"
+    echo "REFUSED: ops restates production's Argo charts and Scylla Manager's values (defaults-follow-production) and they disagree at the unit's refs - they move together:"
     printf '  %s\n' "$follow_bad"
     exit 1
   fi
@@ -173,11 +180,17 @@ def istio_moves(path):
     """the unit moves ops' istio_version in path: its merge base against its tip (a branch cut before main moved it
     reads the old one, a move it never made)"""
     return play_vars(show(BASE, path) or "").get("istio_version") != play_vars(show(BRANCH, path) or "").get("istio_version")
-# the values ops restates from production's Argo charts (defaults-follow-production): they move with the infra unit
+# the values ops restates from production's Argo charts and Scylla Manager's values (defaults-follow-production): they
+# move with the infra unit
 FOLLOW = {"cert_manager_version", "external_secrets_chart_version", "metrics_server_chart_version", "istio_version",
-          "argocd_chart_version", "local_path_provisioner_version", "gateway_api_version", "gateway_api_sha256",
-          "cnpg_chart_version", "plugin_barman_cloud_chart_version", "strimzi_chart_version", "scylla_operator_chart_version",
-          "scylla_manager_chart_version"}
+          "argocd_chart_version", "cnpg_chart_version", "plugin_barman_cloud_chart_version", "strimzi_chart_version",
+          "scylla_operator_chart_version", "scylla_manager_chart_version", "scylla_manager_scylla_tag"}
+# what setup-kubeadm.yml installs itself (no Argo app holds it), by its tag: the Gateway API's CRDs (the bundle's hash
+# moves with the version) and the local-path provisioner - proven by that tag of the playbook with the branch's values
+# (they were in FOLLOW, as if Argo moved them: the Gateway API unit got no step, run by hand in batch-1, 2026-11-29)
+KUBEADM_TAGS = {"gateway-api": ("gateway_api_version", "gateway_api_sha256"),
+                "local-path": ("local_path_provisioner_version",)}
+KUBEADM_TAGGED = {k for keys in KUBEADM_TAGS.values() for k in keys}
 # the packages kubeadm's upgrade brings along with Kubernetes (upgrade-kubeadm.yml's minor_packages): no step of their own
 KUBEADM_PACKAGES = {"k8s_version", "k8s_cni_version", "k8s_cri_tools_version"}
 def play_vars(text):
@@ -202,6 +215,12 @@ def version(v):
 # an ssh ProxyCommand runs here too)
 PIN = re.compile(r"v?[0-9][0-9A-Za-z.+~-]*|[0-9a-f]{64}", re.ASCII)
 KEY = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*", re.ASCII)
+def pin(v):
+    """a value handed on the command line that is a version or a hash (v1.7.0, v0.0.38, 64 hex digits), else refused"""
+    v = str(v)
+    if not PIN.fullmatch(v):
+        raise SystemExit(f"REFUSED: the unit's value {v!r} is no version or hash")
+    return v
 def pins(old, new, where):
     bad = []
     def walk(o, n, path):
@@ -300,10 +319,13 @@ for path in changed:
                 steps.append(("setup-kubeadm.yml", f"--tags cilium -e cilium_version={version(new[k])}", False))
             elif k == "istio_version" and not os.environ["ISTIO_TO"] and istio_moves(path):
                 refused.append(f"{path} istio_version (istiod's chart does not move with it)")
-            elif k in FOLLOW or k in KUBEADM_PACKAGES:
-                continue  # production's Argo charts, or the packages kubeadm's upgrade brings along
+            elif k in FOLLOW or k in KUBEADM_PACKAGES or k in KUBEADM_TAGGED:
+                continue  # production's Argo charts, the packages kubeadm's upgrade brings along, or a tag's below
             else:
                 refused.append(f"{path} {k}")
+        for tag, keys in KUBEADM_TAGS.items():
+            if any(old.get(k) != new.get(k) for k in keys):
+                steps.append(("setup-kubeadm.yml", f"--tags {tag} " + " ".join(f"-e {k}={pin(new.get(k))}" for k in keys), False))
     elif path == "deploy/ansible/playbooks/setup-argocd.yml":
         old, new = play_vars(show("main", path) or ""), play_vars(show(BRANCH, path) or "")
         moved = sorted(k for k in set(old) | set(new) if old.get(k) != new.get(k))
