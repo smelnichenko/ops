@@ -101,6 +101,18 @@
     },
     {
       "customType": "regex",
+      "description": "CI's restatement of a chart production deploys, annotated on the line above as the Ansible vars are ('# renovate: datasource=<ds> depName=<name> [registryUrl=<url>] [versioning=<v>]') over an UPPER_CASE environment key: platform's KUBE_PROMETHEUS_STACK_VERSION, the kube-prometheus-stack version infra's argocd/apps/prometheus.yaml pins, whose Prometheus platform's promtool-version-check.sh holds the rules-unit-tests image to (that pipeline cannot read infra). The chart's own datasource, name and repository, so its unit's branch is the one infra's chart gets - and that check fails the branch until promtool moves to the new chart's Prometheus",
+      "managerFilePatterns": [
+        "/^\\.woodpecker/ci\\.ya?ml$/"
+      ],
+      "matchStrings": [
+        "#\\s*renovate:\\s*datasource=(?<datasource>\\S+)\\s+depName=(?<depName>\\S+)(?:\\s+registryUrl=(?<registryUrl>\\S+))?(?:\\s+versioning=(?<versioning>\\S+))?\\s*\\n\\s*[A-Z0-9_]+:\\s*\"?v?(?<currentValue>\\d[^\"\\s-]*)"
+      ],
+      "versioningTemplate": "{{#if versioning}}{{{versioning}}}{{else}}semver-coerced{{/if}}",
+      "extractVersionTemplate": "^v?(?<version>.+)$"
+    },
+    {
+      "customType": "regex",
       "description": "Renovate's own image (scripts/upgrade-renovate.sh: image=renovate/renovate:<version>) - nothing watched it: 44.198.3 (2026-10-30) stood while 44.246.4 was out (2026-11-16) - pinned by digest too (a Docker Hub tag can move, and this image holds the bot's token: the wave-patches review, 2026-11-23)",
       "managerFilePatterns": [
         "/^scripts/upgrade-renovate\\.sh$/"
