@@ -16,7 +16,7 @@
     fail_msg: "NEXUS_CI_DEPLOY_PASSWORD is missing or shorter than 16 characters"
     quiet: true
 
-- name: maven-releases, as Nexus has it
+- name: The maven-releases repository, as Nexus has it
   ansible.builtin.uri:
     follow_redirects: none
     url: "http://localhost:{{ nexus_port }}/service/rest/v1/repositories/maven/hosted/maven-releases"
@@ -27,7 +27,7 @@
   register: _ci_releases
   check_mode: false  # a read: a preview (--check) runs it, and what reads it
 
-- name: maven-public, as Nexus has it
+- name: The maven-public group, as Nexus has it
   ansible.builtin.uri:
     follow_redirects: none
     url: "http://localhost:{{ nexus_port }}/service/rest/v1/repositories/maven/group/maven-public"
@@ -38,7 +38,7 @@
   register: _ci_public
   check_mode: false  # a read: a preview (--check) runs it, and what reads it
 
-- name: maven-releases takes each release once, and builds see it through maven-public
+- name: The maven-releases repository takes each release once, and builds see it through maven-public
   ansible.builtin.assert:
     that:
       - _ci_releases.json.storage.writePolicy == 'ALLOW_ONCE'
