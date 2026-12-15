@@ -94,6 +94,9 @@
     vip: "{{ keepalived_vip | default('192.168.56.50') }}"
     nexus_port: 8081
     nexus_docker_port: 8082
+    # a new version each run: maven-releases takes a version once
+    _ci_probe_version: "1.0.{{ lookup('pipe', 'date +%s') }}"
+    _ci_probe_path: "io/schnappy/test/ci-deploy-probe/{{ _ci_probe_version }}/ci-deploy-probe-{{ _ci_probe_version }}.jar"
 
   tasks:
     - name: Resolve active host
@@ -193,6 +196,46 @@
 
     - name: Each model file served by models via VIP, with no credentials, its sha256 the pinned one
       ansible.builtin.include_tasks: tasks/nexus-model-files-served.yml
+
+    # CI's deploy account (tasks/nexus-ci-deploy.yml): it uploads to maven-releases, and nowhere else; builds then read
+    # the upload through maven-public, where they read everything
+    - name: CI's deploy account uploads to maven-releases
+      ansible.builtin.uri:
+        url: "http://{{ vip }}:{{ nexus_port }}/repository/maven-releases/{{ _ci_probe_path }}"
+        method: PUT
+        url_username: ci-deploy
+        url_password: "{{ nexus_ci_deploy_password }}"
+        force_basic_auth: true
+        follow_redirects: none
+        body: "ci-deploy probe"
+        status_code: [201]
+      no_log: true
+
+    - name: The upload is served through maven-public
+      ansible.builtin.uri:
+        url: "http://{{ vip }}:{{ nexus_port }}/repository/maven-public/{{ _ci_probe_path }}"
+        return_content: true
+      register: _ci_probe_read
+      failed_when: _ci_probe_read.content != 'ci-deploy probe'
+
+    - name: The account cannot upload to maven-snapshots
+      ansible.builtin.uri:
+        url: "http://{{ vip }}:{{ nexus_port }}/repository/maven-snapshots/io/schnappy/test/ci-deploy-probe/1.0-SNAPSHOT/ci-deploy-probe-1.0-SNAPSHOT.jar"
+        method: PUT
+        url_username: ci-deploy
+        url_password: "{{ nexus_ci_deploy_password }}"
+        force_basic_auth: true
+        follow_redirects: none
+        body: "ci-deploy probe"
+        status_code: [403]
+      no_log: true
+
+    - name: Nobody uploads to maven-releases without signing in
+      ansible.builtin.uri:
+        url: "http://{{ vip }}:{{ nexus_port }}/repository/maven-releases/io/schnappy/test/anonymous-probe/1.0/anonymous-probe-1.0.jar"
+        method: PUT
+        body: "anonymous probe"
+        status_code: [401]
 
 # ─── Failover scenario ─────────────────────────────────────────────────────
 - name: Upload sentinel artifact before failover

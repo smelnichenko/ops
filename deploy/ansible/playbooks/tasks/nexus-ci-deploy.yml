@@ -1,0 +1,146 @@
+---
+# The account CI publishes with (test-impact's cd.yaml: its Gradle plugin, on a v* tag): it uploads to maven-releases
+# and reads it, nothing else. Converged through a running Nexus on localhost; included by setup-nexus.yml twice, as
+# nexus-models.yml is: from the bootstrap play and from the converge play (on whichever Pi holds the VIP).
+#
+# Its password is .env's NEXUS_CI_DEPLOY_PASSWORD (the inventory's nexus_ci_deploy_password), set on every run, so .env
+# is its one source; seed-vault-secrets.yml writes the same into Vault's woodpecker-ci (nexus_deploy_user,
+# nexus_deploy_password), where infra's woodpecker-ci-secrets hands it to the pipeline.
+# maven-releases (hosted, each version once) and its place in maven-public are Nexus's defaults: asserted, never made -
+# builds resolve what CI publishes through maven-public, as they resolve everything else.
+# Expects: nexus_port, nexus_admin_password, nexus_ci_deploy_password.
+
+- name: The deploy account's password is in .env (NEXUS_CI_DEPLOY_PASSWORD)
+  ansible.builtin.assert:
+    that: (nexus_ci_deploy_password | default('') | length) >= 16
+    fail_msg: "NEXUS_CI_DEPLOY_PASSWORD is missing or shorter than 16 characters"
+    quiet: true
+
+- name: The maven-releases repository, as Nexus has it
+  ansible.builtin.uri:
+    follow_redirects: none
+    url: "http://localhost:{{ nexus_port }}/service/rest/v1/repositories/maven/hosted/maven-releases"
+    url_username: admin
+    url_password: "{{ nexus_admin_password }}"
+    force_basic_auth: true
+    return_content: true
+  register: _ci_releases
+  check_mode: false  # a read: a preview (--check) runs it, and what reads it
+
+- name: The maven-public group, as Nexus has it
+  ansible.builtin.uri:
+    follow_redirects: none
+    url: "http://localhost:{{ nexus_port }}/service/rest/v1/repositories/maven/group/maven-public"
+    url_username: admin
+    url_password: "{{ nexus_admin_password }}"
+    force_basic_auth: true
+    return_content: true
+  register: _ci_public
+  check_mode: false  # a read: a preview (--check) runs it, and what reads it
+
+- name: The maven-releases repository takes each release once, and builds see it through maven-public
+  ansible.builtin.assert:
+    that:
+      - _ci_releases.json.storage.writePolicy == 'ALLOW_ONCE'
+      - _ci_releases.json.maven.versionPolicy == 'RELEASE'
+      - "'maven-releases' in _ci_public.json.group.memberNames"
+    fail_msg: >-
+      maven-releases: write policy {{ _ci_releases.json.storage.writePolicy }}, version policy
+      {{ _ci_releases.json.maven.versionPolicy }}; maven-public's members {{ _ci_public.json.group.memberNames }}
+    quiet: true
+
+- name: The deploy role, if Nexus has it
+  ansible.builtin.uri:
+    follow_redirects: none
+    url: "http://localhost:{{ nexus_port }}/service/rest/v1/security/roles/{{ nexus_ci_deploy_user }}"
+    url_username: admin
+    url_password: "{{ nexus_admin_password }}"
+    force_basic_auth: true
+    return_content: true
+    status_code: [200, 404]
+  register: _ci_role
+  check_mode: false  # a read: a preview (--check) runs it, and what reads it
+
+# add and edit: an upload, and maven-metadata.xml rewritten for the next version; read and browse: Gradle reads the
+# metadata before it writes. No other repository.
+- name: The deploy role made, its privileges maven-releases' alone
+  ansible.builtin.uri:
+    follow_redirects: none
+    url: "http://localhost:{{ nexus_port }}/service/rest/v1/security/roles{{ '' if _ci_role.status == 404 else '/' + nexus_ci_deploy_user }}"
+    method: "{{ 'POST' if _ci_role.status == 404 else 'PUT' }}"
+    url_username: admin
+    url_password: "{{ nexus_admin_password }}"
+    force_basic_auth: true
+    body_format: json
+    body:
+      id: "{{ nexus_ci_deploy_user }}"
+      name: "{{ nexus_ci_deploy_user }}"
+      description: "CI publishing: upload to maven-releases"
+      privileges: "{{ _ci_privileges }}"
+      roles: []
+    status_code: [200, 204]
+  changed_when: true
+  when: _ci_role.status == 404 or (_ci_role.json.privileges | sort) != (_ci_privileges | sort) or (_ci_role.json.roles | length) > 0
+  vars:
+    _ci_privileges: "{{ ['add', 'edit', 'read', 'browse'] | map('regex_replace', '^', 'nx-repository-view-maven2-maven-releases-') | list }}"
+
+- name: The deploy account, if Nexus has it
+  ansible.builtin.uri:
+    follow_redirects: none
+    url: "http://localhost:{{ nexus_port }}/service/rest/v1/security/users?userId={{ nexus_ci_deploy_user }}"
+    url_username: admin
+    url_password: "{{ nexus_admin_password }}"
+    force_basic_auth: true
+    return_content: true
+  register: _ci_users
+  check_mode: false  # a read: a preview (--check) runs it, and what reads it
+
+- name: The deploy account made, its role alone
+  ansible.builtin.uri:
+    follow_redirects: none
+    url: "http://localhost:{{ nexus_port }}/service/rest/v1/security/users{{ '' if _ci_user is none else '/' + nexus_ci_deploy_user }}"
+    method: "{{ 'POST' if _ci_user is none else 'PUT' }}"
+    url_username: admin
+    url_password: "{{ nexus_admin_password }}"
+    force_basic_auth: true
+    body_format: json
+    # a new account's password is set below, with every run's
+    body: >-
+      {{ {'userId': nexus_ci_deploy_user, 'firstName': 'CI', 'lastName': 'deploy',
+          'emailAddress': nexus_ci_deploy_user + '@pmon.dev', 'status': 'active', 'roles': [nexus_ci_deploy_user]}
+         | combine({'password': nexus_ci_deploy_password} if _ci_user is none
+                   else {'source': 'default', 'readOnly': false, 'externalRoles': []}) }}
+    status_code: [200, 204]
+  changed_when: true
+  no_log: true
+  when: _ci_user is none or _ci_user.roles != [nexus_ci_deploy_user] or _ci_user.status != 'active'
+  vars:
+    _ci_user: "{{ (_ci_users.json | selectattr('userId', 'equalto', nexus_ci_deploy_user) | first) | default(none) }}"
+
+# .env holds the one copy: set every run, so a changed .env takes effect and no other password survives
+- name: The deploy account's password set from .env
+  ansible.builtin.uri:
+    follow_redirects: none
+    url: "http://localhost:{{ nexus_port }}/service/rest/v1/security/users/{{ nexus_ci_deploy_user }}/change-password"
+    method: PUT
+    url_username: admin
+    url_password: "{{ nexus_admin_password }}"
+    force_basic_auth: true
+    headers:
+      Content-Type: text/plain
+    body: "{{ nexus_ci_deploy_password }}"
+    status_code: [204]
+  changed_when: true
+  no_log: true
+
+- name: The deploy account signs in with that password
+  ansible.builtin.uri:
+    follow_redirects: none
+    url: "http://localhost:{{ nexus_port }}/service/rest/v1/status/check"
+    url_username: "{{ nexus_ci_deploy_user }}"
+    url_password: "{{ nexus_ci_deploy_password }}"
+    force_basic_auth: true
+    status_code: [200, 403]  # 403: signed in, and no right to read the system status - the account has none
+  register: _ci_signin
+  check_mode: false  # a read: a preview (--check) runs it, and what reads it
+  no_log: true

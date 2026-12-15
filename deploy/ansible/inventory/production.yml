@@ -34,6 +34,8 @@ all:
     backup_root_user: "{{ lookup('env', 'BACKUP_ACCESS_KEY') | default('velero-admin', true) }}"
     backup_root_password: "{{ lookup('env', 'BACKUP_SECRET_KEY') }}"
     nexus_admin_password: "{{ lookup('env', 'NEXUS_ADMIN_PASSWORD') }}"
+    # CI's Nexus deploy account (setup-nexus.yml); seed-vault-secrets.yml writes the same into Vault's woodpecker-ci
+    nexus_ci_deploy_password: "{{ lookup('env', 'NEXUS_CI_DEPLOY_PASSWORD') }}"
     keepalived_vrrp_password: "{{ lookup('env', 'KEEPALIVED_PASSWORD') }}"
     argocd_keycloak_client_secret: "{{ lookup('env', 'KEYCLOAK_ARGOCD_CLIENT_SECRET') }}"
     # the Pis' floating address (keepalived): stated here, no playbook falls back to it - a run against another

@@ -140,7 +140,7 @@ SEED_ENV = {"SONARQUBE_TOKEN": "sonar-new", "NVD_API_KEY": "nvd", "PROMETHEUS_AU
             "RENOVATE_TOKEN": "the-cycles-bot-NEVER", "RENOVATE_GITHUB_TOKEN": "gh-NEVER"}
 SEED_OUT = {"sonar_token": "sonar-new", "sonar_host_url": "https://sonar.pmon.dev", "nexus_url": "https://nexus.pmon.dev",
             "nexus_npm_registry": "https://nexus.pmon.dev/repository/npm-public/", "nvd_api_key": "nvd",
-            "prometheus_auth_token": "prom"}
+            "prometheus_auth_token": "prom", "nexus_deploy_user": "ci-deploy"}
 OLD_ENV = {"WOODPECKER_INFRA_REPO_TOKEN": ADMIN_INFRA, "WOODPECKER_CLONE_TOKEN": ADMIN_CLONE,
            "WOODPECKER_REGISTRY_USER": "forgejo_admin", "WOODPECKER_REGISTRY_TOKEN": ADMIN_PW,
            "WOODPECKER_PULL_TOKEN": "an-old-pull-token"}
@@ -185,6 +185,20 @@ check("seed: a Renovate token a former seed left in Vault dropped (kept over, it
 rc, after, out = seed_run({"schnappy/woodpecker-ci": {"data": dict(BOTV), "version": 2}}, SEED_ENV)
 check("seed: Vault's four kept when .env has none of them", (rc, wci(after)),
       (0, dict(SEED_OUT, **BOTV)))
+# CI's Nexus deploy password: Nexus takes .env's on every setup-nexus run, so Vault follows .env, never the reverse
+rc, after, out = seed_run({}, dict(SEED_ENV, NEXUS_CI_DEPLOY_PASSWORD="  deploy-pw-first-0123 "))
+check("seed: a first install takes the Nexus deploy password from .env (trimmed), the account's name with it",
+      (rc, wci(after)), (0, dict(SEED_OUT, nexus_deploy_password="deploy-pw-first-0123")))
+rc, after, out = seed_run({"schnappy/woodpecker-ci": {"data": dict(BOTV, nexus_deploy_password="deploy-pw-old-0123"),
+                                                      "version": 5}},
+                          dict(SEED_ENV, NEXUS_CI_DEPLOY_PASSWORD="deploy-pw-new-0123"))
+check("seed: a changed Nexus deploy password in .env written over Vault's older one (Nexus took .env's)",
+      (rc, wci(after), [w["cas"] for w in after["writes"]]),
+      (0, dict(SEED_OUT, nexus_deploy_password="deploy-pw-new-0123", **BOTV), [5]))
+rc, after, out = seed_run({"schnappy/woodpecker-ci": {"data": dict(BOTV, nexus_deploy_password="deploy-pw-kept-0123"),
+                                                      "version": 5}}, dict(SEED_ENV, NEXUS_CI_DEPLOY_PASSWORD="  "))
+check("seed: no Nexus deploy password in .env keeps Vault's - never an empty value",
+      (rc, wci(after)), (0, dict(SEED_OUT, nexus_deploy_password="deploy-pw-kept-0123", **BOTV)))
 # --tags ci-addresses, .env empty: the live tokens are Vault's (SonarQube's setup Job writes its own there alone)
 LIVE = dict(BOTV, sonar_token="live-sonar", nvd_api_key="live-nvd", prometheus_auth_token="live-prom",
             custom_extra="keep-me")

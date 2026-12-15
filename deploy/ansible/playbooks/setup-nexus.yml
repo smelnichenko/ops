@@ -14,7 +14,8 @@
 # admin password / EULA / repos are configured via REST, then the service
 # is stopped so Keepalived can take over authoritative control.
 #
-# Requires: nexus_admin_password variable (set in .env or -e flag)
+# Requires: nexus_admin_password variable (set in .env or -e flag), and nexus_ci_deploy_password (.env's
+# NEXUS_CI_DEPLOY_PASSWORD) for CI's deploy account (tasks/nexus-ci-deploy.yml)
 # Idempotent: safe to re-run.
 #
 # Usage:
@@ -326,6 +327,8 @@
     nexus_docker_port: 8082
     # nexus_admin_password comes from the inventory (vagrant.yml: test default,
     # production.yml: $NEXUS_ADMIN_PASSWORD). One source of truth.
+    # CI's deploy account (tasks/nexus-ci-deploy.yml); its password, nexus_ci_deploy_password, from the inventory too
+    nexus_ci_deploy_user: ci-deploy
 
   tasks:
     # On re-runs, the shared volume is already configured. The sentinel
@@ -792,6 +795,9 @@
     - name: Converge the models repository
       ansible.builtin.include_tasks: tasks/nexus-models.yml
 
+    - name: Converge CI's deploy account
+      ansible.builtin.include_tasks: tasks/nexus-ci-deploy.yml
+
     - name: Show repository status
       ansible.builtin.uri:
         follow_redirects: none
@@ -844,6 +850,7 @@
   vars:
     vip: "{{ keepalived_vip }}"
     nexus_port: 8081
+    nexus_ci_deploy_user: ci-deploy
 
   tasks:
     # A fresh install bootstraps before Keepalived exists: no Pi holds the VIP
@@ -892,5 +899,11 @@
     - name: Converge the models repository
       ansible.builtin.include_tasks:
         file: tasks/nexus-models.yml
+        apply:
+          tags: [converge]
+
+    - name: Converge CI's deploy account
+      ansible.builtin.include_tasks:
+        file: tasks/nexus-ci-deploy.yml
         apply:
           tags: [converge]
