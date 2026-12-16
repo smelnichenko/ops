@@ -363,7 +363,8 @@ def pyset(name):
 kubeadm_branch = cu[cu.index('if path == "deploy/ansible/playbooks/setup-kubeadm.yml":'):]
 kubeadm_branch = kubeadm_branch[:kubeadm_branch.index("    elif path ==")]
 PROVEN = {  # the keys each playbook's branch in copy-unit.sh accepts, read from it
-    "deploy/ansible/playbooks/setup-kubeadm.yml": pyset("FOLLOW") | pyset("KUBEADM_PACKAGES") | set(re.findall(r'k == "(\w+)"', kubeadm_branch)),
+    "deploy/ansible/playbooks/setup-kubeadm.yml": pyset("FOLLOW") | pyset("KUBEADM_PACKAGES") | pyset("KUBEADM_TAGS")
+                                                  | set(re.findall(r'k == "(\w+)"', kubeadm_branch)),
     "deploy/ansible/playbooks/setup-istio.yml": pyset("FOLLOW"),
     "deploy/ansible/playbooks/setup-argocd.yml": pyset("ARGOCD"),
     "deploy/ansible/playbooks/setup-host-hardening.yml": pyset("NODE_EXPORTER") | pyset("SMARTCTL_EXPORTER"),

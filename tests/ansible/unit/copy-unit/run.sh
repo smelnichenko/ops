@@ -2,9 +2,11 @@
 # scripts/copy-unit.sh - the upgrade cycle's proof of a Renovate unit on the copy - against throwaway repos (an origin
 # and a clone each for infra, platform and ops; the unit's branches pushed to origin): its plan (--plan) for an infra
 # and platform unit (test:copy:change on the branches, main where a repo has none), an ops Kubernetes bump
-# (upgrade-kubeadm with the version, restarts expected), a Cilium bump (setup-kubeadm --tags cilium), the Pis' vars
+# (upgrade-kubeadm with the version, restarts expected), a Cilium bump (setup-kubeadm --tags cilium), a Gateway API or
+# local-path bump (setup-kubeadm --tags gateway-api with the bundle's hash, --tags local-path), the Pis' vars
 # files (their upgrade playbooks, the branch's file passed, Vault's Vagrant vars beside), several at once in
-# production's order; a value production's Argo charts carry (cert_manager_version) no playbook; refused: a changed
+# production's order; a value production's Argo charts carry (cert_manager_version) no playbook; Scylla Manager's
+# backend ScyllaDB tag held to infra's scylla-manager values; refused: a changed
 # value with no known proof, a value that is no version, no branch anywhere, a branch that changes nothing a proof
 # runs, a name that is no unit's. Argo CD's and node_exporter's new values handed to main's playbook (else main's version
 # is proven); a value handed to Ansible that is no version or hash (a template, a connection setting, a YAML tag) and a
@@ -35,6 +37,10 @@ cat > "$W/src/ops/deploy/ansible/playbooks/setup-kubeadm.yml" <<'Y'
     plugin_barman_cloud_chart_version: "0.9.0"
     istio_version: "1.31.1"
     some_other_version: "1.0"
+    gateway_api_version: "v1.7.0"
+    gateway_api_sha256: "4e2602c4cbe1afbc394d86f4ac6522e1a5263b01133bba1e40a6d1a549e753a1"
+    local_path_provisioner_version: "v0.0.38"
+    scylla_manager_scylla_tag: "2026.2.5"
   tasks: []
 Y
 cat > "$W/src/ops/deploy/ansible/playbooks/setup-argocd.yml" <<'Y'
@@ -132,7 +138,9 @@ cat > "$W/src/ops/deploy/ansible/playbooks/setup-pi-restore-check.yml" <<Y
     pi_restore_check_pg_base_max_age_h: 30
   tasks: []
 Y
-mkdir -p "$W/src/infra/clusters/production/schnappy-production-data"
+mkdir -p "$W/src/infra/clusters/production/schnappy-production-data" "$W/src/infra/clusters/production/scylla-manager"
+# Scylla Manager's backend ScyllaDB as production's values pin it (ops' scylla_manager_scylla_tag restates it)
+printf 'image:\n  tag: 3.12.1\nscylla:\n  scyllaImage:\n    tag: 2026.2.5\n' > "$W/src/infra/clusters/production/scylla-manager/values.yaml"
 printf 'cnpg:\n  imageName: ghcr.io/cloudnative-pg/postgresql:18.7-system-trixie@sha256:%s\n' "$PGA" \
   > "$W/src/infra/clusters/production/schnappy-production-data/values.yaml"
 for r in infra platform ops; do (cd "$W/src/$r" && g add -A && g commit -qm base && g push -q origin main 2> /dev/null); done
@@ -212,6 +220,19 @@ unit ops istio-alone 's/"1.31.1"/"1.31.4"/' deploy/ansible/playbooks/setup-istio
 unit infra istio-other 's/a:1/a:6/' clusters/v.yaml
 unit ops istio-other 's/istio_version: "1.31.1"/istio_version: "1.31.1"\n    istio_cni_version: "1.31.4"/' deploy/ansible/playbooks/setup-istio.yml
 # what the copy hands Ansible on this workstation: a version or a hash, never a template, never a connection setting
+# Gateway API's CRDs and local-path's provisioner: setup-kubeadm installs each itself (no Argo app holds them) - a unit
+# moving one is proven by its tag of the playbook, never waved through as a chart's restatement (batch-1, 2026-11-29: the
+# Gateway API step by hand)
+GW_NEW=$(printf 'ab%.0s' $(seq 32))
+unit ops gateway-api-1.8 's/"v1.7.0"/"v1.8.0"/; s/4e2602c4cbe1afbc394d86f4ac6522e1a5263b01133bba1e40a6d1a549e753a1/'"$GW_NEW"'/' deploy/ansible/playbooks/setup-kubeadm.yml
+unit ops gateway-api-bad 's/"v1.7.0"/"v1.8.0 -e x=y"/' deploy/ansible/playbooks/setup-kubeadm.yml
+unit ops gateway-api-gone 's/"v1.7.0"/"v1.8.0"/; /gateway_api_sha256/d' deploy/ansible/playbooks/setup-kubeadm.yml
+unit ops local-path 's/"v0.0.38"/"v0.0.39"/' deploy/ansible/playbooks/setup-kubeadm.yml
+# Scylla Manager's backend ScyllaDB: ops' tag restates infra's scylla-manager values - the two move together or not at all
+unit infra scylla-infra-alone 's/tag: 2026.2.5/tag: 2026.3.4/' clusters/production/scylla-manager/values.yaml
+unit infra scylla-both 's/tag: 2026.2.5/tag: 2026.3.4/' clusters/production/scylla-manager/values.yaml
+unit ops scylla-both 's/"2026.2.5"/"2026.3.4"/' deploy/ansible/playbooks/setup-kubeadm.yml
+unit ops scylla-ops-alone 's/"2026.2.5"/"2026.3.4"/' deploy/ansible/playbooks/setup-kubeadm.yml
 unit ops vault-jinja 's/"1.21.4"/"{{ lookup('"'"'pipe'"'"', '"'"'id'"'"') }}"/' deploy/ansible/vars/vault.yml
 unit ops forgejo-conn 's/^forgejo_version: "15.0.11"$/forgejo_version: "15.0.12"\nansible_ssh_common_args: "1"/' deploy/ansible/vars/forgejo.yml
 unit ops forgejo-hash-jinja 's/: cdcd[c-d]*$/: "{{ x }}"/' deploy/ansible/vars/forgejo.yml
@@ -274,6 +295,26 @@ out=$(plan argocd-tasks); rc=$?
 check "setup-argocd's tasks changed, no value: refused" "$rc $(grep -c 'REFUSED.*setup-argocd.yml (its tasks)' <<< "$out")" "1 1"
 out=$(plan argocd-bad); rc=$?
 check "Argo CD's chart no version: refused" "$rc $(grep -c 'REFUSED.*no version' <<< "$out")" "1 1"
+check "Gateway API: setup-kubeadm's gateway-api tasks, the branch's version and its bundle's hash handed to them" \
+  "$(plan gateway-api-1.8)" \
+  "test:copy:playbook PLAYBOOK=setup-kubeadm.yml ARGS='--tags gateway-api -e gateway_api_version=v1.8.0 -e gateway_api_sha256=$GW_NEW'"
+out=$(plan gateway-api-bad); rc=$?
+check "  its version no version (an option in it): refused, nothing run" \
+  "$rc $(grep -c '^REFUSED' <<< "$out") $(grep -c 'test:copy:playbook' <<< "$out")" "1 1 0"
+out=$(plan gateway-api-gone); rc=$?
+check "  its bundle's hash gone from the branch: refused, nothing run (never '-e gateway_api_sha256=None')" \
+  "$rc $(grep -c "^REFUSED: the unit's value 'None' is no version or hash" <<< "$out") $(grep -c 'test:copy:playbook' <<< "$out")" "1 1 0"
+check "local-path: setup-kubeadm's local-path tasks at the branch's version" "$(plan local-path)" \
+  "test:copy:playbook PLAYBOOK=setup-kubeadm.yml ARGS='--tags local-path -e local_path_provisioner_version=v0.0.39'"
+out=$(plan scylla-infra-alone); rc=$?
+check "Scylla Manager's backend ScyllaDB moved in infra's values alone: refused, ops' tag and infra's named" \
+  "$rc $(grep -c "scylla_manager_scylla_tag 2026.2.5 .*scylla-manager/values.yaml scylla.scyllaImage.tag 2026.3.4" <<< "$out")" "1 1"
+out=$(plan scylla-ops-alone); rc=$?
+check "  ops' tag moved alone: refused, named" \
+  "$rc $(grep -c "scylla_manager_scylla_tag 2026.3.4 .*scylla.scyllaImage.tag 2026.2.5" <<< "$out")" "1 1"
+out=$(plan scylla-both); rc=$?
+check "  both moved together: no ops step of its own (Argo on the copy)" "$rc $out" \
+  "0 test:copy:change INFRA_REF=renovate/scylla-both PLATFORM_REF=main"
 out=$(plan follows); rc=$?
 check "a value production's Argo charts carry, moved in ops alone: refused - it disagrees with production's chart" \
   "$rc $(grep -c 'cert_manager_version v1.21.4' <<< "$out")" "1 1"
