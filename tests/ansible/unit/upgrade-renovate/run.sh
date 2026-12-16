@@ -304,6 +304,30 @@ print(found("clusters/production/cluster-config/restore-check-age.yaml", prod), 
 PYPRESET
 )" "[('alpine/k8s', '1.35.9', False), ('rclone/rclone', '1.75.1', True), ('rclone/rclone', '1.75.1', True), ('clickhouse/clickhouse-server', '26.8.34.13-alpine', False), ('clickhouse/clickhouse-server', '26.8.34.13-alpine', False), ('nginx', '1.27-alpine', False), ('nginx', '1.27-alpine', False), ('prom/alertmanager', 'v0.34.1', False)]
 [('alpine/k8s', '1.35.9', False), ('rclone/rclone', '1.75.1', True)] [('nginx', '1.27-alpine', False), ('prom/alertmanager', 'v0.34.1', False), ('clickhouse/clickhouse-server', '26.8.34.13-alpine', False), ('rclone/rclone', '1.71.2', False), ('ghcr.io/cloudnative-pg/postgresql', '18.6-system-bullseye', False)]"
+# platform's CI restates the kube-prometheus-stack version infra pins (KUBE_PROMETHEUS_STACK_VERSION: its pipeline cannot
+# read infra; promtool-version-check.sh holds the rules-unit-tests image to that chart's Prometheus): read as infra's
+# chart is - helm, its name and repository - so it moves on the branch infra's chart gets (a minor on observability, a
+# major on the wave's majors); unannotated, or a lower-case key, nothing reads it (the restatement stood still by hand)
+check "the preset: platform CI's KUBE_PROMETHEUS_STACK_VERSION read as infra's chart (helm, name, repository), on its units" \
+  "$("$PY" - <<'PYKPS'
+import re, sys
+sys.path.insert(0, "tests/ansible/unit")
+from renovate_preset import PRESET, branch, reads
+repo = "https://prometheus-community.github.io/helm-charts"
+ci = ("  - name: promtool-version\n    image: alpine/helm:latest\n    environment:\n      HOME: /tmp\n"
+      "      # renovate: datasource=helm depName=kube-prometheus-stack registryUrl=" + repo + "\n"
+      "      KUBE_PROMETHEUS_STACK_VERSION: 94.5.0\n"
+      "      KUBE_PROMETHEUS_STACK_OTHER: 1.2.3\n"
+      "      # renovate: datasource=helm depName=kube-prometheus-stack registryUrl=" + repo + "\n"
+      "      kube_prometheus_stack_version: 94.5.0\n")
+found = [(r["line"], r["key"], r["datasource"], r["depName"], r["currentValue"]) for r in reads(".woodpecker/ci.yaml", ci)]
+urls = [g.group("registryUrl") for m in PRESET["customManagers"] if any(re.search(p.strip("/"), ".woodpecker/ci.yaml") for p in m["managerFilePatterns"])
+        for x in m["matchStrings"] for g in re.finditer(x.replace("(?<", "(?P<"), ci) if g.groupdict().get("registryUrl")]
+print(found, urls == [repo], branch("kube-prometheus-stack", "minor", ".woodpecker/ci.yaml"),
+      branch("kube-prometheus-stack", "major", ".woodpecker/ci.yaml", "95.0.0"),
+      branch("kube-prometheus-stack", "minor", "clusters/production/argocd/apps/prometheus.yaml") == branch("kube-prometheus-stack", "minor", ".woodpecker/ci.yaml"))
+PYKPS
+)" "[(5, 'KUBE_PROMETHEUS_STACK_VERSION', 'helm', 'kube-prometheus-stack', '94.5.0')] True observability wave-majors True"
 # the Pis' restore check's Postgres image moves with production's: the preset finds its digest-pinned entry (one depName with
 # infra's data cluster image - one branch moves both), never its 17 entry (a tag alone), never a major (a digest move left the Pis on an image production no longer ran)
 # - since PostgreSQL 19 (2026-12-12) its 19 entry and the 18 one it keeps for 18's backups, each digest-pinned
