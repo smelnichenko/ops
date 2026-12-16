@@ -172,22 +172,22 @@ image docker.io/velero/velero v1.18.4
 image docker.io/woodpeckerci/woodpecker-agent v3.21.0
 image docker.io/woodpeckerci/woodpecker-server v3.21.0
 image ecr-public.aws.com/docker/library/redis 8.6.4-alpine
-image ghcr.io/browserless/chromium v2.65.2
+image ghcr.io/browserless/chromium v2.66.0
 image ghcr.io/cloudnative-pg/cloudnative-pg 1.31.0
 image ghcr.io/cloudnative-pg/plugin-barman-cloud v0.16.0
 image ghcr.io/cloudnative-pg/plugin-barman-cloud-sidecar v0.16.0
 image ghcr.io/cloudnative-pg/postgresql 19.0-system-trixie
 image ghcr.io/external-secrets/external-secrets v2.15.0
 image ghcr.io/versity/versitygw v1.12.0
-image git.pmon.dev/schnappy/admin d3bc3ae
+image git.pmon.dev/schnappy/admin f343820
 image git.pmon.dev/schnappy/apt-cacher-ng 7b46aea
-image git.pmon.dev/schnappy/chat 8bbec25
+image git.pmon.dev/schnappy/chat 9f262bc
 image git.pmon.dev/schnappy/chess 7e12bbc
 image git.pmon.dev/schnappy/game-scp eff8727
 image git.pmon.dev/schnappy/hyperfoil latest
-image git.pmon.dev/schnappy/masi fa2f6c8
+image git.pmon.dev/schnappy/masi 9f56aaa
 image git.pmon.dev/schnappy/monitor 06779eb
-image git.pmon.dev/schnappy/site 2268503
+image git.pmon.dev/schnappy/site 571af88
 image grafana/grafana 13.4.0
 image grafana/k6 2.4.0
 image grafana/mimir 3.2.7
@@ -233,7 +233,7 @@ image valkey/valkey 9.2.1-alpine
 image velero/velero-plugin-for-aws v1.14.5
 image-digest amazon/aws-cli 2.43.7 7c55c4b
 image-digest curlimages/curl 8.23.0 3fb7e13
-image-digest ghcr.io/browserless/chromium v2.65.2 d422775
+image-digest ghcr.io/browserless/chromium v2.66.0 8682b53
 image-digest ghcr.io/cloudnative-pg/postgresql 19.0-system-trixie d8fa185
 image-digest grafana/k6 2.4.0 d41bb79
 image-digest opensearchproject/opensearch 3.10.1 02358b2
