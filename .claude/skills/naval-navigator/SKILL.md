@@ -123,7 +123,7 @@ goes **negative** with range as the Earth curves away. Design for the horizon, n
   **≤ 0 at every range**, because you always look *down* at the sea surface: a 10 m mast sees a 5 km
   ship at ≈ **−0.14°**, dipping further with range as the surface curves away. Pointing hardware should aim at el = **max(0,
   el)** (the horizon), not at a physically-correct negative angle that drives the tube into the sea-
-  wall — the Python `_update_vessel_target` clamps el ≥ 0 for exactly this. But do NOT use that clamp
+  wall — radar's `StateStore` clamps the pointing target to el ≥ 0 for exactly this. But do NOT use that clamp
   to *reject* a vessel: a ship legitimately computes to el ≈ 0 or slightly negative and is still a
   valid target (unlike an aircraft, where a strongly-negative elevation means bad altitude data).
 - **Refraction and multipath dominate at low elevation.** Atmospheric refraction lifts a horizon

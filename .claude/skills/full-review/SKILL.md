@@ -6,7 +6,7 @@ argument-hint: "[low|medium|high|xhigh|max|ultra] [PR# | commit | files... | pla
 
 # Full review
 
-Run up to ten independent passes over one scope, merge them into a single report, then apply the automatic follow-ups (steps 4–5). Ask once, before the first subagent (section 2); after that answer, run to the end without another question. `ultra` (billed cloud review) also needs the user's own keystroke. Step 4 defines what gets fixed automatically and what lands under **Remaining**.
+Run up to twelve independent passes over one scope, merge them into a single report, then apply the automatic follow-ups (steps 4–5). Ask once, before the first subagent (section 2); after that answer, run to the end without another question. `ultra` (billed cloud review) also needs the user's own keystroke. Step 4 defines what gets fixed automatically and what lands under **Remaining**.
 
 **Standing rule (user, 2026-08-20): the `test-engineer` pass runs in EVERY review and before
 ANYTHING ships.** It is pass 12 below and it is not conditional. "The suite is green" is not a
@@ -17,7 +17,7 @@ finding of quality — the pass must revert mechanisms and re-run to show which 
 Parse `$ARGUMENTS`:
 - An effort level (`low|medium|high|xhigh|max|ultra`) applies to the code-review pass. Default: `medium`.
 - A PR number, commit SHA, file paths, or a plan-doc path narrows the scope. Default: pending changes on the current branch (working tree + commits ahead of main); if the tree is clean and nothing is ahead, the `HEAD` commit.
-- A plan/design doc (e.g. `ops/docs/plans/*`): run only the architecture pass — the other two need code diffs.
+- A plan/design doc (e.g. `ops/docs/plans/*`): run only the architecture pass — the others need code diffs.
 - `ultra` launches the billed cloud review — pass it through only when the user typed it themselves.
 
 ## 2. Run the passes

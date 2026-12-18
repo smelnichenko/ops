@@ -36,10 +36,10 @@ ssh ten 'sudo kubectl get applications -n argocd'
 ssh ten 'sudo kubectl get applications -n argocd -o wide'
 
 # Force refresh
-ssh ten 'sudo kubectl annotate application schnappy -n argocd argocd.argoproj.io/refresh=hard --overwrite'
+ssh ten 'sudo kubectl annotate application schnappy-production-apps -n argocd argocd.argoproj.io/refresh=hard --overwrite'
 
 # Check Application details
-ssh ten 'sudo kubectl describe application schnappy -n argocd'
+ssh ten 'sudo kubectl describe application schnappy-production-apps -n argocd'
 ```
 
 **Installation:** `task deploy:argocd` (Ansible playbook `setup-argocd.yml`)
@@ -173,7 +173,7 @@ Logging (namespace: schnappy-infra)
 Chat (namespace: schnappy)
   ├─ Kafka (StatefulSet, KRaft)    ← message bus for chat + user events
   ├─ ScyllaDB (StatefulSet)        ← message persistence (day-bucketed)
-  └─ WebSocket (STOMP/SockJS)      ← real-time delivery
+  └─ Centrifugo (WebSocket)        ← real-time delivery
 
 Forgejo (the Pis, pi1/pi2 + VIP)   ← git hosting (source code + webhooks, container registry)
 
@@ -200,7 +200,7 @@ Velero (namespace: velero)       ← k8s backup orchestrator → Pi backup store
   └─ full-weekly (Sun 3 AM)      ← all namespaces, 30-day retention
 ```
 
-**Stack** (majors as running 2026-12-06): Java 25, Spring Boot 4.2, Istio sidecar mesh 1.32, React 19, TypeScript 6, Vite 8, PostgreSQL 18 (CNPG), Kafka 4.3 (KRaft, Strimzi), ScyllaDB 2026.2, Recharts, Bucket4j, Rome (RSS), Anthropic SDK, ClickHouse 26.8, Fluent-bit 5.2, kubeadm 1.36, Cilium CNI 1.20 (kube-proxy replacement), Helm, Ansible, Forgejo, Woodpecker CI, Velero 1.18, SpringDoc OpenAPI
+**Stack** (majors as running 2026-12-06): Java 25, Spring Boot 4.2, Istio sidecar mesh 1.32, React 19, TypeScript 6, Vite 8, PostgreSQL 18 (CNPG), Kafka 4.3 (KRaft, Strimzi), ScyllaDB 2026.2, Recharts, Rome (RSS), Anthropic SDK, ClickHouse 26.8, Fluent-bit 5.2, kubeadm 1.36, Cilium CNI 1.20 (kube-proxy replacement), Helm, Ansible, Forgejo, Woodpecker CI, Velero 1.18, SpringDoc OpenAPI
 
 ## Authentication & Authorization
 
@@ -228,7 +228,7 @@ Velero (namespace: velero)       ← k8s backup orchestrator → Pi backup store
 
 ### Istio Sidecar Mesh
 
-Istio classic sidecar mode v1.25 provides per-pod mTLS and L7 routing. Only `schnappy` namespace is enrolled in the mesh (`istio.io/rev=default` label).
+Istio classic sidecar mode provides per-pod mTLS and L7 routing. Only `schnappy` namespace is enrolled in the mesh (`istio.io/rev=default` label).
 
 - **Components:** istiod (control plane), istio-cni (iptables redirection), per-pod sidecar proxies (classic mode, `ENABLE_NATIVE_SIDECARS=false`)
 - **CNI:** Cilium with `socketLB.hostNamespaceOnly=true` for Istio compatibility (prevents eBPF DNAT in pod namespaces)
@@ -324,9 +324,8 @@ POST   /api/chat/channels/{id}/leave         # Leave channel
 GET    /api/chat/channels/{id}/messages      # Messages (paginated, ?limit=50)
 POST   /api/chat/channels/{id}/messages      # Send message { content, parentMessageId }
 POST   /api/chat/channels/{id}/read          # Mark as read
-# WebSocket: STOMP over SockJS at /api/ws/chat
-# Subscribe: /topic/channel.{channelId}
-# Send: /app/chat.send { channelId, content, parentMessageId }
+# Live updates: Centrifugo, wss://<origin>/realtime/connection/websocket, channel chat:room:{channelId}
+# Channel token: POST /api/realtime/sub-token (admin service), after its membership check
 
 # E2E Encryption (authenticated, CHAT permission, requires chat.e2eEnabled)
 GET    /api/chat/keys                          # Get user's keys (public + encrypted private)
@@ -375,9 +374,6 @@ monitor:
     enabled: ${MAIL_ENABLED:false}
     from-address: ${MAIL_FROM:noreply@example.com}
     app-url: ${APP_URL:http://localhost:3000}
-  rate-limit:
-    enabled: true
-    requests-per-minute: 300
   webhook:
     resend:
       enabled: ${RESEND_WEBHOOK_ENABLED:false}
@@ -392,12 +388,11 @@ monitor/
 ├── .woodpecker/                # CI/CD (Woodpecker CI)
 │   ├── ci.yaml                # Test on push to non-main
 │   └── cd.yaml                # Test + build + deploy on push to main
-├── backend/                    # Spring Boot API
-│   └── src/main/java/         # Java source
+├── src/main/java/             # Spring Boot API source
 └── CLAUDE.md
 ```
 
-Helm chart, deployment automation, frontend, games, tests, and infrastructure config live in the `schnappy/platform` repo.
+Helm charts live in `schnappy/platform`, deployment automation in this repo (`deploy/ansible/`), the frontend in `schnappy/site`, the game in `schnappy/game-scp`, the cluster state in `schnappy/infra`.
 
 ## Key Classes (Core App — monitor repo)
 
@@ -450,7 +445,7 @@ Helm chart, deployment automation, frontend, games, tests, and infrastructure co
 | `PermissionInterceptor.java` | AOP aspect enforcing `@RequirePermission` |
 | `ChatController.java` | Channel and message REST API |
 | `ChatService.java` | Chat business logic |
-| `ChatMessageConsumer.java` | Kafka consumer: persists messages to ScyllaDB + WebSocket delivery |
+| `ChatMessageConsumer.java` | Kafka consumer: persists messages to ScyllaDB |
 | `UserEventConsumer.java` | Kafka consumer: syncs users from admin service to chat_users table |
 
 ### Key Classes (Chess Service — chess repo)
@@ -556,7 +551,7 @@ task deploy:undeploy  # Remove (keeps data)
 - Containerd and kubeadm data on NVMe (`/mnt/storage`)
 - PVCs via local-path-provisioner at `/opt/local-path-provisioner`
 - Network policies enabled (default-deny with explicit allow rules)
-- Monitoring stack disabled (enable with `prometheus.enabled: true`)
+- Monitoring stack on (`schnappy-observability/values.yaml` in infra)
 
 **Networking:**
 - Single interface: `enp1s0f0` (192.168.11.0/24) on unmanaged switch
@@ -598,8 +593,8 @@ task deploy:undeploy  # Remove (keeps data)
 | Frontend (site) | 100m / 2000m | 64Mi / 256Mi |
 | PostgreSQL | 250m / 4000m | 1Gi / 2Gi |
 | Valkey | 100m / 1000m | 64Mi / 512Mi |
-| Kafka | 250m / 2000m | 1536Mi / 2Gi |
-| ScyllaDB | 200m / 4000m | 2Gi / 4Gi |
+| Kafka | 125m / 2000m | 1536Mi / 2Gi |
+| ScyllaDB | 100m / 2000m | 2Gi / 2Gi |
 | ClickHouse | 100m / 2000m | 512Mi / 8Gi |
 | Fluent-bit | 100m / 1000m | 128Mi / 512Mi |
 | VictoriaMetrics | 100m / 2000m | 256Mi / 2Gi |
@@ -608,7 +603,6 @@ task deploy:undeploy  # Remove (keeps data)
 | Forgejo | 100m / 1000m | 256Mi / 1Gi |
 | Woodpecker Server | 100m / 500m | 128Mi / 256Mi |
 | Woodpecker Agent (x2) | 100m / 500m | 128Mi / 256Mi |
-| Backup MinIO | 50m / 500m | 256Mi / 1Gi |
 | Velero | 100m / 1000m | 128Mi / 512Mi |
 | apt-cacher-ng | 25m / 200m | 32Mi / 128Mi |
 
@@ -646,7 +640,7 @@ Located in the `schnappy/platform` repo under `helm/`. Split into 5 charts by li
 
 **Cross-chart design:** All pods have `app.kubernetes.io/part-of: schnappy` label. Network policies use `nameOverride`-derived selector labels for cross-chart pod references. Default-deny NP is a raw manifest in `cluster-config/` (namespace-wide `podSelector: {}`).
 
-**CD pipelines:** All 8 repos still target `clusters/production/schnappy/values.yaml` (the core app chart's values file). Only image tags live there; data/auth/observability/sonarqube values files are updated manually.
+**CD pipelines:** Each repo's `ci-deploy` step writes its tag to `clusters/production/schnappy-test-apps/values.yaml` or `schnappy-production-apps/values.yaml`. Only image tags live there; data/auth/observability/sonarqube values files are updated manually.
 
 **Infra repo values:** `clusters/production/schnappy-production-apps/values.yaml`, `schnappy-production-data/values.yaml`, `schnappy-production-mesh/values.yaml`, `schnappy-observability/values.yaml`, `schnappy-sonarqube/values.yaml`, `schnappy-test-apps/values.yaml`. (No `schnappy-auth` values — chart is Vagrant-only.)
 
@@ -688,7 +682,7 @@ task test:hyperfoil:stress
 
 **Helm stuck:** `helm rollback schnappy <revision> -n schnappy`
 
-**Pod not updating:** Images use `pullPolicy: Never`, so Ansible does `rollout restart` after deploy.
+**Pod not updating:** the tag in infra's `schnappy-production-apps/values.yaml` did not change, or Argo CD has not synced it. Images use `pullPolicy: IfNotPresent`, so a rebuilt image under an old tag is never pulled.
 
 **Empty dashboard:** Fresh deploy = empty DB. Register a user, then add monitors via `/monitors` page.
 
@@ -758,7 +752,7 @@ CI/CD pipeline execution via Woodpecker CI with Kubernetes backend. Pipelines tr
   - ExternalSecret manifests in `clusters/production/cluster-config/` (Argo CD cluster-config Application)
 - **Pipeline cancellation:** Disabled (`WOODPECKER_PIPELINE_CANCEL_RUNNING=false`) — new pushes queue instead of cancelling
 - **Agent config:** `CONNECT_RETRY_COUNT=30`, `MAX_WORKFLOWS=1` per agent
-- **Key files:** `.woodpecker/ci.yaml`, `.woodpecker/cd.yaml`, `deploy/ansible/playbooks/setup-woodpecker.yml` (platform repo)
+- **Key files:** `.woodpecker/ci.yaml`, `.woodpecker/cd.yaml`, `deploy/ansible/playbooks/setup-woodpecker.yml` (this repo)
 - **API:** personal access token from the UI (user menu → "CLI & API"); there is no in-cluster token secret and no CLI in the `FROM scratch` server image
 - **SQLite DB:** on ten under the PVC's local path — derive it, the id changes: `kubectl get pv $(kubectl get pvc data-woodpecker-server-0 -n woodpecker -o jsonpath='{.spec.volumeName}') -o jsonpath='{.spec.local.path}'` (then `woodpecker.sqlite` inside)
 - **Repo management caveats:**
@@ -768,7 +762,7 @@ CI/CD pipeline execution via Woodpecker CI with Kubernetes backend. Pipelines tr
   - Always activate through the UI (Add repository), not DB manipulation, for proper webhook token generation
 - **Dependency cache:** every Gradle/npm step mounts the PVC `ci-cache` (infra `clusters/production/woodpecker/manifests`) as `volumes: [ci-cache:/cache]` with `GRADLE_USER_HOME=/cache/gradle` / `npm_config_cache=/cache/npm` (+ `npm ci --prefer-offline`); the k8s backend mounts an EXISTING claim by name and needs the repo's **Settings → Trusted → Volumes** flag (linter: `Insufficient trust level to use volumes`). `backend_options.kubernetes.volumes`/`hostPath` is not a Woodpecker option and was silently ignored (depcheck re-downloaded the NVD database nightly since March). Without the cache a build is ~1,300 Nexus requests
 - **Pipeline logs:** Fluent-bit → ClickHouse `logs.podlogs` (namespace `woodpecker`, pods `wp-<id>` / `wp-svc-<id>-<name>`); see the query recipe above
-- **Local lint parity:** CI lints with `git.pmon.dev/schnappy/ansible-lint:latest`; a differently versioned local ansible-lint disagrees on rules — lint the way CI does. The image's collections live under `/root/.ansible`, so run as root (a `-u`/`HOME` override loses them) and remove the root-owned cache the linter drops into the checkout in the same container: `docker run --rm -v "$PWD:/w" -w /w git.pmon.dev/schnappy/ansible-lint:latest bash -c 'ansible-lint deploy/ansible/playbooks/*.yml --exclude deploy/ansible/roles/; rc=$?; rm -rf /w/.ansible; exit $rc'`. The Ansible unit harness runs the same way: `... bash -c 'bash tests/ansible/unit/run.sh; rc=$?; rm -rf /w/.ansible; exit $rc'`
+- **Local lint parity:** CI lints with `git.pmon.dev/schnappy/ansible-lint:latest`; a differently versioned local ansible-lint disagrees on rules — lint the way CI does. The image's collections live in `/usr/share/ansible/collections`, readable by any user; it runs as root unless told otherwise, so remove the root-owned cache the linter drops into the checkout in the same container: `docker run --rm -v "$PWD:/w" -w /w git.pmon.dev/schnappy/ansible-lint:latest bash -c 'ansible-lint deploy/ansible/playbooks/*.yml --exclude deploy/ansible/roles/; rc=$?; rm -rf /w/.ansible; exit $rc'`. The Ansible unit harness runs the same way: `... bash -c 'bash tests/ansible/unit/run.sh; rc=$?; rm -rf /w/.ansible; exit $rc'`
 - **Registered repos (ids from the live `repos` table, 2026-09-17):** 1 admin, 2 chat, 3 chess, 4 game-scp, 5 infra, 6 keycloak-theme, 7 monitor, 8 ops, 9 platform, 10 site, 11 hyperfoil, 12 sonar-scanner, 13 ansible-lint, 16 radar, 17 masi (all active; no api-gateway row). Always re-check with `GET /api/repos` before acting on an id
 
 ### SonarQube gate enforcement per repo
@@ -792,14 +786,14 @@ Caching proxy for Maven, npm, PyPI, and Docker on the Pi (192.168.11.4). Replace
 - **EULA:** Community Edition requires EULA acceptance via REST API (GET disclaimer, POST back with `accepted: true`)
 - **Cleanup:** 30-day retention policy for cached artifacts
 - **Decommissions:** Old registry mirrors (ports 5000-5002) stopped and disabled
-- **Key files:** `deploy/ansible/playbooks/setup-nexus.yml` (platform repo)
+- **Key files:** `deploy/ansible/playbooks/setup-nexus.yml` (this repo)
 - **Test:** `task test:nexus` (Vagrant integration test)
 
 ## apt-cacher-ng (k8s)
 
 Caching proxy for Debian/Ubuntu apt packages, used by sonar-scanner's image build. Runs in the schnappy namespace.
 
-- **Image:** `git.pmon.dev/schnappy/apt-cacher-ng:1.0` (own build from `infra/apt-cache/Dockerfile`, Debian trixie-slim)
+- **Image:** `git.pmon.dev/schnappy/apt-cacher-ng:1.0` (own build from `apt-cache/Dockerfile` in the platform repo, Debian trixie-slim)
 - **Port 3142:** apt caching proxy
 - **CI integration:** sonar-scanner's `cd.yaml` passes the build-arg `http_proxy=http://schnappy-infra-apt-cache.schnappy-infra.svc.cluster.local:3142`; no other image build uses it
 - **Network policy:** Ingress from woodpecker namespace (pipeline pods), egress to external HTTP/HTTPS (upstream apt mirrors)
@@ -907,12 +901,12 @@ manifests, no pods; any recipe that queries Elasticsearch for logs is obsolete.
 
 ## Security Notes
 
-- **JWT:** RS256 asymmetric signing via Keycloak JWKS; Envoy Gateway validates JWTs natively via C++ `jwt_authn` filter (microseconds per decode, no JVM overhead); `realm_access.roles` carries permissions; `sub` claim is UUID
+- **JWT:** RS256 asymmetric signing via Keycloak JWKS; the Istio gateway validates JWTs (a `RequestAuthentication` in `schnappy-mesh`); `realm_access.roles` carries permissions; `sub` claim is UUID
 - **RBAC:** Group-based permissions enforced via AOP `@RequirePermission` annotation; permissions mapped as Keycloak realm roles; admin safety checks prevent self-lockout (can't remove own MANAGE_USERS, can't disable self, can't delete Admins group); disabled users rejected at service level
 - **Auth:** Bearer tokens only (no cookies, no CSRF needed); frontend uses Keycloak PKCE flow with memory-only token storage; registration and password reset handled entirely by Keycloak
 - **Data isolation:** All queries scoped by `userId` from JWT; `@JsonIgnore` on `userId` in all entities to prevent info leaks in JSON responses
 - **Webhooks:** Svix HMAC-SHA256 signature verification; replay protection via timestamp check; idempotent (deduplicates by `resendEmailId`); rate limiting skipped (signature is sufficient)
-- **Rate limiting:** Per-service Bucket4j rate limiting (300 req/min per user)
+- **Rate limiting:** none active
 - **Error handling:** Global `@ControllerAdvice` exception handler prevents stack trace leaks; returns generic "Internal server error"
 - **Actuator:** Only `health` and `prometheus` endpoints exposed; `show-details: never` on public health endpoint
 - **SSRF protection:** URL validator blocks internal IPs, validates DNS at request time (prevents rebinding), checks every redirect hop
@@ -931,22 +925,15 @@ Real-time messaging with Kafka message bus and ScyllaDB persistence.
 - **Always-on:** Kafka + ScyllaDB are mandatory infrastructure (like PostgreSQL). No feature flag.
 - **Kafka:** Apache Kafka 4.3 (Strimzi), KRaft mode (no ZooKeeper), single broker, 3 topics: `chat.messages` (12 partitions), `chat.events` (6), `chat.notifications` (3)
 - **ScyllaDB:** 2026.2, single node, CQL protocol on port 9042; `--developer-mode=1` only in Vagrant tests (production uses `--overprovisioned=1` without developer mode)
-- **Message flow:** REST/WebSocket → ChatService → KafkaProducer → Kafka → ChatMessageConsumer (persistence group → ScyllaDB, delivery group → WebSocket fan-out)
+- **Message flow:** REST → ChatService → Kafka: `chat.messages` → ChatMessageConsumer → ScyllaDB, and `events.chat.messages` → Centrifugo → browsers
 - **Data model:** PostgreSQL for channels + members + user cache (relational), ScyllaDB for messages (day-bucketed partitions: `PRIMARY KEY ((channel_id, bucket), message_id)`)
 - **User cache:** `chat_users` table in monitor_chat DB, populated from Kafka user events and gateway headers; Valkey is read-through cache
-- **WebSocket:** STOMP over SockJS at `/ws/chat`, JWT auth via HandshakeInterceptor (cookie or header)
+- **WebSocket:** Centrifugo, not this service; see `schnappy/chat`'s `CLAUDE.md`
 - **Presence:** Valkey sorted set (`chat:presence`) with 60s heartbeat TTL
 - **Permission:** `CHAT` permission required (group-based RBAC)
 - **Key files:** `backend/src/main/java/io/schnappy/monitor/chat/` (all chat Java code), Helm templates `kafka-*.yaml`, `scylla-*.yaml` in platform repo
 - **Test:** `task test:kafka-scylla` (Vagrant integration test — Kafka + ScyllaDB + schema/topics jobs + network policies)
-- **Plan:** `chat-service-plan.md` (platform repo)
-
-**Resource usage (production):**
-
-| Pod | CPU req/limit | Memory req/limit |
-|-----|---------------|------------------|
-| Kafka | 250m / 2000m | 1Gi / 2Gi |
-| ScyllaDB | 500m / 4000m | 2Gi / 4Gi |
+- **Plan:** `docs/plans/007-chat-service-plan.md`
 
 ### E2E Encryption
 
@@ -963,7 +950,7 @@ Optional end-to-end encryption for chat channels. When enabled, messages are enc
 - **Key endpoints:** `GET/POST/PUT /chat/keys`, `GET /chat/keys/public`, `GET/POST /chat/channels/{id}/keys`, `POST /chat/channels/{id}/keys/rotate` — all return 404 when E2E disabled
 - **Frontend:** `crypto.ts` (Web Crypto wrapper), `keyStore.ts` (in-memory key cache, cleared on logout)
 - **DB tables:** `user_keys` (identity key pairs), `channel_key_bundles` (per-member encrypted channel keys)
-- **Plan:** `e2e-encryption-plan.md` (platform repo)
+- **Plan:** `docs/plans/008-e2e-encryption-plan.md`
 
 ## SonarQube (Code Quality)
 
@@ -984,7 +971,7 @@ Self-hosted SonarQube CE (26.11, infra's `schnappy-sonarqube/values.yaml` pins t
 - **Dedicated PostgreSQL:** Separate from app database
 - **Key files:** `backend/build.gradle` (sonar config), Helm templates `sonarqube-*.yaml` in platform repo
 - **Test:** `task test:sonarqube` (Vagrant integration test)
-- **Plans:** `sonarqube-ci-plan.md`, `sonarqube-config-plan.md` (platform repo)
+- **Plans:** `docs/plans/010-sonarqube-ci-plan.md`, `docs/plans/011-sonarqube-config-plan.md`
 
 ## Future TODOs
 

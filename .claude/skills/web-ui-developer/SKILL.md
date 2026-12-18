@@ -1,20 +1,20 @@
 ---
 name: web-ui-developer
-description: Front-end discipline across this org's web UIs — the hand-written no-build served-static surfaces (plane-tracker) AND the compiled component frontends (React 19 + Vite in `site/`; Svelte if adopted). Read BEFORE writing or reviewing any CSS/layout/DOM change — sizing, flex/grid layout, show/hide toggling, responsive/fluid layout, theme, touch targets — or any fetch/WebSocket-driven UI. Encodes the measure-the-rendered-DOM-never-the-source discipline; the cascade/`[hidden]`/box-sizing traps that apply to GLOBAL stylesheets only; and the reactive-effect/subscription-lifecycle traps of component frameworks.
+description: Front-end discipline across this org's web UIs — the compiled component frontends (React 19 + Vite in `site/` and `radar/frontend/`; Svelte if adopted) AND hand-written no-build served-static pages. Read BEFORE writing or reviewing any CSS/layout/DOM change — sizing, flex/grid layout, show/hide toggling, responsive/fluid layout, theme, touch targets — or any fetch/WebSocket-driven UI. Encodes the measure-the-rendered-DOM-never-the-source discipline; the cascade/`[hidden]`/box-sizing traps that apply to GLOBAL stylesheets only; and the reactive-effect/subscription-lifecycle traps of component frameworks.
 ---
 
 # Web UI development discipline
 
 Working rules for this org's web front-ends. Two surfaces, with **opposite** constraints:
 
-- **No-build, served-static** (plane-tracker `web/static/`): hand-authored HTML/CSS/vanilla-JS read from
+- **No-build, served-static** (no main UI here is one today): hand-authored HTML/CSS/vanilla-JS read from
   disk per request, one global stylesheet, driven by `fetch`/WebSocket.
-- **Compiled component frontend** (`site/`, package `monitor-frontend`): React 19 + Vite 7 + TypeScript,
-  tested with Vitest + Testing Library, realtime via Centrifugo.
+- **Compiled component frontend** (`site/`, package `monitor-frontend`, and `radar/frontend/`): React 19 + Vite + TypeScript,
+  tested with Vitest + Testing Library; `site/` gets live updates via Centrifugo.
 
 Rules **1, 3, 4, 5, 6, 8, 9, 10** are universal — they are CSS and browser facts, not framework facts.
 Rules **2, 7, 11, 12, 13** describe a *global* stylesheet and a *no-build* pipeline; §14 says exactly how
-each changes under a compiler. Read §14 before applying them to `site/`.
+each changes under a compiler. Read §14 before applying them to `site/` or `radar/frontend/`.
 
 Every rule below was paid for on a real UI; skip one and you ship a layout bug you "verified" by reading
 the source.
@@ -175,7 +175,7 @@ What changes:
 - **§7 (global cascade)** — falsified *inside* scoped component styles (Svelte hashes each component's
   `<style>`; CSS Modules do the same), so the grep-every-consumer step is unnecessary there. It is fully
   **re-armed** for any shared global stylesheet and for `:global(...)` escapes. `site/src/index.css` is
-  1010 lines of global CSS: §7 applies to it verbatim.
+  global CSS: §7 applies to it verbatim.
 - **§2 (`[hidden]`)** — mostly moot: idiomatic components remove the node (`{#if}` / conditional render)
   rather than hiding it. The trap only returns if you combine the `hidden` attribute with an author
   `display` rule in a global sheet.
@@ -202,11 +202,10 @@ subscription on every update. This is the one framework bug that actually costs 
   code runs on the server. Even in jsdom this bites: `site/src/test/setup.ts` must polyfill `localStorage`
   because jsdom 28 changed it to a Proxy without the standard methods.
 
-### Testing components (`site/`: Vitest 4 + Testing Library + Playwright)
+### Testing components (`site/`: Vitest + Testing Library + Playwright)
 
 Query the way a user (and a screen reader) finds things: **`getByRole` with the accessible name** first,
-then `getByLabelText`. `site/` currently uses `getByText` 308 times against `getByRole` 31 — that ratio is
-drift, not a target. `getByTestId` is the last resort; it asserts nothing about accessibility. A component
+then `getByLabelText`. `getByTestId` is the last resort; it asserts nothing about accessibility. A component
 that can only be found by test id usually has no accessible name — that is the bug, fix that.
 
 ### Svelte — not yet used here
