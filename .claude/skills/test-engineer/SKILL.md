@@ -250,4 +250,3 @@ cost. `retentionReapsTheOLDESTPassEvenWhenANEWERONESortsFirstByName` with a comm
   lifecycle stops it between classes while Spring's cached context still points at it.
 - **Hardware and live smokes are env-gated with `assumeTrue`** (skip, never fail). A `-D` system
   property does not reach the forked test JVM — use the environment.
-- **Don't run tests without being asked**, and when you do, run the full clean check at the end.
