@@ -19,11 +19,11 @@ already there, or nothing at all. **Revert the mechanism, run the test, record w
 it, restore.** Then say so in the commit.
 
 ```bash
-cp Target.java /tmp/ok.java
+cp Target.java ~/scratch/tmp/ok.java
 # revert exactly ONE mechanism
 python3 -c "...s.replace('if (input != null && !RspTcpSelector.matches(url)) {','if (false) {')..."
 ./gradlew test --tests '*TargetTest' 2>&1 | grep -E "^TargetTest > .*FAILED"
-cp /tmp/ok.java Target.java
+cp ~/scratch/tmp/ok.java Target.java
 ```
 
 Do it per mechanism, not per commit, and keep the table:
@@ -237,7 +237,7 @@ cost. `retentionReapsTheOLDESTPassEvenWhenANEWERONESortsFirstByName` with a comm
 ## 13. Repo-specific facts
 
 - **Gates exist in three repos out of four.** monitor, chat, admin run SpotBugs / PITest / JaCoCo /
-  OWASP / Sonar. **radar (ex plane-tracker) runs none of them** — don't write to satisfy a gate that
+  OWASP / Sonar. **radar runs only PITest, by hand (`task test:mutation`), outside its gate** — don't write to satisfy a gate that
   isn't there, and don't assume one will catch you.
 - **`clean check` is the CD gate.** A jar that has not passed it is not a jar that ships.
 - **radar/frontend has jsdom + @testing-library/react** (added 2026-08-19). View tests are possible;
@@ -250,4 +250,3 @@ cost. `retentionReapsTheOLDESTPassEvenWhenANEWERONESortsFirstByName` with a comm
   lifecycle stops it between classes while Spring's cached context still points at it.
 - **Hardware and live smokes are env-gated with `assumeTrue`** (skip, never fail). A `-D` system
   property does not reach the forked test JVM — use the environment.
-- **Don't run tests without being asked**, and when you do, run the full clean check at the end.

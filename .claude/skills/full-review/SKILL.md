@@ -1,12 +1,12 @@
 ---
 name: full-review
-description: Unified review for schnappy repos — runs the built-in code-review and security-review skills, the code-architecture-reviewer agent, a SonarQube server-state check, an ALWAYS-ON test-quality audit that reverts mechanisms to prove which tests bite, and conditional domain passes (math for control/estimation/geometry/DSP/tuning code; physics for hardware/plant/RF/optics/sensor code; aviation-domain for aircraft-modeling/ADS-B/trajectory code; naval-domain for vessel/AIS code; concurrency for threads/locks/shared-state code; platform-reliability for infra/topology/HA changes; web-UI for CSS/layout/DOM/served-frontend changes) over one scope, then merges everything into a single deduplicated report and auto-fixes every actionable issue it found, in-diff and pre-existing alike (the rest are listed as Remaining). Runs end-to-end without confirmation prompts. Use when the user asks for a full/complete/thorough review of changes, a PR, or a plan doc.
+description: Unified review for schnappy repos — runs the built-in code-review and security-review skills, the code-architecture-reviewer agent, a SonarQube server-state check, an ALWAYS-ON test-quality audit that reverts mechanisms to prove which tests bite, and conditional domain passes (math for control/estimation/geometry/DSP/tuning code; physics for hardware/plant/RF/optics/sensor code; aviation-domain for aircraft-modeling/ADS-B/trajectory code; naval-domain for vessel/AIS code; concurrency for threads/locks/shared-state code; platform-reliability for infra/topology/HA changes; web-UI for CSS/layout/DOM/served-frontend changes) over one scope, then merges everything into a single deduplicated report and auto-fixes every actionable issue it found, in-diff and pre-existing alike (the rest are listed as Remaining). Asks once before it starts any subagent, then runs to the end without further prompts. Use when the user asks for a full/complete/thorough review of changes, a PR, or a plan doc.
 argument-hint: "[low|medium|high|xhigh|max|ultra] [PR# | commit | files... | plan-doc] [--no-simplify]"
 ---
 
 # Full review
 
-Run up to ten independent passes over one scope, merge them into a single report, then apply the automatic follow-ups (steps 4–5) without pausing for confirmation — no AskUserQuestion, no "should I proceed?". The only thing that still requires the user's own keystroke is `ultra` (billed cloud review). Step 4 defines what gets fixed automatically and what lands under **Remaining**.
+Run up to twelve independent passes over one scope, merge them into a single report, then apply the automatic follow-ups (steps 4–5). Ask once, before the first subagent (section 2); after that answer, run to the end without another question. `ultra` (billed cloud review) also needs the user's own keystroke. Step 4 defines what gets fixed automatically and what lands under **Remaining**.
 
 **Standing rule (user, 2026-08-20): the `test-engineer` pass runs in EVERY review and before
 ANYTHING ships.** It is pass 12 below and it is not conditional. "The suite is green" is not a
@@ -17,10 +17,15 @@ finding of quality — the pass must revert mechanisms and re-run to show which 
 Parse `$ARGUMENTS`:
 - An effort level (`low|medium|high|xhigh|max|ultra`) applies to the code-review pass. Default: `medium`.
 - A PR number, commit SHA, file paths, or a plan-doc path narrows the scope. Default: pending changes on the current branch (working tree + commits ahead of main); if the tree is clean and nothing is ahead, the `HEAD` commit.
-- A plan/design doc (e.g. `ops/docs/plans/*`): run only the architecture pass — the other two need code diffs.
+- A plan/design doc (e.g. `ops/docs/plans/*`): run only the architecture pass — the others need code diffs.
 - `ultra` launches the billed cloud review — pass it through only when the user typed it themselves.
 
 ## 2. Run the passes
+
+**Ask before starting any subagent** (the user, 2026-12-18): typing `/full-review` is not a yes to them. Once the scope
+is known, say in a line or two which passes apply and how many subagents they would start, the built-in `code-review`'s
+own included, and wait for the answer. On a no, do those passes yourself in this session by the same skills and criteria,
+the test-quality pass too, and say so in the report.
 
 Run these as parallel tool calls in one message where possible; all passes get the same scope description.
 

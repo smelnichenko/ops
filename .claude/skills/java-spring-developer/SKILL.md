@@ -1,17 +1,17 @@
 ---
 name: java-spring-developer
-description: Backend discipline for this org's Java 25 / Spring Boot 4 services (monitor, chat, admin, plane-tracker/backend). Read BEFORE writing or reviewing Java, build.gradle, entities, @Cacheable, Testcontainers tests, or Spring wiring. Encodes the split-Jackson import trap (databind is `tools.jackson.*`, annotations stay `com.fasterxml`), who owns the DB schema per app (`ddl-auto` differs), the singleton-Testcontainer pattern, negative-cache and cache-degrade rules, env-gated hardware smokes, and the per-repo build gates — plus the deliberate "smells" that must not be refactored away.
+description: Backend discipline for this org's Java 25 / Spring Boot 4 services (monitor, chat, admin, radar/backend). Read BEFORE writing or reviewing Java, build.gradle, entities, @Cacheable, Testcontainers tests, or Spring wiring. Encodes the split-Jackson import trap (databind is `tools.jackson.*`, annotations stay `com.fasterxml`), who owns the DB schema per app (`ddl-auto` differs), the singleton-Testcontainer pattern, negative-cache and cache-degrade rules, env-gated hardware smokes, and the per-repo build gates — plus the deliberate "smells" that must not be refactored away.
 ---
 
 # Java / Spring Boot backend discipline
 
-Working rules for the schnappy Java services: **Java 25, Spring Boot 4.0.x / Spring 7, Gradle**.
+Working rules for the schnappy Java services: **Java 25, Spring Boot 4.x / Spring 7, Gradle**.
 Every rule below is either a trap this codebase already paid for or a place where the four repos
 deliberately differ. Generic Java and Spring advice is out of scope — assume it. Check the target
 repo's `build.gradle` before trusting any version stated here.
 
 **The repos are not uniform.** `monitor`, `chat`, `admin` are Liquibase-backed services with the full
-static-analysis gate. `plane-tracker/backend` is a completed port of a retired Python app; since the
+static-analysis gate. `radar/backend` is a completed port of a retired Python app; since the
 cutover it owns and applies its own schema (Liquibase) and has no analysis gate. Read the repo you are in.
 
 ## 1. Jackson is split: databind 3, annotations 2
@@ -37,13 +37,13 @@ hand-rolled HS256 minting. Don't "unify" it.
 
 | repo | `ddl-auto` | schema owner |
 |---|---|---|
-| plane-tracker | `validate` | Liquibase (`backend/src/main/resources/db/schema.sql` via the `runOnChange` baseline changeset) |
+| radar | `validate` | Liquibase (`backend/src/main/resources/db/changelog/`, one changeset per file) |
 | chat | `validate` | Liquibase |
 | monitor, admin | `none` | Liquibase (monitor also generates jOOQ from the changelog) |
 
-Consequences in plane-tracker specifically: never add or alter a mapping without matching `schema.sql`
-(NEW tables ride the `runOnChange` baseline as additive `CREATE ... IF NOT EXISTS`; an in-place
-ALTER/DROP needs its own new changeset); ids come from column DEFAULTs (`gen_random_uuid()`) or IDENTITY,
+Consequences in radar specifically: a new or changed mapping needs its own changeset (`changes/NNN-slug.xml` plus its
+`<include>` in the master changelog; a changeset that has run is never edited); ids come from column DEFAULTs
+(`gen_random_uuid()`) or IDENTITY,
 not `@GeneratedValue`; and a table read only through jdbc/native SQL must carry **no `@Entity`**, or
 `validate` walks it and boot fails. `validate` failing at startup is the feature — it catches mapping
 drift before a query does.
@@ -53,7 +53,7 @@ drift before a query does.
 `@Data` generates `equals`/`hashCode` over every field, which breaks JPA identity and can force
 lazy-loading. It is confined to DTOs here. The idiom differs by repo:
 
-- **plane-tracker** (read-only entities): `@Getter` + `@NoArgsConstructor(access = AccessLevel.PROTECTED)`,
+- **radar** (read-only entities): `@Getter` + `@NoArgsConstructor(access = AccessLevel.PROTECTED)`,
   no `@Setter`. Nullable columns use **boxed** types.
 - **monitor**: no Lombok on entities at all — hand-written accessors (and `@JsonIgnore` on a getter to
   keep a column out of JSON).
@@ -81,8 +81,8 @@ abstract class AbstractPostgresIntegrationTest {
 }
 ```
 
-Seed the **real production schema** into the container (plane-tracker's Liquibase applies its own
-`db/schema.sql` at context start) so `validate` checks mappings against production rather than a
+Seed the **real production schema** into the container (radar's Liquibase runs its changelog
+at context start) so `validate` checks mappings against production rather than a
 hand-maintained copy that drifts.
 
 monitor takes the other road — `@TestConfiguration(proxyBeanMethods = false)` + `@ServiceConnection`
@@ -126,7 +126,7 @@ Devices are exclusive: the RSP1A is single-tuner, so a live SDR smoke requires t
   so it cannot outlive the context.
 - Validate the selector in `@PostConstruct` and fail fast. A missing conditional otherwise surfaces as a
   baffling "no such bean" deep inside a constructor.
-- `@ConfigurationProperties` registration style differs: plane-tracker uses a mutable `@Getter/@Setter`
+- `@ConfigurationProperties` registration style differs: radar uses a mutable `@Getter/@Setter`
   class with `@EnableConfigurationProperties`; monitor/chat/admin use immutable records with `@DefaultValue`
   picked up by `@ConfigurationPropertiesScan`. Mixing styles leaves a record props class silently unbound.
 
@@ -135,13 +135,13 @@ Devices are exclusive: the RSP1A is single-tuner, so a live SDR smoke requires t
 monitor, chat and admin run SpotBugs (+ `check.dependsOn spotbugsMain`, `spotbugsTest.enabled = false`, a
 global `EI_EXPOSE_REP/EI_EXPOSE_REP2` suppression that is a false positive on records and Spring beans),
 PITest (`features = ['-FSPRING']`, excluding `**Config`/`**Dto`/`**Properties`/`**Application`), JaCoCo,
-OWASP dependency-check, and Sonar with `qualitygate.wait=true`. **plane-tracker runs none of them.** Don't
+OWASP dependency-check, and Sonar with `qualitygate.wait=true`. **radar runs only PITest, by hand (`task test:mutation`), outside its gate.** Don't
 write code to satisfy a gate that isn't there, and don't be blindsided by one that is.
 
-Those same three (not plane-tracker) exclude `opentelemetry-exporter-sender-okhttp` and add `-sender-jdk`:
+Those same three (not radar) exclude `opentelemetry-exporter-sender-okhttp` and add `-sender-jdk`:
 the OkHttp sender ignores `otlp.timeout` and silently caps every export at OkHttp's 10 s defaults.
 
-CD pipelines run `./gradlew clean check` (a stale-workspace guard); jars are built inside the Kaniko image
+CD pipelines run `./gradlew clean check` (a stale-workspace guard); jars are built inside the BuildKit image
 build, not as a pipeline step.
 
 **The Sonar gate reads your tests as new code too** (masi's PR project enforces `new_violations = 0`). A PR can be
