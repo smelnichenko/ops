@@ -38,7 +38,9 @@ model that block searching from abroad.
      auto-detection.
    - We Work Remotely RSS only (its terms forbid scraping the HTML).
 7. **Baltic and Nordic boards.**
-   - cv.lv and cvonline.lt as configuration on `CvEeCollector`. Read their terms first and record them.
+   - ~~cv.lv and cvonline.lt as configuration on `CvEeCollector`~~ **Not built:** their terms, read on 2026-12-22,
+     forbid extracts and copies of their databases; both are on the study's exclude list
+     (`../research/eu-free-job-data-sources/EXCLUDE-LIST.md`).
    - Sweden's JobTech (CC0, `remote=true`).
    - Germany's BA Jobsuche.
    - EURES (crawl-delay 10, credit ELA).

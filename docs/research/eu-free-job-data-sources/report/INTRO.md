@@ -49,8 +49,8 @@ It is not wanted for redistribution, publishing, resale, statistics or model tra
   organisations that display postings in their own services; Denmark's JobannonceService needs a signed
   agreement, and none are being made at present; Poland's ePraca web service is for approved
   Polish-registered entities.
-- **Most often forbidden: automated reading or copying of the job boards themselves.** 75 sources are on the
-  exclude list: 37 by a clause of their terms, 34 by a robots.txt that closes some addresses, 4 by a
+- **Most often forbidden: automated reading or copying of the job boards themselves.** 78 sources are on the
+  exclude list: 40 by a clause of their terms, 34 by a robots.txt that closes some addresses, 4 by a
   robots.txt that closes the whole site. Indeed and LinkedIn forbid automated reading under terms that are the same
   in every country, and so do many of the large national boards whose terms could be read (for example HelloWork and Welcome to
   the Jungle in France, CV Keskus in Estonia, CVbankas in Lithuania, aplikuj.pl in Poland). Four public
@@ -123,8 +123,8 @@ It is not wanted for redistribution, publishing, resale, statistics or model tra
     employer and carries an occupation or skills field. An archive also sits on the list that matches its
     access, and a site can be prohibited for free reading and sell a paid product.
 - **Machine-readable lists**, in the ops repository under `docs/research/eu-free-job-data-sources/`:
-  `include-list.tsv` (97 sources), `exclude-list.tsv` (75 sources, one row per host: 156 host names),
-  `investigate-list.tsv` (261 sources: 116 with unclear terms, 34 needing approval, 34 refused, 77
+  `include-list.tsv` (97 sources), `exclude-list.tsv` (78 sources, one row per host: 162 host names),
+  `investigate-list.tsv` (258 sources: 113 with unclear terms, 34 needing approval, 34 refused, 77
   unverified), `paid-list.tsv` (149 products) and `archive-list.tsv` (58 archives).
 
 ## How this was made, and how far to trust it
