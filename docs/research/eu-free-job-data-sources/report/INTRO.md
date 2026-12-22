@@ -41,9 +41,9 @@ It is not wanted for redistribution, publishing, resale, statistics or model tra
     vendor states a reuse licence;
   - Adzuna's API (free self-service key) names "Personal job search" among its permitted uses, but gives
     snippets only and requires every query to go through Adzuna;
-  - smaller APIs and feeds: Arbeitnow (Germany-centred), JobData API's keyless allowance (about 10 requests
-    an hour), the remote-job APIs of Himalayas, Jobicy and Working Nomads, Hacker News' monthly hiring thread,
-    and the EU Careers RSS feed (the newest 30 vacancies of the EU institutions).
+  - smaller APIs and feeds: Arbeitnow (Germany-centred), the remote-job APIs of Himalayas, Jobicy and Working
+    Nomads, Hacker News' monthly hiring thread, and the EU Careers RSS feed (the newest 30 vacancies of the EU
+    institutions).
 - **Several employment services offer a machine interface to organisations only.** France Travail's "API
   Offres d'emploi" is suspended for new users; Finland's Job Market Finland interface is granted to
   organisations that display postings in their own services; Denmark's JobannonceService needs a signed
@@ -123,8 +123,8 @@ It is not wanted for redistribution, publishing, resale, statistics or model tra
     employer and carries an occupation or skills field. An archive also sits on the list that matches its
     access, and a site can be prohibited for free reading and sell a paid product.
 - **Machine-readable lists**, in the ops repository under `docs/research/eu-free-job-data-sources/`:
-  `include-list.tsv` (97 sources), `exclude-list.tsv` (78 sources, one row per host: 162 host names),
-  `investigate-list.tsv` (258 sources: 113 with unclear terms, 34 needing approval, 34 refused, 77
+  `include-list.tsv` (96 sources), `exclude-list.tsv` (78 sources, one row per host: 162 host names),
+  `investigate-list.tsv` (259 sources: 114 with unclear terms, 34 needing approval, 34 refused, 77
   unverified), `paid-list.tsv` (149 products) and `archive-list.tsv` (58 archives).
 
 ## How this was made, and how far to trust it
