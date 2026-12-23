@@ -10,12 +10,6 @@
 #     rebuild that bootstraps with initdb would too. Its password only matters during initdb: the init-users job
 #     then sets every role's password, the owner's included, from that service's own Secret.
 #
-#   ServiceAccount schnappy-reports (schnappy-infra) - created by hand on ten on 2026-04-10 14:58:43 (no Argo, Helm or
-#     kubectl-apply trace) with schnappy-alertmanager, -grafana and -mimir. Those three the observability chart renders
-#     since platform's feat/charts-backlog (Argo adopted ten's): Argo makes them here from the chart, as for any other
-#     object in git. This one no chart renders and no pod runs as (the reports server runs as its namespace's default) -
-#     kept as ten has it until it is deleted there.
-#
 #   pmon-dev-wildcard-tls (schnappy-infra) - production's own *.pmon.dev certificate (operator 2026-10-03, see the
 #     task). Production's is a public Let's Encrypt certificate that every in-cluster client of https://auth.pmon.dev
 #     verifies against public CAs; the Vagrant copy cannot get one of its own.
@@ -84,16 +78,6 @@
             dbname: app
       when: _app_secret.resources | length == 0
       no_log: true
-
-    - name: ServiceAccount schnappy-reports, made by hand on ten (2026-04-10) and in no chart
-      kubernetes.core.k8s:
-        kubeconfig: "{{ kubeconfig }}"
-        definition:
-          apiVersion: v1
-          kind: ServiceAccount
-          metadata:
-            name: schnappy-reports
-            namespace: schnappy-infra
 
     - name: Read production's *.pmon.dev wildcard Secret on ten (read-only; held in memory, never written here)
       ansible.builtin.command:
