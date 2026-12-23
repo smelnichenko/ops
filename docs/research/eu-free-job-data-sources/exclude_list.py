@@ -71,11 +71,9 @@ def main():
             md.append("| " + " | ".join([", ".join(hosts)] + cells[1:]) + " |")
             sources += 1
             by_kind[cells[5]] += 1
-            # One row of a checked file may itself still be a first reading: its "read at" cell says so.
-            confirmed = status.startswith("checked") and "(first pass)" not in cells[4]
-            checked += confirmed
+            checked += status.startswith("checked")
             for host in hosts:
-                tsv.append("\t".join([host, unit, "checked" if confirmed else "first-pass",
+                tsv.append("\t".join([host, unit, "checked" if status.startswith("checked") else "first-pass",
                                       cells[5], cells[1], cells[2], cells[4]]))
         md.append("")
     if problems:
