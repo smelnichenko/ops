@@ -1266,7 +1266,7 @@ tasks:
           pb "$C" -e phase=cleanup -e marker="$M"
 
   test:copy:vault-way-back:
-    desc: "Vagrant: Vault's way back with production's playbooks - VAULT_TO=<newer> VAULT_TO_SHA256=<its amd64 zip's> (the Vault unit's target): a secret, upgrade-vault.yml to it, a second secret, restore-vault.yml (its export, the pin's binary back): the pin unsealed on both Pis, one active, the first secret there, the second gone (a readied copy, alone)"
+    desc: "Vagrant: Vault's way back with production's playbooks - VAULT_TO=<newer> VAULT_TO_SHA256=<its amd64 zip's> (the Vault unit's target): a secret, upgrade-vault.yml to it, a second secret, the cleanup token's rights and an External Secrets sync on it, restore-vault.yml (its export, the pin's binary back): the pin unsealed on both Pis, one active, the first secret there, the second gone (a readied copy, alone)"
     dir: deploy/ansible
     deps: [deploy:install]
     requires:

@@ -249,15 +249,47 @@ check("  before: a newer target required; verify: the first secret kept, the sec
       ([True, False, False], [True, False, False, False], True))
 E = CW[2]["tasks"]
 et = lambda name: next(t for t in E if str(t.get("name", "")).startswith(name))
-synced = et("Verify - refreshed after that and Ready")["until"]
-check("  External Secrets: its store Ready; an ExternalSecret force-synced now, refreshed AFTER the force and Ready - an older "
-      "refresh, or not Ready, is no pass",
-      ("vault-backend" in et("Verify - the ClusterSecretStore Ready")["ansible.builtin.command"]["argv"],
-       "force-sync" in et("Verify - an ExternalSecret force-synced now")["ansible.builtin.shell"]["cmd"],
+synced = et("After and verify - refreshed after that and Ready")["until"]
+check("  External Secrets, on the new version and on the restored one: its store Ready; an ExternalSecret force-synced now, "
+      "refreshed AFTER the force and Ready - an older refresh, or not Ready, is no pass",
+      ("vault-backend" in et("After and verify - the ClusterSecretStore Ready")["ansible.builtin.command"]["argv"],
+       "force-sync" in et("After and verify - an ExternalSecret force-synced now")["ansible.builtin.shell"]["cmd"],
        [condition(synced, _since={"stdout_lines": ["2026-11-27T10:00:00Z"]}, _synced={"stdout": o})
         for o in ("2026-11-27T10:00:05Z True", "2026-11-27T09:59:00Z True", "2026-11-27T10:00:05Z False", "")],
-       all(t.get("when") == "phase == 'verify'" for t in E)),
-      (True, True, [True, False, False, False], True))
+       [[p for p in ("before", "after", "verify", "cleanup") if condition(t["when"], phase=p)] for t in E]),
+      (True, True, [True, False, False, False], [["after", "verify"]] * 3))
+
+# the cleanup token's rights on the new version, vault stubbed: a store of paths, the token's rights from RIGHTS
+sw = ct("After - the cleanup token lists and deletes a preview secret")
+kvdir = os.path.join(work, "sweep"); os.makedirs(kvdir)
+sbin = os.path.join(work, "sbin"); os.makedirs(sbin)
+with open(os.path.join(sbin, "vault"), "w") as f:
+    f.write(f"""#!/bin/bash
+S={kvdir}
+may() {{ [ "$VAULT_TOKEN" = hvs.good ] || {{ [ "$VAULT_TOKEN" = hvs.clean ] && [[ " $RIGHTS " == *" $1 "* ]]; }} || {{ echo "permission denied" >&2; exit 2; }}; }}
+case "$1 $2" in
+  "kv put") may root; mkdir -p "$S/${{3%/*}}"; : > "$S/$3" ;;
+  "kv get") may root; printf '%s' "${{CLEAN-hvs.clean}}" ;;
+  "kv metadata") may root; [ -e "$S/$4" ] ;;
+  "list -format=json") may list; p=${{3/metadata\\//}}; ls -p "$S/$p" | python3 -c 'import json, sys; print(json.dumps(sys.stdin.read().split()))' ;;
+  "delete "*) may delete; [ -n "${{KEEPS:-}}" ] || rm "$S/${{2/metadata\\//}}" ;;
+  *) exit 9 ;;
+esac
+""")
+os.chmod(os.path.join(sbin, "vault"), 0o755)
+open(os.path.join(work, "root-token"), "w").write("hvs.good")
+def sweep(rights="list delete", **env):
+    cmd = render(sw["ansible.builtin.shell"]["cmd"], marker="way-back-1Z", vault_api="https://127.0.0.1:8200",
+                 vault_env=render(CW[1]["vars"]["vault_env"], vault_api="https://127.0.0.1:8200")).replace("/etc/vault-unseal/root-token", os.path.join(work, "root-token"))
+    r = subprocess.run(["bash", "-c", cmd], capture_output=True, text=True, env=dict(os.environ, PATH=sbin + ":" + os.environ["PATH"], RIGHTS=rights, **env))
+    return condition(ct("After - it could do both")["ansible.builtin.assert"]["that"], _swept={"stdout_lines": r.stdout.splitlines()}), r.stdout.splitlines()
+check("  the sweeper's cleanup token on the new version: listed and deleted - on; no LIST, no DELETE, a delete that deletes nothing, "
+      "no token stored - refused, how far it got said",
+      [sweep(), sweep("delete"), sweep("list"), sweep(KEEPS="1"), sweep(CLEAN="")],
+      [(True, ["listed", "deleted"]), (False, []), (False, ["listed"]), (False, ["listed"]), (False, [])])
+check("    in the after phase alone, its output never logged, its secret deleted by the cleanup too",
+      ([p for p in ("before", "after", "verify", "cleanup") if condition(sw["when"], phase=p)], sw.get("no_log"),
+       "secret/schnappy-pr-991/{{ marker }}" in ct("Cleanup - every secret of the run gone")["ansible.builtin.shell"]["cmd"]), (["after"], True, True))
 task_cmd = open("Taskfile.yml").read().split("  test:copy:vault-way-back:")[1].split("\n\n")[0]
 seq = [l.strip() for l in task_cmd.splitlines() if l.strip().startswith("pb ")]
 check("  the task: before, production's upgrade-vault.yml to the target, after, production's restore-vault.yml with the upgrade's export "
@@ -273,7 +305,7 @@ for t in C:
     for k in ("fail_msg", "success_msg"):
         if a and k in a:
             v = render(a[k], ansible_play_hosts=["pi1", "pi2"], hostvars={"pi1": {"_health": {"status": 200}}, "pi2": {"_health": {"status": 429}}},
-                       marker="way-back-1Z", vault_version="1.21.4", vault_to="2.2.2", _secrets={"stdout_lines": []}, _value={"stdout": ""})
+                       marker="way-back-1Z", vault_version="1.21.4", vault_to="2.2.2", _secrets={"stdout_lines": []}, _value={"stdout": ""}, _swept={"stdout_lines": ["listed"]})
             msgs.append((t["name"][:40], k, isinstance(v, str), type(v).__name__))
 check("  every rehearsal assert's message renders to a string (a list of pairs is refused by the module even when the assertion "
       "holds - the first rehearsal, 2026-11-27) - all of them read", (len(msgs), [m for m in msgs if not m[2]]), (MSGS, []))
