@@ -2,7 +2,8 @@
 
 Status: done 2026-12-11 (decided 2026-11-21: HTTPS preferred, the traffic being small; the Docker mirror on its own
 name). Every live repository's builds fetch from Nexus over HTTPS, and their pods reach the Pis on 443 and 3000 alone
-(infra #114, live 18:47). Left: a week of green builds, to 2026-12-18.
+(infra #114, live 18:47). The week after, to 2026-12-18: 551 builds, none of the 89 failed steps names a fault reaching Nexus. Closed
+2026-12-23.
 
 ## Why
 

@@ -2,7 +2,8 @@
 # Vault's way back, rehearsed on the copy with production's playbooks - task test:copy:vault-way-back runs, in turn: this
 # playbook's `before` (both Pis unsealed on vars/vault.yml's pin; a secret written); upgrade-vault.yml to a newer
 # version (the Vault unit's target - its snapshot and export taken, both Vaults moved); `after` (a second secret on the
-# new version; the newest export's name for the restore's confirmation); restore-vault.yml (that export into vault/,
+# new version; the sweeper's cleanup token lists and deletes a preview secret there; External Secrets reads the new version,
+# force-synced; the newest export's name for the restore's confirmation); restore-vault.yml (that export into vault/,
 # the pin's binary back); `verify` (the pin unsealed on both Pis, one active, the first secret there with its value, the
 # second gone; External Secrets reading the restored Vault through the VIP - its store Ready, an ExternalSecret
 # force-synced after the restore); `cleanup` always (both secrets' paths deleted). The marker's name is the task's, one per run. Only when this passes
@@ -93,6 +94,39 @@
       no_log: true
       when: phase == 'after'
 
+    # the stale preview environments' sweeper, on the new version: its own token and its own two rights (LIST and DELETE under
+    # secret/metadata/, setup-vault-cleanup-policy.yml). Says how far it got; the values never printed
+    - name: After - the cleanup token lists and deletes a preview secret
+      ansible.builtin.shell:
+        executable: /bin/bash
+        cmd: |
+          set -euo pipefail
+          {{ vault_env }}
+          vault kv put secret/schnappy-pr-991/{{ marker }} phase=after > /dev/null
+          C=$(vault kv get -field=token secret/argocd/vault-cleanup-token); [ -n "$C" ]
+          has() { python3 -c 'import json, sys; sys.exit(sys.argv[1] not in json.load(sys.stdin))' "$1"; }
+          VAULT_TOKEN=$C vault list -format=json secret/metadata/ | has schnappy-pr-991/
+          VAULT_TOKEN=$C vault list -format=json secret/metadata/schnappy-pr-991 | has {{ marker }}
+          echo listed
+          VAULT_TOKEN=$C vault delete secret/metadata/schnappy-pr-991/{{ marker }} > /dev/null
+          if vault kv metadata get secret/schnappy-pr-991/{{ marker }} > /dev/null 2>&1; then exit 1; fi
+          echo deleted
+      register: _swept
+      changed_when: true
+      failed_when: false
+      delegate_to: "{{ kv_pi }}"
+      run_once: true
+      no_log: true
+      when: phase == 'after'
+
+    - name: After - it could do both
+      ansible.builtin.assert:
+        that: _swept.stdout_lines | default([]) == ['listed', 'deleted']
+        fail_msg: "VAULT WAY BACK FAILED: on the new version the cleanup token got as far as {{ _swept.stdout_lines | default([]) }} (want ['listed', 'deleted'])"
+        quiet: true
+      run_once: true
+      when: phase == 'after'
+
     - name: After - the newest export on either Pi (the upgrade's)
       ansible.builtin.shell:
         executable: /bin/bash
@@ -159,7 +193,7 @@
       run_once: true
       when: phase == 'verify'
 
-    - name: Cleanup - both secrets gone (the copy's Vault as the build left it)
+    - name: Cleanup - every secret of the run gone (the copy's Vault as the build left it)
       ansible.builtin.shell:
         executable: /bin/bash
         cmd: |
@@ -167,22 +201,24 @@
           {{ vault_env }}
           vault kv metadata delete secret/way-back/{{ marker }}-before > /dev/null
           vault kv metadata delete secret/way-back/{{ marker }}-after > /dev/null
+          vault kv metadata delete secret/schnappy-pr-991/{{ marker }} > /dev/null
       changed_when: true
       delegate_to: "{{ kv_pi }}"
       run_once: true
       no_log: true
       when: phase == 'cleanup'
 
-# External Secrets is production's consumer: through the VIP, Kubernetes auth, the restored keys - its store Ready, and
-# an ExternalSecret force-synced now refreshed after the restore and Ready (a store judged by its age alone proves nothing)
-- name: Vault's way back - External Secrets reads the restored Vault
+# External Secrets is production's consumer: through the VIP, Kubernetes auth - on the new version, then on the restored
+# keys: its store Ready, and an ExternalSecret force-synced now refreshed after that and Ready (a store judged by its age
+# alone proves nothing)
+- name: Vault's way back - External Secrets reads the new version, then the restored Vault
   hosts: target
   become: true
   gather_facts: false
   vars:
     kubectl: kubectl --kubeconfig /etc/kubernetes/admin.conf
   tasks:
-    - name: Verify - the ClusterSecretStore Ready
+    - name: After and verify - the ClusterSecretStore Ready
       ansible.builtin.command:
         argv: [kubectl, --kubeconfig, /etc/kubernetes/admin.conf, get, clustersecretstore, vault-backend, -o,
                "jsonpath={.status.conditions[?(@.type=='Ready')].status}"]
@@ -191,9 +227,9 @@
       retries: 12
       delay: 5
       until: _store.stdout == 'True'
-      when: phase == 'verify'
+      when: phase in ['after', 'verify']
 
-    - name: Verify - an ExternalSecret force-synced now
+    - name: After and verify - an ExternalSecret force-synced now
       ansible.builtin.shell:
         executable: /bin/bash
         cmd: |
@@ -202,9 +238,9 @@
           {{ kubectl }} -n argocd annotate externalsecret vault-cleanup-token force-sync="$(date +%s)" --overwrite > /dev/null
       register: _since
       changed_when: true
-      when: phase == 'verify'
+      when: phase in ['after', 'verify']
 
-    - name: Verify - refreshed after that and Ready
+    - name: After and verify - refreshed after that and Ready
       ansible.builtin.command:
         argv: [kubectl, --kubeconfig, /etc/kubernetes/admin.conf, -n, argocd, get, externalsecret, vault-cleanup-token, -o,
                "jsonpath={.status.refreshTime} {.status.conditions[?(@.type=='Ready')].status}"]
@@ -215,4 +251,4 @@
       until: >-
         (_synced.stdout.split() + ['', ''])[0] >= _since.stdout_lines[0]
         and (_synced.stdout.split() + ['', ''])[1] == 'True'
-      when: phase == 'verify'
+      when: phase in ['after', 'verify']
