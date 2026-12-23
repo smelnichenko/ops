@@ -160,10 +160,10 @@ def seed_run(kvs, env, *args):
 
 rc, after, out = seed_run({"schnappy/woodpecker-ci": {"data": dict(BOTV, custom_extra="keep-me", sonar_token="old"),
                                                       "version": 7}}, dict(SEED_ENV, **OLD_ENV))
-check("seed: Vault's CI bot four kept over .env's old admin values; .env's other properties written; one it does not "
-      "know kept; written with the version read (cas 7)",
+check("seed: Vault's CI bot four kept over .env's old admin values, and its sonar_token (SonarQube's setup Job writes it there "
+      "alone) over .env's; .env's other properties written; one it does not know kept; written with the version read (cas 7)",
       (rc, wci(after), [w["cas"] for w in after["writes"]]),
-      (0, dict(SEED_OUT, custom_extra="keep-me", **BOTV), [7]))
+      (0, dict(SEED_OUT, custom_extra="keep-me", sonar_token="old", **BOTV), [7]))
 rc, after, out = seed_run({}, dict(SEED_ENV, **{k: "vagrant-" + k for k in OLD_ENV}))
 check("seed: a first install (the path missing) takes the CI bot's five from .env where set (the Vagrant copy's "
       "placeholders)",
