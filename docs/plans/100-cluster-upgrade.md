@@ -1333,7 +1333,8 @@ local-path's helper pod (busybox latest) deleting the restore check's volume: a 
 097d3f7, platform b755a08, infra 0572b50; .upgrade/full-run-20261012-073613.log). CI green: ops 810, platform 417,
 infra 236.
 
-The operator's: the go for production; seed-vault-secrets.yml a second writer of sonar_token (from .env); SonarQube's
+The operator's: the go for production; seed-vault-secrets.yml a second writer of sonar_token (from .env;
+since 2026-12-23 it keeps Vault's, .env's a first install's alone); SonarQube's
 auto-migration behind a value or not; the 31 ops Sonar complexity issues.
 
 ## After the proof run of 12:07 (2026-10-12) - what changed, what it means for the go
