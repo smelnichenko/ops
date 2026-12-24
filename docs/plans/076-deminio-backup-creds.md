@@ -92,18 +92,21 @@ The two surfaces share substrings, so collisions are a real hazard:
 | `cnpg.backupEndpoint` / scylla endpoint `http://192.168.11.5:9000` | `infra:schnappy-production-data/values.yaml:99,148`; `platform:scylla-agent-secret.yaml:23` | CNPG barman `endpointURL`, scylla `s3.endpoint` | none — IP:port, no `minio` token |
 | `quay.io/minio/mc:latest`, `quay.io/minio/minio:*` | `infra:etcd-backup.yaml:112,143`; out-of-scope StatefulSets; `ops:setup-velero.yml:26` `minio_image` | etcd-backup uses `mc` S3 client | none — upstream tool/image, not a store-identity ref. **Do not rename** |
 
-**Two old copies of the backups on the Pis' own disks (read there 2026-12-24).** `/mnt/backups/offsite` (pi1 alone:
-31,356 MB on the root disk, no mount, newest file 2026-04-10) is not a Gluster volume's leftover: `setup-vault-pi.yml`
-made it on 2026-03-05 (ops `4c1e793f`) as the target of ten's daily rsync of MinIO's data - what it holds
+**Two old copies of the backups on the Pis' own disks, removed 2026-12-25.** `/mnt/backups/offsite` (pi1 alone:
+31,356 MB on the root disk, no mount, newest file 2026-04-10) was no Gluster volume's leftover: `setup-vault-pi.yml`
+made it on 2026-03-05 (ops `4c1e793f`) as the target of ten's daily rsync of MinIO's data - what it held
 (`.minio.sys`, Velero's kopia repository, the Vault snapshots of 4-5 March 2026); that job was pointed at
 `/mnt/backups/velero` (`fbd8ec7c`) and then removed (`8044593e`), both on 2026-04-10. `/var/lib/gluster/backups-brick`
-(on pi1 31,452 MB, mounted nowhere, newest file 2026-04-09; on pi2 349 MB, the same volume's) is the brick of the one
+(on pi1 31,452 MB, mounted nowhere, newest file 2026-04-09; on pi2 349 MB, the same volume's) was the brick of the one
 Gluster volume `backups`, made on 2026-04-10 (`7e5b8609`): seeded from that directory (`cp -a /mnt/backups/*` into the
-brick), mounted at `/mnt/backups` - hiding it - and replaced by a volume per store the same day (`24a5be33`); it is gone
-from glusterd, and its unmount showed the directory again. Two separate copies, no hard link between them: removing
-both frees 62,808 MB on pi1 and 349 MB on pi2. Since 2026-12-24 `setup-gluster.yml` removes exactly these two paths
-where they are, by the playbook and never by hand (alone: `task deploy:gluster -- --tags old-backups-leftovers`; its
-test: `tests/ansible/unit/old-backups-leftovers`) - a one-off, taken out of the playbook once both Pis are clean.
+brick), mounted at `/mnt/backups` - hiding it - and replaced by a volume per store the same day (`24a5be33`); its
+unmount showed the directory again. Two separate copies, no hard link between them. A `setup-gluster.yml` task for
+exactly these two paths was written, tested, reviewed and exercised on the copy's Pis (a no-op there) on 2026-12-24
+(ops #207); the owner then chose to have the two paths removed by hand on 2026-12-25 - an exception to "no change on
+the Pis by hand", for this cleanup only - and the task and its harness were taken out. Freed: 61 GB on pi1 (its root
+disk from 583 to 522 GB used) and 349 MB on pi2; after it every brick of the five Gluster volumes was online, 0 entries
+to heal. Still unexplained: pi1's root disk shows about 29 GB more used than pi2's (522 against 493 GB) that `du` does
+not see.
 
 ### 2j. systemd units
 

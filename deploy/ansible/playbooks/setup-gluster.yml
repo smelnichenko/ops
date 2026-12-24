@@ -551,48 +551,10 @@
       register: rmdir_leftovers
       changed_when: "'removed:' in rmdir_leftovers.stdout"
 
-    # Two old copies of the backups on the Pis' own disks, read there 2026-12-24 (glusterd knows no volume "backups"):
-    # - /mnt/backups/offsite, on pi1 alone: a directory of the root disk, no mount (31,356 MB, its newest file of
-    #   2026-04-10; nothing has it open, no unit, cron or fstab line names it). Not the volume's leftover: older than
-    #   it, made by setup-vault-pi.yml on 2026-03-05 (4c1e793f) as the target of ten's daily rsync of MinIO's data -
-    #   what it holds (.minio.sys, Velero's kopia repository, the Vault snapshots of 4-5 March 2026); that job was
-    #   pointed at /mnt/backups/velero (fbd8ec7c), then removed (8044593e), both on 2026-04-10.
-    # - /var/lib/gluster/backups-brick, the brick of the volume "backups" (on pi1 31,452 MB - .glusterfs 31,359 MB,
-    #   offsite/, git-mirror/ - mounted nowhere, its newest file of 2026-04-09; on pi2 349 MB, the same volume's): the
-    #   volume made on 2026-04-10 (7e5b8609), its brick seeded from the directory above (cp -a /mnt/backups/* into
-    #   it), mounted at /mnt/backups, hiding that directory; a volume per store replaced it the same day (24a5be33),
-    #   and its unmount showed the directory again.
-    # Two separate copies, no hard link between them: both sizes are freed - 62,808 MB on pi1, 349 MB on pi2.
-    # These two paths by name and nothing else: no pattern, no variable. rm stays on the filesystem of the path it is
-    # given. A filesystem mounted INSIDE one of them is not entered: rm skips it, says so and fails the task. One
-    # mounted AT one of them is that path's own filesystem: rm removes everything on it and fails only at the last
-    # rmdir (the mount point, busy) - nothing here refuses that (the owner's rule: no check that was not asked for;
-    # said to the owner). A one-off, taken out of the playbook once both Pis are clean: left in, a volume later mounted
-    # at one of the paths would be emptied by the next full run. A Pi with neither (the copy's Pis, every later run):
-    # nothing removed, no change; a preview removes nothing and says nothing. This alone on production (the plays'
-    # facts are read on the Pis and ten besides, nothing else runs): task deploy:gluster -- --tags old-backups-leftovers
-    - name: Remove the old backups volume's brick and the offsite copy it was seeded from
-      tags: [old-backups-leftovers]
-      block:
-        - name: Remove /var/lib/gluster/backups-brick and /mnt/backups/offsite where they are
-          ansible.builtin.shell: |
-            set -euo pipefail
-            for d in /var/lib/gluster/backups-brick /mnt/backups/offsite; do
-              if [ -e "$d" ]; then
-                mb=$(du -sxm "$d" | cut -f1)
-                rm -rf --one-file-system "$d"
-                echo "removed $d ($mb MB)"
-              fi
-            done
-          args:
-            executable: /bin/bash
-          register: old_backups_removed
-          changed_when: "'removed ' in old_backups_removed.stdout"
-
-        - name: Say what was removed, and how big it was
-          ansible.builtin.debug:
-            msg: "{{ old_backups_removed.stdout_lines }}"
-          when: "'removed ' in (old_backups_removed.stdout | default(''))"
+    # (two old copies of the backups on the Pis' own disks - /var/lib/gluster/backups-brick, the brick of the volume
+    # "backups" of 2026-04-10, on both Pis, and /mnt/backups/offsite, ten's rsync target of 2026-03-05 that brick was
+    # seeded from, on pi1 - were removed on 2026-12-25 by hand, on the owner's word: an exception to "no change on the
+    # Pis by hand", for this cleanup only. No task removes them any more - the one written for it, ops #207, is out)
 
     # (the old volumes' symlinks under /var/lib/minio/data, 0682f66's migration, are gone from both Pis - read
     # 2026-10-08; their cleanup looked inside the backup-minio mount before any answer check, held by a hung client)
