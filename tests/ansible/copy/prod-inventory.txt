@@ -185,9 +185,9 @@ image git.pmon.dev/schnappy/chat 9f262bc
 image git.pmon.dev/schnappy/chess 7e12bbc
 image git.pmon.dev/schnappy/game-scp eff8727
 image git.pmon.dev/schnappy/hyperfoil latest
-image git.pmon.dev/schnappy/masi 9f56aaa
+image git.pmon.dev/schnappy/masi e433bc6
 image git.pmon.dev/schnappy/monitor 06779eb
-image git.pmon.dev/schnappy/site 571af88
+image git.pmon.dev/schnappy/site 1175d89
 image grafana/grafana 13.4.0
 image grafana/k6 2.4.0
 image grafana/mimir 3.2.7
