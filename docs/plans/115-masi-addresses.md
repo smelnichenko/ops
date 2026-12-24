@@ -151,8 +151,8 @@ resolution keeps method, score and resolver version, so a new version re-resolve
 - **A8:** the filter's pictures shown to the operator and approved 2026-12-24 02:13 (a place typed, "in this place" or
   "within N km", any number); the page is being fitted to the API as built.
 - **Open, the operator's:** `places:eu` has never run - without it no regions of Germany, Austria or Italy, and no outlines
-  of towns outside Estonia (distance counts from a town's point there). The platform change for masi's way to OpenSearch
-  (port 9200) is prepared.
+  of towns outside Estonia (distance counts from a town's point there). The platform change that gives masi OpenSearch's
+  address and the search's two alerts is prepared (masi's pods reach its port 9200 already: asked 2026-12-24).
 - What the work found, each with its state: masi `docs/address-work-found.md`.
 - **Built otherwise than this plan says** (the design review of 2026-12-24 asked for these to be written down):
   - A company's REGISTERED address is found by its text, not by the register's ADS id (the phases' row A5): the id is in the
