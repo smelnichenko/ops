@@ -167,8 +167,13 @@ resolution keeps method, score and resolver version, so a new version re-resolve
      instance are next.
   5. The places the house addresses name and masi lacks are ADDED to the four place sources, additions only: Germany's
      194 uninhabited areas (masi PR 362), France's 85 overseas communes and Spain's 81 lands held in common (one branch,
-     on top of Germany's). Poland's 956 are parts of villages (41,523 in the register): how they are held is the
-     operator's to say.
+     on top of Germany's). Poland's 956 are parts of villages (41,523 in the register): decided 15:30 - a house in a part
+     counts under the locality the register names for it, by a small table beside the places that `places:pl` fills; the
+     parts do not become places.
+- **Decided 2026-12-24 15:30 as well:** the Sources page's pause field ships (site PR 113); `places:eu` keeps each
+  municipality's point it already reads, only where a place has none (95,066 municipalities in the frame; it covers the
+  countries without house addresses too); the two checks added with France's and Spain's places stay (an answer holding
+  none of the added units fails the read instead of retiring them).
 - What the work found, each with its state: masi `docs/address-work-found.md`.
 - **Built otherwise than this plan says** (the design review of 2026-12-24 asked for these to be written down):
   - A company's REGISTERED address is found by its text, not by the register's ADS id (the phases' row A5): the id is in the
