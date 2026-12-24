@@ -36,10 +36,19 @@ own id; street, house, postcode, locality, the code of the place it lies in, poi
 `official_address`, which are untouched by the operator's order, as are all `places:*`. masi PRs 351 (Czechia), 354 (15
 countries), 356 (a read is held by the database - a temporary table of the read's own session - and four statements write
 what differs: Czechia's 3,024,881 in 34 s where it took 238 s, the program holding 5,000 addresses at most).
-- **On and read** (2026-12-24 01:31-03:16): CZ 3,024,881, AT 2,529,222, SK 1,746,412, HR 1,684,456, LT 1,134,252, SI 580,830,
-  LV 551,450, LU 203,485 - 11.45 million, 1.78 GB with the key (157 bytes a row), every unit's code a place masi holds.
-- **Built, read next** one after another: BE 4,640,986, NL 10,091,102, PL 8,645,850, ES 15,662,297, DE 16,753,898 (14 of 16
-  Länder: Bavaria sells its, Lower Saxony has none), FR 26,107,991, IT 27,427,853.
+- **On and read, all 15** (2026-12-24 01:31-10:11): IT 27,427,853, FR 26,118,583, DE 16,753,898 (14 of 16 Länder: Bavaria
+  sells its, Lower Saxony has none), ES 15,662,297, NL 10,091,102, PL 8,645,850, BE 4,640,986, CZ 3,024,881, AT 2,529,222,
+  SK 1,746,412, HR 1,684,456, LT 1,134,252, SI 580,830, LV 551,450, LU 203,485 - **120,795,557 addresses**, 14 GB of rows
+  and 8.5 GB of key. Each source is on with its own monthly time. Italy's file gives no postcode or locality and no point for
+  6.7 million; Germany 66,360 and Belgium 96,362 without a point.
+- **The write, corrected the same morning (masi PR 359):** Poland's first read took 41 minutes, 11 of them in one statement that
+  went through the 8.6 million rows it had just written, by their ids, which lie in no order in Poland's file - on a database of
+  2 GiB that cannot hold the table. Now what the read no longer has is retired before the new rows are added, and those are
+  added in the order of their ids: Spain's 15.7 million were written in 90 s, Belgium's re-read cost the database 24 s. The same
+  PR asks again for an answer lost on its way (six times, 30 s apart; an order that starts work at the source is sent once).
+- **Places the addresses name and masi does not hold** (the existing `places:*` sources, the operator's to change): France 77,406
+  addresses in 15 communes of five overseas collectivities, Poland 19,649 in 956 localities, Germany 553, Spain 508, the
+  Netherlands 1. The houses are kept as read.
 - **Built, off:** FI 3,883,553 - its publisher asks for an application's identifier, got by an e-mail of the operator's.
 - **Not built:** GR (points without an id, a town or a postcode), BG (5,107 files of buildings, "all rights reserved"), PT (the
   server shut, dwellings without a house's id), DK and SE (an account, a key, an approved purpose). **No open national file:**
@@ -152,7 +161,7 @@ not updated (nothing closed or deleted). Until then every new collector is built
 | R0 | **masi PR 313, live 2026-12-13 20:27.** The registers' foundation: the register table carries its country, a company's key is (country, register code) - Estonia's rows EE - and the partner API takes and gives a company's country with its code. Changeset 144; its rollback refuses (RAISE) while any row of another country is held - past the first foreign register it is one-way. The 12 bulk registers' notes go in masi `docs/register-research/` with it |
 | R1... | Company registers, one country each, all seeded off, the first read the operator's Run now: Finland (**PR 316**, read 2026-12-14), Sweden, Ireland, Czechia (its licence found 2026-12-23: CC BY 4.0), Latvia; **Malta, Cyprus, Lithuania, Romania (PR 349), Slovakia, France (PR 350; 7.5 M companies, ~1.8 GB)**. Left: Croatia - a free key in the operator's name |
 | J1... | Job sources per country, by the source's key; IT adverts open on 2026-12-23. **LV** `nva` 26, `meetfrank:lv` (PR 336). **PR 349:** SE `jobtech` ~3,400, CZ `mpsv` 966, SK `mpsvr` 166, FI `vantaa` 0, NL `werkenvoornederland` 359, FR `csp` 491 and `iledefrance` 7, BE `infrabel` 1, ES `feinaactiva` 62, `jcyl` 10, `madridempleo` 0, `aragon` 28, IT `inpa`, GR `diavgeia` 5 a month. **PR 350:** DE `servicebund` 608, `karrierenrw` 76, `stellenmarkt` 7, AT `brz` 38, `linz` 2, BG `devbg` 1,350, `iisda` 0, PL `rekrutacjegov` 12; EU-wide `arbeitnow`, `jobdata`. **PR 355, live 2026-12-24:** BE `forem` 308 offers, 197 jobs at its first run (the Forem's open list of every offer on its site). Not built: `adzuna` and `labonnealternance` (a free key in the operator's name each), `ktn` (3 notices, none IT, written permission asked), GovData and data.gv.at (catalogues), `nabory` (replaced by `rekrutacjegov`). The study found no open national source for CY DK HR HU IE LT LU MT PT RO SI. cv.lv and Visidarbi.lv are not built. **Private employers' own boards need no list of ours:** the monthly board census reads every public board of nine vendors (Greenhouse, Lever, Ashby, Teamtailor, Personio, BambooHR; Pinpoint, HireHive, Traffit since PR 349) and judges it by the market list since PR 349 - by Estonia alone before, so Latvia counts from January's census |
-| H... | **masi PRs 351, 354, 356 (2026-12-24).** `houses:<cc>`: 16 countries built, 8 on and read, 7 being read, Finland off; see "House addresses" above |
+| H... | **masi PRs 351, 354, 356, 359 (2026-12-24).** `houses:<cc>`: 16 countries built, 15 on and read (120,795,557 addresses), Finland off; see "House addresses" above |
 
 ## Handing a country's municipalities from the frame to its own feed (P2 on)
 
