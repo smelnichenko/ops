@@ -106,7 +106,7 @@ def selected(plays, tag):
             for n in under(p.get(k), set(listed(p.get("tags"))))]
 
 
-def write(path, data=b"x"):
+def write(path, data):
     os.makedirs(os.path.dirname(ROOT + path), exist_ok=True)
     with open(ROOT + path, "wb") as f:
         f.write(data)
@@ -114,8 +114,8 @@ def write(path, data=b"x"):
 
 def tree(brick=True, offsite=True):
     """A Pi's disk under ROOT: the live volumes' bricks and mount points, and - as asked - the old volume's brick (its
-    files held twice, as Gluster holds them: a hard link under .glusterfs; a directory's entry there a link) and what
-    was written under its mount point."""
+    files held twice, as Gluster holds them: a hard link under .glusterfs; a directory's entry there a link) and the
+    directory offsite under its old mount point."""
     shutil.rmtree(ROOT, ignore_errors=True)
     for keep in ("/var/lib/gluster/backup-minio-brick/velero/backups/daily/velero-backup.json",
                  "/var/lib/gluster/backup-minio-brick/.glusterfs/00/00/root", "/var/lib/gluster/backups-brick-2/kept",
@@ -237,8 +237,9 @@ TASK_ENV = {"PATH": (fence + ":" if fence else "") + os.path.join(W, "bin"), "SB
 sizes = case("both there (pi1): both gone, each said with its size, changed - by rm on its own filesystem; all beside "
              "them as it was (the other bricks, the name that starts as the brick's, velero, git-mirror, a link's target)",
              True, True)
+# 1.3 MiB in the brick, linked twice, 2.3 MiB in the other: counted once the brick is the smaller, twice it is not
 check("  their sizes told apart (the brick's file counted once, not again for its hard link)",
-      (sizes[BRICK], sizes[OFFSITE]), (2, 3))
+      sizes[BRICK] < sizes[OFFSITE], True)
 rest = holds()
 rc, out, err, calls = run(moved)
 check("run again (every later run): nothing removed, nothing said, no change",
@@ -257,13 +258,13 @@ if os.environ["NAMESPACE"] == "yes":
         if os.path.exists(os.path.join(W, f)):
             os.remove(os.path.join(W, f))
     ns = subprocess.run(["unshare", "-Urm", "bash", os.path.join(W, "in-namespace.sh"), ROOT + OFFSITE + "/velero"],
-                        capture_output=True, text=True, timeout=120,
+                        capture_output=True, text=True, timeout=120, cwd=os.path.join(W, "cwd"),
                         env=dict(os.environ, SB=W, TASK_PATH=TASK_ENV["PATH"], TASK_SHELL=SHELL, TASK_SCRIPT=moved))
     out = log("ns.out")
     check("a filesystem mounted inside one of them: not entered - its file kept, the task failed naming the mount point; "
           "the directory's own content gone, the brick removed and said before it, the directory itself not said removed",
           (ns.returncode, log("ns.kept"), log("ns.rc") not in ([], ["0"]), ROOT + OFFSITE + "/velero" in " ".join(log("ns.err")),
-           sorted(os.listdir(ROOT + OFFSITE)), os.path.exists(ROOT + BRICK), [l.split(" (")[0] for l in out]),
+           sorted(os.listdir(ROOT + OFFSITE)), os.path.exists(ROOT + BRICK), [line.split(" (")[0] for line in out]),
           (0, ["kept"], True, True, ["velero"], False, [f"removed {ROOT}{BRICK}"]))
 else:
     print("SKIP a filesystem mounted inside one of them - no mount namespace of its own allowed here (unshare -Urm, a "

@@ -92,6 +92,15 @@ The two surfaces share substrings, so collisions are a real hazard:
 | `cnpg.backupEndpoint` / scylla endpoint `http://192.168.11.5:9000` | `infra:schnappy-production-data/values.yaml:99,148`; `platform:scylla-agent-secret.yaml:23` | CNPG barman `endpointURL`, scylla `s3.endpoint` | none — IP:port, no `minio` token |
 | `quay.io/minio/mc:latest`, `quay.io/minio/minio:*` | `infra:etcd-backup.yaml:112,143`; out-of-scope StatefulSets; `ops:setup-velero.yml:26` `minio_image` | etcd-backup uses `mc` S3 client | none — upstream tool/image, not a store-identity ref. **Do not rename** |
 
+**The old `backups` volume's leftovers (read on the Pis 2026-12-24).** The one Gluster volume `backups` (brick
+`/var/lib/gluster/backups-brick`, mounted at `/mnt/backups`), replaced by a volume per store on 2026-04-10 (ops
+`24a5be33`) and gone from glusterd, left two directories on the Pis' own disks: its brick (on pi1 31,452 MB, mounted
+nowhere, newest file 2026-04-09; on pi2 349 MB, the same volume's) and, on pi1 alone, `/mnt/backups/offsite` on the
+root disk (31,356 MB, no mount, newest file 2026-04-10: `.minio.sys`, Vault snapshots of 4-5 March 2026, Velero's
+kopia repository). Since 2026-12-24 `setup-gluster.yml` removes exactly these two paths where they are, by the
+playbook and never by hand (alone: `task deploy:gluster -- --tags old-backups-leftovers`; its test:
+`tests/ansible/unit/old-backups-leftovers`).
+
 ### 2j. systemd units
 
 | ref | location | consumers | rename risk |

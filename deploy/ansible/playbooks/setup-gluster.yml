@@ -553,14 +553,14 @@
 
     # What the old backups volume (brick /var/lib/gluster/backups-brick, mounted at /mnt/backups; replaced by a volume
     # per store on 2026-04-10) left on the Pis' own disks, read there 2026-12-24 - glusterd knows no volume "backups":
-    # its brick, mounted nowhere (31,452 MB on pi1 - .glusterfs 31,359 MB, offsite/, git-mirror/, its newest file of
-    # 2026-04-09; 349 MB on pi2), and on pi1 alone /mnt/backups/offsite, a directory of the root disk, no mount
-    # (31,356 MB - .minio.sys, the Vault snapshots of 4-5 March 2026, Velero's kopia repository, its newest file of
-    # 2026-04-10; nothing has it open, no unit, cron or fstab line names it). These two paths by name and nothing else:
-    # no pattern, no variable. Each on its own filesystem alone - one mounted inside is not entered: rm skips it, says
-    # so and fails the task. A Pi with neither (the copy's Pis, every later run): nothing removed, no change; a
-    # preview removes nothing and says nothing. This alone on production (the plays' facts are read on the Pis and
-    # ten besides, nothing else runs): task deploy:gluster -- --tags old-backups-leftovers
+    # its brick (on pi1 31,452 MB - .glusterfs 31,359 MB, offsite/, git-mirror/ - mounted nowhere, its newest file of
+    # 2026-04-09; on pi2 349 MB, the same volume's) and, on pi1 alone, /mnt/backups/offsite: a directory of the root
+    # disk, no mount (31,356 MB - .minio.sys, the Vault snapshots of 4-5 March 2026, Velero's kopia repository - its
+    # newest file of 2026-04-10; nothing has it open, no unit, cron or fstab line names it). These two paths by name
+    # and nothing else: no pattern, no variable. Each on its own filesystem alone - one mounted inside is not entered:
+    # rm skips it, says so and fails the task. A Pi with neither (the copy's Pis, every later run): nothing removed, no
+    # change; a preview removes nothing and says nothing. This alone on production (the plays' facts are read on the
+    # Pis and ten besides, nothing else runs): task deploy:gluster -- --tags old-backups-leftovers
     - name: Remove what the old backups volume left on the Pis' own disks
       tags: [old-backups-leftovers]
       block:
