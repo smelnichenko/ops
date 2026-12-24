@@ -30,6 +30,13 @@ the data, the download's own path closed to programs.
 **2026-12-23 23:40: all 27 countries on** (the operator's order): the market list, each country's `places:<cc>` and the 24 new job
 sources; the registers' first reads stay the operator's "Run now". Way back: `is_on = false` (postings held, nothing deleted).
 
+**2026-12-24: a source's pause between requests is a setting of the source** (the operator's decision; masi PR 361, changeset
+275, live 14:11). Changeset 192 of 2026-12-23 had removed the pauses altogether; Himalayas and Arbeitnow then answered 429 at
+their first runs. The six pauses are back where the settings held none (eucareers 3000 ms, himalayas 3000, hnhiring 1000,
+jobicy 2000, nva 2000, workingnomads 2000) and Arbeitnow has 1200; a source's answer shows its pause and a PATCH saves
+another. Thirteen other new sources whose sites name a rate have none: theirs to set on the Sources page once its field is
+live. At 3 s a page Himalayas reads about five countries in its hour - a key (the operator's to get) or a longer run.
+
 **House addresses, 2026-12-24** (row H; the operator's order of 2026-12-23: every EU country's, as the job sources were done).
 A kind of source of its own, `houses:<cc>`, one feed a country into the table `house_address` (key country + the register's
 own id; street, house, postcode, locality, the code of the place it lies in, point) - beside Estonia's `addresses:ee` and
@@ -46,9 +53,15 @@ what differs: Czechia's 3,024,881 in 34 s where it took 238 s, the program holdi
   2 GiB that cannot hold the table. Now what the read no longer has is retired before the new rows are added, and those are
   added in the order of their ids: Spain's 15.7 million were written in 90 s, Belgium's re-read cost the database 24 s. The same
   PR asks again for an answer lost on its way (six times, 30 s apart; an order that starts work at the source is sent once).
-- **Places the addresses name and masi does not hold** (the existing `places:*` sources, the operator's to change): France 77,406
-  addresses in 15 communes of five overseas collectivities, Poland 19,649 in 956 localities, Germany 553, Spain 508, the
-  Netherlands 1. The houses are kept as read.
+- **Places the addresses name and masi did not hold:** France 77,406 addresses in 15 communes of five overseas
+  collectivities, Poland 19,649 (956 parts of villages and towns, 175 rows without a code), Germany 553 (69 in four
+  uninhabited areas, 484 in four Thuringian municipalities dissolved on 2026-01-01), Spain 508 in 39 lands held in common,
+  the Netherlands 1. The houses are kept as read. **The operator's decision of 2026-12-24 12:35: add them to the place
+  sources, additions only** - the one change allowed to `places:fr`, `places:pl`, `places:de`, `places:es`; every other
+  existing address source stays as it is. Germany's 194 uninhabited areas: masi PR 362. France's 85 overseas communes and
+  Spain's 81 lands: one branch on top of it. No text of a job, a company or a person is read as an added place; the pinned
+  answers of the search and the scope gate stay as on main. Poland waits for the operator: its register lists 41,523 parts,
+  each under a locality masi holds.
 - **Built, off:** FI 3,883,553 - its publisher asks for an application's identifier, got by an e-mail of the operator's.
 - **Not built:** GR (points without an id, a town or a postcode), BG (5,107 files of buildings, "all rights reserved"), PT (the
   server shut, dwellings without a house's id), DK and SE (an account, a key, an approved purpose). **No open national file:**
@@ -161,7 +174,7 @@ not updated (nothing closed or deleted). Until then every new collector is built
 | R0 | **masi PR 313, live 2026-12-13 20:27.** The registers' foundation: the register table carries its country, a company's key is (country, register code) - Estonia's rows EE - and the partner API takes and gives a company's country with its code. Changeset 144; its rollback refuses (RAISE) while any row of another country is held - past the first foreign register it is one-way. The 12 bulk registers' notes go in masi `docs/register-research/` with it |
 | R1... | Company registers, one country each, all seeded off, the first read the operator's Run now: Finland (**PR 316**, read 2026-12-14), Sweden, Ireland, Czechia (its licence found 2026-12-23: CC BY 4.0), Latvia; **Malta, Cyprus, Lithuania, Romania (PR 349), Slovakia, France (PR 350; 7.5 M companies, ~1.8 GB)**. Left: Croatia - a free key in the operator's name |
 | J1... | Job sources per country, by the source's key; IT adverts open on 2026-12-23. **LV** `nva` 26, `meetfrank:lv` (PR 336). **PR 349:** SE `jobtech` ~3,400, CZ `mpsv` 966, SK `mpsvr` 166, FI `vantaa` 0, NL `werkenvoornederland` 359, FR `csp` 491 and `iledefrance` 7, BE `infrabel` 1, ES `feinaactiva` 62, `jcyl` 10, `madridempleo` 0, `aragon` 28, IT `inpa`, GR `diavgeia` 5 a month. **PR 350:** DE `servicebund` 608, `karrierenrw` 76, `stellenmarkt` 7, AT `brz` 38, `linz` 2, BG `devbg` 1,350, `iisda` 0, PL `rekrutacjegov` 12; EU-wide `arbeitnow`, `jobdata`. **PR 355, live 2026-12-24:** BE `forem` 308 offers, 197 jobs at its first run (the Forem's open list of every offer on its site). Not built: `adzuna` and `labonnealternance` (a free key in the operator's name each), `ktn` (3 notices, none IT, written permission asked), GovData and data.gv.at (catalogues), `nabory` (replaced by `rekrutacjegov`). The study found no open national source for CY DK HR HU IE LT LU MT PT RO SI. cv.lv and Visidarbi.lv are not built. **Private employers' own boards need no list of ours:** the monthly board census reads every public board of nine vendors (Greenhouse, Lever, Ashby, Teamtailor, Personio, BambooHR; Pinpoint, HireHive, Traffit since PR 349) and judges it by the market list since PR 349 - by Estonia alone before, so Latvia counts from January's census |
-| H... | **masi PRs 351, 354, 356, 359 (2026-12-24).** `houses:<cc>`: 16 countries built, 15 on and read (120,795,557 addresses), Finland off; see "House addresses" above |
+| H... | **masi PRs 351, 354, 356, 359 (2026-12-24).** `houses:<cc>`: 16 countries built, 15 on and read (120,795,557 addresses), Finland off; see "House addresses" above. Used by plan 115's A5-A7 (live 2026-12-24 12:37): an address of the 15 countries is found to its house |
 
 ## Handing a country's municipalities from the frame to its own feed (P2 on)
 

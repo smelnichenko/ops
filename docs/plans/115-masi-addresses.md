@@ -139,20 +139,36 @@ resolution keeps method, score and resolver version, so a new version re-resolve
 
 ## Phases (one PR each, in order; failing test first in each)
 
-**Status 2026-12-24 04:30 (Tallinn):**
-- **A5, A6 and A7 built, in review** (masi PR 358, three reviewers). A5: `address` and `address_link` written with every
-  change of a company, a job or a person, a lane reading what is already there (about 61,000 rows); Estonia by its
-  resolver, unchanged, the other 26 countries to the town by the places masi holds and to the house by `HouseLookup`
-  (2,999 of 3,000 random Czech houses found, 1 tie, never a wrong one). A6: the indexes `jobs`, `companies`, `people`,
-  `gazetteer` in OpenSearch through an outbox. A7: the three lists take `place`, `postal`, `street`, `house`, `near`, `km`.
+**Status 2026-12-24 15:10 (Tallinn): A5 to A8 are live.**
+- **A5, A6, A7 live 12:37** (masi PRs 358 and 360, changesets 260-273; reviewed by three reviewers, their findings fixed
+  first). A5: `address` and `address_link` written with every change of a company, a job or a person, a lane reading what
+  was already there; Estonia by its resolver, unchanged, the other 26 countries to the town by the places masi holds and to
+  the house by `HouseLookup` (2,999 of 3,000 random Czech houses found, 1 tie, never a wrong one). The lane's first pass in
+  production: about 21,200 addresses, 80,500 links, 13,700 of them to a house. The houses' index (`country||' '||unit`,
+  street, house; 1.1 GB) was built in 268 s; street names of 15 countries, 3,069,326. A6: the indexes `jobs` (20,456),
+  `companies` (32,766), `people` (19,878) and `gazetteer` (450,786) in OpenSearch through an outbox, switched on 12:43
+  (infra PR 132: `masiService.search.enabled`; platform PR 150: the address, the egress rule, the alerts MasiSearchBehind
+  and MasiSearchNotReady, their runbooks). A7: the three lists take `place`, `postal`, `street`, `house`, `near`, `km`,
+  `sort`; `/addresses/suggest`.
+- **A8 live 13:11** (site PR 112, `520903a`): the filter by place on the three lists and the top bar, as on the second
+  samples page the operator approved 12:20 (a place typed, "in this place" or "within N km", any number).
 - **Other than this plan said:** the other countries' houses are in `house_address` (plan 137, row H), not in
   `official_address`; houses are not put into OpenSearch (47 to 470 bytes each, 4.7 to 65 GB for all, against a 10 Gi
   volume) - their suggestions come from Postgres; boundaries are in the gazetteer alone, entities are asked by place id.
-- **A8:** the filter's pictures shown to the operator and approved 2026-12-24 02:13 (a place typed, "in this place" or
-  "within N km", any number); the page is being fitted to the API as built.
-- **Open, the operator's:** `places:eu` has never run - without it no regions of Germany, Austria or Italy, and no outlines
-  of towns outside Estonia (distance counts from a town's point there). The platform change that gives masi OpenSearch's
-  address and the search's two alerts is prepared (masi's pods reach its port 9200 already: asked 2026-12-24).
+- **The operator's decisions of 2026-12-24 12:20-12:35** and where each stands:
+  1. The filter and the top bar ship as on the samples - done, above.
+  2. A source's pause between requests is a setting of the source, not gone: the six pauses changeset 192 had removed are
+     back and Arbeitnow has one (masi PR 361, changeset 275, live 14:11); a source's answer shows its pause and a PATCH
+     saves another. The Sources page's field is built and waits for the operator's look at its pictures.
+  3. Towns' points, both ways: `places:eu` ran once 12:55-13:23 (1,501 regions with point and outline; places 475,417 ->
+     476,918, with a point 4,800 -> 6,328 - it gives no town a point); a town without a point gets the middle of its own
+     houses (a table of its own beside the places, in review).
+  4. The database gets 4 GiB (shared buffers 1 GB): the infra change is prepared, its copy run and one restart of each
+     instance are next.
+  5. The places the house addresses name and masi lacks are ADDED to the four place sources, additions only: Germany's
+     194 uninhabited areas (masi PR 362), France's 85 overseas communes and Spain's 81 lands held in common (one branch,
+     on top of Germany's). Poland's 956 are parts of villages (41,523 in the register): how they are held is the
+     operator's to say.
 - What the work found, each with its state: masi `docs/address-work-found.md`.
 - **Built otherwise than this plan says** (the design review of 2026-12-24 asked for these to be written down):
   - A company's REGISTERED address is found by its text, not by the register's ADS id (the phases' row A5): the id is in the
