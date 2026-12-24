@@ -105,8 +105,11 @@ exactly these two paths was written, tested, reviewed and exercised on the copy'
 (ops #207); the owner then chose to have the two paths removed by hand on 2026-12-25 - an exception to "no change on
 the Pis by hand", for this cleanup only - and the task and its harness were taken out. Freed: 61 GB on pi1 (its root
 disk from 583 to 522 GB used) and 349 MB on pi2; after it every brick of the five Gluster volumes was online, 0 entries
-to heal. Still unexplained: pi1's root disk shows about 29 GB more used than pi2's (522 against 493 GB) that `du` does
-not see.
+to heal. What pi1's root disk still shows used beyond pi2's (522 against 493 GB) and `du` does not see lies BENEATH the
+Gluster mount points, on the root disk itself (read 2026-12-25 with `debugfs`, no mount touched): under
+`/var/lib/forgejo/data` the folder Forgejo used before its data moved onto the volume - `packages`, 31.2 GB, of 26 April
+to 8 May 2026 - and under `/var/lib/minio/data` 3.8 GB of MinIO's old drives (pi2: 3.9 GB there). Nothing reads them:
+the mounts lie over them. The owner wants these gone too; at this commit they are still there.
 
 ### 2j. systemd units
 
