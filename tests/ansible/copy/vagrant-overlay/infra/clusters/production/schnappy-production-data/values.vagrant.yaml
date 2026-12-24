@@ -4,9 +4,10 @@
 # overlay (its header: the 18 GB node, ~14.8 GiB requested in all, the JVMs' heaps).
 postgres:
   resources:
-    # not below shared_buffers (production's 512MB): CNPG's webhook refuses the Cluster, the data app's sync fails
-    # before its init-users hook and every app's login with it (2026-11-13, 384Mi)
-    requests: { memory: 512Mi }      # ten: 1Gi (per instance, 2 instances)
+    # not below shared_buffers: CNPG's webhook refuses the Cluster, the data app's sync fails before its init-users
+    # hook and every app's login with it (2026-11-13, 384Mi under production's 512MB). Production's own request since
+    # its shared_buffers are 1GB (2026-12-24, the database at 4 GiB): 1 GiB more requested on the copy's node than at 512Mi
+    requests: { memory: 1Gi }        # ten: 1Gi (per instance, 2 instances)
 kafka:
   resources:
     requests: { memory: 384Mi }      # ten: 1536Mi
