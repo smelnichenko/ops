@@ -60,7 +60,7 @@ what differs: Czechia's 3,024,881 in 34 s where it took 238 s, the program holdi
   sources, additions only** - the one change allowed to `places:fr`, `places:pl`, `places:de`, `places:es`; every other
   existing address source stays as it is. Germany's 194 uninhabited areas: masi PR 362. France's 85 overseas communes and
   Spain's 81 lands: one branch on top of it. No text of a job, a company or a person is read as an added place; the pinned
-  answers of the search and the scope gate stay as on main. Poland (decided 15:30): its register lists 41,523 parts, each
+  answers of the search and the scope gate stay as on main. Poland (decided 15:25): its register lists 41,523 parts, each
   under a locality masi holds - a house in a part counts under that locality, by a small table of its own that `places:pl`
   fills; the parts do not become places.
 - **Built, off:** FI 3,883,553 - its publisher asks for an application's identifier, got by an e-mail of the operator's.
