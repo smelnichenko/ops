@@ -139,6 +139,22 @@ resolution keeps method, score and resolver version, so a new version re-resolve
 
 ## Phases (one PR each, in order; failing test first in each)
 
+**Status 2026-12-24 04:30 (Tallinn):**
+- **A5, A6 and A7 built, in review** (masi PR 358, three reviewers). A5: `address` and `address_link` written with every
+  change of a company, a job or a person, a lane reading what is already there (about 61,000 rows); Estonia by its
+  resolver, unchanged, the other 26 countries to the town by the places masi holds and to the house by `HouseLookup`
+  (2,999 of 3,000 random Czech houses found, 1 tie, never a wrong one). A6: the indexes `jobs`, `companies`, `people`,
+  `gazetteer` in OpenSearch through an outbox. A7: the three lists take `place`, `postal`, `street`, `house`, `near`, `km`.
+- **Other than this plan said:** the other countries' houses are in `house_address` (plan 137, row H), not in
+  `official_address`; houses are not put into OpenSearch (47 to 470 bytes each, 4.7 to 65 GB for all, against a 10 Gi
+  volume) - their suggestions come from Postgres; boundaries are in the gazetteer alone, entities are asked by place id.
+- **A8:** the filter's pictures shown to the operator and approved 2026-12-24 02:13 (a place typed, "in this place" or
+  "within N km", any number); the page is being fitted to the API as built.
+- **Open, the operator's:** `places:eu` has never run - without it no regions of Germany, Austria or Italy, and no outlines
+  of towns outside Estonia (distance counts from a town's point there). The platform change for masi's way to OpenSearch
+  (port 9200) is prepared.
+- What the work found, each with its state: masi `docs/address-work-found.md`.
+
 **Status 2026-11-13 06:30 UTC:**
 - **Live:** A2b `3b0ece2`, A3 `de9ba45`, A3b `8b7f892`, A4a `03923e4`, A4b `3a20548` (masi #242-#246). Production container
   limit 6.5 GiB with the 3 GiB heap (5 GiB was killed by the kernel in the boot's picture pass, infra 04e3b8ff).
