@@ -154,6 +154,16 @@ resolution keeps method, score and resolver version, so a new version re-resolve
   of towns outside Estonia (distance counts from a town's point there). The platform change for masi's way to OpenSearch
   (port 9200) is prepared.
 - What the work found, each with its state: masi `docs/address-work-found.md`.
+- **Built otherwise than this plan says** (the design review of 2026-12-24 asked for these to be written down):
+  - A company's REGISTERED address is found by its text, not by the register's ADS id (the phases' row A5): the id is in the
+    register's dump (`aadress_ads__adr_id`) but no collector reads it, and Estonia's answers were to stay as they are.
+  - A person's OWN address comes from GitHub's location alone: the register's people carry none in what masi reads.
+  - A person's WORK address has no rows of its own: the view `entity_address` derives it from the person's companies.
+  - Nothing lists the `tied` addresses yet (two candidates answered one text; kept as a tie, never guessed).
+  - The "address stamp" is not one component: `AddressStamps` (the links' re-reading) and the search's places state are two.
+  - The gazetteer holds places only, no official addresses; an entity's document holds place ids and points, no names of the
+    places above it and no shapes - a name is resolved in the gazetteer first, then entities are asked by place id.
+  - OFFICE keeps the places of a company's closed jobs too: a posting that closes does not say the office closed.
 
 **Status 2026-11-13 06:30 UTC:**
 - **Live:** A2b `3b0ece2`, A3 `de9ba45`, A3b `8b7f892`, A4a `03923e4`, A4b `3a20548` (masi #242-#246). Production container
