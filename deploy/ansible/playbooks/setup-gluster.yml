@@ -551,6 +551,11 @@
       register: rmdir_leftovers
       changed_when: "'removed:' in rmdir_leftovers.stdout"
 
+    # (two old copies of the backups on the Pis' own disks - /var/lib/gluster/backups-brick, the brick of the volume
+    # "backups" of 2026-04-10, on both Pis, and /mnt/backups/offsite, ten's rsync target of 2026-03-05 that brick was
+    # seeded from, on pi1 - were removed on 2026-12-25 by hand, on the owner's word: an exception to "no change on the
+    # Pis by hand", for this cleanup only. No task removes them any more - the one written for it, ops #207, is out)
+
     # (the old volumes' symlinks under /var/lib/minio/data, 0682f66's migration, are gone from both Pis - read
     # 2026-10-08; their cleanup looked inside the backup-minio mount before any answer check, held by a hung client)
 
