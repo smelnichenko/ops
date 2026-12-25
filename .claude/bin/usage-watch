@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# usage-watch - Claude Code's status line command. Shows how much of the weekly and of the 5-hour usage limit is used, keeps the
+# last reading in ~/.claude/state/usage.json (and each change of the weekly figure in usage.log), and the first time in a window
+# the weekly limit stands at one of the levels of USAGE_ALERT_AT (percent, "90 95") or more it leaves a marker,
+# ~/.claude/state/usage-alert-<level>-<the window's end, epoch seconds> (a session watching for it sends a push), and posts the
+# same to Telegram through usage-telegram when ~/.config/usage-alert/telegram.env is there: one message a level, and one alone
+# when a reading is past several levels at once.
+# Reads the status line's JSON on stdin; rate_limits is there only for a claude.ai subscription and only after a session's first
+# answer (code.claude.com/docs/en/statusline#rate-limit-usage). Never breaks the status line: with nothing to read it prints nothing.
+#
+# Wired on the workstation by hand, as the waiters beside it are: links to this file and to usage-telegram in ~/.claude/bin
+# (it looks for its sender beside the name it was started by), and in ~/.claude/settings.json
+#   "statusLine": {"type": "command", "command": "/home/sm/.claude/bin/usage-watch", "refreshInterval": 60}
+# The refresh interval is what keeps the reading fresh while only a session's agents work. Tests: tests/test-usage.sh.
+set -u
+dir=${USAGE_STATE_DIR:-$HOME/.claude/state}
+levels=${USAGE_ALERT_AT:-90 95}
+in=$(cat)
+now=$(date +%s)
+reading=$(jq -c --argjson now "$now" 'select(.rate_limits.seven_day.used_percentage != null or .rate_limits.five_hour.used_percentage != null)
+  | {at: $now, seven_day: .rate_limits.seven_day, five_hour: .rate_limits.five_hour}' <<<"$in" 2>/dev/null) || exit 0
+[ -n "$reading" ] || exit 0
+mkdir -p "$dir" || exit 0
+# a line in usage.log each time the weekly figure is another than the last one read: when it moved, and so whether a reading taken
+# while only the session's agents work (the status line's timed runs) is a fresh one
+was=$(jq -r '.seven_day.used_percentage // ""' "$dir/usage.json" 2>/dev/null)
+is=$(jq -r '.seven_day.used_percentage // ""' <<<"$reading")
+[ "$is" = "$was" ] || printf '%s week %s%%\n' "$(date -d "@$now" '+%F %T')" "$is" >> "$dir/usage.log"
+printf '%s\n' "$reading" > "$dir/usage.json.$$" && mv -f "$dir/usage.json.$$" "$dir/usage.json"
+end=$(jq -r 'select((.seven_day.resets_at // 0) > .at) | .seven_day.resets_at' <<<"$reading")
+said=
+for level in $(printf '%s\n' $levels | sort -rn); do
+  [[ $level =~ ^[0-9]+$ ]] && [ -n "$end" ] || continue
+  jq -e --argjson level "$level" '(.seven_day.used_percentage // 0) >= $level' >/dev/null <<<"$reading" || continue
+  mark="$dir/usage-alert-$level-$end"
+  [ -e "$mark" ] || printf '%s\n' "$reading" > "$mark"
+  [ ! -e "$mark.sent" ] && [ -r "${USAGE_TELEGRAM_CONF:-$HOME/.config/usage-alert/telegram.env}" ] || continue
+  # a level below one that is being said now needs no message of its own
+  if [ -n "$said" ]; then : > "$mark.sent"; continue; fi
+  said=$level
+  # the message to Telegram, apart from this run (a status line's run is cut short by the next one): one sender at a time, and
+  # tried again at each later run until Telegram took it - the marker's .sent then says so
+  text="Claude weekly limit: $(jq -r '.seven_day.used_percentage | round' <<<"$reading")% used. The window ends $(date -d "@$end" '+%a %d %b %H:%M')."
+  setsid flock -n "$dir/usage-telegram.lock" bash -c '"$0" "$1" > "$2.answer" 2>&1 && : > "$2.sent"' \
+    "$(dirname "$0")/usage-telegram" "$text" "$mark" < /dev/null > /dev/null 2>&1 &
+done
+jq -r '[(.seven_day.used_percentage | select(. != null) | "week \(. | round)%"), (.five_hour.used_percentage | select(. != null) | "5h \(. | round)%")] | join(" · ")' <<<"$reading"
