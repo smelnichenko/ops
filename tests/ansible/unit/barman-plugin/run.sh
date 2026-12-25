@@ -51,6 +51,12 @@ check("cnpg-backup: the Backup is the Barman Cloud plugin's (method plugin, the 
       bk, {"apiVersion": "postgresql.cnpg.io/v1", "kind": "Backup", "metadata": {"name": "b-1", "namespace": "ns"},
            "spec": {"method": "plugin", "pluginConfiguration": {"name": BARMAN}, "cluster": {"name": "pg"}}})
 
+done_task = task(cb, "The backup completes")
+check("  its end waited for two hours at most (ten minutes gave up on production's hour-long base backup, 2026-12-25); "
+      "ended by a phase, never by time alone",
+      (done_task.get("retries"), done_task.get("delay"), "completed" in done_task["until"] and "failed" in done_task["until"],
+       done_task.get("failed_when")), (720, 10, True, "_cnpg_backup_phase.stdout != 'completed'"))
+
 # ── the copy's restore-check.yml ─────────────────────────────────────────────────────────────────────────────────
 rc_play = yaml.safe_load(open("tests/ansible/copy/restore-check.yml"))[0]
 rt = rc_play["tasks"]
