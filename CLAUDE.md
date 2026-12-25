@@ -572,8 +572,8 @@ task deploy:undeploy  # Remove (keeps data)
 **HikariCP:** `maximum-pool-size: 20`, `minimum-idle: 5` (configurable via `app.hikari.*`)
 
 **PostgreSQL:** custom args in deployment (configurable via `postgres.*`)
-- `shared_buffers=512MB`
-- `effective_cache_size=2GB`
+- `shared_buffers=1GB`
+- `effective_cache_size=3GB`
 - `work_mem=32MB`
 - `maintenance_work_mem=128MB`
 - `max_parallel_workers_per_gather=4`
@@ -591,7 +591,7 @@ task deploy:undeploy  # Remove (keeps data)
 | Chat | 100m / 2000m | 1Gi / 2Gi |
 | Chess | 100m / 2000m | 1Gi / 2Gi |
 | Frontend (site) | 100m / 2000m | 64Mi / 256Mi |
-| PostgreSQL | 250m / 4000m | 1Gi / 2Gi |
+| PostgreSQL | 750m / 4000m | 1Gi / 4Gi |
 | Valkey | 100m / 1000m | 64Mi / 512Mi |
 | Kafka | 125m / 2000m | 1536Mi / 2Gi |
 | ScyllaDB | 100m / 2000m | 2Gi / 2Gi |

@@ -105,11 +105,16 @@ exactly these two paths was written, tested, reviewed and exercised on the copy'
 (ops #207); the owner then chose to have the two paths removed by hand on 2026-12-25 - an exception to "no change on
 the Pis by hand", for this cleanup only - and the task and its harness were taken out. Freed: 61 GB on pi1 (its root
 disk from 583 to 522 GB used) and 349 MB on pi2; after it every brick of the five Gluster volumes was online, 0 entries
-to heal. What pi1's root disk still shows used beyond pi2's (522 against 493 GB) and `du` does not see lies BENEATH the
-Gluster mount points, on the root disk itself (read 2026-12-25 with `debugfs`, no mount touched): under
+to heal. What pi1's root disk then still showed used beyond pi2's (522 against 493 GB) and `du` did not see lay BENEATH
+the Gluster mount points, on the root disk itself (read 2026-12-25 with `debugfs`, no mount touched): under
 `/var/lib/forgejo/data` the folder Forgejo used before its data moved onto the volume - `packages`, 31.2 GB, of 26 April
-to 8 May 2026 - and under `/var/lib/minio/data` 3.8 GB of MinIO's old drives (pi2: 3.9 GB there). Nothing reads them:
-the mounts lie over them. The owner wants these gone too; at this commit they are still there.
+to 8 May 2026 - and under `/var/lib/minio/data` 3.8 GB of MinIO's old drives (pi2: 3.9 GB there). Nothing read them:
+the mounts lay over them. They were removed too, on 2026-12-25 01:15, on the owner's word: through a view of the root
+disk that lived inside one command only (a mount namespace of its own), the mount points kept and no mount touched -
+34 GB on pi1 (522 -> 488 GB used) and 4 GB on pi2 (493 -> 489). After it each Pi had its five Gluster mounts, nothing
+to heal and no brick offline; Forgejo, Nexus and the backup store answered. What still differs between the two Pis is
+the disks alone: pi1's is an ADATA SX8200PNP of 1,907.7 GiB, pi2's an ADATA LEGEND 800 of 1,863.0 GiB (1,316 GB free on
+pi1 after the removal, 1,272 on pi2).
 
 ### 2j. systemd units
 
