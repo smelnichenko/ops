@@ -6,7 +6,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 changed=$(bash scripts/ci-changed.sh)
-if printf '%s\n' "$changed" | grep -q -E '^ALL|deploy/ansible/|\.ansible-lint'; then
+if grep -q -E '^ALL|deploy/ansible/|\.ansible-lint' <<< "$changed"; then  # a here-string: no writer for grep -q to cut off
   ${CI_LINT:-ansible-lint deploy/ansible/playbooks/*.yml --exclude deploy/ansible/roles/}
 else
   echo "no playbook touched by this change - nothing to lint"
