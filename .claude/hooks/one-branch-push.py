@@ -15,17 +15,34 @@ Refused, each with its reason:
     git -C <absolute directory> push <remote> <branch>).
 Let through: a deletion (--delete, :branch), tags, a remote that is not git.pmon.dev/schnappy/*, and any push when
 Woodpecker's queue cannot be read (the cluster down: said, not refused).
+
+Two more of the same day's lapses, held here too:
+  - TEST BEFORE PRODUCTION. The merge of a production unit (a pull request from renovate/<unit>) is refused while its
+    test twin renovate/test-<unit> is open in infra or platform, or waits unticked on Renovate's dashboard there
+    (the preset: "merged before its production twin" - ScyllaDB 2026.3 went production first, 2026-12-25). Seen in a
+    command as the forge's merge call (repos/schnappy/<repo>/pulls/<n>/merge), a merge helper (<repo>-merge.sh <n>,
+    merge-pr.sh <repo> <n>) or the store unit's UNIT_PRS. A merge whose pull request cannot be read is refused.
+  - NO WAIT ON THE CLOCK. `sleep` of two minutes or more is refused: what is waited for is a condition (a build, a
+    proof, a pod) - ~/.claude/bin/wait-until "<what>" <seconds at most> <the condition's command>.
 """
 import json
 import os
 import re
+import base64
 import shlex
 import subprocess
 import sys
+import urllib.request
 
 REMOTE = re.compile(r"git\.pmon\.dev[:/]+schnappy/([A-Za-z0-9._-]+?)(?:\.git)?/?$")
 ALLOWED = re.compile(r"^(main|renovate/.+|batch/.+)$")
 ASSIGN = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*)=([^\s;&|`$()]*)$")
+MERGES = (re.compile(r"repos/schnappy/([A-Za-z0-9._-]+)/pulls/(\d+)/merge\b"),
+          re.compile(r"\b(ops|infra|platform|site|masi)-merge\.sh\s+(\d+)\b"),
+          re.compile(r"\bmerge-pr\.sh\s+([A-Za-z0-9._-]+)\s+(\d+)\b"),
+          re.compile(r"\b(infra|platform|ops)#(\d+)\b"))
+SLEEP = re.compile(r"(?:^|[\s;&|(])sleep\s+(\d+(?:\.\d+)?)([smhd]?)(?=$|[\s;&|)])")
+TWINS = ("infra", "platform")
 QUEUE = ("select p.number || ' ' || p.status || ' ' || p.branch from pipelines p join repos r on r.id = p.repo_id "
          "where r.full_name = 'schnappy/%s' and p.status in ('running', 'pending') order by p.number")
 
@@ -124,6 +141,56 @@ def queue(repo):
     return r.stdout.split("\n")[:-1] if r.returncode == 0 else None
 
 
+def api(path):
+    """the forge's answer to a GET, as the git user (its stored credential; nothing printed)"""
+    cred = subprocess.run(["git", "credential", "fill"], input="protocol=https\nhost=git.pmon.dev\n\n", capture_output=True,
+                          text=True, timeout=10, env={**os.environ, "GIT_TERMINAL_PROMPT": "0"}).stdout
+    got = dict(line.split("=", 1) for line in cred.splitlines() if "=" in line)
+    req = urllib.request.Request("https://git.pmon.dev/api/v1/" + path)
+    req.add_header("Authorization", "Basic " + base64.b64encode(f"{got['username']}:{got['password']}".encode()).decode())
+    with urllib.request.urlopen(req, timeout=15) as r:
+        return json.load(r)
+
+
+def merges(command):
+    """the pull requests a command merges: {(repo, number)} - the store unit's only where it names its UNIT_PRS"""
+    out = set()
+    for i, pattern in enumerate(MERGES):
+        if i == 3 and "UNIT_PRS=" not in command and "unit_prs=" not in command:
+            continue
+        out |= {(m.group(1), int(m.group(2))) for m in pattern.finditer(command)}
+    return sorted(out)
+
+
+def test_first(repo, number):
+    """why this pull request's merge waits for a test twin, or None"""
+    head = api(f"repos/schnappy/{repo}/pulls/{number}")["head"]["ref"]
+    m = re.match(r"^renovate/(?!test-)(.+)$", head)
+    if not m:
+        return None
+    twin = "renovate/test-" + m.group(1)
+    for other in TWINS:
+        for pr in api(f"repos/schnappy/{other}/pulls?state=open&limit=50"):
+            if pr["head"]["ref"] == twin:
+                return (f"schnappy/{repo}#{number} ({head}) is a production unit and its test twin is still open: "
+                        f"schnappy/{other}#{pr['number']} ({twin}). Test first: merge and verify that one")
+        for issue in api(f"repos/schnappy/{other}/issues?state=open&type=issues&q=Dependency%20Dashboard&limit=10"):
+            if f"- [ ] <!-- approve-branch={twin} -->" in (issue.get("body") or ""):
+                return (f"schnappy/{repo}#{number} ({head}) is a production unit and its test twin {twin} waits "
+                        f"unapproved on schnappy/{other}'s dashboard (#{issue['number']}). Test first: tick it, run "
+                        f"Renovate, merge and verify it")
+    return None
+
+
+def waits(command):
+    """a sleep of two minutes or more in the command: its seconds, or None"""
+    for m in SLEEP.finditer(command):
+        seconds = float(m.group(1)) * {"": 1, "s": 1, "m": 60, "h": 3600, "d": 86400}[m.group(2)]
+        if seconds >= 120:
+            return int(seconds)
+    return None
+
+
 def verdict(command, cwd):
     """why the command's push is refused, or None"""
     for directory, args in pushes(command, cwd):
@@ -170,12 +237,25 @@ def main():
     except ValueError:
         sys.exit(0)
     command = (data.get("tool_input") or {}).get("command") or ""
-    if data.get("tool_name") != "Bash" or not re.search(r"\bgit\b[^\n]*\bpush\b", command):
+    if data.get("tool_name") != "Bash":
         sys.exit(0)
+    why = None
+    seconds = waits(command)
+    if seconds:
+        why = (f"a sleep of {seconds} s is a wait on the clock. Wait for the condition instead: "
+               f'~/.claude/bin/wait-until "<what>" <seconds at most> <the command that is true when it is so>')
     try:
-        why = verdict(command, data.get("cwd") or os.getcwd())
-    except Exception as e:  # a push never passes on this hook's own failure
-        why = f"one-branch-push.py failed on a git push ({type(e).__name__}: {e}) - nothing pushed"
+        for repo, number in ([] if why else merges(command)):
+            why = test_first(repo, number)
+            if why:
+                break
+    except Exception as e:  # a merge never passes unread
+        why = f"the pull request this command merges could not be read ({type(e).__name__}: {e}) - nothing merged"
+    if not why and re.search(r"\bgit\b[^\n]*\bpush\b", command):
+        try:
+            why = verdict(command, data.get("cwd") or os.getcwd())
+        except Exception as e:  # a push never passes on this hook's own failure
+            why = f"one-branch-push.py failed on a git push ({type(e).__name__}: {e}) - nothing pushed"
     if why:
         deny("REFUSED by one-branch-push: " + why)
     sys.exit(0)

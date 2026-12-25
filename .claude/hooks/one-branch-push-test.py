@@ -65,5 +65,46 @@ with tempfile.TemporaryDirectory() as tmp:
     check("no push in the command: nothing judged", v(f"git -C {work} status && echo push"), None)
     check("a push after other statements, on its own line", v(f"cd {work}\ngit add -A\ngit commit -qm x\ngit push origin wip"), "'wip' is no branch")
 
+# test before production: a production unit's merge refused while its test twin is open or unapproved
+OPEN = {"infra": [], "platform": []}
+DASH = {"infra": "", "platform": ""}
+HEADS = {("infra", 137): "renovate/wave-patches", ("infra", 138): "renovate/test-wave-patches", ("ops", 53): "renovate/kubernetes-1.37",
+         ("ops", 221): "change/x", ("infra", 90): "renovate/scylladb-2026.4", ("platform", 91): "renovate/scylladb-2026.4"}
+
+
+def fake_api(path):
+    m = hook.re.match(r"repos/schnappy/([^/]+)/pulls/(\d+)$", path)
+    if m:
+        return {"head": {"ref": HEADS[(m.group(1), int(m.group(2)))]}}
+    m = hook.re.match(r"repos/schnappy/([^/]+)/pulls\?", path)
+    if m:
+        return [{"number": n, "head": {"ref": ref}} for n, ref in OPEN[m.group(1)]]
+    m = hook.re.match(r"repos/schnappy/([^/]+)/issues\?", path)
+    return [{"number": 56, "body": DASH[m.group(1)]}]
+
+
+hook.api = fake_api
+judge = lambda command: next((w for w in (hook.test_first(r, n) for r, n in hook.merges(command)) if w), None)
+check("a production unit with no test twin anywhere: merged", judge("bash $S/merge-pr.sh infra 137"), None)
+OPEN["platform"] = [(153, "renovate/test-wave-patches")]
+check("its test twin open in another repository: refused, the twin named", judge("bash $S/infra-merge.sh 137"), "platform#153 (renovate/test-wave-patches)")
+check("  the forge's merge call itself", judge("bash $S/api.sh POST repos/schnappy/infra/pulls/137/merge $S/m.json"), "Test first")
+check("  the test twin itself: merged", judge("bash $S/merge-pr.sh infra 138"), None)
+check("  another unit (no twin of its own), a change of ours: merged", (judge("bash $S/ops-merge.sh 53"), judge("bash $S/ops-merge.sh 221"))[0], None)
+OPEN["platform"] = []
+DASH["infra"] = "- [ ] <!-- approve-branch=renovate/test-wave-patches -->chore(deps): update wave patches"
+check("its test twin unapproved on a dashboard: refused, the dashboard named", judge("bash $S/merge-pr.sh infra 137"), "unapproved on schnappy/infra's dashboard (#56)")
+DASH["infra"] = "- [x] <!-- approve-branch=renovate/test-wave-patches -->chore(deps): update wave patches"
+check("  ticked and merged since: merged", judge("bash $S/merge-pr.sh infra 137"), None)
+OPEN["infra"] = [(91, "renovate/test-scylladb-2026.4")]
+check("the store unit's pull requests judged the same (UNIT_PRS)",
+      judge("task --yes deploy:store-unit UNIT=scylladb-2026.4 FREEZE_PR=infra#140 UNFREEZE_PR=infra#141 UNIT_PRS=infra#90,platform#91"), "infra#91 (renovate/test-scylladb-2026.4)")
+check("  a pull request named in prose, no merge: nothing judged", (None if hook.merges("echo see infra#90") == [] else "judged"), None)
+# no wait on the clock
+check("a long sleep: refused", str(hook.waits("cd x && sleep 600; date")), "600")
+check("  in minutes", str(hook.waits("sleep 5m")), "300")
+check("  a short one, a wait-until, the word in a name: let through", (hook.waits("sleep 20; ls"), hook.waits("wait-until x 7000 true"), hook.waits("bash no-sleep.sh 900"))[0], None)
+check("  (wait-until)", hook.waits("~/.claude/bin/wait-until 'built' 7000 'grep -q x f'"), None)
+
 print("one-branch-push: " + ("ALL-PASS" if not fails else f"{fails} FAILED"))
 sys.exit(1 if fails else 0)
