@@ -187,7 +187,7 @@ rc, out = run(FAILS="test:copy:unit")
 check("the proof fails: stopped, nothing merged", (rc, "the unit proven on the copy failed" in out, ran()), (1, True, FULL[:7]))
 fixture()
 rc, out = run(PROOF_MOVES="platform#152")
-check("a head moved since its proof: refused, nothing merged", (rc, "platform#152 moved since its proof" in out, ran()), (1, True, FULL[:7]))
+check("a head moved since its proof: refused, nothing merged", (rc, "platform#152 (renovate/wave) moved since its proof" in out, ran()), (1, True, FULL[:7]))
 fixture()
 rc, out = run(FAILS="deploy:patroni:upgrade")
 check("a production task fails: stopped there - nothing after it, its times still printed",

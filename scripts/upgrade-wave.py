@@ -24,6 +24,7 @@ Harness: tests/ansible/unit/upgrade-wave (WAVE_API, WAVE_RUN_<STEP> stand in for
 import json
 import os
 import re
+import shlex
 import subprocess
 import sys
 import time
@@ -49,6 +50,7 @@ RUN = {
     "QUEUE": QUEUE,
     "INVENTORY": "task test:copy:inventory",
 }
+NUMBER = "number"
 TIMES = []
 
 
@@ -77,8 +79,8 @@ def run(what, cmd, env=None, capture=False):
     """a command in the ops checkout; its time kept; a failure stops the wave"""
     say(f"=== WAVE start: {what}")
     t0 = time.time()
-    r = subprocess.run(cmd, shell=True, cwd=OPS, env={**os.environ, **(env or {})}, text=True,
-                       stdout=subprocess.PIPE if capture else None)
+    r = subprocess.run(shlex.split(cmd), cwd=OPS, env={**os.environ, **(env or {})}, text=True,
+                       stdout=subprocess.PIPE if capture else None, check=False)
     TIMES.append((what, time.time() - t0))
     say(f"=== WAVE end rc={r.returncode}: {what}")
     if r.returncode != 0:
@@ -93,6 +95,11 @@ def timed(what, fn, *args):
         return fn(*args)
     finally:
         TIMES.append((what, time.time() - t0))
+
+
+def tag(repo, pr):
+    """a pull request as it is said: <repo>#<number> (<its branch>)"""
+    return f"{repo}#{pr[NUMBER]} ({pr['head']['ref']})"
 
 
 def open_pr(repo, branch):
@@ -118,31 +125,31 @@ def ci_state(repo, sha):
 
 def green(repo, pr):
     """the pull request's head, once its build is green - waited for by its end; red stops the wave"""
-    sha, tag = pr["head"]["sha"], f"{repo}#{pr['number']} ({pr['head']['ref']})"
+    sha, name = pr["head"]["sha"], tag(repo, pr)
     end = time.time() + BUILD_WAIT
     while True:
         state = ci_state(repo, sha)
         if state == "green":
             return sha
         if state == "red":
-            raise Stop(f"the build of {tag} is red at {sha[:10]} - fixed on its branch, then the wave again")
+            raise Stop(f"the build of {name} is red at {sha[:10]} - fixed on its branch, then the wave again")
         if time.time() > end:
-            raise Stop(f"the build of {tag} did not end ({state} at {sha[:10]})")
+            raise Stop(f"the build of {name} did not end ({state} at {sha[:10]})")
         time.sleep(POLL)
 
 
 def merge(repo, pr, sha):
     """merged at the head read (a push since is refused by the forge); its merge commit"""
-    tag = f"{repo}#{pr['number']} ({pr['head']['ref']})"
+    name, path = tag(repo, pr), f"/repos/{OWNER}/{repo}/pulls/{pr[NUMBER]}"
     try:
-        call("POST", f"/repos/{OWNER}/{repo}/pulls/{pr['number']}/merge",
+        call("POST", path + "/merge",
              {"Do": "merge", "head_commit_id": sha, "delete_branch_after_merge": True})
     except urllib.error.HTTPError as e:
-        raise Stop(f"the merge of {tag} was refused (HTTP {e.code})") from e
-    got = call("GET", f"/repos/{OWNER}/{repo}/pulls/{pr['number']}")
+        raise Stop(f"the merge of {name} was refused (HTTP {e.code})") from e
+    got = call("GET", path)
     if not got.get("merged") or not got.get("merge_commit_sha"):
-        raise Stop(f"{tag} is not merged after its merge call")
-    say(f"merged {tag} -> {got['merge_commit_sha'][:10]}")
+        raise Stop(f"{name} is not merged after its merge call")
+    say(f"merged {name} -> {got['merge_commit_sha'][:10]}")
     return got["merge_commit_sha"]
 
 
@@ -159,8 +166,8 @@ def approve_twins(unit):
         for issue in call("GET", f"/repos/{OWNER}/{repo}/issues?state=open&type=issues&q=Dependency%20Dashboard&limit=10") or []:
             body = issue.get("body") or ""
             if box in body:
-                call("PATCH", f"/repos/{OWNER}/{repo}/issues/{issue['number']}", {"body": body.replace(box, box.replace("[ ]", "[x]"))})
-                say(f"approved renovate/test-{unit} on {repo}#{issue['number']}")
+                call("PATCH", f"/repos/{OWNER}/{repo}/issues/{issue[NUMBER]}", {"body": body.replace(box, box.replace("[ ]", "[x]"))})
+                say(f"approved renovate/test-{unit} on {repo}#{issue[NUMBER]}")
                 ticked = True
     return ticked
 
@@ -172,7 +179,7 @@ def test_first(unit):
     for repo in TWINS:
         pr = open_pr(repo, f"renovate/test-{unit}")
         if pr:
-            sha = timed(f"the test unit's build green: {repo}#{pr['number']}", green, repo, pr)
+            sha = timed(f"the test unit's build green: {tag(repo, pr)}", green, repo, pr)
             merged[repo] = merge(repo, pr, sha)
     if merged:
         verify(unit, merged, "the test environment verified")
@@ -183,7 +190,7 @@ def test_first(unit):
 def builds_ended(unit):
     end = time.time() + BUILD_WAIT
     while True:
-        out = subprocess.run(command("QUEUE", unit), shell=True, cwd=OPS, capture_output=True, text=True)
+        out = subprocess.run(shlex.split(command("QUEUE", unit)), cwd=OPS, capture_output=True, text=True, check=False)
         if out.returncode == 0 and out.stdout.strip() == "0":
             return
         if time.time() > end:
@@ -229,7 +236,7 @@ def wave(unit):
     prs = {repo: pr for repo in REPOS for pr in [open_pr(repo, f"renovate/{unit}")] if pr}
     if not prs:
         raise Stop(f"no open pull request from renovate/{unit} in {', '.join(REPOS)}")
-    heads = {repo: timed(f"the unit's build green: {repo}#{pr['number']}", green, repo, pr) for repo, pr in prs.items()}
+    heads = {repo: timed(f"the unit's build green: {tag(repo, pr)}", green, repo, pr) for repo, pr in prs.items()}
     plan = [x for x in run("production's plan read", command("PLAN", unit), capture=True).splitlines() if x.strip()]
     check_plan(plan, prs)
     for line in plan:
@@ -239,7 +246,7 @@ def wave(unit):
     for repo, pr in prs.items():
         now = open_pr(repo, pr["head"]["ref"])
         if not now or now["head"]["sha"] != heads[repo]:
-            raise Stop(f"{repo}#{pr['number']} moved since its proof ({heads[repo][:10]} proven) - nothing merged")
+            raise Stop(f"{tag(repo, pr)} moved since its proof ({heads[repo][:10]} proven) - nothing merged")
     merged = production(unit, plan, prs, heads)
     if "ops" in prs and "ops" not in merged:
         merged["ops"] = merge("ops", prs["ops"], heads["ops"])
