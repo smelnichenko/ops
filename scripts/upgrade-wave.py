@@ -112,16 +112,18 @@ def open_pr(repo, branch):
 
 
 def ci_state(repo, sha):
-    """green, red, pending or none - the ci/ contexts' latest statuses alone (never Forgejo's combined state)"""
-    latest = {}
-    for s in call("GET", f"/repos/{OWNER}/{repo}/commits/{sha}/statuses?limit=50") or []:  # newest first
-        latest.setdefault(s["context"], s["status"])
-    states = [v for c, v in latest.items() if c.startswith("ci/")]
-    if not states:
+    """green, red, pending or none - each ci/ context's latest status alone (never Forgejo's combined state)"""
+    seen, verdicts = set(), set()
+    for status in call("GET", f"/repos/{OWNER}/{repo}/commits/{sha}/statuses?limit=50") or []:  # newest first
+        context = status["context"]
+        if context.startswith("ci/") and context not in seen:
+            seen.add(context)
+            verdicts.add(status["status"])
+    if not verdicts:
         return "none"
-    if any(v in ("failure", "error") for v in states):
+    if verdicts & {"failure", "error"}:
         return "red"
-    return "green" if all(v == "success" for v in states) else "pending"
+    return "green" if verdicts == {"success"} else "pending"
 
 
 def green(repo, pr):
@@ -199,22 +201,29 @@ def builds_ended(unit):
         time.sleep(POLL)
 
 
+def check_line(line, prs):
+    """why one plan line cannot be run, or None"""
+    if line.startswith("REFUSED"):
+        return line
+    if "deploy:kubeadm:upgrade" in line:
+        return "a one-way step (Kubernetes' own upgrade) is in the plan: this unit is run by hand, said to the owner first"
+    if line.startswith("merge "):
+        parts = line.split()
+        known = len(parts) == 3 and parts[1] in prs and prs[parts[1]]["head"]["ref"] == parts[2]
+        return None if known else f"the plan merges what no open pull request holds: {line}"
+    if line in ("verify", "builds-ended") or re.fullmatch(r"task --yes deploy:[a-z:-]+ -- \S.*", line):
+        return None
+    return f"a plan line this does not know: {line}"
+
+
 def check_plan(plan, prs):
     """the whole plan judged before the proof: nothing is found unknown, or one-way, half-way through production"""
     if not plan:
         raise Stop("production's plan is empty")
     for line in plan:
-        if line.startswith("REFUSED"):
-            raise Stop(line)
-        if "deploy:kubeadm:upgrade" in line:
-            raise Stop("a one-way step (Kubernetes' own upgrade) is in the plan: this unit is run by hand, said to the "
-                       "owner first")
-        if line.startswith("merge "):
-            parts = line.split()
-            if len(parts) != 3 or parts[1] not in prs or prs[parts[1]]["head"]["ref"] != parts[2]:
-                raise Stop(f"the plan merges what no open pull request holds: {line}")
-        elif line not in ("verify", "builds-ended") and not re.fullmatch(r"task --yes deploy:[a-z:-]+ -- \S.*", line):
-            raise Stop(f"a plan line this does not know: {line}")
+        why = check_line(line, prs)
+        if why:
+            raise Stop(why)
 
 
 def production(unit, plan, prs, heads):
@@ -234,7 +243,11 @@ def production(unit, plan, prs, heads):
 
 def wave(unit):
     test_first(unit)
-    prs = {repo: pr for repo in REPOS for pr in [open_pr(repo, f"renovate/{unit}")] if pr}
+    prs = {}
+    for repo in REPOS:
+        pr = open_pr(repo, f"renovate/{unit}")
+        if pr:
+            prs[repo] = pr
     if not prs:
         raise Stop(f"no open pull request from renovate/{unit} in {', '.join(REPOS)}")
     heads = {repo: timed(f"the unit's build green: {tag(repo, pr)}", green, repo, pr) for repo, pr in prs.items()}
@@ -274,7 +287,7 @@ def main(argv):
         table()
         say(f"=== WAVE {argv[1]} STOPPED: {e}")
         return 1
-    except (urllib.error.URLError, OSError, KeyError, ValueError) as e:
+    except (OSError, KeyError, ValueError) as e:  # OSError: urllib's own errors are of it
         table()
         say(f"=== WAVE {argv[1]} STOPPED: the forge not read ({type(e).__name__}: {e})")
         return 1

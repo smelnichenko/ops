@@ -44,7 +44,7 @@ class H(http.server.BaseHTTPRequestHandler):
         m = re.fullmatch(r"/repos/schnappy/([^/]+)/commits/([0-9a-f]+)/statuses", p)
         if m:
             return self.answer([{"context": "ci/woodpecker/push/ci", "status": s["builds"].get(m.group(2), "success")},
-                                {"context": "renovate/stability-days", "status": "success"}])
+                                {"context": "renovate/stability-days", "status": "failure"}  # not the build: never judged])
         m = re.fullmatch(r"/repos/schnappy/([^/]+)/issues", p)
         if m:
             return self.answer([{"number": 56, "body": s["dash"].get(m.group(1), "")}])
