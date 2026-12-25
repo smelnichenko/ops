@@ -1,0 +1,37 @@
+---
+# A control plane that has settled after a restart of its static pods - the new kubelet's (their spec hash changes
+# with its version) or one pod's (etcd's takes the API server down with it: one control-plane node). The pods' status
+# can still be the one from before while the API server is going down, and the next caller then meets an API server
+# whose RBAC caches are empty - "clusterrole cluster-admin not found" (Vagrant full run, 1.35.9, 2026-10-04). Settled
+# only once the kubelet has been up for a minute, every control-plane component has been running for 30 s and the API
+# server answers ready on every check, RBAC included. Up to 5 minutes, as kubeadm gets for a static pod's restart
+# (upgrade-kubeadm.yml's _restart_wait: this node took 2 min 2 s to bring etcd back). Expects: kubectl.
+# Included by upgrade-kubeadm.yml (after the kubelet's restart) and tasks/etcd-floor-move.yml (after etcd's).
+- name: The control plane has settled
+  ansible.builtin.shell: |
+    set -euo pipefail
+    now=$(date +%s)
+    # an empty time (not running) is not up: date reads it as midnight
+    since=$(systemctl show kubelet -p ActiveEnterTimestamp --value); [ -n "$since" ]
+    kubelet_up=$(( now - $(date -d "$since" +%s) ))
+    # every control-plane component up 30 s - the new kubelet restarts any of them (etcd, the scheduler), not only
+    # the API server
+    least=999999; ups=""
+    for c in etcd kube-apiserver kube-controller-manager kube-scheduler; do
+      started=$({{ kubectl }} -n kube-system get pod -l component=$c \
+        -o jsonpath='{.items[0].status.containerStatuses[0].state.running.startedAt}')
+      [ -n "$started" ]
+      up=$(( now - $(date -d "$started" +%s) )); ups="$ups $c ${up}s"
+      [ "$up" -lt "$least" ] && least=$up
+    done
+    readyz=$({{ kubectl }} get --raw /readyz)
+    admin=$({{ kubectl }} auth can-i '*' '*')
+    echo "kubelet up ${kubelet_up}s,$ups, readyz $readyz, cluster admin $admin"
+    [ "$kubelet_up" -ge 60 ] && [ "$least" -ge 30 ] && [ "$readyz" = ok ] && [ "$admin" = yes ]
+  args:
+    executable: /bin/bash
+  register: _settled
+  changed_when: false
+  retries: 30
+  delay: 10
+  until: _settled.rc == 0

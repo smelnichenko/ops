@@ -4,7 +4,8 @@
 # (the upgrade to come) or at the target already (a run cut short after the kubelet's restart) - every other module
 # a no-op that check mode skips as it skips the real one. Both previews end cleanly: the cut-short one went on to the
 # proofs, which check mode skips, and failed on their skipped results - production's preview (the ledger wants one
-# before the playbooks) could never pass after such a run.
+# before the playbooks) could never pass after such a run. Before a minor with an etcd floor the preview has read
+# etcd's version: it names the move that would come first, and ends refused on an answer that is no version.
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 AP=$(command -v ansible-playbook || echo deploy/ansible/venv/bin/ansible-playbook)
@@ -24,6 +25,8 @@ ANSWERS = {
     # the kubelet's settings as a node node-config ran on holds them: what the playbook wants
     "_grace_in_map": {"rc": 0, "stdout_lines": play[0]["vars"]["kubelet_settings_kept"]},
     "_package": {"rc": 0, "stdout": "1.34.12-1.1"},
+    # etcd's own answer, asked only before a minor with an etcd floor (minor_etcd)
+    "_etcd": {"rc": 0, "stdout": "{{ preview_etcd | default('3.6.8') }}"},
 }
 KEEP = ("name", "when", "register", "check_mode", "vars", "loop", "loop_control", "changed_when", "failed_when", "until")
 
@@ -39,8 +42,13 @@ def stub(t):
     if t.get("check_mode") is False:
         # runs in a preview: its answer (a task with none passes, as the node's would)
         reg = t.get("register")
-        return {**{k: v for k, v in keep.items() if k not in ("register", "check_mode")},
-                "ansible.builtin.set_fact": {reg: ANSWERS[reg]} if reg else {"_ran": True}}
+        answer = {**{k: v for k, v in keep.items() if k not in ("register", "check_mode")},
+                  "ansible.builtin.set_fact": {reg: ANSWERS[reg]} if reg else {"_ran": True}}
+        if reg and "when" in t:
+            # one that a condition can skip: its register is there all the same, as Ansible leaves a skipped task's
+            return {"block": [{"name": f"{t['name']} - skipped, unless", "ansible.builtin.set_fact": {reg: {"skipped": True}}},
+                              answer]}
+        return answer
     # skipped by check mode, as the real module is (a command), its register then {skipped: true}
     return {**{k: v for k, v in keep.items() if k != "changed_when"}, "ansible.builtin.command": "true"}
 
@@ -71,6 +79,18 @@ out=$(ANSIBLE_NOCOLOR=1 "$AP" --check -i "$W/hosts.yml" "$W/play.yml" -e k8s_upg
   -e preview_running=v1.33.5 2>&1); rc=$?
 if [ $rc != 0 ] && grep -qF "is not a revision of 1.34.12" <<< "$out"; then echo "PASS another version's package revision: refused"
 else echo "FAIL another version's package revision (rc $rc)"; fails=$((fails + 1)); fi
+# a minor whose kubeadm brings a new etcd minor: the preview read etcd's version (nothing else of the step runs in one)
+# and says the move that comes first - or none, etcd at the floor already; an answer that is no version ends it refused
+etcd_() {  # etcd_ <name> <etcd's answer> <want rc> <want in the output> [<not wanted in it>]
+  out=$(ANSIBLE_NOCOLOR=1 "$AP" --check -i "$W/hosts.yml" "$W/play.yml" -e k8s_upgrade_to=1.37.4 -e preview_running=v1.36.8 \
+    -e "preview_etcd=$2" 2>&1); rc=$?; [ $rc = 0 ] || rc=1
+  if [ $rc = "$3" ] && grep -qF -- "$4" <<< "$out" && { [ -z "${5:-}" ] || ! grep -qF -- "$5" <<< "$out"; }; then echo "PASS $1"
+  else echo "FAIL $1 (rc $rc)"; grep -E "fatal|ERROR|PREVIEW|REFUSED" <<< "$out" | head -3; fails=$((fails + 1)); fi
+}
+etcd_ "1.36 -> 1.37, etcd below its floor: the preview names the move that comes first" 3.6.8 0 \
+  "PREVIEW: would upgrade Kubernetes v1.36.8 -> v1.37.4 (packages 1.34.12-1.1), etcd 3.6.8 -> registry.k8s.io/etcd:3.6.18-0 first"
+etcd_ "1.36 -> 1.37, etcd at its floor already: no move named" 3.6.11 0 "PREVIEW: would upgrade Kubernetes v1.36.8 -> v1.37.4" " first"
+etcd_ "etcd's answer no version: the preview ends refused, before the repository is read" 3.6 1 "REFUSED: etcd's version not read" "PREVIEW"
 # the selection itself, against the repository's index (curl stubbed): the given revision exactly, else the newest
 r=$(W=$W "$PY" - <<'PYSEL'
 import os, subprocess, sys, yaml
