@@ -1,11 +1,11 @@
 #!/bin/bash
 # store-unit.yml (plan 132's store unit in one run), each production-merging mechanism evaluated, not pinned as text:
 # - the order: every pull request read before any merges; the freeze, the baseline, the snapshot, the unit, the store's
-#   check, the unfreeze; the Taskfile's verify and the snapshot's removal after
+#   check, the unfreeze; the Taskfile's verify (its hour) and the snapshot's removal after
 # - which steps merge: the read pass none, the freeze, the unit and the unfreeze each; a pull request merged only open,
 #   mergeable and green on each ci/ context's latest status, at the head it read; the merge commit recorded, and the
 #   revisions each verify waits for built from it
-# - production only (the inventory); the arguments (each PR a different one) at any hour;
+# - production only (the inventory); the arguments (each PR a different one) and the start hours (never 00:00-05:00 UTC);
 #   each wait's retries; nothing that can fail ignored; every cluster read on ten, as root, through its admin.conf
 # - the playbook's own shell steps, as rendered, against a stub kubectl: every writer at 0 and none of its pods left
 #   (a finished one aside); every writer back at its count and available after;
@@ -54,7 +54,7 @@ check("the snapshot taken unconditionally, under the unit's name (one import, no
       [{k: v for k, v in p.items() if k != "name"} for p in snap],
       [{"ansible.builtin.import_playbook": "volumes-snapshot.yml", "vars": {"action": "take", "name": "pre-{{ unit }}"}}])
 
-# the arguments
+# the arguments and the hours
 first = T("The run's arguments")["ansible.builtin.assert"]["that"]
 args = dict(unit="scylladb-2026.3", freeze_pr="infra#100", unfreeze_pr="infra#101", unit_prs="infra#49,platform#69",
             ansible_inventory_sources=["/src/deploy/ansible/inventory/production.yml"],
@@ -62,7 +62,8 @@ args = dict(unit="scylladb-2026.3", freeze_pr="infra#100", unfreeze_pr="infra#10
             # gave the play a group "target" hid that the real inventory has none - the first real run stopped on it)
             groups={"all": ["target", "vault_pi", "pi1", "pi2", "karabas"], "ungrouped": ["target", "vault_pi", "karabas"],
                     "pis": ["pi1", "pi2"]})
-plain = first
+hour = [x for x in first if "date -u +%H" in x]
+plain = [x for x in first if "date -u" not in x]
 ok = lambda **kw: condition(plain, **{**args, **kw})
 check("the arguments: taken as given; refused - the copy's inventory or two, an inventory with no host named target, a unit PR outside infra and platform, a"
       " freeze outside infra, an empty PR, one PR given twice (the freeze as the unfreeze, a unit PR twice)",
@@ -71,8 +72,9 @@ check("the arguments: taken as given; refused - the copy's inventory or two, an 
        ok(unit_prs="ops#3"), ok(freeze_pr="platform#1"), ok(unit_prs="infra#49,"), ok(unfreeze_pr="infra#100"),
        ok(unit_prs="infra#49,infra#49")],
       [True, False, False, False, False, False, False, False, False])
-check("  no hour refused: nothing in the arguments reads the clock (five hours were refused for jobs of minutes, 2026-12-25)",
-      [x for x in first if "date" in x], [])
+at = lambda hh: condition([hour[0].replace("lookup('ansible.builtin.pipe', 'date -u +%H')", "hh")], hh=hh)
+check("  started at 05, 08, 23 UTC; refused at 00, 01 and 04 (the stores' jobs, the load the thaw would start)",
+      [len(hour), at("00"), at("01"), at("04"), at("05"), at("08"), at("23")], [1, False, False, False, True, True, True])
 
 # which steps merge, and when a pull request may
 inc = [(t["name"], t.get("vars", {}).get("pr_merge"), t.get("vars", {}).get("pr"), t.get("loop"))
@@ -124,7 +126,7 @@ rec = render(record["ansible.builtin.set_fact"]["store_unit_merged"], pr="infra#
 check("  the merge commit recorded under its repo (not the head, the others kept)", rec, {"platform": "p1", "infra": "m1"})
 merged = {"infra": "a1", "platform": "b2"}
 env = lambda prefix: {k: render(v, store_unit_merged=merged) for k, v in T(prefix)["environment"].items()}
-check("each verify waits for the merge commits, settles, holds nothing; one look before"
+check("each verify waits for the merge commits, settles, holds nothing (the hour is the Taskfile's); one look before"
       " the freeze", [env("Production well before the freeze"), env("Argo runs the freeze"), env("Argo runs the unit"),
                      env("Argo runs the unfreeze")],
       [{"UPGRADE_VERIFY_SETTLE": "0", "UPGRADE_VERIFY_HOLD": "0"},
@@ -164,10 +166,10 @@ check("the counts after the unit the frozen baseline's; an empty or failed basel
       + [condition([base], _baseline={"rc": rc, "stdout_lines": l}) for rc, l in ((0, ["x 1"]), (0, []), (1, ["x 1"]))],
       [True, False, False, False, True, True])
 
-# the Taskfile: the playbook with every argument it asserts, then the verify, then the removal
+# the Taskfile: the playbook with every argument it asserts, then the hour, then the removal
 task = yaml.safe_load(open("Taskfile.yml"))["tasks"]["deploy:store-unit"]
 cmds = [c if isinstance(c, str) else c["cmd"] for c in task["cmds"]]
-check("the Taskfile: the playbook with its four arguments, then the verify (no hold asked for),"
+check("the Taskfile: the playbook with its four arguments, then the verify's hour (its Jobs judged from the start),"
       " then the snapshot removed; asked first; nothing optional",
       [len(cmds), "playbooks/store-unit.yml" in cmds[0],
        [a for a in ("unit", "freeze_pr", "unfreeze_pr", "unit_prs") if f" -e {a}={{{{.{a.upper()}}}}}" not in cmds[0]],
