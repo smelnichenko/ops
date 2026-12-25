@@ -52,7 +52,7 @@
     external_secrets_by_helm: "{{ external_secrets_by_helm_override | default(not (platform_by_argo | bool)) }}"
     # the versions ten runs (2026-10-02), so a rebuild and every Vagrant test start from production
     # renovate: datasource=helm depName=cert-manager registryUrl=https://charts.jetstack.io
-    cert_manager_version: "v1.21.3"
+    cert_manager_version: "v1.21.4"
     # renovate: datasource=helm depName=external-secrets registryUrl=https://charts.external-secrets.io
     external_secrets_chart_version: "2.15.0"
     # renovate: datasource=helm depName=metrics-server registryUrl=https://kubernetes-sigs.github.io/metrics-server
@@ -74,12 +74,12 @@
     # renovate: datasource=helm depName=scylla-manager registryUrl=https://scylla-operator-charts.storage.googleapis.com/stable
     scylla_manager_chart_version: "v1.23.0"
     # renovate: datasource=git-tags depName=https://github.com/kubernetes-sigs/gateway-api versioning=semver
-    gateway_api_version: "v1.7.0"
+    gateway_api_version: "v1.7.1"
     # its standard-install.yaml - TLS alone, Gateway API signs no release (scripts/renovate-checksums.py - moved with the
     # version, never by hand); an upgrade run (-e gateway_api_version) passes its sha256 beside it
-    gateway_api_sha256: "4e2602c4cbe1afbc394d86f4ac6522e1a5263b01133bba1e40a6d1a549e753a1"
+    gateway_api_sha256: "cf9ea2a1d53aec68bacc6cc47985cdd8143b6fb217ef6e6944693555acb67f54"
     # renovate: datasource=docker depName=rancher/local-path-provisioner
-    local_path_provisioner_version: "v0.0.38"
+    local_path_provisioner_version: "v0.0.39"
     # the provisioner's node paths - upstream's default, as ten runs (/opt/local-path-provisioner, on the NVMe root)
     local_path_node_paths: [{node: DEFAULT_PATH_FOR_NON_LISTED_NODES, paths: [/opt/local-path-provisioner]}]
     # ten's local-path StorageClass is not the default (its PVCs name it); Vagrant tests rely on a default
@@ -138,7 +138,7 @@
       # its new features (rendered 2026-10-04)
       upgradeCompatibility: "1.19"
     # renovate: datasource=helm depName=istiod registryUrl=https://blob.istio.io/istio-release/charts
-    istio_version: "1.32.1"
+    istio_version: "1.32.2"
 
   tasks:
     # never backwards: refuses before a run would downgrade what the node or the cluster runs (tasks/no-downgrade.yml)

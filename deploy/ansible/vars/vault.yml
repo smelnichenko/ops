@@ -8,13 +8,13 @@
 # setup-vault-pi.yml installs it where Vault is missing; upgrade-vault.yml moves a running pair to it. HashiCorp ships
 # Community fixes on the newest line only; 2.0 followed 1.21 (IBM versioning - there is no 1.22)
 # renovate: datasource=docker depName=hashicorp/vault versioning=semver
-vault_version: "2.2.2"
+vault_version: "2.2.3"
 vault_arch: "arm64"            # arm64 for Pi, amd64 for Vagrant/x86_64
 # the zips' lines of HashiCorp's signed SHA256SUMS (scripts/renovate-checksums.py - moved with the version, never by
 # hand)
 vault_checksums:
-  arm64: 78634c8672601ad1ca9b27f24e76c54224d12521c59ece957ab8d23976ddca12
-  amd64: 5700edf139113609962fe371af7d2a53de8ecb720d545dc39b43de204515d3c4
+  arm64: 1bb6a68dfd5fb237048c5214efd47456b91ab77783cadcf6e7f71495b5ed5eef
+  amd64: 20510e55f84c231b78d216539fa0fc8e0116ce1e67ddd6b0f6d57eb730fc3216
 
 # ── Shared DNS (SAN + api_addr) ─────────────────────────────────────────────
 vault_pi_dns: "vault.schnappy.io"
