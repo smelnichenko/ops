@@ -1,7 +1,7 @@
 ---
 # A store unit in production's order, one run (plan 132; the order ScyllaDB 2026.2's took by hand: six merges and as many
-# waits). `task --yes deploy:store-unit` runs this, then scripts/upgrade-verify.sh (an hour, its progress on the
-# console), then the snapshot's removal. Production only: the merges, the verify and the reads act on production
+# waits). `task --yes deploy:store-unit` runs this, then scripts/upgrade-verify.sh (settled and quiet - no hold
+# after it), then the snapshot's removal. Production only: the merges, the verify and the reads act on production
 # whatever the inventory, so it refuses any other. Each step is what the hand run did; one that fails stops the run:
 #   1. every pull request read - the freeze (infra: platform's writeFreeze true), the unit's (infra and/or platform),
 #      the unfreeze (the freeze's revert, a branch on top of the freeze's: opened against main before the freeze merges,
@@ -22,11 +22,11 @@
 #     printed). Anything else (an alert or a pod elsewhere, a read that failed): finish by hand - the check, the
 #     unfreeze, upgrade-verify.sh, the snapshot's removal
 #   at 7: the apps write on the new store again - freeze again (a new freeze PR) before any merge back
-#   after this playbook (the verify's hour): the snapshot stays until the verify is understood; remove it within 24 hours
+#   after this playbook (the verify): the snapshot stays until the verify is understood; remove it within 24 hours
 #     of the take
-# Never started between 00:00 and 05:00 UTC: the stores' own jobs run 02:30-04:00 (Kafka's backup, ScyllaDB's backup and
-# repair) and the hyperfoil load at 03:00 (suspended by the freeze, it would start at the thaw beside the k6 test); a run
-# started before 00:00 ends before them. The waits print when they end (each up to 30 minutes).
+# Started at any hour (the owner, 2026-12-25: five hours refused for jobs that run minutes - ClickHouse's backup 02:15,
+# 6 min; Kafka's 02:30, 4 min; ScyllaDB's 03:00, 25 s; the hyperfoil load 03:00, 4 min; ScyllaDB's weekly repair Sunday
+# 04:00, seconds - all UTC, as read that day). The waits print when they end (each up to 30 minutes).
 #
 # Usage: task --yes deploy:store-unit UNIT=scylladb-2026.3 FREEZE_PR=infra#100 UNFREEZE_PR=infra#101 UNIT_PRS=infra#49,platform#69
 - name: A store unit - its pull requests ready, production well, the freeze merged and applied
@@ -69,10 +69,9 @@
           - unfreeze_pr is match('^infra#[0-9]+$')
           - unit_prs.split(',') | reject('match', '^(infra|platform)#[0-9]+$') | list | length == 0
           - ([freeze_pr, unfreeze_pr] + unit_prs.split(',')) | unique | length == unit_prs.split(',') | length + 2
-          - lookup('ansible.builtin.pipe', 'date -u +%H') | int not in [0, 1, 2, 3, 4]
         fail_msg: >-
           usage: -i inventory/production.yml -e unit=<name> -e freeze_pr=infra#N -e unfreeze_pr=infra#N
-          -e unit_prs=<repo>#N[,<repo>#N] (infra or platform), each a different PR, never 00:00-05:00 UTC
+          -e unit_prs=<repo>#N[,<repo>#N] (infra or platform), each a different PR
         quiet: true
 
     - name: The bot's token (ops/.env RENOVATE_TOKEN - it merges as the bot, never an admin)
