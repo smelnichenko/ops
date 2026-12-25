@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# ops-precheck [ops checkout, default .] - what the ops build runs, here, in the build's own image, BEFORE a push: its
+# ansible-lint over every playbook and its whole unit suite. A pass is remembered for exactly this tree
+# (~/.claude/state/ops-precheck/<the commit's git tree>): one-branch-push.py refuses a push to schnappy/ops of a tree
+# with no pass remembered. One branch a round is one BUILD only when the tree pushed was seen green first: on
+# 2026-12-25 two rounds each built twice - a line the lint refuses, a header a harness refuses - found by the build
+# a quarter of an hour after the push.
+# The container runs as the caller's own user (never root over the checkout). The build's Sonar step is not run here
+# (it needs the server's token).
+set -euo pipefail
+dir=$(cd "${1:-.}" && git rev-parse --show-toplevel)
+cd "$dir"
+[ -z "$(git status --porcelain --untracked-files=no)" ] || { echo "REFUSED: uncommitted changes - commit, then check what will be pushed"; exit 2; }
+tree=$(git rev-parse 'HEAD^{tree}')
+image=git.pmon.dev/schnappy/ansible-lint:latest
+me="$(id -u):$(id -g)"
+jobs=${UNIT_JOBS:-8}
+echo "ops-precheck: the lint ($(date +%T))"
+lint=0
+lintlog=$(mktemp)
+docker run --rm --user "$me" -e HOME=/tmp -v "$dir":/w -w /w "$image" sh -c 'ansible-lint deploy/ansible/playbooks/*.yml --exclude deploy/ansible/roles/' > "$lintlog" 2>&1 || lint=$?
+tail -2 "$lintlog"
+rm -f "$lintlog"
+[ "$lint" = 0 ] || { echo "ops-precheck: the lint FAILED - nothing remembered"; exit 1; }
+echo "ops-precheck: the unit suite ($(date +%T))"
+log=$(mktemp)
+suite=0
+docker run --rm --user "$me" -e HOME=/tmp -e UNIT_JOBS="$jobs" -v "$dir":/w -w /w "$image" bash tests/ansible/unit/run.sh > "$log" 2>&1 || suite=$?
+if [ "$suite" != 0 ]; then
+  grep -E '^FAIL|[0-9]+ FAILED|FENCED|NO VERDICT' "$log" | head -20
+  echo "ops-precheck: the unit suite FAILED - nothing remembered (its output: $log)"
+  exit 1
+fi
+echo "ops-precheck: $(grep -c 'ALL-PASS' "$log") harnesses ALL-PASS ($(date +%T))"
+rm -f "$log"
+mkdir -p ~/.claude/state/ops-precheck
+: > ~/.claude/state/ops-precheck/"$tree"
+echo "ops-precheck: passed for tree $tree"

@@ -13,9 +13,10 @@ Refused, each with its reason:
     and a new head kills the one running);
   - a push whose repository or branch cannot be read from the command (write it plainly:
     git -C <absolute directory> push <remote> <branch>).
-  - a push to schnappy/ops that changes deploy/ansible with no local pass of the build's lint remembered for exactly
-    that tree (~/.claude/bin/ops-lint: the build's ansible-lint in the build's image, seconds here against the
-    build's quarter of an hour - ops 224's first build died on one long line, 2026-12-25);
+  - a push to schnappy/ops of a tree with no local pass remembered for exactly it (~/.claude/bin/ops-precheck: the
+    build's lint and its whole unit suite in the build's image) - one branch is one BUILD only when the tree pushed
+    was seen green first (2026-12-25: two rounds built twice, on a line the lint refuses and a header a harness
+    refuses); a tree equal to main's needs none;
 Let through: a deletion (--delete, :branch), tags, a remote that is not git.pmon.dev/schnappy/*, and any push when
 Woodpecker's queue cannot be read (the cluster down: said, not refused).
 
@@ -46,7 +47,7 @@ MERGES = (re.compile(r"repos/schnappy/([A-Za-z0-9._-]+)/pulls/(\d+)/merge\b"),
           re.compile(r"\b(infra|platform|ops)#(\d+)\b"))
 SLEEP = re.compile(r"(?:^|[\s;&|(])sleep\s+(\d+(?:\.\d+)?)([smhd]?)(?=$|[\s;&|)])")
 TWINS = ("infra", "platform")
-LINTED = os.path.expanduser(os.environ.get("ONE_BRANCH_LINT_STATE", "~/.claude/state/ops-lint"))
+CHECKED = os.path.expanduser(os.environ.get("ONE_BRANCH_CHECK_STATE", "~/.claude/state/ops-precheck"))
 QUEUE = ("select p.number || ' ' || p.status || ' ' || p.branch from pipelines p join repos r on r.id = p.repo_id "
          "where r.full_name = 'schnappy/%s' and p.status in ('running', 'pending') order by p.number")
 
@@ -134,19 +135,19 @@ def branches(directory, args):
     return remote, out
 
 
-def unlinted(directory, remote, name):
-    """why this push of ops waits for the lint, or None: its deploy/ansible differs from main's and no pass is
-    remembered for that tree (the branch's own ref, else what is checked out)"""
-    rc, tree = git(directory, "rev-parse", "-q", "--verify", f"refs/heads/{name}:deploy/ansible")
+def unchecked(directory, remote, name):
+    """why this push of ops waits for its precheck, or None: the tree pushed (the branch's own ref, else what is
+    checked out) differs from main's and no pass is remembered for it"""
+    rc, tree = git(directory, "rev-parse", "-q", "--verify", f"refs/heads/{name}^{{tree}}")
     if rc != 0:
-        rc, tree = git(directory, "rev-parse", "-q", "--verify", "HEAD:deploy/ansible")
+        rc, tree = git(directory, "rev-parse", "-q", "--verify", "HEAD^{tree}")
     if rc != 0 or not tree:
-        return None  # no playbooks in this tree
-    rc, base = git(directory, "rev-parse", "-q", "--verify", f"refs/remotes/{remote}/main:deploy/ansible")
-    if rc == 0 and base == tree or os.path.exists(os.path.join(LINTED, tree)):
+        return "schnappy/ops: the tree this push carries could not be read - nothing pushed"
+    rc, base = git(directory, "rev-parse", "-q", "--verify", f"refs/remotes/{remote}/main^{{tree}}")
+    if rc == 0 and base == tree or os.path.exists(os.path.join(CHECKED, tree)):
         return None
-    return (f"schnappy/ops: this push changes deploy/ansible and the build's lint has not passed here for it. Run "
-            f"~/.claude/bin/ops-lint {directory} (the build's lint in the build's image), then push")
+    return (f"schnappy/ops: the tree this push carries has not been seen green here. Run ~/.claude/bin/ops-precheck "
+            f"{directory} (the build's lint and its whole unit suite in the build's image), then push")
 
 
 def queue(repo):
@@ -246,7 +247,7 @@ def verdict(command, cwd):
                             f"the commits on it, or merge it first")
         if repo == "ops":
             for name in names:
-                why = unlinted(directory, remote or "origin", name)
+                why = unchecked(directory, remote or "origin", name)
                 if why:
                     return why
         builds = queue(repo)
