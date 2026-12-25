@@ -1384,8 +1384,8 @@ tasks:
       - venv/bin/ansible-playbook -i inventory/production.yml playbooks/volumes-snapshot.yml {{.CLI_ARGS}}
 
   # plan 132's store unit in production's order (playbooks/store-unit.yml: the pull requests ready, the freeze, the
-  # store's baseline, the snapshot, the unit, the store checked, the unfreeze); then the verify's hour, its progress on
-  # the console; then the snapshot removed. A step that fails stops the run there (the playbook's header says what then).
+  # store's baseline, the snapshot, the unit, the store checked, the unfreeze); then the verify (settled and quiet, no hold
+  # after it); then the snapshot removed. A step that fails stops the run there (the playbook's header says what then).
   deploy:store-unit:
     desc: "PRODUCTION: a store unit (ScyllaDB), plan 132's order - UNIT=<name> FREEZE_PR=infra#N UNFREEZE_PR=infra#N UNIT_PRS=<repo>#N[,<repo>#N]; merges as the bot; each wait prints when it ends"
     dir: deploy/ansible

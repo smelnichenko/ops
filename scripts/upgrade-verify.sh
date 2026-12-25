@@ -17,7 +17,7 @@
 #           end no Job made during it failed for good (a CronJob's run on a moved image: a failed Job is no running pod,
 #           and KubeJobFailed is a warning - no look sees it)
 # Usage: scripts/upgrade-verify.sh            exit 0 settled and quiet, 1 what is not (said)
-# Env:   UPGRADE_VERIFY_SETTLE (30), UPGRADE_VERIFY_HOLD (60), UPGRADE_VERIFY_POLL (60), UPGRADE_VERIFY_STREAK (10),
+# Env:   UPGRADE_VERIFY_SETTLE (30), UPGRADE_VERIFY_HOLD (0 - no hold unless asked: the owner, 2026-12-25), UPGRADE_VERIFY_POLL (60), UPGRADE_VERIFY_STREAK (10),
 #        UPGRADE_VERIFY_HOST (ten), UPGRADE_VERIFY_REVISIONS ("infra=<sha> platform=<sha>": the merge's commits on main),
 #        UPGRADE_VERIFY_REPOS (the directory holding the infra and platform checkouts - default ops' parent),
 #        UPGRADE_VERIFY_JOBS_FROM (a UTC time, "YYYY-MM-DDTHH:MM:SSZ": the Jobs judged at the hold's end are those made
@@ -25,7 +25,7 @@
 set -uo pipefail
 export LC_ALL=C
 host=${UPGRADE_VERIFY_HOST:-ten}
-settle=${UPGRADE_VERIFY_SETTLE:-30}; hold=${UPGRADE_VERIFY_HOLD:-60}; poll=${UPGRADE_VERIFY_POLL:-60}
+settle=${UPGRADE_VERIFY_SETTLE:-30}; hold=${UPGRADE_VERIFY_HOLD:-0}; poll=${UPGRADE_VERIFY_POLL:-60}
 streak=${UPGRADE_VERIFY_STREAK:-10}
 for v in settle hold poll streak; do [[ ${!v} =~ ^[0-9]+$ ]] || { echo "REFUSED: $v '${!v}' - a whole number"; exit 2; }; done
 [[ ${UPGRADE_VERIFY_JOBS_FROM:-} =~ ^([0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z)?$ ]] \

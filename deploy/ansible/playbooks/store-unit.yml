@@ -1,7 +1,7 @@
 ---
 # A store unit in production's order, one run (plan 132; the order ScyllaDB 2026.2's took by hand: six merges and as many
-# waits). `task --yes deploy:store-unit` runs this, then scripts/upgrade-verify.sh (an hour, its progress on the
-# console), then the snapshot's removal. Production only: the merges, the verify and the reads act on production
+# waits). `task --yes deploy:store-unit` runs this, then scripts/upgrade-verify.sh (settled and quiet - no hold
+# after it), then the snapshot's removal. Production only: the merges, the verify and the reads act on production
 # whatever the inventory, so it refuses any other. Each step is what the hand run did; one that fails stops the run:
 #   1. every pull request read - the freeze (infra: platform's writeFreeze true), the unit's (infra and/or platform),
 #      the unfreeze (the freeze's revert, a branch on top of the freeze's: opened against main before the freeze merges,
