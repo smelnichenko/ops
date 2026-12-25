@@ -42,15 +42,20 @@ crd-name ciliumendpoints.cilium.io
 crd-name ciliumidentities.cilium.io
 crd-name ciliuml2announcementpolicies.cilium.io
 crd-name ciliumloadbalancerippools.cilium.io
+crd-name ciliumnetworkdriverclusterconfigs.cilium.io
+crd-name ciliumnetworkdrivernodeconfigs.cilium.io
 crd-name ciliumnetworkpolicies.cilium.io
 crd-name ciliumnodeconfigs.cilium.io
 crd-name ciliumnodes.cilium.io
 crd-name ciliumpodippools.cilium.io
+crd-name ciliumresourceippools.cilium.io
+crd-name ciliumresourcenetworkconfigs.cilium.io
 crd-name cloudsmithaccesstokens.generators.external-secrets.io
 crd-name clusterexternalsecrets.external-secrets.io
 crd-name clustergenerators.generators.external-secrets.io
 crd-name clusterimagecatalogs.postgresql.cnpg.io
 crd-name clusterissuers.cert-manager.io
+crd-name clusternetworkpolicies.policy.networking.k8s.io
 crd-name clusterpushsecrets.external-secrets.io
 crd-name clusters.postgresql.cnpg.io
 crd-name clustersecretstores.external-secrets.io
@@ -151,7 +156,7 @@ crd-name workloadentries.networking.istio.io
 crd-name workloadgroups.networking.istio.io
 crd-protected external-secrets 25/25
 helm argocd/argocd argo-cd-10.20.6 v3.6.4
-helm kube-system/cilium cilium-1.20.5 1.20.5
+helm kube-system/cilium cilium-1.21.0-pre.5 1.21.0-pre.5
 image alpine 3.25
 image alpine/k8s 1.36.7
 image amazon/aws-cli 2.43.7
@@ -199,12 +204,12 @@ image postgres 18-alpine
 image prom/alertmanager v0.35.1
 image prom/blackbox-exporter v0.30.0
 image quay.io/argoproj/argocd v3.6.4
-image quay.io/cilium/cilium v1.20.5
-image quay.io/cilium/cilium-envoy v1.39.6-1794557904-dee711ff0e84b106edd0abcdd71961af1b870359
-image quay.io/cilium/hubble-relay v1.20.5
-image quay.io/cilium/hubble-ui v0.13.6
-image quay.io/cilium/hubble-ui-backend v0.13.6
-image quay.io/cilium/operator-generic v1.20.5
+image quay.io/cilium/cilium v1.21.0-pre.5
+image quay.io/cilium/cilium-envoy v1.40.2-1795609771-5e051cda96b19825796c95997bea02dbb51b9fc6
+image quay.io/cilium/hubble-relay v1.21.0-pre.5
+image quay.io/cilium/hubble-ui v0.13.7
+image quay.io/cilium/hubble-ui-backend v0.13.7
+image quay.io/cilium/operator-generic v1.21.0-pre.5
 image quay.io/jetstack/cert-manager-cainjector v1.21.3
 image quay.io/jetstack/cert-manager-controller v1.21.3
 image quay.io/jetstack/cert-manager-webhook v1.21.3
@@ -240,12 +245,12 @@ image-digest ghcr.io/cloudnative-pg/postgresql 19.0-system-trixie d8fa185
 image-digest grafana/k6 2.4.0 d41bb79
 image-digest opensearchproject/opensearch 3.10.1 02358b2
 image-digest postgres 18-alpine 160c9d7
-image-digest quay.io/cilium/cilium v1.20.5 aa72499
-image-digest quay.io/cilium/cilium-envoy v1.39.6-1794557904-dee711ff0e84b106edd0abcdd71961af1b870359 bdef130
-image-digest quay.io/cilium/hubble-relay v1.20.5 d0b3f5b
-image-digest quay.io/cilium/hubble-ui v0.13.6 049a80a
-image-digest quay.io/cilium/hubble-ui-backend v0.13.6 83b3fc7
-image-digest quay.io/cilium/operator-generic v1.20.5 c6e7de6
+image-digest quay.io/cilium/cilium v1.21.0-pre.5 d39450b
+image-digest quay.io/cilium/cilium-envoy v1.40.2-1795609771-5e051cda96b19825796c95997bea02dbb51b9fc6 618393c
+image-digest quay.io/cilium/hubble-relay v1.21.0-pre.5 87637fd
+image-digest quay.io/cilium/hubble-ui v0.13.7 1773bca
+image-digest quay.io/cilium/hubble-ui-backend v0.13.7 e47a10f
+image-digest quay.io/cilium/operator-generic v1.21.0-pre.5 a6fb9d0
 image-digest rclone/rclone 1.76.1 62dae32
 image-digest scylladb/scylla-manager 3.13.1 aef177d
 image-digest scylladb/scylla-manager-agent 3.13.1 57b68ce
