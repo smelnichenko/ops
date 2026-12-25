@@ -43,8 +43,9 @@ class H(http.server.BaseHTTPRequestHandler):
             return self.answer(next(pr for pr in s["prs"] if pr["repo"] == m.group(1) and pr["number"] == int(m.group(2))))
         m = re.fullmatch(r"/repos/schnappy/([^/]+)/commits/([0-9a-f]+)/statuses", p)
         if m:
+            # a status that is not the build's (Renovate's own) fails here: read as the build, every wave would stop
             return self.answer([{"context": "ci/woodpecker/push/ci", "status": s["builds"].get(m.group(2), "success")},
-                                {"context": "renovate/stability-days", "status": "failure"}  # not the build: never judged])
+                                {"context": "renovate/stability-days", "status": "failure"}])
         m = re.fullmatch(r"/repos/schnappy/([^/]+)/issues", p)
         if m:
             return self.answer([{"number": 56, "body": s["dash"].get(m.group(1), "")}])
