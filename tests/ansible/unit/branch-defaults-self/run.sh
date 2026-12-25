@@ -3,8 +3,9 @@
 # exercised on a copy of this tree with the defaults moved and the CI's variables set: equal to production passes
 # anywhere; moved ahead passes only on a branch's push (an upgrade unit's), said; moved ahead fails on main's push, on a
 # pull request, on a manual run and without CI; moved BACK fails on a branch's push too; and on the moved Argo CD chart
-# a pinned image below production's fails. The CI's own variables never leak into a row (each runs with them unset, then
-# set as the row says).
+# a pinned image below production's fails. A pre-release is below its release, as semver orders it: production's moved
+# on to a later one, its release candidate or its release is ahead, the pre-release put back over its release is BACK.
+# The CI's own variables never leak into a row (each runs with them unset, then set as the row says).
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 W=$(mktemp -d)
@@ -102,6 +103,35 @@ set_var(KUBEADM, "cert_manager_version", back_cm)
 rc, out = run("defaults-follow-production", PUSH("renovate/x"))
 check(f"defaults-follow-production, cert-manager moved BACK ({prod_cm} -> {back_cm}) on a branch's push: fails, said",
       (rc == 0, "moves it BACK, below production" in out), (False, True))
+# a pre-release (Cilium 1.21's, the owner's single exception of 2026-12-25): by their numbers alone 1.21.0 was below
+# 1.21.0-pre.5 and 1.21.0-rc.0 below both, so the unit that takes production on from its pre-release was "moved BACK"
+INVENTORY = os.path.join(W, "tests/ansible/copy/prod-inventory.txt")
+def production_runs(pattern, *lines):
+    """Production's inventory with the lines matching `pattern` replaced by these."""
+    kept = [l for l in inventory.splitlines() if not re.fullmatch(pattern, l)]
+    assert len(kept) < len(inventory.splitlines()), pattern
+    open(INVENTORY, "w").write("\n".join(kept + list(lines)) + "\n")
+def moved(key, default):
+    """defaults-follow-production's verdict on a branch's push: (passes, said ahead, said BACK)."""
+    set_var(KUBEADM, key, default)
+    rc, out = run("defaults-follow-production", PUSH("renovate/x"))
+    return rc == 0, "push moves it ahead" in out, "moves it BACK, below production" in out
+for prod, default, ahead in (("1.20.5", "1.21.0-pre.5", True), ("1.21.0-pre.5", "1.21.0-pre.6", True),
+                             ("1.21.0-pre.5", "1.21.0-rc.0", True), ("1.21.0-pre.5", "1.21.0", True),
+                             ("1.21.0", "1.21.0-pre.5", False)):
+    production_runs(r"helm kube-system/cilium cilium-\S+ \S+", f"helm kube-system/cilium cilium-{prod} {prod}")
+    check(f"defaults-follow-production, Cilium moved {prod} -> {default} on a branch's push: "
+          + ("passes, said ahead" if ahead else "fails, said BACK"), moved("cilium_version", default), (ahead, ahead, not ahead))
+production_runs(r"helm kube-system/cilium cilium-\S+ \S+", "helm kube-system/cilium cilium-1.21.0-pre.5 1.21.0-pre.5")
+set_var(KUBEADM, "cilium_version", "1.21.0-pre.5")
+rc, out = run("defaults-follow-production", {})
+check("defaults-follow-production, the default and production both on the pre-release 1.21.0-pre.5: passes without CI", rc, 0)
+# the newest of several versions production names (ScyllaDB's) is the release, not its release candidate: a default
+# past the candidate alone has not moved past production
+production_runs(r"image scylladb/scylla \S+", "image scylladb/scylla 2026.3.0-rc.1", "image scylladb/scylla 2026.3.0")
+check("defaults-follow-production, production on 2026.3.0-rc.1 and 2026.3.0, the default 2026.3.0-rc.2 on a branch's push: "
+      "fails, said BACK", moved("scylla_manager_scylla_tag", "2026.3.0-rc.2"), (False, False, True))
+open(INVENTORY, "w").write(inventory)
 open(KUBEADM, "w").write(ORIG[KUBEADM])
 print("branch-defaults-self: " + ("ALL-PASS" if not fails else f"{fails} FAILED"))
 raise SystemExit(1 if fails else 0)

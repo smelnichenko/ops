@@ -44,8 +44,9 @@ def parent_key(text, line_start, indent):
 
 def reads(path, text=None):
     """Each value the preset's custom managers move in the file: {line, key, datasource, depName, currentValue,
-    currentDigest} - line 0-based, key the YAML key on that line (or None). Nothing for an ignored file; a dependency
-    turned off left out. The file is read only when a manager's pattern names it."""
+    currentDigest, versioning} - line 0-based, key the YAML key on that line (or None), versioning the annotation's own
+    (None: the manager's default). Nothing for an ignored file; a dependency turned off left out. The file is read only
+    when a manager's pattern names it."""
     found = managers(path)
     if not found or ignored(path):
         return []
@@ -65,7 +66,8 @@ def reads(path, text=None):
                     key = parent_key(text, text.rfind("\n", 0, start) + 1, len(line) - len(line.lstrip()))
                 out.append({"line": text.count("\n", 0, start), "key": key.group(1) if key else None,
                             "datasource": d.get("datasource") or m.get("datasourceTemplate"), "depName": d["depName"],
-                            "currentValue": d["currentValue"], "currentDigest": d.get("currentDigest")})
+                            "currentValue": d["currentValue"], "currentDigest": d.get("currentDigest"),
+                            "versioning": d.get("versioning")})
     return out
 
 
