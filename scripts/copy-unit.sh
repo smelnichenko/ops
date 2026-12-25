@@ -429,6 +429,14 @@ fi
 # the sidecars brought to istiod's new version: after Argo applied the chart (test:copy:change) and any ops part
 [ -z "$istio_to" ] || steps+=("test:copy:playbook PLAYBOOK=restart-mesh-workloads.yml ARGS='-e istio_version=$istio_to'")
 
+# the smokes last, after every step that changes the copy: the copy's whole check runs once, after the last of those, and
+# a smoke may read what the check makes - the Pis' restore check restores the copy's base backup and etcd snapshot, and
+# run before them it found neither (wave-patches, 2026-12-25: "no base backup in postgres-backups")
+ordered=()
+for s in "${steps[@]}"; do case $s in "test:copy:change "* | "test:copy:playbook "*) ordered+=("$s") ;; esac; done
+for s in "${steps[@]}"; do case $s in "test:copy:change "* | "test:copy:playbook "*) ;; *) ordered+=("$s") ;; esac; done
+steps=("${ordered[@]}")
+
 if [ "${#steps[@]}" -eq 0 ]; then
   echo "REFUSED: $branch changes nothing a proof runs - nothing to prove"
   exit 1

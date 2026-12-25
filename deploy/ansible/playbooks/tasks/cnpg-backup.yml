@@ -22,7 +22,10 @@
     -o jsonpath={.status.phase}
   register: _cnpg_backup_phase
   changed_when: false
-  retries: 60
+  # its END is waited for, two hours at most: ten minutes (60 tries) gave up on a backup still running - production's
+  # database had grown to 28.8 GB (masi's house_address 25.6 GB) and its base backup takes about an hour (the daily of
+  # 2026-12-25: 56 min; the wave's own, the same day, left unread at "started")
+  retries: 720
   delay: 10
   # CNPG's ended phases (its IsDone(), as the runner's BACKUP_ENDED_PHASES) - and the two it retries for ever (as the
   # runner's BACKUP_RETRIED_PHASES): a Backup failing on its WAL or its definition fails the wait at once. A plugin

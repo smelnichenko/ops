@@ -8,14 +8,29 @@
 #      cluster past the target is left alone (nothing can downgrade), one at it gets the proofs (5.) only - a run cut
 #      short after its kubelet's restart is finished, not ended "already there" unproven;
 #   2. the apt repository of the target minor (pkgs.k8s.io has one per minor);
-#   3. kubeadm to the target, `kubeadm upgrade plan`, then `kubeadm upgrade apply` - without the kube-proxy addon
-#      (Cilium replaces kube-proxy; ten has none, and the upgrade must not install one), from a configuration file
-#      that also gives etcd the time this node takes to restart it;
+#   3. kubeadm to the target, `kubeadm upgrade plan`, etcd to the floor its next minor wants when the target's kubeadm
+#      brings that minor (minor_etcd; tasks/etcd-floor-move.yml), then `kubeadm upgrade apply` - without the kube-proxy
+#      addon (Cilium replaces kube-proxy; ten has none, and the upgrade must not install one), from a configuration
+#      file that also gives etcd the time this node takes to restart it;
 #   4. kubelet and kubectl to the target, kubernetes-cni and cri-tools to the minor's pinned ones, kubelet restarted;
 #   5. proof: node Ready on the new kubelet, every control-plane pod Ready on the new version.
 #
-# The packages stay held; setup-kubeadm.yml's k8s_version / k8s_package_version must follow (a rebuild installs what
-# they say) - at the production rollout, in the same change.
+# The packages stay held; setup-kubeadm.yml's k8s_package_version must follow (a rebuild installs what it says; the
+# minor, its apt repository and its CNI plugins and crictl are read off it) - at the production rollout, in the same
+# change.
+#
+# Before a run to 1.37.3 or later the operator looks at the node's pods - no task here does (CHANGELOG-1.37.md, the
+# urgent upgrade note of v1.37.3). A pod that an earlier kubelet gave the user-namespace ID range at 4294901760 has it
+# recorded in its directory, and the new kubelet refuses to start on it ("create user namespace manager: record pod
+# mappings for existing pod ...: id 4294901760 is out of range"). The kernel maps no such range, so that pod never
+# started: it sits in ContainerCreating with a FailedCreatePodSandBox event. The note's fix: "Delete any pod stuck in
+# ContainerCreating with a FailedCreatePodSandBox event, or drain the node, before upgrading the kubelet" (no drain
+# here). Woodpecker's pipeline pods run in user namespaces (hostUsers: false), so ten can hold one. The pods with
+# such an event:
+#   kubectl get events -A --field-selector reason=FailedCreatePodSandBox,involvedObject.kind=Pod \
+#     -o custom-columns=NAMESPACE:.involvedObject.namespace,POD:.involvedObject.name,LAST:.lastTimestamp,MESSAGE:.message
+# (each one still ContainerCreating in `kubectl get pods -A` is deleted first). The same note stops the kubelet on a
+# `kubelet` line in /etc/subuid or /etc/subgid whose range ends at or past 4294967295 - no playbook here writes one.
 #
 # Usage: task deploy:kubeadm:upgrade -- <-e vars>   (production; the copy first: task test:copy:playbook
 #        PLAYBOOK=upgrade-kubeadm.yml)
@@ -45,11 +60,33 @@
       - "shutdownGracePeriod: 180s"
       - "shutdownGracePeriodCriticalPods: 30s"
     # the CNI plugins and crictl each minor gets: its repository's newest when the upgrade was proven (pkgs.k8s.io,
-    # read 2026-10-05) - a newer one published later would install what no run tested
+    # read 2026-10-05; 1.37's 2026-12-25, with the copy's proof to come) - a newer one published later would install
+    # what no run tested. setup-kubeadm.yml's k8s_minor_packages restates them for a rebuild (k8s-package-holds holds
+    # the two equal)
     minor_packages:
       "1.34": [kubernetes-cni=1.7.1-1.1, cri-tools=1.34.0-1.1]
       "1.35": [kubernetes-cni=1.8.0-1.1, cri-tools=1.35.0-1.1]
       "1.36": [kubernetes-cni=1.9.1-1.1, cri-tools=1.36.0-1.1]
+      "1.37": [kubernetes-cni=1.9.1-1.1, cri-tools=1.37.0-1.2]
+    # etcd before a Kubernetes minor whose kubeadm brings a new etcd minor. etcd goes up one minor at a time, and only
+    # from the patch its upgrade guide names; kubeadm writes the one etcd its version brings and moves etcd within no
+    # minor, so nothing else takes the node from the patch the last kubeadm left it at to that floor. Per target minor:
+    #   brings - the etcd its kubeadm installs (kubernetes v1.37.4, cmd/kubeadm/app/constants/constants.go:
+    #            DefaultEtcdVersion = "3.7.0-0", and every entry of SupportedEtcdVersion, which its upgrade reads;
+    #            kubeadm 1.36.8's is "3.6.8-0", what ten runs);
+    #   floor  - what must run before it (etcd.io/docs/v3.7/upgrades/upgrade_3_7: "To upgrade an existing etcd
+    #            deployment to v3.7, the running cluster must be v3.6.11 or later");
+    #   image  - what etcd moves to when it runs below the floor: the floor's minor at its newest patch on
+    #            registry.k8s.io (registry.k8s.io/v2/etcd/tags/list, read 2026-12-25: 3.6.18-0).
+    # The step moves etcd only when both hold: its minor is below the one kubeadm brings, and it is below the floor.
+    minor_etcd:
+      "1.37": {brings: "3.7.0", floor: "3.6.11", image: "registry.k8s.io/etcd:3.6.18-0"}
+    # etcd's static pod, and etcd asked itself: its client port, with the certificate kubeadm makes for health checks
+    etcd_manifest: /etc/kubernetes/manifests/etcd.yaml
+    etcd_curl: >-
+      curl -fsS --max-time 30 --cacert /etc/kubernetes/pki/etcd/ca.crt
+      --cert /etc/kubernetes/pki/etcd/healthcheck-client.crt --key /etc/kubernetes/pki/etcd/healthcheck-client.key
+      https://127.0.0.1:2379
     # kubeadm preflight checks to pass over - none on ten. The Vagrant copy's CoreDNS carries `template` blocks (its
     # isolation from production), which kubeadm's Corefile migration does not know and refuses on a CoreDNS bump;
     # kubeadm then migrates the rest and leaves those blocks as they are.
@@ -127,6 +164,38 @@
         runtime_version: "{{ _runtime.stdout }}"
         running_minor: "{{ (_running.stdout | regex_replace('^v', '')).split('.')[:2] | join('.') }}"
 
+    # etcd's floor (minor_etcd), read here - before the apt repository, kubeadm or anything else changes - and moved in
+    # step 3. Asked only where the target minor has a floor: a patch of a minor with none reads nothing. A version that
+    # is not read (etcd does not answer) or is no version stops the run here.
+    - name: The etcd version the node runs - etcd's own answer
+      when: target_minor in minor_etcd and not _proofs_only | bool
+      check_mode: false
+      ansible.builtin.shell: |
+        set -euo pipefail
+        {{ etcd_curl }}/version | python3 -c 'import json, sys; print(json.load(sys.stdin)["etcdserver"])'
+      args:
+        executable: /bin/bash
+      register: _etcd
+      changed_when: false
+
+    - name: Etcd's answer is a version
+      when: _etcd is not skipped
+      ansible.builtin.assert:
+        that: _etcd.stdout is match('^[0-9]+\.[0-9]+\.[0-9]+$')
+        fail_msg: "REFUSED: etcd's version not read ('{{ _etcd.stdout | default('') }}') - nothing changed"
+        quiet: true
+
+    # the image to move etcd to before the upgrade - none: nothing to move
+    - name: Facts - etcd below the floor of the etcd minor the target's kubeadm brings
+      vars:
+        etcd: "{{ minor_etcd[target_minor] | default({}) }}"
+        minor_below: >-
+          {{ _etcd.stdout.split('.')[:2] | join('.') is version(etcd.brings.split('.')[:2] | join('.'), '<') }}
+      ansible.builtin.set_fact:
+        _etcd_floor_image: >-
+          {{ etcd.image if _etcd is not skipped and minor_below | bool and _etcd.stdout is version(etcd.floor, '<')
+             else '' }}
+
     # kubeadm upgrade rewrites the kubelet's config.yaml from this ConfigMap: a setting not there is gone after the upgrade
     # - the graceful node shutdown, the image GC thresholds, the pod limit, the seccomp default (configure-node.yml puts them there)
     - name: The kubelet-config ConfigMap keeps the kubelet's settings (shutdown grace, image GC, pod limit, seccomp default)
@@ -192,7 +261,9 @@
           block:
             - name: Would upgrade
               ansible.builtin.debug:
-                msg: "PREVIEW: would upgrade Kubernetes {{ _running.stdout }} -> v{{ target }} (packages {{ _package.stdout }})"
+                msg: >-
+                  PREVIEW: would upgrade Kubernetes {{ _running.stdout }} -> v{{ target }} (packages {{ _package.stdout
+                  }}){{ (', etcd ' ~ _etcd.stdout ~ ' -> ' ~ _etcd_floor_image ~ ' first') if _etcd_floor_image else '' }}
             - name: End the preview here
               ansible.builtin.meta: end_host
 
@@ -214,6 +285,23 @@
           ansible.builtin.command: "kubeadm upgrade plan v{{ target }} {{ ignore_preflight_flag }}"
           register: _plan
           changed_when: false
+
+        # etcd to its floor, when the checks found it below (minor_etcd). Only the static pod's image moves - never
+        # etcd.local.imageTag in the cluster's kubeadm-config. kubeadm (v1.37.4, phases/upgrade/staticpods.go,
+        # performEtcdStaticPodUpgrade) compares the etcd its version brings with the tag in the manifest on disk
+        # (GetEtcdImageTagFromStaticPod), not with what the last kubeadm wrote, and passes etcd over only when its own
+        # is the older one ("the desired etcd version ... is older than the currently installed"): 3.6.18 is newer
+        # than 1.36.8's 3.6.8 and older than 1.37.4's 3.7.0, so the apply below still writes its own manifest and
+        # takes etcd to 3.7.0. With imageTag set, that tag is kubeadm's desired version instead of its own
+        # (cfg.Etcd.Local.ImageTag; images.go's GetEtcdImageTag writes it into every manifest): it would find etcd at
+        # the desired version, write 3.6.18 again and leave Kubernetes 1.37 and every later one on etcd 3.6 until
+        # someone took the tag out.
+        - name: Etcd to the floor its next minor wants, before kubeadm brings that minor
+          when: _etcd_floor_image | length > 0
+          ansible.builtin.include_tasks: tasks/etcd-floor-move.yml
+          vars:
+            etcd_image: "{{ _etcd_floor_image }}"
+            etcd_from: "{{ _etcd.stdout }}"
 
         # kubeadm's etcd client waits as long as kubeadm waits for any static pod to restart (upgradeManifests, its 5 m).
         # Its own default, 2 m, is shorter than this node takes to bring etcd back: the kubelet starts the new etcd only
@@ -341,33 +429,7 @@
     # cluster-admin not found" (Vagrant full run, 1.35.9, 2026-10-04). Done only once the kubelet has been up for a
     # minute, the API server has been running for 30 s and answers ready on every check, RBAC included.
     - name: The control plane has settled after the kubelet's restart
-      ansible.builtin.shell: |
-        set -euo pipefail
-        now=$(date +%s)
-        # an empty time (not running) is not up: date reads it as midnight
-        since=$(systemctl show kubelet -p ActiveEnterTimestamp --value); [ -n "$since" ]
-        kubelet_up=$(( now - $(date -d "$since" +%s) ))
-        # every control-plane component up 30 s - the new kubelet restarts any of them (etcd, the scheduler), not only
-        # the API server
-        least=999999; ups=""
-        for c in etcd kube-apiserver kube-controller-manager kube-scheduler; do
-          started=$({{ kubectl }} -n kube-system get pod -l component=$c \
-            -o jsonpath='{.items[0].status.containerStatuses[0].state.running.startedAt}')
-          [ -n "$started" ]
-          up=$(( now - $(date -d "$started" +%s) )); ups="$ups $c ${up}s"
-          [ "$up" -lt "$least" ] && least=$up
-        done
-        readyz=$({{ kubectl }} get --raw /readyz)
-        admin=$({{ kubectl }} auth can-i '*' '*')
-        echo "kubelet up ${kubelet_up}s,$ups, readyz $readyz, cluster admin $admin"
-        [ "$kubelet_up" -ge 60 ] && [ "$least" -ge 30 ] && [ "$readyz" = ok ] && [ "$admin" = yes ]
-      args:
-        executable: /bin/bash
-      register: _settled
-      changed_when: false
-      retries: 30
-      delay: 10
-      until: _settled.rc == 0
+      ansible.builtin.include_tasks: tasks/control-plane-settled.yml
 
     - name: Upgraded
       ansible.builtin.debug:

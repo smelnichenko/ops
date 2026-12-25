@@ -39,6 +39,13 @@ check("the docs filter: a plan, a runbook, a research note, docs/README.md skipp
       [skipped(f, "push") for f in ("docs/plans/125-copy-snapshot.md", "docs/runbooks/x.md", "docs/research/y.md",
                                     "docs/README.md", "docs/upgrades/2026-11-18-wave-patches.md", "scripts/x.sh")],
       [True, True, True, True, False, False])
+# which branches build: main, Renovate's units and the round's one branch (batch/<name>) - a branch per fix builds nothing
+# (28 ops builds on 14 branches in a day, 2026-12-25)
+push = next(x for x in ci["when"] if x.get("event") == "push")
+builds = lambda b: any(glob_re(pat).match(b) for pat in push.get("branch") or ["**"])
+check("the branches that build: main, renovate/<unit>, batch/<name>; a fix's or a change's own branch not",
+      [builds(b) for b in ("main", "renovate/wave-patches", "batch/ops-1225", "fix/one-thing", "change/x", "feat/y/z")],
+      [True, True, True, False, False, False])
 print("ci-steps: " + ("ALL-PASS" if not fails else f"{fails} FAILED"))
 sys.exit(1 if fails else 0)
 PYCI

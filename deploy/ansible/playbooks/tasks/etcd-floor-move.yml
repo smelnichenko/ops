@@ -1,0 +1,53 @@
+---
+# etcd, one member in a static pod, moved to another patch of its minor: the image in its manifest, nothing else -
+# upgrade-kubeadm.yml's step before a Kubernetes minor whose kubeadm brings the next etcd minor (its minor_etcd says
+# which, and why kubeadm's own configuration is left alone). The kubelet restarts the pod on the changed manifest; on
+# this node that takes minutes and takes the API server down with it (upgrade-kubeadm.yml, at kubeadm's timeouts).
+# In order, each failing before the next:
+#   1. the image pulled - a pull that fails leaves etcd running as it was;
+#   2. the manifest as it was, kept beside the manifests' directory (the kubelet runs every file inside it);
+#   3. the image written into the manifest;
+#   4. etcd's own answer: healthy, on the image's version - 5 minutes, what kubeadm gets for a static pod's restart;
+#   5. the control plane settled (tasks/control-plane-settled.yml) - the API server ready again, 5 minutes more.
+# The way back, until `kubeadm upgrade apply` has moved etcd on (a newer minor's data is not for an older etcd, and
+# kubeadm keeps its own backup): the kept manifest copied over the running one,
+#   cp /etc/kubernetes/etcd-<the version before>.yaml /etc/kubernetes/manifests/etcd.yaml
+# A second run finds etcd at the floor and comes here no more.
+# Inputs: etcd_image (registry.k8s.io/etcd:3.6.18-0), etcd_from (the version running, 3.6.8), etcd_manifest, etcd_curl,
+# kubectl. Tested: tests/ansible/unit/etcd-floor.
+- name: The floor's etcd image on the node before its manifest changes
+  ansible.builtin.command: "ctr -n k8s.io images pull {{ etcd_image }}"
+  changed_when: true
+
+- name: Etcd's manifest as it was, kept outside the manifests' directory
+  ansible.builtin.copy:
+    src: "{{ etcd_manifest }}"
+    dest: "{{ etcd_manifest | dirname | dirname }}/etcd-{{ etcd_from }}.yaml"
+    remote_src: true
+    mode: '0600'
+
+- name: Etcd's manifest - the floor's image
+  ansible.builtin.replace:
+    path: "{{ etcd_manifest }}"
+    regexp: '^(\s*(?:-\s+)?image:\s*)\S+$'
+    replace: '\g<1>{{ etcd_image }}'
+
+- name: Etcd answers healthy on the floor's version
+  vars:
+    version: "{{ etcd_image | regex_replace('^.*:([0-9.]+)-[0-9]+$', '\\1') }}"
+  ansible.builtin.shell: |
+    set -euo pipefail
+    runs=$({{ etcd_curl }}/version | python3 -c 'import json, sys; print(json.load(sys.stdin)["etcdserver"])')
+    {{ etcd_curl }}/health > /dev/null
+    echo "etcd $runs, healthy (wanted: {{ version }})"
+    [ "$runs" = {{ version | quote }} ]
+  args:
+    executable: /bin/bash
+  register: _etcd_moved
+  changed_when: false
+  retries: 30
+  delay: 10
+  until: _etcd_moved.rc == 0
+
+- name: The control plane has settled after etcd's restart
+  ansible.builtin.include_tasks: control-plane-settled.yml
