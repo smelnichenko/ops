@@ -158,9 +158,13 @@ Verified by: one unit analysed and its comment compared with the operator's own 
 - **Growing a tool of our own again.** Held by principle 2: if the timer and the feeding script are not enough, the
   plan is reviewed, not extended.
 
-## Decisions (2026-12-25)
+## State (2026-12-25)
 
-Decided:
+**This plan is a draft. The operator has not reviewed it, and nothing in it is approved.** Nothing of stages 1, 3 and 4
+is built, and nothing more is built from this document before the review. The points below are single answers given
+while the draft was written and things already done on the git server; they do not approve the plan.
+
+Answered or done:
 1. **Order.** The agent container first (agent-box), then the pipeline.
 2. **The account `factory-bot`** exists. It is a collaborator with write access on the 13 app repositories of
    `scripts/upgrade-renovate.sh --apps` and has no access to `infra`, `platform`, `ops` or `agent-box`. It is not an
