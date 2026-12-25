@@ -111,11 +111,20 @@ def production_runs(pattern, *lines):
     kept = [l for l in inventory.splitlines() if not re.fullmatch(pattern, l)]
     assert len(kept) < len(inventory.splitlines()), pattern
     open(INVENTORY, "w").write("\n".join(kept + list(lines)) + "\n")
-def moved(key, default):
-    """defaults-follow-production's verdict on a branch's push: (passes, said ahead, said BACK)."""
+def own_line(out, key):
+    """defaults-follow-production's line for one default: (passed, said ahead, said BACK). Its OWN line, never the whole
+    output: this tree may be an upgrade unit's branch, where other defaults are ahead of production and say so too - read
+    over the whole output, the pre-release rows failed on every unit's branch (the patch wave's, and Cilium 1.21's own,
+    2026-12-25)."""
+    lines = re.findall(r"(?m)^(PASS|FAIL) setup-kubeadm\.yml %s: default [^\n]*" % re.escape(key), out)
+    whole = re.search(r"(?m)^(?:PASS|FAIL) setup-kubeadm\.yml %s: default [^\n]*" % re.escape(key), out)
+    assert len(lines) == 1 and whole, (key, lines)
+    return lines[0] == "PASS", "push moves it ahead" in whole[0], "moves it BACK, below production" in whole[0]
+def moved(key, default, env=None):
+    """defaults-follow-production's verdict on one default, on a branch's push unless `env` says otherwise."""
     set_var(KUBEADM, key, default)
-    rc, out = run("defaults-follow-production", PUSH("renovate/x"))
-    return rc == 0, "push moves it ahead" in out, "moves it BACK, below production" in out
+    rc, out = run("defaults-follow-production", PUSH("renovate/x") if env is None else env)
+    return own_line(out, key)
 for prod, default, ahead in (("1.20.5", "1.21.0-pre.5", True), ("1.21.0-pre.5", "1.21.0-pre.6", True),
                              ("1.21.0-pre.5", "1.21.0-rc.0", True), ("1.21.0-pre.5", "1.21.0", True),
                              ("1.21.0", "1.21.0-pre.5", False)):
@@ -123,9 +132,8 @@ for prod, default, ahead in (("1.20.5", "1.21.0-pre.5", True), ("1.21.0-pre.5", 
     check(f"defaults-follow-production, Cilium moved {prod} -> {default} on a branch's push: "
           + ("passes, said ahead" if ahead else "fails, said BACK"), moved("cilium_version", default), (ahead, ahead, not ahead))
 production_runs(r"helm kube-system/cilium cilium-\S+ \S+", "helm kube-system/cilium cilium-1.21.0-pre.5 1.21.0-pre.5")
-set_var(KUBEADM, "cilium_version", "1.21.0-pre.5")
-rc, out = run("defaults-follow-production", {})
-check("defaults-follow-production, the default and production both on the pre-release 1.21.0-pre.5: passes without CI", rc, 0)
+check("defaults-follow-production, the default and production both on the pre-release 1.21.0-pre.5: its line passes "
+      "without CI, nothing said of a move", moved("cilium_version", "1.21.0-pre.5", {}), (True, False, False))
 # the newest of several versions production names (ScyllaDB's) is the release, not its release candidate: a default
 # past the candidate alone has not moved past production
 production_runs(r"image scylladb/scylla \S+", "image scylladb/scylla 2026.3.0-rc.1", "image scylladb/scylla 2026.3.0")
