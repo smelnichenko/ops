@@ -691,7 +691,7 @@ tasks:
   # the app repos' Renovate PRs driven to merged by the bot (the operator's decisions of 2026-11-20 and 2026-11-23: no
   # PR left open for the operator, nothing left behind): green ones merged, behind ones updated onto main, conflicted ones
   # re-made on main (scripts/renovate-restack.py), red ones reported - fixed on their branches; never between the upgrade
-  # run's review and its merge, masi's merges spaced. Until nothing is pending (one round: the script's --once)
+  # run's review and its merge, masi's merges one build at a time. Until nothing is pending (one round: the script's --once)
   upgrade:apps:merge:
     desc: "Merge the app repos' green Renovate PRs as the bot - round after round until none is pending (red ones listed, to fix on their branches)."
     cmds:

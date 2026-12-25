@@ -25,7 +25,8 @@
 #   status   the record against now (read-only: production's inventory as last read, not read again here).
 #   drop     the copy destroyed (vagrant-libvirt deletes a domain's snapshots first), the record gone: the next run builds.
 #   disk     the host's free space on libvirt's pool against COPY_DISK_NEED_GB (exit 1 short).
-# Stale: no proven record; older than COPY_SNAPSHOT_MAX_AGE (default 24 h); production's inventory lines the base holds
+# Stale: no proven record (its age is no reason: nothing in a halted copy ages - the owner, 2026-12-25; what moved is
+# read below); production's inventory lines the base holds
 # (os, k8s, pkg, containerd-unit, pi, kube-system's helm releases) or the Pis' versions as the run read them differ from
 # the build's; the files that build the base differ (the Vagrantfile, deploy/ansible - untracked files too - the Pis' apt
 # pins and their script, the Taskfile's _copy:base, _vagrant:pi-* and test:copy:build); a domain or its snapshot gone, or
@@ -35,7 +36,7 @@
 #
 # Usage: scripts/copy-snapshot.sh begin | based | save | proven | revert | forget <why> | used | layered | unused |
 #                                 status | drop | disk
-# Env:   COPY_SNAPSHOT (off), COPY_SNAPSHOT_MAX_AGE (seconds), COPY_DISK_NEED_GB (350: three 100 GiB disks at full size
+# Env:   COPY_SNAPSHOT (off), COPY_DISK_NEED_GB (350: three 100 GiB disks at full size
 #        and their snapshots), VIRSH (default "virsh -c qemu:///system"), VAGRANT (default vagrant), COPY_DIR (.copy),
 #        COPY_POOL_PATH (libvirt's default pool's path; read from libvirt when unset)
 set -euo pipefail
@@ -43,7 +44,6 @@ cd "$(dirname "$0")/.."
 SNAP=copy-base
 C=${COPY_DIR:-.copy}
 D=$C/snapshot
-MAX_AGE=${COPY_SNAPSHOT_MAX_AGE:-86400}
 NEED_GB=${COPY_DISK_NEED_GB:-350}
 read -r -a VIRSH <<< "${VIRSH:-virsh -c qemu:///system}"
 VAGRANT=${VAGRANT:-vagrant}
@@ -123,7 +123,6 @@ stale() {  # why the snapshot cannot be reused, one a line; nothing: fresh; exit
   local created inv tree m u s now_inv now_tree
   created=$(awk '$1 == "created" { print $2 }' "$D/meta")
   inv=$(awk '$1 == "inventory" { print $2 }' "$D/meta"); tree=$(awk '$1 == "tree" { print $2 }' "$D/meta")
-  [ -n "$created" ] && [ $(($(date +%s) - created)) -le "$MAX_AGE" ] || echo "older than $MAX_AGE s"
   if now_inv=$(inv_id); then [ "$inv" = "$now_inv" ] || echo "production's inventory or the Pis' versions moved since it was built"
   else echo "production's inventory not hashed"; fi
   if now_tree=$(tree_id); then
@@ -203,7 +202,7 @@ case "${1:-}" in
     [ -f "$D/meta.unproven" ] || { say "no unproven snapshot (none saved by this build) - nothing to prove"; exit 0; }
     mv "$D/meta.unproven" "$D/meta"
     [ ! -f "$D/tree.unproven" ] || mv "$D/tree.unproven" "$D/tree.list"
-    say "proven: the base booted cold and the Argo layer built on it - reused for $MAX_AGE s" ;;
+    say "proven: the base booted cold and the Argo layer built on it - reused until what builds it moves" ;;
   status)
     why=$(stale)
     if [ -z "$why" ]; then say "fresh"; exit 0; fi

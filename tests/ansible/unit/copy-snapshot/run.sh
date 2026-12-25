@@ -92,7 +92,7 @@ dom() {  # dom <state> <reason>: the three machines' domains, vagrant's ids poin
 }
 printf '.vagrant/\n.copy/\n' > "$W/.gitignore"
 git -C "$W" init -q -b main && git -C "$W" add -A && git -C "$W" -c user.name=t -c user.email=t@t commit -qm t
-run() { rm -f "$T/calls" "$T/timeouts"; if env PATH="$T/bin:$PATH" VIRSH="virsh -c qemu:///system" VAGRANT=vagrant COPY_SNAPSHOT_MAX_AGE="${AGE:-86400}" \
+run() { rm -f "$T/calls" "$T/timeouts"; if env PATH="$T/bin:$PATH" VIRSH="virsh -c qemu:///system" VAGRANT=vagrant \
   COPY_SNAPSHOT="${SNAPSHOT:-on}" VIRSH_FAIL="${VIRSH_FAIL:-}" REVERT_HANGS="${REVERT_HANGS:-}" DOMSTATE_FAILS="${DOMSTATE_FAILS:-}" \
   CREATE_FAILS_ON="${CREATE_FAILS_ON:-}" LIST_ERR="${LIST_ERR:-}" MANAGEDSAVE_FAILS="${MANAGEDSAVE_FAILS:-}" HALT_FAILS="${HALT_FAILS:-}" \
   REVERT_LEAVES_RUNNING="${REVERT_LEAVES_RUNNING:-}" POOL_EMPTY="${POOL_EMPTY:-}" DF_EMPTY="${DF_EMPTY:-}" \
@@ -142,7 +142,9 @@ restore
 # status
 saved
 check "status, just proven: fresh, read-only (nothing locked, halted or reverted)" "$(run status) $(calls 'copy-lock|vagrant|virsh snapshot-revert')" "rc=0 "
-check "  a day old: stale" "$(AGE=-1 run status) $(said 'older than')" "rc=3 1"
+# its age is no reason (nothing in a halted copy ages; a rebuild is an hour): a record made years ago is fresh
+sed -i -E 's/^created [0-9]+/created 1000000000/' "$W/.copy/snapshot/meta"
+check "  years old: fresh still" "$(run status) $(said 'older than')" "rc=0 0"
 echo "image monitor def456" >> "$W/tests/ansible/copy/prod-inventory.txt"; echo "crd-name x.y.z" >> "$W/tests/ansible/copy/prod-inventory.txt"
 check "  production's inventory moved in lines no base holds (an app's image, a CRD): fresh" "$(run status)" "rc=0"
 restore; echo "pkg containerd 2.3" >> "$W/tests/ansible/copy/prod-inventory.txt"
@@ -183,7 +185,7 @@ saved; : > "$T/dom/uuid-pi1/managedsave"
 check "revert, fresh: halted, each domain's managed save removed and reverted by its UUID, left shut off" \
   "$(run revert) $(calls 'vagrant|virsh managedsave-remove|virsh snapshot-revert') $([ -f "$T/dom/uuid-pi1/managedsave" ] && echo kept || echo removed)" \
   "rc=0 vagrant halt|virsh managedsave-remove uuid-pi1|virsh snapshot-revert uuid-pi1 copy-base|virsh managedsave-remove uuid-pi2|virsh snapshot-revert uuid-pi2 copy-base|virsh managedsave-remove uuid-kubeadm|virsh snapshot-revert uuid-kubeadm copy-base| removed"
-check "  the record kept (proven, reused for the day)" "$(rec)" "meta"
+check "  the record kept (proven, reused)" "$(rec)" "meta"
 : > "$T/dom/uuid-pi2/revert-fails"
 check "revert, a domain not reverting: the record dropped, exit 3 (the same run builds)" "$(run revert) $(rec) $(said 'REVERT FAILED')" "rc=3 none 1"
 saved
