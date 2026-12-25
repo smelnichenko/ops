@@ -15,18 +15,22 @@ cd "$dir"
 tree=$(git rev-parse 'HEAD^{tree}')
 image=git.pmon.dev/schnappy/ansible-lint:latest
 me="$(id -u):$(id -g)"
+# as Woodpecker sets them for a push of this branch: harnesses read them (a unit's branch may move a default ahead of
+# production, main may not - defaults-follow-production)
+branch=$(git symbolic-ref -q --short HEAD || true)
+ci="-e CI_PIPELINE_EVENT=push -e CI_COMMIT_BRANCH=$branch"
 jobs=${UNIT_JOBS:-8}
 echo "ops-precheck: the lint ($(date +%T))"
 lint=0
 lintlog=$(mktemp)
-docker run --rm --user "$me" -e HOME=/tmp -v "$dir":/w -w /w "$image" bash scripts/ci-lint.sh > "$lintlog" 2>&1 || lint=$?
+docker run --rm --user "$me" -e HOME=/tmp $ci -v "$dir":/w -w /w "$image" bash scripts/ci-lint.sh > "$lintlog" 2>&1 || lint=$?
 tail -2 "$lintlog"
 rm -f "$lintlog"
 [ "$lint" = 0 ] || { echo "ops-precheck: the lint FAILED - nothing remembered"; exit 1; }
 echo "ops-precheck: the unit suite ($(date +%T))"
 log=$(mktemp)
 suite=0
-docker run --rm --user "$me" -e HOME=/tmp -e UNIT_JOBS="$jobs" -v "$dir":/w -w /w "$image" sh -c 'bash scripts/ci-changed.sh > /tmp/changed && UNIT_CHANGED=/tmp/changed bash tests/ansible/unit/run.sh' > "$log" 2>&1 || suite=$?
+docker run --rm --user "$me" -e HOME=/tmp $ci -e UNIT_JOBS="$jobs" -v "$dir":/w -w /w "$image" sh -c 'bash scripts/ci-changed.sh > /tmp/changed && UNIT_CHANGED=/tmp/changed bash tests/ansible/unit/run.sh' > "$log" 2>&1 || suite=$?
 if [ "$suite" != 0 ]; then
   grep -E '^unit suite:|^FAIL|[0-9]+ FAILED|FENCED|NO VERDICT|^READS:' "$log" | head -20
   echo "ops-precheck: the unit suite FAILED - nothing remembered (its output: $log)"
