@@ -75,11 +75,11 @@
     # renovate: datasource=helm depName=plugin-barman-cloud registryUrl=https://cloudnative-pg.github.io/charts
     plugin_barman_cloud_chart_version: "0.9.0"
     # renovate: datasource=helm depName=strimzi-kafka-operator registryUrl=https://strimzi.io/charts/
-    strimzi_chart_version: "1.3.1"
+    strimzi_chart_version: "1.4.0"
     # renovate: datasource=helm depName=scylla-operator registryUrl=https://scylla-operator-charts.storage.googleapis.com/stable
-    scylla_operator_chart_version: "v1.23.0"
+    scylla_operator_chart_version: "v1.24.0"
     # renovate: datasource=helm depName=scylla-manager registryUrl=https://scylla-operator-charts.storage.googleapis.com/stable
-    scylla_manager_chart_version: "v1.23.0"
+    scylla_manager_chart_version: "v1.24.0"
     # renovate: datasource=git-tags depName=https://github.com/kubernetes-sigs/gateway-api versioning=semver
     gateway_api_version: "v1.7.1"
     # its standard-install.yaml - TLS alone, Gateway API signs no release (scripts/renovate-checksums.py - moved with the
