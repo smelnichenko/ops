@@ -92,9 +92,9 @@ What agent-box still lacks for any work in it:
 - a project moved in (clone, toolchain through `mise`, the CI path), and how sessions are started in the container.
 
 What it lacks for this pipeline:
-- **Firewall:** let the account answer incoming connections (`ct state established,related accept`), or the Hermes
-  dashboard cannot be reached, even through an ssh tunnel. New outgoing connections to private ranges stay blocked.
-- **Image:** `libatomic1` for Hermes' Node.
+- **Firewall (done, agent-box pull request 9):** the account answers connections made from the host itself, so the
+  Hermes dashboard is reachable from karabas. New outgoing connections to private ranges stay blocked.
+- **Image (done, agent-box pull request 10):** `libatomic1` for Hermes' Node.
 - **A second long-running container** from the same image for the Hermes gateway, with the work directory mounted and
   without the Docker socket: workers do not need Docker, because tests run in CI.
 - **Secrets in the container:** the pipeline's own git token and an LLM API key, in a file of mode 0600 in the work
@@ -158,18 +158,29 @@ Verified by: one unit analysed and its comment compared with the operator's own 
 - **Growing a tool of our own again.** Held by principle 2: if the timer and the feeding script are not enough, the
   plan is reviewed, not extended.
 
-## Decisions for the operator
+## Decisions (2026-12-25)
 
-1. **Scope.** This plan answers the hand-off's first question with "both": Renovate on a schedule now, its app pull
-   requests through the pipeline, the cluster units as analysis only. Agreed?
-2. **Schedule.** When Renovate runs for the apps and for the cluster. The app preset already expects a run on Mondays.
-3. **Branch protection.** Close direct pushes to `main` on the app repositories, and protect `main` on `infra`,
-   `platform` and `ops` (today anyone holding the bot's token can change production).
-4. **The account `factory-bot`** and its access (app repositories only).
-5. **LLM provider and model** for the three profiles, and the API key.
-6. **Hindsight:** one bank for the board (proposed) or one per profile.
-7. **How a blocked card reaches you:** the dashboard only, or a message.
-8. **Where Stage 1's timers run:** `sm` on karabas (proposed), or another machine.
+Decided:
+1. **Order.** The agent container first (agent-box), then the pipeline.
+2. **The account `factory-bot`** exists. It is a collaborator with write access on the 13 app repositories of
+   `scripts/upgrade-renovate.sh --apps` and has no access to `infra`, `platform`, `ops` or `agent-box`. It is not an
+   administrator. Its token is kept on karabas outside any repository and reaches the container through the role.
+3. **Branch protection, app repositories.** `main` keeps its required CI check. Direct pushes to `main` are closed for
+   every account except `sm`; read back from the server with both logins. The operator's account is never limited by
+   anything this plan sets up.
+4. **Branch protection, `infra`, `platform`, `ops`.** Left as they are. Not part of this plan.
+5. **The radar station's read-only port for the container** is not built.
+
+Proposed and not objected to:
+6. **LLM:** Claude Sonnet 5.5 through the Anthropic API for the three profiles; the API key is put into the container by
+   the operator.
+
+Taken as proposed, changeable at any time:
+7. **Scope:** Renovate on a schedule, its app pull requests through the pipeline, the cluster units as analysis only.
+8. **Schedule:** the presets' own (the app preset expects Mondays).
+9. **Hindsight:** one bank for the board.
+10. **A blocked card** is shown on the dashboard only.
+11. **Stage 1's timers** run under `sm` on karabas.
 
 ## References
 
