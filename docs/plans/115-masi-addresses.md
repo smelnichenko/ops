@@ -224,7 +224,8 @@ A time without a date is of 2026-12-24.
   same, on one test of the registry's that judges by the clock: it asks that a request waits under 2.7 s, and the request
   took 2.75 s while another build ran on the node. Nothing was deployed; the build, restarted, was green. masi PR 365
   judges that test by the bound each lock was given, not by the clock (live 2026-12-25 01:44); PR 366 does so for eight
-  more tests that had under a second to spare (open).
+  more tests that had under a second to spare (live 2026-12-25 03:44; the Sonar gate refused its first build on two
+  assertions written as two statements, joined into one chain each).
 - What the work found, each with its state: masi `docs/address-work-found.md`.
 - **Built otherwise than this plan says** (the design review of 2026-12-24 asked for these to be written down):
   - A company's REGISTERED address is found by its text, not by the register's ADS id (the phases' row A5): the id is in the
@@ -254,7 +255,7 @@ A time without a date is of 2026-12-24.
       508, Germany 69). The place and its streets are offered in the suggestions. Not built: it changes existing answers.
   - For later, nobody's order: Lithuanian villages in the genitive stop at the eldership; Bratislava and Košice have no
     row of their own, only their boroughs.
-  - Waiting, nothing to decide: the 484 Thuringian addresses, for Thuringia's next house file; masi PR 366, open.
+  - Waiting, nothing to decide: the 484 Thuringian addresses, for Thuringia's next house file.
 
 **Status 2026-11-13 06:30 UTC:**
 - **Live:** A2b `3b0ece2`, A3 `de9ba45`, A3b `8b7f892`, A4a `03923e4`, A4b `3a20548` (masi #242-#246). Production container

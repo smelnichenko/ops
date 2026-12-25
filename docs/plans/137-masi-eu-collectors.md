@@ -144,7 +144,7 @@ point (4,800; none of the other countries' about 470,000), so "within N km of a 
 - **Tests.** masi's local tests start Postgres 19 since PR 364, as CI and production run; on 17 a test passed locally and
   failed in CI. One test that judges by the clock failed main's build once (20:13-20:52; nothing was deployed, the build,
   restarted, was green): masi PR 365 judges it by what the request did (live 2026-12-25 01:44), PR 366 does so for eight
-  more (open).
+  more (live 2026-12-25 03:44).
 - **Left**, as of 2026-12-25 02:00:
   - For the operator:
     - Denmark's and Italy's places cannot be read from this network (above); no retry mends that.
@@ -157,7 +157,7 @@ point (4,800; none of the other countries' about 470,000), so "within N km of a 
       Not built: it changes existing answers.
   - For later, nobody's order: Lithuanian villages in the genitive stop at the eldership; Bratislava and Košice have no
     row of their own, only their boroughs.
-  - Waiting, nothing to decide: the 484 Thuringian addresses, for Thuringia's next house file; masi PR 366, open.
+  - Waiting, nothing to decide: the 484 Thuringian addresses, for Thuringia's next house file.
 
 Sources: the ops reports `docs/eu-free-address-data-sources.md` and `docs/eu-free-job-data-sources.md` (with their
 include, investigate, exclude, paid and archive lists in `docs/research/eu-free-job-data-sources/`), and masi
