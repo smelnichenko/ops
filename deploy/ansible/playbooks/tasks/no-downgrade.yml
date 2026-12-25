@@ -34,7 +34,7 @@
          is version(k8s_package_version | regex_replace('-.*$', ''), '<=')
     fail_msg: >-
       REFUSED: {{ item }} {{ ansible_facts.packages[item][0].version | default('') }} is installed; this run pins
-      {{ k8s_package_version }} - set k8s_version / k8s_package_version to what runs first
+      {{ k8s_package_version }} - set k8s_package_version to what runs first (the minor is read off it)
     quiet: true
   loop: [kubelet, kubeadm, kubectl]
   when: "'all' in ansible_run_tags"
