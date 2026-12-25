@@ -15,7 +15,10 @@ check() {  # check <name> <got> <want>
 }
 check "test:copy:check runs the check on the copy" "$("$PY" -c '
 import yaml
-c = [str(x.get("cmd", x) if isinstance(x, dict) else x) for x in yaml.safe_load(open("Taskfile.yml"))["tasks"]["test:copy:check"]["cmds"]]
+T = yaml.safe_load(open("Taskfile.yml"))["tasks"]
+lanes = T["_copy:check:lanes"]["deps"]  # test:copy:check runs them side by side (its `task: _copy:check:lanes`)
+assert any(isinstance(x, dict) and x.get("task") == "_copy:check:lanes" for x in T["test:copy:check"]["cmds"])
+c = [str(x.get("cmd", x) if isinstance(x, dict) else x) for n in ["test:copy:check"] + lanes for x in T[n]["cmds"]]
 print(sum("tests/ansible/copy/sweeper-check.yml" in x and "inventory/vagrant.yml" in x for x in c))')" "1"
 check "the check: every play guarded to the Vagrant VMs first; the cleanup policy's playbook run again between its plays" "$("$PY" -c '
 import yaml
