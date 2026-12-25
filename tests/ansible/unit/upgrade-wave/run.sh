@@ -57,7 +57,7 @@ class H(http.server.BaseHTTPRequestHandler):
         if b.get("head_commit_id") != pr["head"]["sha"] or s.get("refuse_merge") == f"{m.group(1)}#{m.group(2)}":
             return self.answer({"message": "head moved"}, 409)
         pr["merged"], pr["merge_commit_sha"] = True, f"merge-{m.group(1)}-{m.group(2)}"
-        save(s); ran(f"MERGE {m.group(1)}#{m.group(2)} at {b['head_commit_id']}")
+        save(s); ran(f"MERGE {m.group(1)}#{m.group(2)} at {b['head_commit_id']}" + (f" as {b['MergeTitleField']}" if b.get("MergeTitleField") else ""))
         self.answer({})
     def do_PATCH(self):
         s, p, b = state(), urllib.parse.urlparse(self.path).path.removeprefix("/api/v1"), self.body()
@@ -113,7 +113,7 @@ def check(name, got, want):
     fails += got != want
     print(("PASS " if got == want else "FAIL ") + name + ("" if got == want else f"\n    got:  {got!r}\n    want: {want!r}"))
 def pr(repo, n, branch, sha):
-    return {"repo": repo, "number": n, "head": {"ref": branch, "sha": sha, "repo": {"full_name": "schnappy/" + repo}}}
+    return {"repo": repo, "number": n, "title": f"unit {n}", "head": {"ref": branch, "sha": sha, "repo": {"full_name": "schnappy/" + repo}}}
 BOX = "- [ ] <!-- approve-branch=renovate/test-wave -->update wave"
 PLAN = ["merge infra renovate/wave", "merge platform renovate/wave", "verify", "task --yes deploy:patroni:upgrade -- -e @/x/patroni.yml",
         "builds-ended", "task --yes deploy:mesh:restart -- -e istio_version=1.32.2"]
@@ -142,7 +142,7 @@ def ran():
 FULL = ["TICK infra#56 True", "RENOVATE ", "MERGE infra#138 at " + "d" * 40, "VERIFY  [infra=merge-infra-138]", "PLAN wave",
         "task --yes test:copy:ready", "task --yes test:copy:unit UNIT=wave", "MERGE infra#137 at " + "a" * 40, "MERGE platform#152 at " + "b" * 40,
         "VERIFY  [infra=merge-infra-137 platform=merge-platform-152]", "task --yes deploy:patroni:upgrade -- -e @/x/patroni.yml",
-        "task --yes deploy:mesh:restart -- -e istio_version=1.32.2", "MERGE ops#213 at " + "c" * 40,
+        "task --yes deploy:mesh:restart -- -e istio_version=1.32.2", "MERGE ops#213 at " + "c" * 40 + " as Merge pull request 'unit 213' (#213) from renovate/wave into main [CI SKIP]",
         "VERIFY  [infra=merge-infra-137 platform=merge-platform-152]", "task test:copy:inventory"]
 fixture(queue=2)
 rc, out = run()
@@ -153,6 +153,10 @@ check("  the builds' end waited for before the sidecars' restart: read until non
       ([l.rstrip("\n") for l in open(os.path.join(W, "ran"))].count("QUEUE "), open(os.path.join(W, "queue")).read().strip()), (3, "0"))
 check("  said: in production, and every step's time", ("=== WAVE wave IN PRODUCTION" in out, "WAVE times (measured here)" in out,
                                                         sum(1 for l in out.splitlines() if " min " in l and " s  " in l) >= 10), (True, True, True))
+check("  the ops half merged with [CI SKIP] in its merge commit's title (the record after it is what CI judges - merged plain, "
+      "main was red until the record landed), the infra and platform halves plain",
+      [l.split(" as ")[1] if " as " in l else "plain" for l in ran() if l.startswith("MERGE ") and "#138" not in l],
+      ["plain", "plain", "Merge pull request 'unit 213' (#213) from renovate/wave into main [CI SKIP]"])
 check("  as the bot: its token on every request", set(open(os.path.join(W, "auth")).read().split("\n")) - {""}, {"token BOT"})
 fixture(dash=False, twin=False)
 rc, out = run()

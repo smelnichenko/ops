@@ -158,6 +158,10 @@ check("ci-lint: a change that touches no playbook - nothing linted, green", lint
 sh(f"mkdir -p deploy/ansible/playbooks && echo '- hosts: all' > deploy/ansible/playbooks/p.yml && {g} add -A && {g} commit -qm play")
 check("  a playbook touched: the lint run; its failure the step's",
       (lint(), sh("CI_LINT=false bash scripts/ci-lint.sh", **env)[0]), ((0, "LINTED\n"), 1))
+sh(f"{g} checkout -q -b side && echo s > docs/s.md && {g} add -A && {g} commit -qm side && {g} checkout -q work && "
+   f"{g} merge -q --no-ff -m \"Merge pull request 'ops half' (#2) from side into main [CI SKIP]\" side && echo e > data/e.txt && {g} add -A && {g} commit -qm after")
+check("  a merge into main made with [CI SKIP] in its title is a commit of main too: the files since it alone",
+      sh("bash scripts/ci-changed.sh", **env)[1].strip(), "A\tdata/e.txt")
 sh(f"{g} checkout -q --orphan lone && {g} commit -qm 'no main in it'")
 check("  the change's files not known: the lint run", lint(), (0, "LINTED\n"))
 check("  a branch with no merge into main in its history: ALL", sh("bash scripts/ci-changed.sh", **env)[1][:4], "ALL ")
