@@ -294,7 +294,11 @@ ci = ("  - name: stale-pr-envs-sweeper\n    image: alpine/k8s:1.35.9\n    comman
       "  - name: rules-unit-tests\n    image: quay.io/prometheus/prometheus:v3.15.0\n"
       "  - name: alertmanager-check\n    image: prom/alertmanager:v0.34.1\n"
       "  - name: lint\n    image: alpine/helm:3.20.0\n  - name: kubeconform\n    image: ghcr.io/yannh/kubeconform:v0.7.0-alpine\n"
-      "  - name: init-users-script\n    image: postgres:17-alpine\n")
+      "  - name: init-users-script\n    image: postgres:17-alpine\n"
+      # fluent-bit's config step runs the chart's image in its debug build (it needs a shell): the same name, the version
+      # with -debug after it - moved with the chart's, or the step's own check fails the unit (2026-12-25)
+      "  - name: fluentbit-config-run\n    image: cr.fluentbit.io/fluent/fluent-bit:5.2.1-debug\n    environment:\n"
+      "      CI_STEP_IMAGE_CHECK: cr.fluentbit.io/fluent/fluent-bit:5.2.1-debug\n")
 prod = ("              image: alpine/k8s:1.35.9\n              image: rclone/rclone:1.75.1" + dig + "\n")
 values = ("reports:\n  image: nginx:1.27-alpine\nalertmanager:\n  image: prom/alertmanager:v0.34.1\nclickhouse:\n  image: clickhouse/clickhouse-server:26.8.34.13-alpine\n"
           "  backup:\n    rcloneImage: rclone/rclone:1.71.2\ncnpg:\n  ephemeralImage: ghcr.io/cloudnative-pg/postgresql:18.6-system-bullseye\n"
@@ -302,7 +306,7 @@ values = ("reports:\n  image: nginx:1.27-alpine\nalertmanager:\n  image: prom/al
 print(found(".woodpecker/ci.yaml", ci))
 print(found("clusters/production/cluster-config/restore-check-age.yaml", prod), found("helm/schnappy-observability/values.yaml", values))
 PYPRESET
-)" "[('alpine/k8s', '1.35.9', False), ('rclone/rclone', '1.75.1', True), ('rclone/rclone', '1.75.1', True), ('clickhouse/clickhouse-server', '26.8.34.13-alpine', False), ('clickhouse/clickhouse-server', '26.8.34.13-alpine', False), ('nginx', '1.27-alpine', False), ('nginx', '1.27-alpine', False), ('prom/alertmanager', 'v0.34.1', False)]
+)" "[('alpine/k8s', '1.35.9', False), ('rclone/rclone', '1.75.1', True), ('rclone/rclone', '1.75.1', True), ('clickhouse/clickhouse-server', '26.8.34.13-alpine', False), ('clickhouse/clickhouse-server', '26.8.34.13-alpine', False), ('nginx', '1.27-alpine', False), ('nginx', '1.27-alpine', False), ('prom/alertmanager', 'v0.34.1', False), ('cr.fluentbit.io/fluent/fluent-bit', '5.2.1-debug', False), ('cr.fluentbit.io/fluent/fluent-bit', '5.2.1-debug', False)]
 [('alpine/k8s', '1.35.9', False), ('rclone/rclone', '1.75.1', True)] [('nginx', '1.27-alpine', False), ('prom/alertmanager', 'v0.34.1', False), ('clickhouse/clickhouse-server', '26.8.34.13-alpine', False), ('rclone/rclone', '1.71.2', False), ('ghcr.io/cloudnative-pg/postgresql', '18.6-system-bullseye', False)]"
 # platform's CI restates the kube-prometheus-stack version infra pins (KUBE_PROMETHEUS_STACK_VERSION: its pipeline cannot
 # read infra; promtool-version-check.sh holds the rules-unit-tests image to that chart's Prometheus): read as infra's
