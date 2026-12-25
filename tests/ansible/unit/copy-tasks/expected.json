@@ -99,7 +99,7 @@
    "cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/copy/argo-settled.yml -e expect_mirror=true {{if eq .APPS_CHANGED \"true\"}}-e record_apps=true{{else}}-e expect_apps=true{{end}} -e restart_stage=change-$(date +%Y%m%d%H%M%S) {{.COPY_SETTLE}}",
    "scripts/vagrant-inventory.sh && cp .copy/vagrant-inventory.txt .copy/vagrant-inventory-after-change.txt",
    {
-    "task": "test:copy:check",
+    "task": "{{if eq .CHECK \"no\"}}_copy:checks-at-the-end{{else}}test:copy:check{{end}}",
     "vars": {
      "INFRA_REF": "{{.INFRA_REF}}",
      "PLATFORM_REF": "{{.PLATFORM_REF}}",
@@ -112,7 +112,8 @@
    "INFRA_REF": "{{.INFRA_REF | default \"main\"}}",
    "PLATFORM_REF": "{{.PLATFORM_REF | default \"main\"}}",
    "APPS_CHANGED": "{{.APPS_CHANGED | default \"false\"}}",
-   "SCRAPE_POOLS_GONE": "{{.SCRAPE_POOLS_GONE | default \"\"}}"
+   "SCRAPE_POOLS_GONE": "{{.SCRAPE_POOLS_GONE | default \"\"}}",
+   "CHECK": "{{.CHECK | default \"yes\"}}"
   }
  },
  "test:copy:check": {
@@ -175,7 +176,7 @@
    "cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/copy/argo-settled.yml -e expect_apps=true -e restart_stage=playbook-$(date +%Y%m%d%H%M%S) -e restarts_expected={{.RESTARTS_EXPECTED}} {{.COPY_SETTLE}}",
    "scripts/vagrant-inventory.sh && cp .copy/vagrant-inventory.txt .copy/vagrant-inventory-after-change.txt",
    {
-    "task": "test:copy:check",
+    "task": "{{if eq .CHECK \"no\"}}_copy:checks-at-the-end{{else}}test:copy:check{{end}}",
     "vars": {
      "CHANGE": "yes"
     }
@@ -183,7 +184,8 @@
   ],
   "vars": {
    "ARGS": "{{.ARGS | default \"\"}}",
-   "RESTARTS_EXPECTED": "{{.RESTARTS_EXPECTED | default \"false\"}}"
+   "RESTARTS_EXPECTED": "{{.RESTARTS_EXPECTED | default \"false\"}}",
+   "CHECK": "{{.CHECK | default \"yes\"}}"
   }
  },
  "test:copy:ready": {

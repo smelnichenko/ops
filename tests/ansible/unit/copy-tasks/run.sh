@@ -45,6 +45,8 @@ def ordered(seq, *patterns):
 
 
 SETTLE = r"copy/argo-settled\.yml"
+# every check after a step - or, CHECK=no, none there: a unit of several steps runs them once, after its last
+CHECKS = r"^\{\{if eq \.CHECK \"no\"\}\}_copy:checks-at-the-end\{\{else\}\}test:copy:check\{\{end\}\}$"
 argo, change, check_, playbook = cmds("test:copy:argo"), cmds("test:copy:change"), cmds("test:copy:check"), \
     cmds("test:copy:playbook")
 # test:copy:argo: main checked first, mirrored as main, the refs recorded, the build's settle
@@ -69,7 +71,7 @@ check("test:copy:change: the refs checked against origin/main, recorded, the mir
               r"copy-refs\.sh set '\{\{\.INFRA_REF\}\}' '\{\{\.PLATFORM_REF\}\}'",
               r"--infra-ref \{\{\.INFRA_REF\}\} --platform-ref \{\{\.PLATFORM_REF\}\}",
               r"^scripts/upgrade-leftovers\.py --on copy --base main --head \{\{\.INFRA_REF\}\}$", SETTLE, r"^scripts/vagrant-inventory\.sh && cp \.copy/vagrant-inventory\.txt \.copy/vagrant-inventory-after-change\.txt$",
-              r"^test:copy:check$"), True)
+              CHECKS), True)
 check("  its settle: on the pushed commits, the apps by APPS_CHANGED, its own stage, the deciding values",
       [f in s for f in ("-e expect_mirror=true",
                         '{{if eq .APPS_CHANGED "true"}}-e record_apps=true{{else}}-e expect_apps=true{{end}}',
@@ -85,12 +87,18 @@ check("test:copy:playbook: the refs marked first, the guard and the playbook in 
               r"^env -i HOME=\"\$HOME\" PATH=\"\$PATH\" bash -c 'cd deploy/ansible && .*vagrant-only-play\.yml "
               r"playbooks/\{\{\.PLAYBOOK\}\} \{\{\.ARGS\}\}'$", r"tests/ansible/isolate-pis\.yml$",
               r"copy/isolate-cluster\.yml$", SETTLE,
-              r"^scripts/vagrant-inventory\.sh && cp \.copy/vagrant-inventory\.txt \.copy/vagrant-inventory-after-change\.txt$", r"^test:copy:check$"), True)
+              r"^scripts/vagrant-inventory\.sh && cp \.copy/vagrant-inventory\.txt \.copy/vagrant-inventory-after-change\.txt$", CHECKS), True)
 check("  its settle: the recorded apps, its own stage, the deciding values; the check after it a change's",
       ([f in p for f in ("-e expect_apps=true", "-e restart_stage=playbook-$(date +%Y%m%d%H%M%S)",
                          "-e restarts_expected={{.RESTARTS_EXPECTED}}", "{{.COPY_SETTLE}}")],
        playbook[-1][2].get("CHANGE"), T["test:copy:playbook"].get("requires", {}).get("vars")),
       ([True] * 4, "yes", ["PLAYBOOK"]))
+check("  the checks after a step: on unless CHECK=no (the default yes, in both tasks); what runs in their place is internal and "
+      "runs no check",
+      ([T[n]["vars"].get("CHECK") for n in ("test:copy:change", "test:copy:playbook")],
+       T["_copy:checks-at-the-end"].get("internal"),
+       [c for _, c, _ in cmds("_copy:checks-at-the-end") if "check" in c and not c.startswith("echo ")]),
+      (['{{.CHECK | default "yes"}}'] * 2, True, []))
 # test:copy:check
 c0 = check_[index(check_, SETTLE)][1]
 check("test:copy:check: the lock, then settled (pushed commits, recorded apps, its own stage), the parallel checks with the "

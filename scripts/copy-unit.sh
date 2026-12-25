@@ -451,6 +451,9 @@ for i in "${!steps[@]}"; do
   s=${steps[$i]}
   echo "=== UNIT $unit: task $s"
   if [ "$i" = "$judge" ]; then export COPY_UNIT_MOVES="$moves"; else unset COPY_UNIT_MOVES; fi
+  # the copy's whole check once, after the last step that changes the copy: the steps before it run none (CHECK=no).
+  # Each step still waits for Argo and every pod itself; a smoke never ran a check
+  case $s in "test:copy:change "* | "test:copy:playbook "*) [ "$i" = "$judge" ] || s="$s CHECK=no" ;; esac
   eval "task $s"
 done
 echo "=== UNIT $unit PROVEN"
