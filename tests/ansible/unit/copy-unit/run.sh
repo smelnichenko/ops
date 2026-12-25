@@ -498,6 +498,27 @@ out=$(plan smoke-and-mesh)
 check "a smoke after every step that changes the copy (the checks run once, after the last of those - a smoke run before them found no backup to restore)" \
   "$(sed -E 's/^(test:[a-z:-]+) (PLAYBOOK=[a-z-]+\.yml)?.*/\1 \2/' <<< "$out" | tr '\n' '|')" \
   "test:copy:change |test:copy:playbook PLAYBOOK=restart-mesh-workloads.yml|test:copy:renovate-image |"
+# production's twin of the plan (--production): the proof's order and its values, as scripts/upgrade-wave.sh runs it
+prod() { COPY_UNIT_SRC="$W/src" bash "$OPS/scripts/copy-unit.sh" "$1" --production 2>&1; }
+check "production's plan: the unit's merges (a repo it does not touch: none), then the verify" "$(prod wave-patches | tr '\n' '|')" \
+  "merge infra renovate/wave-patches|merge platform renovate/wave-patches|verify|"
+check "  infra alone" "$(prod observability | tr '\n' '|')" "merge infra renovate/observability|verify|"
+out=$(prod vault)
+check "  a Pi's playbook: production's task, the proof's vars file, the copy's own Vault values left out" \
+  "$(sed -E 's/@[^ ]*vault.yml/@VAULT/' <<< "$out")" "task --yes deploy:vault:upgrade -- -e @VAULT"
+check "  setup-kubeadm's tagged tasks, Argo CD, Keycloak: their tasks with the proof's arguments" \
+  "$(prod gateway-api-1.8 | sed -E 's/ -e gateway_api_sha256=[0-9a-f]+//'; prod argocd | sed -E 's/@[^ ]+/@VARS/'; prod keycloak | sed -E 's/@[^ ]+/@VARS/')" \
+  "task --yes deploy:kubeadm -- --tags gateway-api -e gateway_api_version=v1.8.0
+task --yes deploy:argocd -- -e @VARS
+task --yes deploy:keycloak:upgrade -- -e @VARS"
+check "  the sidecars' restart: after the builds have ended; a smoke with nothing to apply: no line" \
+  "$(prod smoke-and-mesh | tr '\n' '|')" \
+  "merge infra renovate/smoke-and-mesh|verify|builds-ended|task --yes deploy:mesh:restart -- -e istio_version=1.31.4|"
+out=$(prod pi-pin); f=$(sed -n "s/^task --yes deploy:pi-restore-check -- -e @\(.*\)$/\1/p" <<< "$out")
+check "  the Pis' restore check: production's task with the proof's images, after the merge" \
+  "$(grep -c '^merge infra renovate/pi-pin$' <<< "$out") $([ -n "$f" ] && grep -c pi_restore_check_pg_images "$f")" "1 1"
+out=$(prod argocd-ns); rc=$?
+check "  a unit the proof refuses: refused here the same, nothing planned" "$rc $(grep -c '^REFUSED' <<< "$out") $(grep -c -E '^(task|merge)' <<< "$out")" "1 1 0"
 # what the unit moves judged by the check after its last step that changes the copy, never earlier: an earlier step's
 # check asked for a later playbook's moves (wave-patches, 2026-11-27: cilium and kube-apiserver "NOT MOVED" at the end
 # of test:copy:change, before setup-kubeadm and upgrade-kubeadm ran); a smoke step runs no check

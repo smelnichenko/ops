@@ -65,6 +65,29 @@ with tempfile.TemporaryDirectory() as tmp:
     check("no push in the command: nothing judged", v(f"git -C {work} status && echo push"), None)
     check("a push after other statements, on its own line", v(f"cd {work}\ngit add -A\ngit commit -qm x\ngit push origin wip"), "'wip' is no branch")
 
+# seen green first: a push of ops carries a tree with a pass of the precheck remembered for exactly it
+with tempfile.TemporaryDirectory() as tmp:
+    bare, work, checked = os.path.join(tmp, "ops.git"), os.path.join(tmp, "ops"), os.path.join(tmp, "checked")
+    subprocess.run(["git", "init", "-q", "--bare", "-b", "main", bare], check=True)
+    subprocess.run(["git", "init", "-q", "-b", "main", work], check=True)
+    git(work, "config", "user.email", "t@t"); git(work, "config", "user.name", "t")
+    git(work, "config", f"url.{bare}.insteadOf", "https://git.pmon.dev/schnappy/ops.git")
+    git(work, "remote", "add", "origin", "https://git.pmon.dev/schnappy/ops.git")
+    os.makedirs(checked)
+    pathlib.Path(work, "play.yml").write_text("- hosts: all\n")
+    git(work, "add", "-A"); git(work, "commit", "-qm", "base"); git(work, "push", "-q", "-u", "origin", "main")
+    hook.queue, hook.CHECKED = (lambda repo: []), checked
+    v = lambda command: hook.verdict(command, tmp)
+    tree_of = lambda: subprocess.run(["git", "-C", work, "rev-parse", "HEAD^{tree}"], capture_output=True, text=True, check=True).stdout.strip()
+    git(work, "checkout", "-q", "-b", "batch/r1")
+    check("ops, a branch whose tree is main's: no precheck asked", v(f"git -C {work} push origin batch/r1"), None)
+    pathlib.Path(work, "play.yml").write_text("- hosts: all\n  gather_facts: false\n"); git(work, "commit", "-qam", "play")
+    check("  a changed tree, no pass remembered: refused, the command named", v(f"git -C {work} push origin batch/r1"), "~/.claude/bin/ops-precheck")
+    pathlib.Path(checked, tree_of()).write_text("")
+    check("  a pass remembered for exactly that tree: let through", v(f"git -C {work} push origin batch/r1"), None)
+    pathlib.Path(work, "play.yml").write_text("- hosts: none\n"); git(work, "commit", "-qam", "play 2")
+    check("  the tree changed again since the pass: refused again", v(f"git -C {work} push origin batch/r1"), "has not been seen green here")
+
 # test before production: a production unit's merge refused while its test twin is open or unapproved
 OPEN = {"infra": [], "platform": []}
 DASH = {"infra": "", "platform": ""}

@@ -16,7 +16,8 @@ export LC_ALL=C.UTF-8  # its proof steps run Ansible, which refuses any locale e
 unit=${1:-}
 mode=${2:-run}
 [[ $unit =~ ^[a-z0-9][a-z0-9.-]*$ ]] || { echo "REFUSED: copy-unit.sh <unit> [--plan] - a unit's name (renovate/<it>), not '$unit'"; exit 2; }
-[[ $mode == run || $mode == --plan ]] || { echo "REFUSED: copy-unit.sh <unit> [--plan] - not '$mode'"; exit 2; }
+[[ $mode == run || $mode == --plan || $mode == --production ]] \
+  || { echo "REFUSED: copy-unit.sh <unit> [--plan | --production] - not '$mode'"; exit 2; }
 ops=$(cd "$(dirname "$0")/.." && pwd)
 src=${COPY_UNIT_SRC:-$(dirname "$ops")}
 ops_repo=$src/ops
@@ -440,6 +441,50 @@ steps=("${ordered[@]}")
 if [ "${#steps[@]}" -eq 0 ]; then
   echo "REFUSED: $branch changes nothing a proof runs - nothing to prove"
   exit 1
+fi
+# --production: production's twin of each proof step, in the proof's order, with the values the proof hands over (the
+# same vars files) - what scripts/upgrade-wave.sh runs after the proof, so the order is the proof's and nobody's memory:
+#   merge <repo> <branch>   the unit's pull request in infra or platform (Argo applies it)
+#   verify                  scripts/upgrade-verify.sh on the merges so far
+#   builds-ended            no build running or queued (the sidecars' restart takes the build pods with it)
+#   task --yes <production's task> -- <the proof's arguments, the copy's own Vault values left out>
+# A step with no production twin known here refuses the whole plan: nothing is guessed.
+production_of() {
+  local s=$1 playbook args task
+  case $s in
+    "test:copy:change "*)
+      if [[ $s =~ INFRA_REF=([^ ]+) ]] && [ "${BASH_REMATCH[1]}" != main ]; then echo "merge infra ${BASH_REMATCH[1]}"; fi
+      if [[ $s =~ PLATFORM_REF=([^ ]+) ]] && [ "${BASH_REMATCH[1]}" != main ]; then echo "merge platform ${BASH_REMATCH[1]}"; fi
+      echo verify ;;
+    "test:copy:playbook "*)
+      [[ $s =~ ^test:copy:playbook\ PLAYBOOK=([a-z-]+\.yml)\ ARGS=\'(.*)\'(\ RESTARTS_EXPECTED=true)?$ ]] || return 1
+      playbook=${BASH_REMATCH[1]} args=${BASH_REMATCH[2]}
+      args=${args// -e @vars\/vault-vagrant.yml/}
+      case $playbook in
+        setup-kubeadm.yml) task=deploy:kubeadm ;;
+        upgrade-kubeadm.yml) task=deploy:kubeadm:upgrade ;;
+        setup-argocd.yml) task=deploy:argocd ;;
+        upgrade-patroni.yml) task=deploy:patroni:upgrade ;;
+        upgrade-consul.yml) task=deploy:consul:upgrade ;;
+        upgrade-vault.yml) task=deploy:vault:upgrade ;;
+        upgrade-forgejo.yml) task=deploy:forgejo:upgrade ;;
+        upgrade-keycloak.yml) task=deploy:keycloak:upgrade ;;
+        setup-host-hardening.yml) task=deploy:host-hardening ;;
+        setup-caddy.yml) task=deploy:caddy ;;
+        restart-mesh-workloads.yml) echo builds-ended; task=deploy:mesh:restart ;;
+        *) return 1 ;;
+      esac
+      echo "task --yes $task -- $args" ;;
+    "test:pi-restore-check -- "*) echo "task --yes deploy:pi-restore-check -- ${s#test:pi-restore-check -- }" ;;
+    "test:copy:renovate-image "*) ;;  # Renovate's own image: the next Renovate run uses it, nothing is applied
+    *) return 1 ;;
+  esac
+}
+if [ "$mode" = --production ]; then
+  for s in "${steps[@]}"; do
+    production_of "$s" || { echo "REFUSED: no production twin known for the proof step: $s"; exit 1; }
+  done
+  exit 0
 fi
 for s in "${steps[@]}"; do echo "$s"; done
 [ "$mode" = run ] || exit 0

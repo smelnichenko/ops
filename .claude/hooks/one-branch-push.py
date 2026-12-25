@@ -13,6 +13,10 @@ Refused, each with its reason:
     and a new head kills the one running);
   - a push whose repository or branch cannot be read from the command (write it plainly:
     git -C <absolute directory> push <remote> <branch>).
+  - a push to schnappy/ops of a tree with no local pass remembered for exactly it (~/.claude/bin/ops-precheck: the
+    build's lint and its whole unit suite in the build's image) - one branch is one BUILD only when the tree pushed
+    was seen green first (2026-12-25: two rounds built twice, on a line the lint refuses and a header a harness
+    refuses); a tree equal to main's needs none;
 Let through: a deletion (--delete, :branch), tags, a remote that is not git.pmon.dev/schnappy/*, and any push when
 Woodpecker's queue cannot be read (the cluster down: said, not refused).
 
@@ -43,6 +47,7 @@ MERGES = (re.compile(r"repos/schnappy/([A-Za-z0-9._-]+)/pulls/(\d+)/merge\b"),
           re.compile(r"\b(infra|platform|ops)#(\d+)\b"))
 SLEEP = re.compile(r"(?:^|[\s;&|(])sleep\s+(\d+(?:\.\d+)?)([smhd]?)(?=$|[\s;&|)])")
 TWINS = ("infra", "platform")
+CHECKED = os.path.expanduser(os.environ.get("ONE_BRANCH_CHECK_STATE", "~/.claude/state/ops-precheck"))
 QUEUE = ("select p.number || ' ' || p.status || ' ' || p.branch from pipelines p join repos r on r.id = p.repo_id "
          "where r.full_name = 'schnappy/%s' and p.status in ('running', 'pending') order by p.number")
 
@@ -130,6 +135,21 @@ def branches(directory, args):
     return remote, out
 
 
+def unchecked(directory, remote, name):
+    """why this push of ops waits for its precheck, or None: the tree pushed (the branch's own ref, else what is
+    checked out) differs from main's and no pass is remembered for it"""
+    rc, tree = git(directory, "rev-parse", "-q", "--verify", f"refs/heads/{name}^{{tree}}")
+    if rc != 0:
+        rc, tree = git(directory, "rev-parse", "-q", "--verify", "HEAD^{tree}")
+    if rc != 0 or not tree:
+        return "schnappy/ops: the tree this push carries could not be read - nothing pushed"
+    rc, base = git(directory, "rev-parse", "-q", "--verify", f"refs/remotes/{remote}/main^{{tree}}")
+    if rc == 0 and base == tree or os.path.exists(os.path.join(CHECKED, tree)):
+        return None
+    return (f"schnappy/ops: the tree this push carries has not been seen green here. Run ~/.claude/bin/ops-precheck "
+            f"{directory} (the build's lint and its whole unit suite in the build's image), then push")
+
+
 def queue(repo):
     """the repository's builds running or queued, a line each; None: not read"""
     try:
@@ -147,7 +167,8 @@ def api(path):
                           text=True, timeout=10, env={**os.environ, "GIT_TERMINAL_PROMPT": "0"}).stdout
     got = dict(line.split("=", 1) for line in cred.splitlines() if "=" in line)
     req = urllib.request.Request("https://git.pmon.dev/api/v1/" + path)
-    req.add_header("Authorization", "Basic " + base64.b64encode(f"{got['username']}:{got['password']}".encode()).decode())
+    # to the forge alone: a header a redirect would carry on to another host is never sent
+    req.add_unredirected_header("Authorization", "Basic " + base64.b64encode(f"{got['username']}:{got['password']}".encode()).decode())
     with urllib.request.urlopen(req, timeout=15) as r:
         return json.load(r)
 
@@ -224,6 +245,11 @@ def verdict(command, cwd):
                 if others:
                     return (f"schnappy/{repo} already has a batch branch ({', '.join(others)}): one batch at a time - put "
                             f"the commits on it, or merge it first")
+        if repo == "ops":
+            for name in names:
+                why = unchecked(directory, remote or "origin", name)
+                if why:
+                    return why
         builds = queue(repo)
         if builds:
             return (f"schnappy/{repo} has a build running or queued ({'; '.join(builds)}): a push now halves both or kills "
