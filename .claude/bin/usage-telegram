@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# usage-telegram <text> - posts one message to a Telegram chat as a bot, the way the radar's alerts do (its TelegramClient.send):
+# POST <api>/bot<token>/sendMessage with chat_id (an id, or @channel) and the text. Sent = HTTP 200 and "ok": true; anything else is
+# said in Telegram's own words. The token and the chat are read from ~/.config/usage-alert/telegram.env (mode 600):
+#   TELEGRAM_BOT_TOKEN=<what @BotFather issued>
+#   TELEGRAM_CHAT=<@channel, or the chat's id>
+# It only ever SENDS: it never reads the bot's updates, so a bot the radar watches a group through can be used here too (a second
+# reader would end the radar's own). The token goes to curl on its standard input, never on a command line, and is never printed.
+# Exit: 0 sent, 1 not sent, 3 nothing to send with (no file, no token, no chat, no text).
+set -u
+conf=${USAGE_TELEGRAM_CONF:-$HOME/.config/usage-alert/telegram.env}
+api=${USAGE_TELEGRAM_API:-https://api.telegram.org}
+text=${1:-}
+val() { sed -n "s/^[[:space:]]*$1[[:space:]]*=[[:space:]]*//p" "$conf" 2>/dev/null | head -n 1 | tr -d '\r' | sed -e 's/[[:space:]]*$//' -e 's/^"\(.*\)"$/\1/' -e "s/^'\(.*\)'\$/\1/"; }
+[ -n "$text" ] || { echo "usage: usage-telegram <text>" >&2; exit 3; }
+[ -r "$conf" ] || { echo "not sent: no $conf"; exit 3; }
+token=$(val TELEGRAM_BOT_TOKEN); chat=$(val TELEGRAM_CHAT)
+[[ $token =~ ^[0-9]+:[A-Za-z0-9_-]+$ ]] || { echo "not sent: $conf holds no bot token (digits, a colon, the secret)"; exit 3; }
+[ -n "$chat" ] || { echo "not sent: $conf names no chat (TELEGRAM_CHAT=@channel or an id)"; exit 3; }
+body=$(jq -cn --arg chat "$chat" --arg text "$text" '{chat_id: $chat, text: $text, disable_web_page_preview: true}')
+out=$(printf 'url = "%s/bot%s/sendMessage"\n' "${api%/}" "$token" | curl -s -m 15 -K - -H 'Content-Type: application/json' --data-binary "$body" 2>/dev/null) \
+  || { echo "not sent: Telegram was not reached"; exit 1; }
+if jq -e '.ok == true' >/dev/null 2>&1 <<<"$out"; then echo "sent"; exit 0; fi
+echo "not sent: $(jq -r '.description // empty' <<<"$out" 2>/dev/null | head -c 200 | grep . || echo "not the Bot API's answer")"
+exit 1
