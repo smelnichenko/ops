@@ -139,41 +139,92 @@ resolution keeps method, score and resolver version, so a new version re-resolve
 
 ## Phases (one PR each, in order; failing test first in each)
 
-**Status 2026-12-24 15:10 (Tallinn): A5 to A8 are live.**
+**Status 2026-12-25 02:00 (Tallinn): A5 to A8 are live, and the operator's decisions of 2026-12-24 are carried out.**
+A time without a date is of 2026-12-24.
 - **A5, A6, A7 live 12:37** (masi PRs 358 and 360, changesets 260-273; reviewed by three reviewers, their findings fixed
   first). A5: `address` and `address_link` written with every change of a company, a job or a person, a lane reading what
   was already there; Estonia by its resolver, unchanged, the other 26 countries to the town by the places masi holds and to
   the house by `HouseLookup` (2,999 of 3,000 random Czech houses found, 1 tie, never a wrong one). The lane's first pass in
   production: about 21,200 addresses, 80,500 links, 13,700 of them to a house. The houses' index (`country||' '||unit`,
   street, house; 1.1 GB) was built in 268 s; street names of 15 countries, 3,069,326. A6: the indexes `jobs` (20,456),
-  `companies` (32,766), `people` (19,878) and `gazetteer` (450,786) in OpenSearch through an outbox, switched on 12:43
-  (infra PR 132: `masiService.search.enabled`; platform PR 150: the address, the egress rule, the alerts MasiSearchBehind
-  and MasiSearchNotReady, their runbooks). A7: the three lists take `place`, `postal`, `street`, `house`, `near`, `km`,
-  `sort`; `/addresses/suggest`.
+  `companies` (32,766), `people` (19,878) and `gazetteer` (450,786; 451,151 with the places added that evening) in
+  OpenSearch through an outbox, switched on 12:43 (infra PR 132: `masiService.search.enabled`; platform PR 150: the
+  address, the egress rule, the alerts MasiSearchBehind and MasiSearchNotReady, their runbooks). A7: the three lists take
+  `place`, `postal`, `street`, `house`, `near`, `km`, `sort`; `/addresses/suggest`.
 - **A8 live 13:11** (site PR 112, `520903a`): the filter by place on the three lists and the top bar, as on the second
   samples page the operator approved 12:20 (a place typed, "in this place" or "within N km", any number).
 - **Other than this plan said:** the other countries' houses are in `house_address` (plan 137, row H), not in
   `official_address`; houses are not put into OpenSearch (47 to 470 bytes each, 4.7 to 65 GB for all, against a 10 Gi
   volume) - their suggestions come from Postgres; boundaries are in the gazetteer alone, entities are asked by place id.
-- **The operator's decisions of 2026-12-24 12:20-12:35** and where each stands:
-  1. The filter and the top bar ship as on the samples - done, above.
+- **The operator's decisions of 12:20-12:35 and of 15:25**, each done:
+  1. The filter and the top bar ship as on the samples - above.
   2. A source's pause between requests is a setting of the source, not gone: the six pauses changeset 192 had removed are
      back and Arbeitnow has one (masi PR 361, changeset 275, live 14:11); a source's answer shows its pause and a PATCH
-     saves another. The Sources page's field is built and waits for the operator's look at its pictures.
-  3. Towns' points, both ways: `places:eu` ran once 12:55-13:23 (1,501 regions with point and outline; places 475,417 ->
-     476,918, with a point 4,800 -> 6,328 - it gives no town a point); a town without a point gets the middle of its own
-     houses (a table of its own beside the places, in review).
-  4. The database gets 4 GiB (shared buffers 1 GB): the infra change is prepared, its copy run and one restart of each
-     instance are next.
-  5. The places the house addresses name and masi lacks are ADDED to the four place sources, additions only: Germany's
-     194 uninhabited areas (masi PR 362), France's 85 overseas communes and Spain's 81 lands held in common (one branch,
-     on top of Germany's). Poland's 956 are parts of villages (41,523 in the register): decided 15:25 - a house in a part
-     counts under the locality the register names for it, by a small table beside the places that `places:pl` fills; the
-     parts do not become places.
-- **Decided 2026-12-24 15:25 as well:** the Sources page's pause field ships (site PR 113); `places:eu` keeps each
-  municipality's point it already reads, only where a place has none (95,066 municipalities in the frame; it covers the
-  countries without house addresses too); the two checks added with France's and Spain's places stay (an answer holding
-  none of the added units fails the read instead of retiring them).
+     saves another. The Sources page's field for it is live since 16:08 (site PR 113).
+  3. Towns' points, both ways: `places:eu` is run and keeps each municipality's point, and a town left without a point
+     stands at the middle of its own houses - "The towns' points" below.
+  4. The database gets 4 GiB (shared buffers 1 GB), a copy run first - "The database" below.
+  5. The places the house addresses name and masi lacked are added to the four place sources, additions only - "The
+     added places" below. The two checks that came with France's and Spain's stay (an answer holding none of the added
+     units fails the read instead of retiring them).
+- **The towns' points, live 21:35** (masi PR 364, one joined change, merged 20:13; changesets 279 and 282 ran, both pods
+  without a restart or an error line):
+  - `places:eu` had run once 12:55-13:23 (1,501 regions with point and outline; places 475,417 -> 476,918, with a point
+    4,800 -> 6,328) and given no town a point: it read a point inside each municipality's outline only to find the
+    municipality's region. Now it keeps that point where the place has none. It is masi's own point - inside the
+    outline's largest part, not a centre and not the publisher's, and it can lie on water - written once and not moved
+    by a later file. Run again 21:42-22:09: 39,705 municipalities got theirs (plan 137 has the countries); the source is
+    off again, its schedule as it was.
+  - A place still without a point stands at the middle of its houses: the mean of their points, and for a place above
+    them the mean of every house under it. A table of its own beside the places, `place_point` (changeset 282); no row
+    of `place` changes. It is written with each read of a country's houses, and once by masi itself for the countries
+    read before: that first fill took about two minutes for the 15 countries with houses (the longest: Italy 24 s,
+    France 23 s, Poland 16 s) and put 200,120 places at the middle of their houses (PL 54,496, FR 35,147, CZ 21,447, LT
+    19,460, AT 19,216, DE 8,834, ES 8,269, HR 7,346, LV 6,639, SI 6,302, IT 5,749, SK 3,020, NL 2,864, LU 673, BE 658).
+  - The search takes a place's own point first, else the middle of its houses. "Within N km" of a municipality that has
+    a point and no outline is the radius from that point (an error 400 before): the far corners of a large one are
+    left out.
+  - The search indexes' form is 3. Its number stands in each index and its alias; it went to 2 with the added places'
+    rank (PR 363) and to 3 with the middles. A pod of form 1 or 2 is an old pod to it: it leaves the newer indexes alone
+    and answers 503 to a search by address. The search was told of the first fill once and built its four indexes anew
+    (the gazetteer's 451,151 documents in 56 s).
+- **The places' own points, found on the way.** Outside Estonia the places had no point only because their sources had
+  never run in production: the places came from the snapshots shipped in the image, which hold no point. `places:de`,
+  `places:fr` and `places:es` ran for the first time with the added places (below) and gave Germany 47,008, France 35,003
+  and Spain 58,068 places "a new point or boundary"; the other 23 were read once each 22:09-23:28 (the operator's go,
+  21:50), 20 of them OK. Places with a point of their own: 4,800 that morning, 291,684 after these reads; Poland's third
+  read (below) then took Poland's from 2,575 to 56,773 of 70,512. Denmark's and Italy's sources cannot be reached and
+  Lithuania's gives no point: "Left" below, and plan 137, which has the numbers by country.
+- **The added places (decision 5).** No text of a job, a company or a person, and no address's town, is read as an
+  added place; the suggestions call Germany's "area" and Spain's "common land".
+  - Germany's 194 uninhabited areas (masi PR 362, live 16:19; `places:de` read 16:22-16:23, 49,576 places): the 69
+    addresses in four of them have their place. Addresses without a place 553 -> 484: the 484 lie in four Thuringian
+    municipalities dissolved on 2026-01-01 and wait for Thuringia's next house file.
+  - France's five overseas collectivities with their 85 communes and Spain's 81 lands held in common (masi PR 363, live
+    18:22; `places:fr` read 18:25, `places:es` 18:29): addresses without a place 77,406 -> 0 and 508 -> 0.
+  - Poland's 956 are parts of villages and towns (41,523 in the register). Decided 15:25: a house in a part counts
+    under the locality the register names for it; the parts do not become places. Built as a table beside the places,
+    `place_part` (changeset 279, in PR 364): a part's code to its locality's, filled by `places:pl` from the register's
+    file it already reads. No row of `place` and no house address changes; everyone who goes from a house's unit to a
+    place reads through it. `places:pl` had never run in production: its reads of 21:39 and 23:28 failed on a slow
+    file of one Polish server, then of another (masi gives up a stream that sends nothing for 30 s; nothing of the
+    source was changed). Its third, 2026-12-25 00:25, was OK in 24 minutes: 41,523 parts; units without a place 956 ->
+    0, their addresses 19,474 -> 0.
+- **The database (decision 4) has 4 GiB** - limits 4Gi, shared_buffers 1GB, effective_cache_size 3GB, on Postgres 19.0.
+  Proved on the copy 22:42-23:08: both instances restarted once, the primary handed over, the data check the same on
+  both. Two things had to come first. The copy's Postgres asked 512Mi an instance and CNPG refuses a cluster whose
+  request is below shared_buffers: it asks 1Gi now, as production (ops PR 206). And the copy's saved base had never been
+  proven, so the copy was built anew (21:40-22:40). The copy's node had 1.99 GiB of its 17.47 GiB left to give before
+  the change, which asks for no more. In production since 2026-12-25 00:58 (infra PR 133, merged 00:57 once Poland's
+  read had ended): the two instances restarted one after the other within a minute, the primary handed over, masi's two
+  pods kept running, no alert.
+- **Tests.** masi's local tests start Postgres 19 since PR 364, as CI and production run (19.0). They ran on 17, and one
+  test of that PR passed locally and failed in CI (from 18 on each NOT NULL is a constraint row). The whole suite ran on
+  the joined tree before its push: 8,441 tests, 0 failed. Main's build after the merge (20:13-20:52) failed once all the
+  same, on one test of the registry's that judges by the clock: it asks that a request waits under 2.7 s, and the request
+  took 2.75 s while another build ran on the node. Nothing was deployed; the build, restarted, was green. masi PR 365
+  judges that test by the bound each lock was given, not by the clock (live 2026-12-25 01:44); PR 366 does so for eight
+  more tests that had under a second to spare (open).
 - What the work found, each with its state: masi `docs/address-work-found.md`.
 - **Built otherwise than this plan says** (the design review of 2026-12-24 asked for these to be written down):
   - A company's REGISTERED address is found by its text, not by the register's ADS id (the phases' row A5): the id is in the
@@ -185,6 +236,25 @@ resolution keeps method, score and resolver version, so a new version re-resolve
   - The gazetteer holds places only, no official addresses; an entity's document holds place ids and points, no names of the
     places above it and no shapes - a name is resolved in the gazetteer first, then entities are asked by place id.
   - OFFICE keeps the places of a company's closed jobs too: a posting that closes does not say the office closed.
+  - A place's point is not always its own source's (the model above knew no other): where the source gives none it is
+    the point `places:eu` reads inside the municipality's outline, and where there is neither, the middle of the place's
+    houses, held beside the place in `place_point`.
+- **Left**, as of 2026-12-25 02:00:
+  - For the operator:
+    - Denmark's and Italy's places cannot be read. The runs of `places:dk` and `places:it` ended in a connection reset,
+      and at 2026-12-25 00:20 www.dst.dk and www.istat.it accepted no connection from this network at all (port 443
+      timed out, the front page too; production goes out by the same address). No retry mends that. Their places have
+      the frame's points alone, 117 and 8,024.
+    - The house addresses of Greece, Bulgaria and Portugal (no usable id) and of Denmark, Sweden and Finland (an
+      account, a key or an identifier): masi `docs/sources-waiting-for-owner.md`.
+    - The credits page on the site: the credits stand in masi's NOTICE alone, and IGN, ELSTAT, Eurostat and the CC BY
+      licence ask for them where the data is shown.
+    - The finder for added places: a whole address in an added place ("12 Rue de Sébastopol, 98800 Nouméa") leads to no
+      house, because no text is read as an added place and that rule covers the finder (France 77,406 addresses, Spain
+      508, Germany 69). The place and its streets are offered in the suggestions. Not built: it changes existing answers.
+  - For later, nobody's order: Lithuanian villages in the genitive stop at the eldership; Bratislava and Košice have no
+    row of their own, only their boroughs.
+  - Waiting, nothing to decide: the 484 Thuringian addresses, for Thuringia's next house file; masi PR 366, open.
 
 **Status 2026-11-13 06:30 UTC:**
 - **Live:** A2b `3b0ece2`, A3 `de9ba45`, A3b `8b7f892`, A4a `03923e4`, A4b `3a20548` (masi #242-#246). Production container
