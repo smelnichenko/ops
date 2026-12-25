@@ -171,9 +171,8 @@ Decided:
 4. **Branch protection, `infra`, `platform`, `ops`.** Left as they are. Not part of this plan.
 5. **The radar station's read-only port for the container** is not built.
 
-Proposed and not objected to:
-6. **LLM:** Claude Sonnet 5.5 through the Anthropic API for the three profiles; the API key is put into the container by
-   the operator.
+6. **LLM:** Claude Opus 5.5 (`claude-opus-5-5`) at effort `high`, through the Anthropic API, for the three profiles.
+   No cheaper model for any of them. The API key is put into the container by the operator.
 
 Taken as proposed, changeable at any time:
 7. **Scope:** Renovate on a schedule, its app pull requests through the pipeline, the cluster units as analysis only.
