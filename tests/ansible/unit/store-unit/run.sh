@@ -1,11 +1,11 @@
 #!/bin/bash
 # store-unit.yml (plan 132's store unit in one run), each production-merging mechanism evaluated, not pinned as text:
 # - the order: every pull request read before any merges; the freeze, the baseline, the snapshot, the unit, the store's
-#   check, the unfreeze; the Taskfile's verify (its hour) and the snapshot's removal after
+#   check, the unfreeze; the Taskfile's verify and the snapshot's removal after
 # - which steps merge: the read pass none, the freeze, the unit and the unfreeze each; a pull request merged only open,
 #   mergeable and green on each ci/ context's latest status, at the head it read; the merge commit recorded, and the
 #   revisions each verify waits for built from it
-# - production only (the inventory); the arguments (each PR a different one) and the start hours (never 00:00-05:00 UTC);
+# - production only (the inventory); the arguments (each PR a different one) at any hour;
 #   each wait's retries; nothing that can fail ignored; every cluster read on ten, as root, through its admin.conf
 # - the playbook's own shell steps, as rendered, against a stub kubectl: every writer at 0 and none of its pods left
 #   (a finished one aside); every writer back at its count and available after;
@@ -42,7 +42,7 @@ for p in plays:
     steps += [t["name"] for t in p.get("tasks", [])]
 # a step by its full name, else by the start of it
 pos = lambda s: [i for i, n in enumerate(steps) if n == s] or [i for i, n in enumerate(steps) if n.startswith(s)]
-order = ["Every pull request ready", "Production well before the freeze", "The freeze merged", "Argo runs the freeze",
+order = ["Every pull request ready", "Production well before the freeze", "No store backup running", "The freeze merged", "Argo runs the freeze",
          "Every writer at 0", "ScyllaDB's row counts, frozen", "import volumes-snapshot.yml take", "The unit merged",
          "Argo runs the unit", "ScyllaDB on the unit's version", "ScyllaDB's row counts again", "ScyllaDB's row counts as frozen",
          "The unfreeze merged", "Argo runs the unfreeze", "Every writer back at its count"]
@@ -54,7 +54,7 @@ check("the snapshot taken unconditionally, under the unit's name (one import, no
       [{k: v for k, v in p.items() if k != "name"} for p in snap],
       [{"ansible.builtin.import_playbook": "volumes-snapshot.yml", "vars": {"action": "take", "name": "pre-{{ unit }}"}}])
 
-# the arguments and the hours
+# the arguments
 first = T("The run's arguments")["ansible.builtin.assert"]["that"]
 args = dict(unit="scylladb-2026.3", freeze_pr="infra#100", unfreeze_pr="infra#101", unit_prs="infra#49,platform#69",
             ansible_inventory_sources=["/src/deploy/ansible/inventory/production.yml"],
@@ -62,8 +62,7 @@ args = dict(unit="scylladb-2026.3", freeze_pr="infra#100", unfreeze_pr="infra#10
             # gave the play a group "target" hid that the real inventory has none - the first real run stopped on it)
             groups={"all": ["target", "vault_pi", "pi1", "pi2", "karabas"], "ungrouped": ["target", "vault_pi", "karabas"],
                     "pis": ["pi1", "pi2"]})
-hour = [x for x in first if "date -u +%H" in x]
-plain = [x for x in first if "date -u" not in x]
+plain = first
 ok = lambda **kw: condition(plain, **{**args, **kw})
 check("the arguments: taken as given; refused - the copy's inventory or two, an inventory with no host named target, a unit PR outside infra and platform, a"
       " freeze outside infra, an empty PR, one PR given twice (the freeze as the unfreeze, a unit PR twice)",
@@ -72,9 +71,8 @@ check("the arguments: taken as given; refused - the copy's inventory or two, an 
        ok(unit_prs="ops#3"), ok(freeze_pr="platform#1"), ok(unit_prs="infra#49,"), ok(unfreeze_pr="infra#100"),
        ok(unit_prs="infra#49,infra#49")],
       [True, False, False, False, False, False, False, False, False])
-at = lambda hh: condition([hour[0].replace("lookup('ansible.builtin.pipe', 'date -u +%H')", "hh")], hh=hh)
-check("  started at 05, 08, 23 UTC; refused at 00, 01 and 04 (the stores' jobs, the load the thaw would start)",
-      [len(hour), at("00"), at("01"), at("04"), at("05"), at("08"), at("23")], [1, False, False, False, True, True, True])
+check("  no hour refused: nothing in the arguments reads the clock (five hours were refused for jobs of minutes, 2026-12-25)",
+      [x for x in first if "date" in x], [])
 
 # which steps merge, and when a pull request may
 inc = [(t["name"], t.get("vars", {}).get("pr_merge"), t.get("vars", {}).get("pr"), t.get("loop"))
@@ -126,7 +124,7 @@ rec = render(record["ansible.builtin.set_fact"]["store_unit_merged"], pr="infra#
 check("  the merge commit recorded under its repo (not the head, the others kept)", rec, {"platform": "p1", "infra": "m1"})
 merged = {"infra": "a1", "platform": "b2"}
 env = lambda prefix: {k: render(v, store_unit_merged=merged) for k, v in T(prefix)["environment"].items()}
-check("each verify waits for the merge commits, settles, holds nothing (the hour is the Taskfile's); one look before"
+check("each verify waits for the merge commits, settles, holds nothing; one look before"
       " the freeze", [env("Production well before the freeze"), env("Argo runs the freeze"), env("Argo runs the unit"),
                      env("Argo runs the unfreeze")],
       [{"UPGRADE_VERIFY_SETTLE": "0", "UPGRADE_VERIFY_HOLD": "0"},
@@ -166,10 +164,10 @@ check("the counts after the unit the frozen baseline's; an empty or failed basel
       + [condition([base], _baseline={"rc": rc, "stdout_lines": l}) for rc, l in ((0, ["x 1"]), (0, []), (1, ["x 1"]))],
       [True, False, False, False, True, True])
 
-# the Taskfile: the playbook with every argument it asserts, then the hour, then the removal
+# the Taskfile: the playbook with every argument it asserts, then the verify, then the removal
 task = yaml.safe_load(open("Taskfile.yml"))["tasks"]["deploy:store-unit"]
 cmds = [c if isinstance(c, str) else c["cmd"] for c in task["cmds"]]
-check("the Taskfile: the playbook with its four arguments, then the verify's hour (its Jobs judged from the start),"
+check("the Taskfile: the playbook with its four arguments, then the verify (no hold asked for),"
       " then the snapshot removed; asked first; nothing optional",
       [len(cmds), "playbooks/store-unit.yml" in cmds[0],
        [a for a in ("unit", "freeze_pr", "unfreeze_pr", "unit_prs") if f" -e {a}={{{{.{a.upper()}}}}}" not in cmds[0]],
@@ -192,6 +190,8 @@ case "$*" in
   *"get pods -l scylla/cluster"*'items[*]'*) printf '%s' "${STUB_SCYLLA_PODS-c-0}" ;;
   *"get pods -l scylla/cluster"*'items[0]'*) set -- ${STUB_SCYLLA_PODS-c-0}; printf '%s' "${1:-}" ;;
   *"get pods"*) printf '%s' "$STUB_PODS" ;;
+  *"get jobs"*) v=STUB_JOBS_${2//-/_}; printf '%s' "${!v:-}" ;;
+  *"sctool tasks -c schnappy-production/schnappy-production-scylla"*) [ -z "${STUB_SCTOOL_FAILS:-}" ] || exit 1; printf '%s\n' "$STUB_TASKS" ;;
   *"get scyllacluster"*"spec.version"*) printf '%s' "$STUB_WANT" ;;
   *"get scyllacluster"*'type=="Available"'*) printf '%s' "${STUB_AVAILABLE:-True}" ;;
   *"get scyllacluster"*'type=="Degraded"'*) printf '%s' "${STUB_DEGRADED:-False}" ;;
@@ -229,6 +229,30 @@ check("frozen: every writer at 0, none of its pods left - passed; one still at 1
 check("back: every writer at its count and all available - passed; one still at 0 (the wrong unfreeze), one not all"
       " available - waited for", [sh(back)[0], sh(back, STUB_R_chat="0")[0], sh(back, STUB_R_masi="2", STUB_A_masi="1")[0],
                                  sh(back, STUB_R_masi="2", STUB_A_masi="")[0]], [0, 1, 1, 1])
+# no store backup running: a backup's end waited for, never the clock (five hours were refused for jobs of minutes)
+bk = render(T("No store backup running")["ansible.builtin.shell"], **V)
+ROW = lambda task, status: f"| {task:<40} | a=b | 0 3 * * * |  | UTC | 12 | 0 | 25 Dec 26 03:00:25 UTC |  | {status:<7} | 26 Dec 26 03:00:00 UTC |\n"
+TASKS = lambda **st: ("+---+\n| Task | Labels | Schedule | Window | Timezone | Success | Error | Last Success | Last Error | Status | Next |\n+---+\n"
+                      + "".join(ROW(n, st.get(n.split("/")[0], "DONE")) for n in ("backup/schnappy-production-daily-backup", "healthcheck/cql",
+                                                                                  "repair/schnappy-production-weekly-repair")) + "+---+")
+JOB = lambda ns, name, owner, active: f"{ns}/{name} {owner} {active}\n"
+check("no store backup running: nothing running - passed, said; a backup CronJob's run active in either namespace - waited"
+      " for, named; a finished run of it, another CronJob's run (the hyperfoil load), a Job of no CronJob - passed",
+      [sh(bk, STUB_TASKS=TASKS()),
+       sh(bk, STUB_TASKS=TASKS(), STUB_JOBS_schnappy_production=JOB("schnappy-production", "schnappy-production-kafka-backup-29012310", "CronJob/schnappy-production-kafka-backup", "1")),
+       sh(bk, STUB_TASKS=TASKS(), STUB_JOBS_schnappy_infra=JOB("schnappy-infra", "schnappy-clickhouse-backup-29012295", "CronJob/schnappy-clickhouse-backup", "1"))[0],
+       sh(bk, STUB_TASKS=TASKS(), STUB_JOBS_schnappy_production=JOB("schnappy-production", "schnappy-production-kafka-backup-29012310", "CronJob/schnappy-production-kafka-backup", "")
+          + JOB("schnappy-production", "schnappy-production-hyperfoil-load-29012340", "CronJob/schnappy-production-hyperfoil-load", "1")
+          + JOB("schnappy-production", "k6-smoke", "/", "1"))[0]],
+      [(0, "no store backup running\n"), (1, "still running: job schnappy-production/schnappy-production-kafka-backup-29012310\n"), 1, 0])
+check("  Scylla Manager's backup or repair of the cluster running or stopping - waited for, named; its health checks"
+      " running - passed; its tasks not read (the call fails, no table) - not passed",
+      [sh(bk, STUB_TASKS=TASKS(backup="RUNNING")), sh(bk, STUB_TASKS=TASKS(repair="STOPPING"))[0], sh(bk, STUB_TASKS=TASKS(healthcheck="RUNNING"))[0],
+       sh(bk, STUB_TASKS="", STUB_SCTOOL_FAILS="1")[0] != 0, sh(bk, STUB_TASKS="Error: not found")[0]],
+      [(1, "still running: \nScylla Manager backup/schnappy-production-daily-backup RUNNING\n"), 1, 0, True, 1])
+check("  it is waited for by its end: read again every 10 s, 30 minutes at most; the namespaces the backup CronJobs run in",
+      ({k: T("No store backup running").get(k) for k in ("until", "retries", "delay")}, vars0["store_unit_backup_ns"]),
+      ({"until": "_backups.rc == 0", "retries": 180, "delay": 10}, ["schnappy-production", "schnappy-infra"]))
 counts = render(vars0["store_unit_scylla_counts"], **V)
 TB = (" keyspace_name | table_name\n---------------+------------\n system | local\n system_schema | tables\n system_auth | roles\n"
       " system_traces | events\n system_distributed | cdc\n audit | audit_log\n chat | messages\n chat | reactions\n\n(8 rows)")
