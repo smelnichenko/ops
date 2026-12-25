@@ -42,7 +42,7 @@ for p in plays:
     steps += [t["name"] for t in p.get("tasks", [])]
 # a step by its full name, else by the start of it
 pos = lambda s: [i for i, n in enumerate(steps) if n == s] or [i for i, n in enumerate(steps) if n.startswith(s)]
-order = ["Every pull request ready", "Production well before the freeze", "The freeze merged", "Argo runs the freeze",
+order = ["Every pull request ready", "Production well before the freeze", "No store backup running", "The freeze merged", "Argo runs the freeze",
          "Every writer at 0", "ScyllaDB's row counts, frozen", "import volumes-snapshot.yml take", "The unit merged",
          "Argo runs the unit", "ScyllaDB on the unit's version", "ScyllaDB's row counts again", "ScyllaDB's row counts as frozen",
          "The unfreeze merged", "Argo runs the unfreeze", "Every writer back at its count"]
@@ -190,6 +190,8 @@ case "$*" in
   *"get pods -l scylla/cluster"*'items[*]'*) printf '%s' "${STUB_SCYLLA_PODS-c-0}" ;;
   *"get pods -l scylla/cluster"*'items[0]'*) set -- ${STUB_SCYLLA_PODS-c-0}; printf '%s' "${1:-}" ;;
   *"get pods"*) printf '%s' "$STUB_PODS" ;;
+  *"get jobs"*) v=STUB_JOBS_${2//-/_}; printf '%s' "${!v:-}" ;;
+  *"sctool tasks -c schnappy-production/schnappy-production-scylla"*) [ -z "${STUB_SCTOOL_FAILS:-}" ] || exit 1; printf '%s\n' "$STUB_TASKS" ;;
   *"get scyllacluster"*"spec.version"*) printf '%s' "$STUB_WANT" ;;
   *"get scyllacluster"*'type=="Available"'*) printf '%s' "${STUB_AVAILABLE:-True}" ;;
   *"get scyllacluster"*'type=="Degraded"'*) printf '%s' "${STUB_DEGRADED:-False}" ;;
@@ -227,6 +229,30 @@ check("frozen: every writer at 0, none of its pods left - passed; one still at 1
 check("back: every writer at its count and all available - passed; one still at 0 (the wrong unfreeze), one not all"
       " available - waited for", [sh(back)[0], sh(back, STUB_R_chat="0")[0], sh(back, STUB_R_masi="2", STUB_A_masi="1")[0],
                                  sh(back, STUB_R_masi="2", STUB_A_masi="")[0]], [0, 1, 1, 1])
+# no store backup running: a backup's end waited for, never the clock (five hours were refused for jobs of minutes)
+bk = render(T("No store backup running")["ansible.builtin.shell"], **V)
+ROW = lambda task, status: f"| {task:<40} | a=b | 0 3 * * * |  | UTC | 12 | 0 | 25 Dec 26 03:00:25 UTC |  | {status:<7} | 26 Dec 26 03:00:00 UTC |\n"
+TASKS = lambda **st: ("+---+\n| Task | Labels | Schedule | Window | Timezone | Success | Error | Last Success | Last Error | Status | Next |\n+---+\n"
+                      + "".join(ROW(n, st.get(n.split("/")[0], "DONE")) for n in ("backup/schnappy-production-daily-backup", "healthcheck/cql",
+                                                                                  "repair/schnappy-production-weekly-repair")) + "+---+")
+JOB = lambda ns, name, owner, active: f"{ns}/{name} {owner} {active}\n"
+check("no store backup running: nothing running - passed, said; a backup CronJob's run active in either namespace - waited"
+      " for, named; a finished run of it, another CronJob's run (the hyperfoil load), a Job of no CronJob - passed",
+      [sh(bk, STUB_TASKS=TASKS()),
+       sh(bk, STUB_TASKS=TASKS(), STUB_JOBS_schnappy_production=JOB("schnappy-production", "schnappy-production-kafka-backup-29012310", "CronJob/schnappy-production-kafka-backup", "1")),
+       sh(bk, STUB_TASKS=TASKS(), STUB_JOBS_schnappy_infra=JOB("schnappy-infra", "schnappy-clickhouse-backup-29012295", "CronJob/schnappy-clickhouse-backup", "1"))[0],
+       sh(bk, STUB_TASKS=TASKS(), STUB_JOBS_schnappy_production=JOB("schnappy-production", "schnappy-production-kafka-backup-29012310", "CronJob/schnappy-production-kafka-backup", "")
+          + JOB("schnappy-production", "schnappy-production-hyperfoil-load-29012340", "CronJob/schnappy-production-hyperfoil-load", "1")
+          + JOB("schnappy-production", "k6-smoke", "/", "1"))[0]],
+      [(0, "no store backup running\n"), (1, "still running: job schnappy-production/schnappy-production-kafka-backup-29012310\n"), 1, 0])
+check("  Scylla Manager's backup or repair of the cluster running or stopping - waited for, named; its health checks"
+      " running - passed; its tasks not read (the call fails, no table) - not passed",
+      [sh(bk, STUB_TASKS=TASKS(backup="RUNNING")), sh(bk, STUB_TASKS=TASKS(repair="STOPPING"))[0], sh(bk, STUB_TASKS=TASKS(healthcheck="RUNNING"))[0],
+       sh(bk, STUB_TASKS="", STUB_SCTOOL_FAILS="1")[0] != 0, sh(bk, STUB_TASKS="Error: not found")[0]],
+      [(1, "still running: \nScylla Manager backup/schnappy-production-daily-backup RUNNING\n"), 1, 0, True, 1])
+check("  it is waited for by its end: read again every 10 s, 30 minutes at most; the namespaces the backup CronJobs run in",
+      ({k: T("No store backup running").get(k) for k in ("until", "retries", "delay")}, vars0["store_unit_backup_ns"]),
+      ({"until": "_backups.rc == 0", "retries": 180, "delay": 10}, ["schnappy-production", "schnappy-infra"]))
 counts = render(vars0["store_unit_scylla_counts"], **V)
 TB = (" keyspace_name | table_name\n---------------+------------\n system | local\n system_schema | tables\n system_auth | roles\n"
       " system_traces | events\n system_distributed | cdc\n audit | audit_log\n chat | messages\n chat | reactions\n\n(8 rows)")

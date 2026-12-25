@@ -24,7 +24,8 @@
 #   at 7: the apps write on the new store again - freeze again (a new freeze PR) before any merge back
 #   after this playbook (the verify): the snapshot stays until the verify is understood; remove it within 24 hours
 #     of the take
-# Started at any hour (the owner, 2026-12-25: five hours refused for jobs that run minutes - ClickHouse's backup 02:15,
+# Started at any hour: a store backup that runs is waited for until it has ended, nothing else (the owner, 2026-12-25:
+# five hours were refused for jobs that run minutes - ClickHouse's backup 02:15,
 # 6 min; Kafka's 02:30, 4 min; ScyllaDB's 03:00, 25 s; the hyperfoil load 03:00, 4 min; ScyllaDB's weekly repair Sunday
 # 04:00, seconds - all UTC, as read that day). The waits print when they end (each up to 30 minutes).
 #
@@ -44,6 +45,8 @@
     # the apps that write to a store: platform's writeFreeze stops these (helm/schnappy/values.yaml) - the two lists one
     store_unit_writers: [monitor, admin, chat, chess, masi]
     store_unit_scylla: schnappy-production-scylla
+    # where the stores' backup CronJobs run (Kafka's beside the apps, ClickHouse's beside the stores)
+    store_unit_backup_ns: [schnappy-production, schnappy-infra]
     # each user table's row count, "<keyspace>.<table> <count>" a line: every keyspace but the system and audit ones
     store_unit_scylla_counts: |
       set -euo pipefail
@@ -98,6 +101,32 @@
       environment:
         UPGRADE_VERIFY_SETTLE: "0"
         UPGRADE_VERIFY_HOLD: "0"
+      changed_when: false
+
+    # a backup's END is what is waited for, never the clock (the owner, 2026-12-25): a backup CronJob's run still active,
+    # or Scylla Manager's backup or repair of this cluster still running - each read again every 10 s, 30 minutes at most
+    - name: No store backup running - one that runs is waited for until it has ended
+      ansible.builtin.shell: |
+        set -euo pipefail
+        k="{{ store_unit_kubectl }}"
+        running=$(for ns in {{ store_unit_backup_ns | join(' ') }}; do
+            $k -n $ns get jobs -o jsonpath='{range .items[*]}{.metadata.namespace}/{.metadata.name} {.metadata.ownerReferences[0].kind}/{.metadata.ownerReferences[0].name} {.status.active}{"\n"}{end}'
+          done | awk '$2 ~ /^CronJob\/.*backup/ && $3 + 0 > 0 { print "job " $1 }')
+        tasks=$($k -n scylla-manager exec deploy/scylla-manager -- sctool tasks -c {{ store_unit_ns }}/{{ store_unit_scylla }})
+        grep -q '| *Task *|.*| *Status *|' <<< "$tasks" || { echo "Scylla Manager's tasks not read"; exit 1; }
+        running="$running$(awk -F'|' '
+          /\| *Task *\|/ { for (i = 1; i <= NF; i++) { h = $i; gsub(/ /, "", h); if (h == "Status") s = i }; next }
+          s && $2 ~ /^ *(backup|repair)\// { n = $2; st = $s; gsub(/ /, "", n); gsub(/ /, "", st)
+            if (st == "RUNNING" || st == "STOPPING") print "\nScylla Manager " n " " st }' <<< "$tasks")"
+        [ -z "$running" ] || { echo "still running: $running"; exit 1; }
+        echo "no store backup running"
+      args: { executable: /bin/bash }
+      delegate_to: "{{ store_unit_ten }}"
+      become: true
+      register: _backups
+      until: _backups.rc == 0
+      retries: 180
+      delay: 10
       changed_when: false
 
     - name: The freeze merged
