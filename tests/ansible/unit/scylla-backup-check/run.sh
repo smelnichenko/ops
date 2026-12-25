@@ -163,7 +163,10 @@ check "the healthchecks' errors are not the backup's" "$(run | cut -c1-4)" "rc=0
 # every check of the copy runs it on the copy (a change's too)
 check "test:copy:check runs it on the copy" "$("$PY" -c '
 import yaml
-c = [str(x.get("cmd", x) if isinstance(x, dict) else x) for x in yaml.safe_load(open("Taskfile.yml"))["tasks"]["test:copy:check"]["cmds"]]
+T = yaml.safe_load(open("Taskfile.yml"))["tasks"]
+lanes = T["_copy:check:lanes"]["deps"]  # test:copy:check runs them side by side (its `task: _copy:check:lanes`)
+assert any(isinstance(x, dict) and x.get("task") == "_copy:check:lanes" for x in T["test:copy:check"]["cmds"])
+c = [str(x.get("cmd", x) if isinstance(x, dict) else x) for n in ["test:copy:check"] + lanes for x in T[n]["cmds"]]
 print(sum("playbooks/scylla-backup-check.yml" in x and "inventory/vagrant.yml" in x for x in c))')" "1"
 echo "scylla-backup-check: $([ $fails = 0 ] && echo ALL-PASS || echo "$fails FAILED")"
 [ $fails = 0 ]

@@ -114,19 +114,31 @@ PB = "cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml "
 # production's playbooks among them as test:copy:playbook runs one: the Vagrant guard first, without ops/.env
 GUARDED = ("env -i HOME=\"$HOME\" PATH=\"$PATH\" bash -c 'cd deploy/ansible && venv/bin/ansible-playbook -i "
            "inventory/vagrant.yml ../../tests/ansible/vagrant-only-play.yml playbooks/%s'")
-want = [PB + "../../tests/ansible/copy/" + f for f in ("barman-check.yml", "cert-check.yml", "restore-check.yml",
-                                                        "backup-check.yml",
-                                                        "backup-check.yml -e schedule=velero-full-weekly")] + \
-    [PB + "playbooks/scylla-backup-check.yml", PB + "../../tests/ansible/copy/scylla-restore-check.yml",
-     PB + "../../tests/ansible/copy/clickhouse-restore-check.yml", PB + "../../tests/ansible/copy/mesh-policy-audit.yml",
-     PB + "../../tests/ansible/copy/mesh-enforced.yml",
-     PB + "../../tests/ansible/copy/sweeper-check.yml",
-     PB + "../../tests/ansible/copy/offsite-mirror-check.yml", PB + "../../tests/ansible/copy/forgejo-plant.yml"] + \
-    [GUARDED % f for f in ("setup-pi-services.yml --tags forgejo-config", "forgejo-doctor.yml --check",
-                           "forgejo-doctor.yml -e forgejo_orphans_expected=1", "setup-velero.yml")] + \
-    [PB + "../../tests/ansible/copy/forgejo-check.yml"]
-got = [c for _, c, _ in check_ if (c.startswith(PB) or c.startswith(GUARDED.split("%s")[0])) and "argo-settled" not in c]
-check("  its serial checks, each its playbook exactly, in order", got, want)
+plays_of = lambda task: [c for _, c, _ in cmds(task) if (c.startswith(PB) or c.startswith(GUARDED.split("%s")[0])) and "argo-settled" not in c]
+COPY = PB + "../../tests/ansible/copy/"
+check("  one after another first, what must not run beside anything: the certificates, the offsite mirror's check (it moves "
+      "the Pis' VIP), the planted states and production's runs on them - each its playbook exactly, in order",
+      plays_of("test:copy:check"),
+      [COPY + "cert-check.yml", COPY + "offsite-mirror-check.yml", COPY + "forgejo-plant.yml"]
+      + [GUARDED % f for f in ("setup-pi-services.yml --tags forgejo-config", "forgejo-doctor.yml --check",
+                               "forgejo-doctor.yml -e forgejo_orphans_expected=1", "setup-velero.yml")])
+check("  then its lanes side by side (a task's deps run together), after the serial part and before the inventory",
+      (T["_copy:check:lanes"].get("deps"), T["_copy:check:lanes"].get("internal"), T["_copy:check:lanes"].get("cmds"),
+       ordered(check_, r"setup-velero\.yml'$", r"^_copy:check:lanes$", r"vagrant-inventory\.sh$")),
+      (["_copy:check:data", "_copy:check:light", "_copy:check:pis"], True, None, True))
+LOCK = "scripts/copy-lock.sh"
+check("  the data lane: the cluster's backups and each restore, one at a time (the node's memory as in a row)",
+      ([c for _, c, _ in cmds("_copy:check:data")], T["_copy:check:data"].get("internal")),
+      ([LOCK] + [COPY + f for f in ("barman-check.yml", "restore-check.yml", "backup-check.yml",
+                                    "backup-check.yml -e schedule=velero-full-weekly")]
+       + [PB + "playbooks/scylla-backup-check.yml", COPY + "scylla-restore-check.yml", COPY + "clickhouse-restore-check.yml"], True))
+light = [c for _, c, _ in cmds("_copy:check:light")]
+check("  the light lane: the etcd snapshot, the mesh's two checks, the sweeper's",
+      (light[0], "scripts/etcd-backup-now.sh" in light[1], light[2:], T["_copy:check:light"].get("internal")),
+      (LOCK, True, [COPY + "mesh-policy-audit.yml", COPY + "mesh-enforced.yml", COPY + "sweeper-check.yml"], True))
+check("  the Pis' lane: a refused database login, then what the planted states and production's runs left",
+      ([c for _, c, _ in cmds("_copy:check:pis")], T["_copy:check:pis"].get("internal")),
+      ([LOCK, "tests/ansible/copy/db-login-refused.sh", COPY + "forgejo-check.yml"], True))
 # the offsite git mirror installed on the copy as production's deploy:velero does it, after the build's settle (Argo CD
 # owning Velero by then - before it, the Velero play installed Velero and MinIO itself), before the checks read it
 velero = [i for i, (_, c, _) in enumerate(argo) if c == PB + "playbooks/setup-velero.yml"]
