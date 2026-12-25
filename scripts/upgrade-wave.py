@@ -1,0 +1,279 @@
+#!/usr/bin/env python3
+"""upgrade-wave.py - one wave from its branches to production, in ONE fixed order: `task upgrade:wave UNIT=<unit>`.
+
+The owner, 2026-12-25: the order of a wave was the session's, by hand - production before the test environment, a
+build per fix, waits nobody asked for. Here the order is the tool's and there is no place to put a pause:
+
+  1. the test environment first: renovate/test-<unit> in infra and platform - approved on Renovate's dashboard where it
+     still waits (then Renovate run once), its build green, merged at the head read, verified (upgrade-verify.sh);
+  2. the unit's own builds green, once - renovate/<unit> in infra, platform, ops (a repo it does not touch has none);
+  3. production's plan read (copy-unit.sh --production): the proof's order, the proof's values. A one-way step in it
+     (upgrade-kubeadm.yml) refuses the wave - such a unit is run by hand, said to the owner right before;
+  4. the proof: the copy ready, the unit on it (task test:copy:ready, task test:copy:unit);
+  5. the heads the proof ran are still the heads (a push since: refused, nothing merged);
+  6. production, the plan line by line: merge, verify, builds-ended (no build running or queued), each task;
+  7. the unit's ops pull request merged (main's values production's), a last verify, production's inventory read.
+Every step is timed and the table printed at the end - the durations of a wave are read from it, never guessed. The
+first step that fails stops the wave there, said; nothing after it runs.
+NOT here: the backups a unit's moved images call for, the record (docs/upgrades, the inventory's commit) - the round's
+one branch carries those. A wave that stopped half-way is finished by hand from the step it names.
+
+Usage: scripts/upgrade-wave.py <unit>            Env: RENOVATE_TOKEN (ops/.env - merges and ticks as the bot)
+Harness: tests/ansible/unit/upgrade-wave (WAVE_API, WAVE_RUN_<STEP> stand in for the forge and the commands).
+"""
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+
+OPS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+API = os.environ.get("WAVE_API", "https://git.pmon.dev/api/v1").rstrip("/")
+OWNER = "schnappy"
+TWINS = ("infra", "platform")
+REPOS = ("infra", "platform", "ops")
+POLL = float(os.environ.get("WAVE_POLL", "20"))
+BUILD_WAIT = float(os.environ.get("WAVE_BUILD_WAIT", "7200"))
+QUEUE = ("kubectl -n woodpecker exec -i woodpecker-postgres-1 -c postgres -- psql -At -d woodpecker -c "
+         "\"select count(*) from pipelines where status in ('running','pending')\"")
+# each command the wave runs, replaceable by the harness (WAVE_RUN_<NAME>)
+RUN = {
+    "RENOVATE": "scripts/upgrade-renovate.sh",
+    "VERIFY": "scripts/upgrade-verify.sh",
+    "PLAN": "scripts/copy-unit.sh {unit} --production",
+    "READY": "task --yes test:copy:ready",
+    "PROOF": "task --yes test:copy:unit UNIT={unit}",
+    "QUEUE": QUEUE,
+    "INVENTORY": "task test:copy:inventory",
+}
+TIMES = []
+
+
+class Stop(Exception):
+    """the wave stops here, said"""
+
+
+def say(msg):
+    print(time.strftime("%H:%M:%S"), msg, flush=True)
+
+
+def call(method, path, body=None):
+    req = urllib.request.Request(API + path, method=method, data=None if body is None else json.dumps(body).encode())
+    req.add_header("Authorization", "token " + os.environ["RENOVATE_TOKEN"])
+    req.add_header("Content-Type", "application/json")
+    with urllib.request.urlopen(req, timeout=60) as r:
+        raw = r.read()
+    return json.loads(raw) if raw.strip() else None
+
+
+def command(name, unit):
+    return os.environ.get("WAVE_RUN_" + name, RUN[name]).format(unit=unit)
+
+
+def run(what, cmd, env=None, capture=False):
+    """a command in the ops checkout; its time kept; a failure stops the wave"""
+    say(f"=== WAVE start: {what}")
+    t0 = time.time()
+    r = subprocess.run(cmd, shell=True, cwd=OPS, env={**os.environ, **(env or {})}, text=True,
+                       stdout=subprocess.PIPE if capture else None)
+    TIMES.append((what, time.time() - t0))
+    say(f"=== WAVE end rc={r.returncode}: {what}")
+    if r.returncode != 0:
+        raise Stop(f"{what} failed (exit {r.returncode})" + (": " + r.stdout.strip()[-400:] if capture and r.stdout else ""))
+    return r.stdout if capture else ""
+
+
+def timed(what, fn, *args):
+    say(f"=== WAVE start: {what}")
+    t0 = time.time()
+    try:
+        return fn(*args)
+    finally:
+        TIMES.append((what, time.time() - t0))
+
+
+def open_pr(repo, branch):
+    """the open pull request from the branch, or None"""
+    for pr in call("GET", f"/repos/{OWNER}/{repo}/pulls?state=open&limit=50") or []:
+        if pr["head"]["ref"] == branch and pr["head"]["repo"]["full_name"] == f"{OWNER}/{repo}":
+            return pr
+    return None
+
+
+def ci_state(repo, sha):
+    """green, red, pending or none - the ci/ contexts' latest statuses alone (never Forgejo's combined state)"""
+    latest = {}
+    for s in call("GET", f"/repos/{OWNER}/{repo}/commits/{sha}/statuses?limit=50") or []:  # newest first
+        latest.setdefault(s["context"], s["status"])
+    states = [v for c, v in latest.items() if c.startswith("ci/")]
+    if not states:
+        return "none"
+    if any(v in ("failure", "error") for v in states):
+        return "red"
+    return "green" if all(v == "success" for v in states) else "pending"
+
+
+def green(repo, pr):
+    """the pull request's head, once its build is green - waited for by its end; red stops the wave"""
+    sha, tag = pr["head"]["sha"], f"{repo}#{pr['number']} ({pr['head']['ref']})"
+    end = time.time() + BUILD_WAIT
+    while True:
+        state = ci_state(repo, sha)
+        if state == "green":
+            return sha
+        if state == "red":
+            raise Stop(f"the build of {tag} is red at {sha[:10]} - fixed on its branch, then the wave again")
+        if time.time() > end:
+            raise Stop(f"the build of {tag} did not end ({state} at {sha[:10]})")
+        time.sleep(POLL)
+
+
+def merge(repo, pr, sha):
+    """merged at the head read (a push since is refused by the forge); its merge commit"""
+    tag = f"{repo}#{pr['number']} ({pr['head']['ref']})"
+    try:
+        call("POST", f"/repos/{OWNER}/{repo}/pulls/{pr['number']}/merge",
+             {"Do": "merge", "head_commit_id": sha, "delete_branch_after_merge": True})
+    except urllib.error.HTTPError as e:
+        raise Stop(f"the merge of {tag} was refused (HTTP {e.code})") from e
+    got = call("GET", f"/repos/{OWNER}/{repo}/pulls/{pr['number']}")
+    if not got.get("merged") or not got.get("merge_commit_sha"):
+        raise Stop(f"{tag} is not merged after its merge call")
+    say(f"merged {tag} -> {got['merge_commit_sha'][:10]}")
+    return got["merge_commit_sha"]
+
+
+def verify(unit, merged, what):
+    revisions = " ".join(f"{r}={s}" for r, s in merged.items() if r in TWINS)
+    run(what, command("VERIFY", unit), env={"UPGRADE_VERIFY_REVISIONS": revisions} if revisions else None)
+
+
+def approve_twins(unit):
+    """the test twin ticked on each dashboard where it still waits; True when any was ticked"""
+    box = f"- [ ] <!-- approve-branch=renovate/test-{unit} -->"
+    ticked = False
+    for repo in TWINS:
+        for issue in call("GET", f"/repos/{OWNER}/{repo}/issues?state=open&type=issues&q=Dependency%20Dashboard&limit=10") or []:
+            body = issue.get("body") or ""
+            if box in body:
+                call("PATCH", f"/repos/{OWNER}/{repo}/issues/{issue['number']}", {"body": body.replace(box, box.replace("[ ]", "[x]"))})
+                say(f"approved renovate/test-{unit} on {repo}#{issue['number']}")
+                ticked = True
+    return ticked
+
+
+def test_first(unit):
+    if approve_twins(unit):
+        run("Renovate opens the approved test units", command("RENOVATE", unit))
+    merged = {}
+    for repo in TWINS:
+        pr = open_pr(repo, f"renovate/test-{unit}")
+        if pr:
+            sha = timed(f"the test unit's build green: {repo}#{pr['number']}", green, repo, pr)
+            merged[repo] = merge(repo, pr, sha)
+    if merged:
+        verify(unit, merged, "the test environment verified")
+    else:
+        say(f"no test unit of {unit} open or waiting: nothing for the test environment in this wave")
+
+
+def builds_ended(unit):
+    end = time.time() + BUILD_WAIT
+    while True:
+        out = subprocess.run(command("QUEUE", unit), shell=True, cwd=OPS, capture_output=True, text=True)
+        if out.returncode == 0 and out.stdout.strip() == "0":
+            return
+        if time.time() > end:
+            raise Stop(f"builds still running or queued ({out.stdout.strip() or out.stderr.strip()[-200:]})")
+        time.sleep(POLL)
+
+
+def check_plan(plan, prs):
+    """the whole plan judged before the proof: nothing is found unknown, or one-way, half-way through production"""
+    if not plan:
+        raise Stop("production's plan is empty")
+    for line in plan:
+        if line.startswith("REFUSED"):
+            raise Stop(line)
+        if "deploy:kubeadm:upgrade" in line:
+            raise Stop("a one-way step (Kubernetes' own upgrade) is in the plan: this unit is run by hand, said to the "
+                       "owner first")
+        if line.startswith("merge "):
+            parts = line.split()
+            if len(parts) != 3 or parts[1] not in prs or prs[parts[1]]["head"]["ref"] != parts[2]:
+                raise Stop(f"the plan merges what no open pull request holds: {line}")
+        elif line not in ("verify", "builds-ended") and not re.fullmatch(r"task --yes deploy:[a-z:-]+ -- \S.*", line):
+            raise Stop(f"a plan line this does not know: {line}")
+
+
+def production(unit, plan, prs, heads):
+    merged = {}
+    for line in plan:
+        if line.startswith("merge "):
+            _, repo, branch = line.split()
+            merged[repo] = merge(repo, prs[repo], heads[repo])
+        elif line == "verify":
+            verify(unit, merged, "Argo applies the merges (verify)")
+        elif line == "builds-ended":
+            timed("no build running or queued", builds_ended, unit)
+        else:
+            run(line.split(" -- ")[0].removeprefix("task --yes "), line)
+    return merged
+
+
+def wave(unit):
+    test_first(unit)
+    prs = {repo: pr for repo in REPOS for pr in [open_pr(repo, f"renovate/{unit}")] if pr}
+    if not prs:
+        raise Stop(f"no open pull request from renovate/{unit} in {', '.join(REPOS)}")
+    heads = {repo: timed(f"the unit's build green: {repo}#{pr['number']}", green, repo, pr) for repo, pr in prs.items()}
+    plan = [x for x in run("production's plan read", command("PLAN", unit), capture=True).splitlines() if x.strip()]
+    check_plan(plan, prs)
+    for line in plan:
+        say("  plan: " + line)
+    run("the copy ready", command("READY", unit))
+    run("the unit proven on the copy", command("PROOF", unit))
+    for repo, pr in prs.items():
+        now = open_pr(repo, pr["head"]["ref"])
+        if not now or now["head"]["sha"] != heads[repo]:
+            raise Stop(f"{repo}#{pr['number']} moved since its proof ({heads[repo][:10]} proven) - nothing merged")
+    merged = production(unit, plan, prs, heads)
+    if "ops" in prs and "ops" not in merged:
+        merged["ops"] = merge("ops", prs["ops"], heads["ops"])
+    verify(unit, merged, "production verified after the wave")
+    run("production's inventory read", command("INVENTORY", unit))
+
+
+def table():
+    say("=== WAVE times (measured here):")
+    for what, seconds in TIMES:
+        say(f"  {int(seconds) // 60:3d} min {int(seconds) % 60:02d} s  {what}")
+
+
+def main(argv):
+    if len(argv) != 2 or not re.fullmatch(r"[a-z0-9][a-z0-9.-]*", argv[1]) or argv[1].startswith("test-"):
+        print("usage: scripts/upgrade-wave.py <unit>   (renovate/<unit>; its test twin is run first by this)", file=sys.stderr)
+        return 2
+    if not os.environ.get("RENOVATE_TOKEN"):
+        print("REFUSED: RENOVATE_TOKEN is empty (ops/.env) - nothing requested", file=sys.stderr)
+        return 2
+    try:
+        wave(argv[1])
+    except Stop as e:
+        table()
+        say(f"=== WAVE {argv[1]} STOPPED: {e}")
+        return 1
+    except (urllib.error.URLError, OSError, KeyError, ValueError) as e:
+        table()
+        say(f"=== WAVE {argv[1]} STOPPED: the forge not read ({type(e).__name__}: {e})")
+        return 1
+    table()
+    say(f"=== WAVE {argv[1]} IN PRODUCTION")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

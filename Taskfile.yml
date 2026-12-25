@@ -706,6 +706,20 @@ tasks:
     cmds:
       - cmd: scripts/upgrade-renovate.sh --lookup
 
+  # one wave from its branches to production in ONE fixed order (scripts/upgrade-wave.py - the owner, 2026-12-25: the
+  # order was the session's by hand, production before the test environment and waits nobody asked for): the test
+  # environment's twin first, the unit's builds green once, production's plan read and judged whole, the proof on the
+  # copy, then production line by line in the proof's order with the proof's values; every step timed, the table at
+  # the end. A one-way unit (Kubernetes' own upgrade) is refused: by hand, said to the owner first.
+  upgrade:wave:
+    desc: "PRODUCTION: a whole wave in one fixed order - UNIT=<unit> (renovate/<unit>): its test twin merged and verified first, its builds green, the proof on the copy, production in the proof's order, the ops unit, the inventory; merges as the bot; stops at the first step that fails"
+    requires:
+      vars: [UNIT]
+    dotenv: ['.env']
+    prompt: "Run the whole wave {{.UNIT}} - its test twin, its proof, then PRODUCTION?"
+    cmds:
+      - cmd: scripts/upgrade-wave.py '{{.UNIT}}'
+
   upgrade:renovate:
     desc: "Renovate opens and updates its unit pull requests in infra, platform and ops (each held on its dashboard for approval). Writes branches and pull requests; deploys nothing."
     cmds:

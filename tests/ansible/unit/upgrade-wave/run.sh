@@ -1,0 +1,211 @@
+#!/bin/bash
+# scripts/upgrade-wave.py - one wave in one fixed order - against a stand-in forge that keeps state (pull requests, their
+# builds, the dashboards; a merge closes its pull request and gives its commit) and stand-in commands that write what
+# they were asked into ONE list beside the forge's own writes, so the ORDER of everything is what is judged:
+#   - the test environment first: its twin approved on the dashboard, Renovate run, its build green, merged, verified
+#     on its commit - before the unit's own builds are even read;
+#   - the unit's builds green, the plan read and judged WHOLE before the proof (an unknown line, a one-way step, a merge
+#     of no pull request: refused there, the copy not started), the copy ready, the proof;
+#   - a head moved since its proof: refused, nothing merged;
+#   - production line by line in the plan's order: merges at the heads read, the verify on those commits, the builds'
+#     end waited for (read again until none runs), each task; then the ops unit, a last verify, the inventory;
+#   - a red build, a failed proof, a failed task: the wave stops there, said, nothing after it; no token: refused;
+#   - every step's time printed at the end.
+# NOT COVERED: the forge's real answers, Renovate itself, the copy, production's tasks - the wave's first real run.
+set -u
+cd "$(dirname "$0")/../../../.." || exit 1
+W=$(mktemp -d)
+trap 'kill "$(cat "$W/pid" 2> /dev/null)" 2> /dev/null; rm -rf "$W"' EXIT
+cat > "$W/server.py" <<'SERVER'
+import http.server, json, os, re, sys, urllib.parse
+W = sys.argv[1]
+def state():
+    return json.load(open(os.path.join(W, "state.json")))
+def save(s):
+    json.dump(s, open(os.path.join(W, "state.json.tmp"), "w")); os.replace(os.path.join(W, "state.json.tmp"), os.path.join(W, "state.json"))
+def ran(line):
+    with open(os.path.join(W, "ran"), "a") as f:
+        f.write(line + "\n")
+class H(http.server.BaseHTTPRequestHandler):
+    def answer(self, data, code=200):
+        body = json.dumps(data).encode(); self.send_response(code); self.end_headers(); self.wfile.write(body)
+    def body(self):
+        return json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"null")
+    def do_GET(self):
+        s, p = state(), urllib.parse.urlparse(self.path).path.removeprefix("/api/v1")
+        with open(os.path.join(W, "auth"), "a") as f:
+            f.write((self.headers.get("Authorization") or "") + "\n")
+        m = re.fullmatch(r"/repos/schnappy/([^/]+)/pulls", p)
+        if m:
+            return self.answer([pr for pr in s["prs"] if pr["repo"] == m.group(1) and not pr.get("merged")])
+        m = re.fullmatch(r"/repos/schnappy/([^/]+)/pulls/(\d+)", p)
+        if m:
+            return self.answer(next(pr for pr in s["prs"] if pr["repo"] == m.group(1) and pr["number"] == int(m.group(2))))
+        m = re.fullmatch(r"/repos/schnappy/([^/]+)/commits/([0-9a-f]+)/statuses", p)
+        if m:
+            return self.answer([{"context": "ci/woodpecker/push/ci", "status": s["builds"].get(m.group(2), "success")},
+                                {"context": "renovate/stability-days", "status": "success"}])
+        m = re.fullmatch(r"/repos/schnappy/([^/]+)/issues", p)
+        if m:
+            return self.answer([{"number": 56, "body": s["dash"].get(m.group(1), "")}])
+        self.answer({"message": "not found"}, 404)
+    def do_POST(self):
+        s, p, b = state(), urllib.parse.urlparse(self.path).path.removeprefix("/api/v1"), self.body()
+        m = re.fullmatch(r"/repos/schnappy/([^/]+)/pulls/(\d+)/merge", p)
+        pr = next(pr for pr in s["prs"] if pr["repo"] == m.group(1) and pr["number"] == int(m.group(2)))
+        if b.get("head_commit_id") != pr["head"]["sha"] or s.get("refuse_merge") == f"{m.group(1)}#{m.group(2)}":
+            return self.answer({"message": "head moved"}, 409)
+        pr["merged"], pr["merge_commit_sha"] = True, f"merge-{m.group(1)}-{m.group(2)}"
+        save(s); ran(f"MERGE {m.group(1)}#{m.group(2)} at {b['head_commit_id']}")
+        self.answer({})
+    def do_PATCH(self):
+        s, p, b = state(), urllib.parse.urlparse(self.path).path.removeprefix("/api/v1"), self.body()
+        m = re.fullmatch(r"/repos/schnappy/([^/]+)/issues/(\d+)", p)
+        s["dash"][m.group(1)] = b["body"]
+        save(s); ran(f"TICK {m.group(1)}#{m.group(2)} {'[x]' in b['body']}")
+        self.answer({})
+    def log_message(self, *a): pass
+srv = http.server.HTTPServer(("127.0.0.1", 0), H)
+open(os.path.join(W, "port.tmp"), "w").write(str(srv.server_port)); os.rename(os.path.join(W, "port.tmp"), os.path.join(W, "port"))
+srv.serve_forever()
+SERVER
+python3 "$W/server.py" "$W" & echo $! > "$W/pid"
+for _ in $(seq 50); do [ -e "$W/port" ] && break; sleep 0.1; done
+[ -e "$W/port" ] || { echo "upgrade-wave: the stand-in forge did not start"; exit 1; }
+mkdir "$W/bin"
+# the stand-in commands: each says what it was asked (and the revisions it was handed), then does what the case tells it
+cat > "$W/bin/cmd" <<'CMD'
+#!/bin/bash
+name=$1; shift
+echo "$name $*${UPGRADE_VERIFY_REVISIONS:+ [$UPGRADE_VERIFY_REVISIONS]}" >> "$W/ran"
+case $name in
+  RENOVATE) python3 - <<'P'
+import json, os
+W = os.environ["W"]; s = json.load(open(W + "/state.json"))
+s["prs"] += s.pop("renovate_opens", [])
+json.dump(s, open(W + "/state.json", "w"))
+P
+    ;;
+  PLAN) cat "$W/plan" ;;
+  QUEUE) n=$(cat "$W/queue" 2> /dev/null || echo 0); [ "$n" -gt 0 ] && echo $((n - 1)) > "$W/queue"; echo "$n"; exit 0 ;;
+  task)
+    case "$*" in *"test:copy:unit"*) [ -z "${PROOF_MOVES:-}" ] || python3 - <<'P'
+import json, os
+W = os.environ["W"]; s = json.load(open(W + "/state.json"))
+for pr in s["prs"]:
+    if f"{pr['repo']}#{pr['number']}" == os.environ["PROOF_MOVES"]: pr["head"]["sha"] = "f" * 40
+json.dump(s, open(W + "/state.json", "w"))
+P
+    ;; esac ;;
+esac
+case " $name $* ${UPGRADE_VERIFY_REVISIONS:+[$UPGRADE_VERIFY_REVISIONS]}" in *"${FAILS:-no such thing}"*) exit 1 ;; esac
+exit 0
+CMD
+printf '#!/bin/bash\nexec "%s/bin/cmd" task "$@"\n' "$W" > "$W/bin/task"
+chmod +x "$W/bin/cmd" "$W/bin/task"
+W=$W PORT=$(cat "$W/port") python3 - <<'PYCHECK'
+import json, os, subprocess, sys
+W, PORT = os.environ["W"], os.environ["PORT"]
+fails = 0
+def check(name, got, want):
+    global fails
+    fails += got != want
+    print(("PASS " if got == want else "FAIL ") + name + ("" if got == want else f"\n    got:  {got!r}\n    want: {want!r}"))
+def pr(repo, n, branch, sha):
+    return {"repo": repo, "number": n, "head": {"ref": branch, "sha": sha, "repo": {"full_name": "schnappy/" + repo}}}
+BOX = "- [ ] <!-- approve-branch=renovate/test-wave -->update wave"
+PLAN = ["merge infra renovate/wave", "merge platform renovate/wave", "verify", "task --yes deploy:patroni:upgrade -- -e @/x/patroni.yml",
+        "builds-ended", "task --yes deploy:mesh:restart -- -e istio_version=1.32.2"]
+def fixture(plan=PLAN, builds=None, dash=True, twin=True, prs=None, queue=0, **more):
+    s = {"prs": prs if prs is not None else [pr("infra", 137, "renovate/wave", "a" * 40), pr("platform", 152, "renovate/wave", "b" * 40),
+                                             pr("ops", 213, "renovate/wave", "c" * 40)],
+         "builds": builds or {}, "dash": {"infra": ("intro\n" + BOX + "\nrest") if dash else "", "platform": ""},
+         "renovate_opens": [pr("infra", 138, "renovate/test-wave", "d" * 40)] if twin else [], **more}
+    json.dump(s, open(os.path.join(W, "state.json"), "w"))
+    open(os.path.join(W, "plan"), "w").write("\n".join(plan) + "\n")
+    open(os.path.join(W, "queue"), "w").write(str(queue))
+    for name in ("ran", "auth"):
+        if os.path.exists(os.path.join(W, name)):
+            os.remove(os.path.join(W, name))
+def run(unit="wave", token="BOT", **env):
+    e = {**os.environ, "W": W, "PATH": os.path.join(W, "bin") + ":" + os.environ["PATH"], "WAVE_API": f"http://127.0.0.1:{PORT}/api/v1",
+         "WAVE_POLL": "0", "WAVE_BUILD_WAIT": "3", "RENOVATE_TOKEN": token,
+         **{"WAVE_RUN_" + n: f"{W}/bin/cmd {n}" + (" {unit}" if n == "PLAN" else "") for n in ("RENOVATE", "VERIFY", "PLAN", "QUEUE")}, **env}
+    r = subprocess.run([sys.executable, "scripts/upgrade-wave.py", unit], capture_output=True, text=True, env=e, timeout=120)
+    return r.returncode, r.stdout + r.stderr
+def ran():
+    try:
+        return [l.rstrip("\n") for l in open(os.path.join(W, "ran")) if not l.startswith("QUEUE")]
+    except FileNotFoundError:
+        return []
+FULL = ["TICK infra#56 True", "RENOVATE ", "MERGE infra#138 at " + "d" * 40, "VERIFY  [infra=merge-infra-138]", "PLAN wave",
+        "task --yes test:copy:ready", "task --yes test:copy:unit UNIT=wave", "MERGE infra#137 at " + "a" * 40, "MERGE platform#152 at " + "b" * 40,
+        "VERIFY  [infra=merge-infra-137 platform=merge-platform-152]", "task --yes deploy:patroni:upgrade -- -e @/x/patroni.yml",
+        "task --yes deploy:mesh:restart -- -e istio_version=1.32.2", "MERGE ops#213 at " + "c" * 40,
+        "VERIFY  [infra=merge-infra-137 platform=merge-platform-152]", "task test:copy:inventory"]
+fixture(queue=2)
+rc, out = run()
+check("a whole wave, in order: the test twin approved, Renovate, its merge and verify on its commit - then the plan, the copy, "
+      "the proof - then production's merges at the heads read, the verify on them, each task, the ops unit, the verify, the inventory",
+      (rc, ran()), (0, FULL))
+check("  the builds' end waited for before the sidecars' restart: read until none runs (2 running, then 1, then none)",
+      ([l.rstrip("\n") for l in open(os.path.join(W, "ran"))].count("QUEUE "), open(os.path.join(W, "queue")).read().strip()), (3, "0"))
+check("  said: in production, and every step's time", ("=== WAVE wave IN PRODUCTION" in out, "WAVE times (measured here)" in out,
+                                                        sum(1 for l in out.splitlines() if " min " in l and " s  " in l) >= 10), (True, True, True))
+check("  as the bot: its token on every request", set(open(os.path.join(W, "auth")).read().split("\n")) - {""}, {"token BOT"})
+fixture(dash=False, twin=False)
+rc, out = run()
+check("a wave with no test twin: said, production as before", (rc, "nothing for the test environment" in out, ran()), (0, True, FULL[4:]))
+fixture(dash=False, twin=False, prs=[pr("infra", 138, "renovate/test-wave", "d" * 40), pr("infra", 137, "renovate/wave", "a" * 40)],
+        plan=["merge infra renovate/wave", "verify"])
+rc, out = run()
+check("a test twin already open (approved before): no tick, no Renovate - merged and verified first; a repo the unit does not touch: none",
+      (rc, ran()), (0, ["MERGE infra#138 at " + "d" * 40, "VERIFY  [infra=merge-infra-138]", "PLAN wave", "task --yes test:copy:ready",
+                        "task --yes test:copy:unit UNIT=wave", "MERGE infra#137 at " + "a" * 40, "VERIFY  [infra=merge-infra-137]",
+                        "VERIFY  [infra=merge-infra-137]", "task test:copy:inventory"]))
+fixture(builds={"d" * 40: "failure"})
+rc, out = run()
+check("the test twin's build red: stopped there, said - nothing of production read or run", (rc, "STOPPED: the build of infra#138 (renovate/test-wave) is red at" in out, ran()),
+      (1, True, ["TICK infra#56 True", "RENOVATE "]))
+fixture(builds={"b" * 40: "failure"})
+rc, out = run()
+check("a build of the unit red: stopped before the plan and the copy - only the test environment moved",
+      (rc, "STOPPED: the build of platform#152 (renovate/wave) is red at" in out, ran()), (1, True, FULL[:4]))
+fixture(builds={"a" * 40: "pending"})
+rc, out = run()
+check("a build that never ends: stopped when its wait is up, said", (rc, "did not end (pending" in out, ran()), (1, True, FULL[:4]))
+for bad, why in ((PLAN[:3] + ["task --yes deploy:kubeadm:upgrade -- -e k8s_upgrade_to=1.37.4"], "one-way step"),
+                 (PLAN[:3] + ["echo a-step-nobody-knows"], "a plan line this does not know"),
+                 (["REFUSED: no production twin known for the proof step: x"], "REFUSED: no production twin"),
+                 (["merge infra renovate/other", "verify"], "merges what no open pull request holds"), ([], "plan is empty")):
+    fixture(plan=bad)
+    rc, out = run()
+    check(f"the plan judged whole before the proof - {why}: refused, the copy not started, nothing of production merged",
+          (rc, why in out, ran()), (1, True, FULL[:5]))
+fixture()
+rc, out = run(FAILS="test:copy:unit")
+check("the proof fails: stopped, nothing merged", (rc, "the unit proven on the copy failed" in out, ran()), (1, True, FULL[:7]))
+fixture()
+rc, out = run(PROOF_MOVES="platform#152")
+check("a head moved since its proof: refused, nothing merged", (rc, "platform#152 moved since its proof" in out, ran()), (1, True, FULL[:7]))
+fixture()
+rc, out = run(FAILS="deploy:patroni:upgrade")
+check("a production task fails: stopped there - nothing after it, its times still printed",
+      (rc, "deploy:patroni:upgrade failed" in out, "WAVE times" in out, ran()), (1, True, True, FULL[:11]))
+fixture()
+rc, out = run(FAILS="[infra=merge-infra-137")
+check("the verify of production's merges fails: no task run", (rc, ran()), (1, FULL[:10]))
+fixture(refuse_merge="platform#152")
+rc, out = run()
+check("a merge the forge refuses: stopped, said", (rc, "the merge of platform#152 (renovate/wave) was refused (HTTP 409)" in out, ran()), (1, True, FULL[:8]))
+fixture()
+rc, out = run(token="")
+check("no bot token: refused, nothing requested", (rc, "RENOVATE_TOKEN is empty" in out, ran(), os.path.exists(os.path.join(W, "auth"))), (2, True, [], False))
+rc, out = run(unit="test-wave")
+check("a test unit named: usage - the twin is run by the wave itself", (rc, ran()), (2, []))
+fixture(prs=[], dash=False, twin=False)
+rc, out = run()
+check("no pull request of the unit anywhere: stopped, said", (rc, "no open pull request from renovate/wave" in out), (1, True))
+print("upgrade-wave: " + ("ALL-PASS" if not fails else f"{fails} FAILED"))
+sys.exit(1 if fails else 0)
+PYCHECK
