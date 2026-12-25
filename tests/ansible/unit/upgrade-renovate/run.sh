@@ -345,6 +345,39 @@ no_major = any(r.get("enabled") is False and r.get("matchUpdateTypes") == ["majo
 print(found, no_major)
 PYPIPIN
 )" "[('ghcr.io/cloudnative-pg/postgresql', '18.7-system-trixie', True), ('ghcr.io/cloudnative-pg/postgresql', '19.0-system-trixie', True)] True"
+# A pre-release (Cilium 1.21's - a single exception, the owner's decision of 2026-12-25): the Ansible vars' manager reads
+# it whole (-alpha.N, -beta.N, -pre.N, -rc.N) - read as far as the hyphen, cilium_version 1.21.0-pre.5 was 1.21.0 and
+# its next update written 1.21.1-pre.5 - and nothing else after a hyphen: a package's revision (k8s_package_version
+# 1.36.8-1.1), a tag's build (3.6.8-0) and any other suffix stay on the line, as before. Cilium's own annotation asks
+# for strict semver (the manager's default, semver-coerced, drops the pre-release part: 1.21.0-pre.5 its 1.21.0, the
+# release never an update). One rule lets unstable versions through (Renovate offers none otherwise), Cilium's three
+# names alone - the ones its one-minor rule names, after every rule that names them - and its minor is still the
+# unit cilium-<X.Y>. That rule is to be taken out once production runs 1.21.0-pre.N (its description says why): this
+# case's last line goes with it then
+check "the preset: a pre-release read whole, a package revision left off as before; Cilium's line strict semver; unstable versions let through for Cilium alone, its unit cilium-1.21" \
+  "$("$PY" - <<'PYPRERELEASE'
+import sys
+sys.path.insert(0, "tests/ansible/unit")
+from renovate_preset import PRESET, branch, reads, resolved
+note = "    # renovate: datasource=helm depName=x registryUrl=https://x.example versioning=semver\n"
+lines = ['cilium_version: "1.21.0-pre.5"', 'a: "1.21.0-rc.0"', "b: 1.21.0-alpha.1", 'c: "v1.21.0-beta.2"', 'd: "1.21.0"',
+         'x: "1.36.8-1.1"', 'y: "3.6.8-0"', 'z: "1.21.0-snapshot.1"']
+print([r["currentValue"] for r in reads("deploy/ansible/playbooks/x.yml", "".join(note + "    " + l + "\n" for l in lines))])
+kubeadm = "deploy/ansible/playbooks/setup-kubeadm.yml"
+print([(r["datasource"], r["depName"], r["versioning"]) for r in reads(kubeadm) if r["key"] == "cilium_version"])
+R = PRESET["packageRules"]
+through = [i for i, r in enumerate(R) if "ignoreUnstable" in r]
+minor = next(r for r in R if r.get("groupSlug") == "cilium")
+print([R[i]["ignoreUnstable"] for i in through], [R[i]["matchPackageNames"] == minor["matchPackageNames"] for i in through],
+      through[-1:] > [i for i, r in enumerate(R) if "cilium" in r.get("matchPackageNames", []) and i not in through][-1:],
+      PRESET.get("ignoreUnstable"),
+      [resolved(p, k).get("ignoreUnstable") for p in ("cilium", "cilium/cilium", "quay.io/cilium/operator-generic") for k in ("minor", "patch")],
+      [resolved(p, "minor").get("ignoreUnstable") for p in ("istiod", "registry.k8s.io/kube-apiserver", "nginx", "cilium-cli")],
+      branch("cilium", "minor", kubeadm, "1.21.0-pre.5"))
+PYPRERELEASE
+)" "['1.21.0-pre.5', '1.21.0-rc.0', '1.21.0-alpha.1', '1.21.0-beta.2', '1.21.0', '1.36.8', '3.6.8', '1.21.0']
+[('helm', 'cilium', 'semver')]
+[False] [True] True None [False, False, False, False, False, False] [None, None, None, None] cilium-1.21"
 # what Renovate moves in ops, the copy can prove: each ops value the preset reads (renovate_preset.reads: its managers,
 # ignorePaths, the rules turning a dependency off) is one copy-unit.sh follows or proves - its file a vars file it hands
 # over, or its key one that file's branch accepts - unless every dependency in the file goes to a manual- unit (never

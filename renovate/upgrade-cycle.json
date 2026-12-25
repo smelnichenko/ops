@@ -55,12 +55,12 @@
   "customManagers": [
     {
       "customType": "regex",
-      "description": "Ansible version vars, each annotated on the line above it: '# renovate: datasource=<ds> depName=<name> [registryUrl=<url>] [versioning=<v>]' - a registry, or the project's GitHub releases (github-releases - where a binary and its checksum come from: one source; Renovate's GitHub read token, RENOVATE_GITHUB_TOKEN, gives their dates to the 3-day rule), versioning=semver where a registry's tags include bare minors (vault:1.22) - a value restating an Argo chart takes the chart's own datasource, name and repository, so its unit's branch is the one infra's chart gets",
+      "description": "Ansible version vars, each annotated on the line above it: '# renovate: datasource=<ds> depName=<name> [registryUrl=<url>] [versioning=<v>]' - a registry, or the project's GitHub releases (github-releases - where a binary and its checksum come from: one source; Renovate's GitHub read token, RENOVATE_GITHUB_TOKEN, gives their dates to the 3-day rule), versioning=semver where a registry's tags include bare minors (vault:1.22) or the value may be a pre-release (Cilium's: the default, semver-coerced, drops the pre-release part) - a value restating an Argo chart takes the chart's own datasource, name and repository, so its unit's branch is the one infra's chart gets. The version ends at a hyphen (k8s_package_version 1.36.8-1.1 is read as 1.36.8, its package revision kept on the line) unless a pre-release follows it (-alpha.N, -beta.N, -pre.N, -rc.N): cilium_version 1.21.0-pre.5 read as 1.21.0 would have its next update written 1.21.1-pre.5",
       "managerFilePatterns": [
         "/^deploy/ansible/.+\\.ya?ml$/"
       ],
       "matchStrings": [
-        "#\\s*renovate:\\s*datasource=(?<datasource>\\S+)\\s+depName=(?<depName>\\S+)(?:\\s+registryUrl=(?<registryUrl>\\S+))?(?:\\s+versioning=(?<versioning>\\S+))?\\s*\\n\\s*[a-z0-9_]+:\\s*\"?v?(?<currentValue>\\d[^\"\\s-]*)"
+        "#\\s*renovate:\\s*datasource=(?<datasource>\\S+)\\s+depName=(?<depName>\\S+)(?:\\s+registryUrl=(?<registryUrl>\\S+))?(?:\\s+versioning=(?<versioning>\\S+))?\\s*\\n\\s*[a-z0-9_]+:\\s*\"?v?(?<currentValue>\\d[^\"\\s-]*(?:-(?:alpha|beta|pre|rc)\\.\\d+)?)"
       ],
       "versioningTemplate": "{{#if versioning}}{{{versioning}}}{{else}}semver-coerced{{/if}}",
       "extractVersionTemplate": "^v?(?<version>.+)$"
@@ -529,6 +529,15 @@
         "/^(docker\\.io\\/)?scylladb\\/scylla$/"
       ],
       "separateMultipleMinor": true
+    },
+    {
+      "description": "Cilium's pre-releases let through - a single exception by the owner's decision of 2026-12-25: Cilium 1.21's pre-release is taken so Kubernetes 1.37 need not wait for its stable release. Renovate ignores unstable versions (ignoreUnstable) and this lets Cilium's through. TO BE TAKEN OUT once production runs 1.21.0-pre.N: from an unstable version Renovate itself offers that version's later pre-releases and its stable release (docs.renovatebot.com/configuration-options/#ignoreunstable)",
+      "matchPackageNames": [
+        "cilium",
+        "cilium/cilium",
+        "/^quay\\.io\\/cilium\\//"
+      ],
+      "ignoreUnstable": false
     },
     {
       "description": "ClickHouse: the LTS lines only (YY.3, YY.8)",
