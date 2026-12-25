@@ -99,8 +99,8 @@
     cilium_version: "1.21.0-pre.5"
     # the Scylla Manager chart's values where Argo does not install it: its and its agents' image tags (production's
     # pins from the step that needs them; empty: the chart's) - tags apart, so a step's default line stays one short line
-    scylla_manager_tag: "3.13.1@sha256:aef177d4daeb9e6cb3b4314fa1a7366d1b7c0e6607de43641258739e13e08d6f"
-    scylla_manager_agent_tag: "3.13.1@sha256:57b68ce914da2bf58b50e586c057185cb54ad02c694e40a14fb0ecc6d7f299d4"
+    scylla_manager_tag: "3.14.1@sha256:219a5fa7c3b47377fcb94a8e6ae17e33a07e61039326966a68ef86edd4ec8a0a"
+    scylla_manager_agent_tag: "3.14.1@sha256:7d48a00956a6e7e4085068758569f649cce1809dc95e7002162082e22675968e"
     # its backend cluster's ScyllaDB, as infra pins it (scylla-manager/values.yaml scylla.scyllaImage.tag): unpinned, the
     # chart's default moved its release line with the chart (v1.23.0: 2026.3.4 - the data-operators review, 2026-11-29)
     scylla_manager_scylla_tag: "2026.3.8"
