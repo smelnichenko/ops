@@ -57,14 +57,18 @@ check("the snapshot taken unconditionally, under the unit's name (one import, no
 # the arguments and the hours
 first = T("The run's arguments")["ansible.builtin.assert"]["that"]
 args = dict(unit="scylladb-2026.3", freeze_pr="infra#100", unfreeze_pr="infra#101", unit_prs="infra#49,platform#69",
-            ansible_inventory_sources=["/src/deploy/ansible/inventory/production.yml"], groups={"target": ["ten"]})
+            ansible_inventory_sources=["/src/deploy/ansible/inventory/production.yml"],
+            # as production's inventory has it: target is a HOST among all, there is no group of that name (a stub that
+            # gave the play a group "target" hid that the real inventory has none - the first real run stopped on it)
+            groups={"all": ["target", "vault_pi", "pi1", "pi2", "karabas"], "ungrouped": ["target", "vault_pi", "karabas"],
+                    "pis": ["pi1", "pi2"]})
 hour = [x for x in first if "date -u +%H" in x]
 plain = [x for x in first if "date -u" not in x]
 ok = lambda **kw: condition(plain, **{**args, **kw})
-check("the arguments: taken as given; refused - the copy's inventory or two, a unit PR outside infra and platform, a"
+check("the arguments: taken as given; refused - the copy's inventory or two, an inventory with no host named target, a unit PR outside infra and platform, a"
       " freeze outside infra, an empty PR, one PR given twice (the freeze as the unfreeze, a unit PR twice)",
       [ok(), ok(ansible_inventory_sources=["/src/deploy/ansible/inventory/vagrant.yml"]),
-       ok(ansible_inventory_sources=["/a/production.yml", "/a/vagrant.yml"]), ok(groups={"target": ["a", "b"]}),
+       ok(ansible_inventory_sources=["/a/production.yml", "/a/vagrant.yml"]), ok(groups={"all": ["pi1", "pi2"], "pis": ["pi1", "pi2"]}),
        ok(unit_prs="ops#3"), ok(freeze_pr="platform#1"), ok(unit_prs="infra#49,"), ok(unfreeze_pr="infra#100"),
        ok(unit_prs="infra#49,infra#49")],
       [True, False, False, False, False, False, False, False, False])
@@ -144,8 +148,8 @@ check("every cluster read on ten, as root, through its admin.conf (never the wor
       [(t["name"][:22], t.get("delegate_to"), t.get("become"), "{{ store_unit_kubectl }}" in str(t["ansible.builtin.shell"])
         or t["ansible.builtin.shell"] == "{{ store_unit_scylla_counts }}") for t in shells],
       [(t["name"][:22], "{{ store_unit_ten }}", True, True) for t in shells])
-check("  the kubectl used there, and ten the only target", (plays[0]["vars"]["store_unit_kubectl"], plays[0]["vars"]["store_unit_ten"]),
-      ("kubectl --kubeconfig /etc/kubernetes/admin.conf --request-timeout=60s", "{{ groups['target'][0] }}"))
+check("  the kubectl used there, and the host they are delegated to: the inventory's target", (plays[0]["vars"]["store_unit_kubectl"], plays[0]["vars"]["store_unit_ten"]),
+      ("kubectl --kubeconfig /etc/kubernetes/admin.conf --request-timeout=60s", "target"))
 check("  no play local by keyword (a delegated task would run here)", [p.get("connection") for p in plays if "hosts" in p], [None, None])
 def loose(t):
     out = []
