@@ -89,7 +89,7 @@
     node_ip: "{{ node_ip_override | default('192.168.11.2') }}"
     # strict semver: the manager's default, semver-coerced, drops a pre-release part - 1.21.0-pre.5 is 1.21.0 to it
     # renovate: datasource=helm depName=cilium registryUrl=https://helm.cilium.io versioning=semver
-    cilium_version: "1.20.5"
+    cilium_version: "1.21.0-pre.5"
     # the Scylla Manager chart's values where Argo does not install it: its and its agents' image tags (production's
     # pins from the step that needs them; empty: the chart's) - tags apart, so a step's default line stays one short line
     scylla_manager_tag: "3.13.1@sha256:aef177d4daeb9e6cb3b4314fa1a7366d1b7c0e6607de43641258739e13e08d6f"
