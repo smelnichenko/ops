@@ -166,8 +166,9 @@ image docker.io/istio/pilot 1.32.1
 image docker.io/istio/proxyv2 1.32.1
 image docker.io/library/postgres 18.3-alpine
 image docker.io/rancher/local-path-provisioner v0.0.38
-image docker.io/scylladb/scylla 2026.2.12
+image docker.io/scylladb/scylla 2026.3.8
 image docker.io/scylladb/scylla-manager-agent 3.13.1
+image docker.io/scylladb/scylladb-node-exporter 1.12.1-1
 image docker.io/velero/velero v1.18.4
 image docker.io/woodpeckerci/woodpecker-agent v3.21.0
 image docker.io/woodpeckerci/woodpecker-server v3.21.0
@@ -185,7 +186,7 @@ image git.pmon.dev/schnappy/chat 9f262bc
 image git.pmon.dev/schnappy/chess 7e12bbc
 image git.pmon.dev/schnappy/game-scp eff8727
 image git.pmon.dev/schnappy/hyperfoil latest
-image git.pmon.dev/schnappy/masi a37dd81
+image git.pmon.dev/schnappy/masi 65a9ccb
 image git.pmon.dev/schnappy/monitor 06779eb
 image git.pmon.dev/schnappy/site bc67e41
 image grafana/grafana 13.4.0
@@ -222,8 +223,8 @@ image registry.k8s.io/kube-controller-manager v1.36.8
 image registry.k8s.io/kube-scheduler v1.36.8
 image registry.k8s.io/kube-state-metrics/kube-state-metrics v2.21.0
 image registry.k8s.io/metrics-server/metrics-server v0.9.0
-image scylladb/scylla 2026.2.12
 image scylladb/scylla 2026.2.5
+image scylladb/scylla 2026.3.8
 image scylladb/scylla-manager 3.13.1
 image scylladb/scylla-manager-agent 3.13.1
 image scylladb/scylla-operator 1.23.0
@@ -233,6 +234,7 @@ image valkey/valkey 9.2.1-alpine
 image velero/velero-plugin-for-aws v1.14.5
 image-digest amazon/aws-cli 2.43.7 7c55c4b
 image-digest curlimages/curl 8.23.0 3fb7e13
+image-digest docker.io/scylladb/scylladb-node-exporter 1.12.1-1 6f578db
 image-digest ghcr.io/browserless/chromium v2.66.0 8682b53
 image-digest ghcr.io/cloudnative-pg/postgresql 19.0-system-trixie d8fa185
 image-digest grafana/k6 2.4.0 d41bb79
