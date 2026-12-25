@@ -103,7 +103,7 @@
     scylla_manager_agent_tag: "3.13.1@sha256:57b68ce914da2bf58b50e586c057185cb54ad02c694e40a14fb0ecc6d7f299d4"
     # its backend cluster's ScyllaDB, as infra pins it (scylla-manager/values.yaml scylla.scyllaImage.tag): unpinned, the
     # chart's default moved its release line with the chart (v1.23.0: 2026.3.4 - the data-operators review, 2026-11-29)
-    scylla_manager_scylla_tag: "2026.2.5"
+    scylla_manager_scylla_tag: "2026.3.8"
     scylla_manager_values: >-
       {{ {'scylla': {'developerMode': true}}
          | combine({'scylla': {'scyllaImage': {'tag': scylla_manager_scylla_tag}}} if scylla_manager_scylla_tag else {},
