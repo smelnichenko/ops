@@ -166,7 +166,8 @@ def api(path):
                           text=True, timeout=10, env={**os.environ, "GIT_TERMINAL_PROMPT": "0"}).stdout
     got = dict(line.split("=", 1) for line in cred.splitlines() if "=" in line)
     req = urllib.request.Request("https://git.pmon.dev/api/v1/" + path)
-    req.add_header("Authorization", "Basic " + base64.b64encode(f"{got['username']}:{got['password']}".encode()).decode())
+    # to the forge alone: a header a redirect would carry on to another host is never sent
+    req.add_unredirected_header("Authorization", "Basic " + base64.b64encode(f"{got['username']}:{got['password']}".encode()).decode())
     with urllib.request.urlopen(req, timeout=15) as r:
         return json.load(r)
 

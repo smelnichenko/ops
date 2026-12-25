@@ -64,7 +64,8 @@ def say(msg):
 
 def call(method, path, body=None):
     req = urllib.request.Request(API + path, method=method, data=None if body is None else json.dumps(body).encode())
-    req.add_header("Authorization", "token " + os.environ["RENOVATE_TOKEN"])
+    # the bot's token to the forge alone: a header a redirect would carry on to another host is never sent
+    req.add_unredirected_header("Authorization", "token " + os.environ["RENOVATE_TOKEN"])
     req.add_header("Content-Type", "application/json")
     with urllib.request.urlopen(req, timeout=60) as r:
         raw = r.read()
