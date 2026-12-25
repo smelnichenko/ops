@@ -1,4 +1,4 @@
-argo-chart cert-manager cert-manager@v1.21.4
+argo-chart cert-manager cert-manager@v1.22.0
 argo-chart cnpg cloudnative-pg@0.30.0
 argo-chart external-secrets external-secrets@2.15.0
 argo-chart istio-base base@1.32.2
@@ -155,7 +155,7 @@ crd-name webhooks.generators.external-secrets.io
 crd-name workloadentries.networking.istio.io
 crd-name workloadgroups.networking.istio.io
 crd-protected external-secrets 25/25
-helm argocd/argocd argo-cd-10.20.12 v3.6.6
+helm argocd/argocd argo-cd-10.20.13 v3.6.7
 helm kube-system/cilium cilium-1.21.0-pre.5 1.21.0-pre.5
 image alpine 3.25
 image alpine/k8s 1.36.8
@@ -178,7 +178,7 @@ image docker.io/velero/velero v1.18.4
 image docker.io/woodpeckerci/woodpecker-agent v3.21.0
 image docker.io/woodpeckerci/woodpecker-server v3.21.0
 image ecr-public.aws.com/docker/library/redis 8.6.4-alpine
-image ghcr.io/browserless/chromium v2.66.1
+image ghcr.io/browserless/chromium v2.68.0
 image ghcr.io/cloudnative-pg/cloudnative-pg 1.31.0
 image ghcr.io/cloudnative-pg/plugin-barman-cloud v0.16.0
 image ghcr.io/cloudnative-pg/plugin-barman-cloud-sidecar v0.16.0
@@ -203,16 +203,16 @@ image opensearchproject/opensearch 3.10.1
 image postgres 18-alpine
 image prom/alertmanager v0.35.1
 image prom/blackbox-exporter v0.30.0
-image quay.io/argoproj/argocd v3.6.6
+image quay.io/argoproj/argocd v3.6.7
 image quay.io/cilium/cilium v1.21.0-pre.5
 image quay.io/cilium/cilium-envoy v1.40.2-1795609771-5e051cda96b19825796c95997bea02dbb51b9fc6
 image quay.io/cilium/hubble-relay v1.21.0-pre.5
 image quay.io/cilium/hubble-ui v0.13.7
 image quay.io/cilium/hubble-ui-backend v0.13.7
 image quay.io/cilium/operator-generic v1.21.0-pre.5
-image quay.io/jetstack/cert-manager-cainjector v1.21.4
-image quay.io/jetstack/cert-manager-controller v1.21.4
-image quay.io/jetstack/cert-manager-webhook v1.21.4
+image quay.io/jetstack/cert-manager-cainjector v1.22.0
+image quay.io/jetstack/cert-manager-controller v1.22.0
+image quay.io/jetstack/cert-manager-webhook v1.22.0
 image quay.io/prometheus-operator/prometheus-config-reloader v0.95.2
 image quay.io/prometheus-operator/prometheus-operator v0.95.2
 image quay.io/prometheus/prometheus v3.16.0-distroless
@@ -240,7 +240,7 @@ image velero/velero-plugin-for-aws v1.14.5
 image-digest amazon/aws-cli 2.44.6 e071881
 image-digest curlimages/curl 8.24.0 7e4453d
 image-digest docker.io/scylladb/scylladb-node-exporter 1.12.1-1 6f578db
-image-digest ghcr.io/browserless/chromium v2.66.1 1355e22
+image-digest ghcr.io/browserless/chromium v2.68.0 73ac8ef
 image-digest ghcr.io/cloudnative-pg/postgresql 19.0-system-trixie 9bcb068
 image-digest grafana/k6 2.4.0 d41bb79
 image-digest opensearchproject/opensearch 3.10.1 e4376b2
