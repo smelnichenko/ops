@@ -4,7 +4,7 @@
 # no ci/ context at all (Renovate's stability status alone), another account's or a fork's: never merged; a green one
 # Forgejo cannot merge updated onto main, on a conflict (409) handed to the restack - a refused restack reported once,
 # not pending; held while the upgrade run is between its review and its merge (its log: no END, the review started, no
-# MERGED after); masi's merges spaced; the bot's token sent, none: refused before any request; done when nothing pends.
+# MERGED after); masi's merges one build at a time; the bot's token sent, none: refused before any request; done when nothing pends.
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 W=$(mktemp -d)
@@ -23,6 +23,14 @@ class H(http.server.BaseHTTPRequestHandler):
         fx = json.load(open(os.path.join(W, "fixture.json")))
         p = urllib.parse.urlparse(self.path).path.removeprefix("/api/v1")
         data = fx.get(p)
+        # a merge moves main: its new head has no status yet (as Forgejo answers until the build is queued)
+        if p.endswith("/branches/main") and os.path.exists(os.path.join(W, "writes")):
+            repo = p.split("/")[3]
+            if any(json.loads(l)[0].startswith(f"/repos/schnappy/{repo}/pulls/") and json.loads(l)[0].endswith("/merge")
+                   for l in open(os.path.join(W, "writes"))):
+                data = {"commit": {"id": "n" * 40}}
+        if p.endswith("/commits/" + "n" * 40 + "/statuses"):
+            data = []
         self.answer(data if data is not None else {"message": "not found"}, 200 if data is not None else 404)
     def do_POST(self):
         self.note("auth", self.headers.get("Authorization") or "")
@@ -60,10 +68,14 @@ os.makedirs(LOGS)
 def pr(repo, n, ci="success", mergeable=True, user="renovate-bot", fork=False, title=None):
     return {"repo": repo, "number": n, "ci": ci, "mergeable": mergeable, "user": user, "fork": fork,
             "title": title or f"update {repo} {n}", "sha": f"{n:040d}"}
-def fixture(prs, fail_post=None):
+MAIN = "m" * 40
+def fixture(prs, fail_post=None, main="success"):
     fx = {"fail_post": fail_post or {}}
     for repo in {p["repo"] for p in prs} | {"admin", "masi"}:
         fx[f"/repos/schnappy/{repo}/pulls"] = []
+        # main's head and its build (main: its ci status, None: no status yet)
+        fx[f"/repos/schnappy/{repo}/branches/main"] = {"commit": {"id": MAIN}}
+        fx[f"/repos/schnappy/{repo}/commits/{MAIN}/statuses"] = [] if main is None else [{"context": "ci/woodpecker/push/ci", "status": main}]
     for p in prs:
         head = {"ref": f"renovate/x{p['number']}", "sha": p["sha"],
                 "repo": {"full_name": ("someone/" if p["fork"] else "schnappy/") + p["repo"]}}
@@ -141,11 +153,22 @@ for name, text, merged in (("between the review and the merge (no END, no MERGED
 runlog(None)
 fixture([pr("masi", 278), pr("masi", 279)])
 rc, out = run("--once")
-check("masi: one merge a round (its deploys spaced - a burst made sources stale)", [w[0] for w in writes()],
-      ["/repos/schnappy/masi/pulls/278/merge"])
+check("masi, main's build done: one merged, the next not while that merge's build has not ended (main's new head, the merge "
+      "commit, has no status yet)",
+      [w[0] for w in writes()], ["/repos/schnappy/masi/pulls/278/merge"])
+fixture([pr("masi", 278), pr("masi", 279)], main="pending")
+rc, out = run("--once")
+check("masi, main's build running: none merged, both pending (no time waited: the build's end is the condition)",
+      (rc, writes(), "MERGED" in out), (0, [], False))
+fixture([pr("masi", 278)], main=None)
+rc, out = run("--once")
+check("masi, main with no status and nothing merged by this run (an old head): merged", len(writes()), 1)
 fixture([pr("masi", 278), pr("masi", 279)])
-rc, out = run("--once", env={"MASI_GAP": "0"})
-check("masi with no gap: both", len(writes()), 2)
+rc, out = run("--once", env={"APPS_MERGE_SERIAL": ""})
+check("no repo serial: both", len(writes()), 2)
+fixture([pr("admin", 41), pr("admin", 42)], main="pending")
+rc, out = run("--once")
+check("another repo: its main's build is not waited for - both", len(writes()), 2)
 fixture([pr("admin", 31)])
 rc, out = run("--once", token="")
 check("no bot token: refused, nothing requested", (rc, os.path.exists(os.path.join(W, "auth")), "RENOVATE_TOKEN is empty" in out), (2, False, True))

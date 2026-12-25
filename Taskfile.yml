@@ -573,6 +573,7 @@ tasks:
       PLATFORM_REF: '{{.PLATFORM_REF | default "main"}}'
       APPS_CHANGED: '{{.APPS_CHANGED | default "false"}}'
       SCRAPE_POOLS_GONE: '{{.SCRAPE_POOLS_GONE | default ""}}'
+      CHECK: '{{.CHECK | default "yes"}}'
     cmds:
       # one copy run at a time (scripts/copy-lock.sh): another session's run refused, named
       - cmd: scripts/copy-lock.sh
@@ -597,12 +598,20 @@ tasks:
       - cmd: cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/copy/argo-settled.yml -e expect_mirror=true {{if eq .APPS_CHANGED "true"}}-e record_apps=true{{else}}-e expect_apps=true{{end}} -e restart_stage=change-$(date +%Y%m%d%H%M%S) {{.COPY_SETTLE}}
       # the copy as the change left it, before any check: the change's own differences from it, a check's leftovers after
       - cmd: scripts/vagrant-inventory.sh && cp .copy/vagrant-inventory.txt .copy/vagrant-inventory-after-change.txt
-      - task: test:copy:check
+      # every check - or, CHECK=no, none here: a unit of several steps (scripts/copy-unit.sh) runs them ONCE, after its
+      # last step. Eleven steps each followed by the whole check were eleven times its 23 minutes (the owner, 2026-12-25)
+      - task: '{{if eq .CHECK "no"}}_copy:checks-at-the-end{{else}}test:copy:check{{end}}'
         vars:
           INFRA_REF: '{{.INFRA_REF}}'
           PLATFORM_REF: '{{.PLATFORM_REF}}'
           CHANGE: 'yes'
           SCRAPE_POOLS_GONE: '{{.SCRAPE_POOLS_GONE}}'
+
+  # what a step of a unit runs in the checks' place when the unit's last step will run them (CHECK=no)
+  _copy:checks-at-the-end:
+    internal: true
+    cmds:
+      - cmd: echo "the checks - once, after the unit's last step"
 
   test:copy:playbook:
     desc: "Apply an ops change - one playbook as production would run it (PLAYBOOK=<file in deploy/ansible/playbooks>, ARGS='-e k=v') - to the built copy behind the Vagrant guard, the isolation of the Pis and the cluster put back (a playbook on a host may rewrite what isolates it), Argo settled, then every check (test:copy:check, the change's inventory judged)"
@@ -614,6 +623,7 @@ tasks:
       # true for a playbook that restarts the control plane on purpose (upgrade-kubeadm, upgrade-containerd): its
       # restarts are recorded, not judged; the check after it judges against them
       RESTARTS_EXPECTED: '{{.RESTARTS_EXPECTED | default "false"}}'
+      CHECK: '{{.CHECK | default "yes"}}'
     cmds:
       # one copy run at a time (scripts/copy-lock.sh): another session's run refused, named
       - cmd: scripts/copy-lock.sh
@@ -635,7 +645,8 @@ tasks:
       - cmd: cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/copy/argo-settled.yml -e expect_apps=true -e restart_stage=playbook-$(date +%Y%m%d%H%M%S) -e restarts_expected={{.RESTARTS_EXPECTED}} {{.COPY_SETTLE}}
       # the copy as the change left it, before any check: the change's own differences from it, a check's leftovers after
       - cmd: scripts/vagrant-inventory.sh && cp .copy/vagrant-inventory.txt .copy/vagrant-inventory-after-change.txt
-      - task: test:copy:check
+      # every check - or none here with CHECK=no (a unit's steps but its last: see test:copy:change)
+      - task: '{{if eq .CHECK "no"}}_copy:checks-at-the-end{{else}}test:copy:check{{end}}'
         vars:
           CHANGE: 'yes'
 
@@ -680,7 +691,7 @@ tasks:
   # the app repos' Renovate PRs driven to merged by the bot (the operator's decisions of 2026-11-20 and 2026-11-23: no
   # PR left open for the operator, nothing left behind): green ones merged, behind ones updated onto main, conflicted ones
   # re-made on main (scripts/renovate-restack.py), red ones reported - fixed on their branches; never between the upgrade
-  # run's review and its merge, masi's merges spaced. Until nothing is pending (one round: the script's --once)
+  # run's review and its merge, masi's merges one build at a time. Until nothing is pending (one round: the script's --once)
   upgrade:apps:merge:
     desc: "Merge the app repos' green Renovate PRs as the bot - round after round until none is pending (red ones listed, to fix on their branches)."
     cmds:
@@ -1373,8 +1384,8 @@ tasks:
       - venv/bin/ansible-playbook -i inventory/production.yml playbooks/volumes-snapshot.yml {{.CLI_ARGS}}
 
   # plan 132's store unit in production's order (playbooks/store-unit.yml: the pull requests ready, the freeze, the
-  # store's baseline, the snapshot, the unit, the store checked, the unfreeze); then the verify's hour, its progress on
-  # the console; then the snapshot removed. A step that fails stops the run there (the playbook's header says what then).
+  # store's baseline, the snapshot, the unit, the store checked, the unfreeze); then the verify (settled and quiet, no hold
+  # after it); then the snapshot removed. A step that fails stops the run there (the playbook's header says what then).
   deploy:store-unit:
     desc: "PRODUCTION: a store unit (ScyllaDB), plan 132's order - UNIT=<name> FREEZE_PR=infra#N UNFREEZE_PR=infra#N UNIT_PRS=<repo>#N[,<repo>#N]; merges as the bot; each wait prints when it ends"
     dir: deploy/ansible

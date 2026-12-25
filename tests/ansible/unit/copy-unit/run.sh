@@ -506,6 +506,11 @@ rc=$(COPY_UNIT_MOVES="$W/moves.txt" runit istio-follow)
 check "run: the unit's moves handed to its last copy-changing step alone (the change's check before the restart's has none)" \
   "$rc | $(grep '^task' "$W/ran" | sed 's/ .* moves=/ moves=/' | tr '\n' '|')" \
   "0 | task moves=unset|task moves=$W/moves.txt|"
+# the copy's whole check once: every copy-changing step but the unit's last is told to run none (CHECK=no) - eleven steps
+# each followed by the whole check were eleven times its 23 minutes (wave-patches, 2026-12-25)
+check "  the checks once, after the last copy-changing step: the change before the restart told CHECK=no, the restart not" \
+  "$(awk '/^task /{print $2 (/ CHECK=no /?" CHECK=no":"")}' "$W/ran" | tr '\n' '|')" \
+  "test:copy:change CHECK=no|test:copy:playbook|"
 rc=$(COPY_UNIT_MOVES="$W/moves.txt" runit renovate-image)
 check "  a unit with no copy-changing step (an image smoke alone): no step handed the moves - none runs the check" \
   "$rc $(grep -c "^task.*moves=$W/moves.txt" "$W/ran")" "0 0"
