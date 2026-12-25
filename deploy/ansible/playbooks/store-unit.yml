@@ -109,8 +109,11 @@
       ansible.builtin.shell: |
         set -euo pipefail
         k="{{ store_unit_kubectl }}"
+        # each Job: "<namespace>/<name> <its owner's kind>/<its owner's name> <its active pods>"
+        jobs='{range .items[*]}{.metadata.namespace}/{.metadata.name} {.metadata.ownerReferences[0].kind}/'
+        jobs="$jobs"'{.metadata.ownerReferences[0].name} {.status.active}{"\n"}{end}'
         running=$(for ns in {{ store_unit_backup_ns | join(' ') }}; do
-            $k -n $ns get jobs -o jsonpath='{range .items[*]}{.metadata.namespace}/{.metadata.name} {.metadata.ownerReferences[0].kind}/{.metadata.ownerReferences[0].name} {.status.active}{"\n"}{end}'
+            $k -n $ns get jobs -o jsonpath="$jobs"
           done | awk '$2 ~ /^CronJob\/.*backup/ && $3 + 0 > 0 { print "job " $1 }')
         tasks=$($k -n scylla-manager exec deploy/scylla-manager -- sctool tasks -c {{ store_unit_ns }}/{{ store_unit_scylla }})
         grep -q '| *Task *|.*| *Status *|' <<< "$tasks" || { echo "Scylla Manager's tasks not read"; exit 1; }
