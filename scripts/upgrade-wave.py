@@ -12,7 +12,8 @@ build per fix, waits nobody asked for. Here the order is the tool's and there is
   4. the proof: the copy ready, the unit on it (task test:copy:ready, task test:copy:unit);
   5. the heads the proof ran are still the heads (a push since: refused, nothing merged);
   6. production, the plan line by line: merge, verify, builds-ended (no build running or queued), each task;
-  7. the unit's ops pull request merged (main's values production's), a last verify, production's inventory read.
+  7. the unit's ops pull request merged (main's values production's; its merge commit [CI SKIP] - the record that
+     follows is what CI judges), a last verify, production's inventory read.
 Every step is timed and the table printed at the end - the durations of a wave are read from it, never guessed. The
 first step that fails stops the wave there, said; nothing after it runs.
 NOT here: the backups a unit's moved images call for, the record (docs/upgrades, the inventory's commit) - the round's
@@ -141,12 +142,17 @@ def green(repo, pr):
         time.sleep(POLL)
 
 
-def merge(repo, pr, sha):
-    """merged at the head read (a push since is refused by the forge); its merge commit"""
+def merge(repo, pr, sha, skip_ci=False):
+    """merged at the head read (a push since is refused by the forge); its merge commit. skip_ci: the merge commit's
+    title carries [CI SKIP] - the ops half of a unit, merged before production's inventory is recorded on main: its
+    build would hold the playbooks' defaults to the inventory of before (main red twice on 2026-12-25), and the record
+    that follows is the commit CI judges"""
     name, path = tag(repo, pr), f"/repos/{OWNER}/{repo}/pulls/{pr[NUMBER]}"
+    body = {"Do": "merge", "head_commit_id": sha, "delete_branch_after_merge": True}
+    if skip_ci:
+        body["MergeTitleField"] = f"Merge pull request '{pr['title']}' (#{pr[NUMBER]}) from {pr['head']['ref']} into main [CI SKIP]"
     try:
-        call("POST", path + "/merge",
-             {"Do": "merge", "head_commit_id": sha, "delete_branch_after_merge": True})
+        call("POST", path + "/merge", body)
     except urllib.error.HTTPError as e:
         raise Stop(f"the merge of {name} was refused (HTTP {e.code})") from e
     got = call("GET", path)
@@ -263,7 +269,7 @@ def wave(unit):
             raise Stop(f"{tag(repo, pr)} moved since its proof ({heads[repo][:10]} proven) - nothing merged")
     merged = production(unit, plan, prs, heads)
     if "ops" in prs and "ops" not in merged:
-        merged["ops"] = merge("ops", prs["ops"], heads["ops"])
+        merged["ops"] = merge("ops", prs["ops"], heads["ops"], skip_ci=True)
     verify(unit, merged, "production verified after the wave")
     run("production's inventory read", command("INVENTORY", unit))
 
