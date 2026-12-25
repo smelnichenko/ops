@@ -230,7 +230,7 @@ def production(unit, plan, prs, heads):
     merged = {}
     for line in plan:
         if line.startswith("merge "):
-            _, repo, branch = line.split()
+            repo = line.split()[1]
             merged[repo] = merge(repo, prs[repo], heads[repo])
         elif line == "verify":
             verify(unit, merged, "Argo applies the merges (verify)")
