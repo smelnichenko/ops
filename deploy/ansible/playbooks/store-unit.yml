@@ -36,7 +36,9 @@
     store_unit_api: https://git.pmon.dev/api/v1
     store_unit_ns: schnappy-production
     store_unit_ops: "{{ playbook_dir }}/../../.."
-    store_unit_ten: "{{ groups['target'][0] }}"
+    # the inventory's host named target (ten). A host, not a group: production's inventory has no group of that name, and
+    # `groups['target']` stopped the first real run at its first task (2026-12-25, before anything was merged)
+    store_unit_ten: target
     # each request bounded, on ten as the other playbooks read the cluster
     store_unit_kubectl: kubectl --kubeconfig /etc/kubernetes/admin.conf --request-timeout=60s
     # the apps that write to a store: platform's writeFreeze stops these (helm/schnappy/values.yaml) - the two lists one
@@ -61,7 +63,7 @@
       ansible.builtin.assert:
         that:
           - ansible_inventory_sources | map('basename') | list == ['production.yml']
-          - groups['target'] | length == 1
+          - "'target' in groups['all']"
           - unit is match('^[a-z0-9]+([.-][a-z0-9]+)*$')
           - freeze_pr is match('^infra#[0-9]+$')
           - unfreeze_pr is match('^infra#[0-9]+$')
