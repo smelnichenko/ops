@@ -167,7 +167,7 @@ image docker.io/istio/proxyv2 1.32.1
 image docker.io/library/postgres 18.3-alpine
 image docker.io/rancher/local-path-provisioner v0.0.38
 image docker.io/scylladb/scylla 2026.2.12
-image docker.io/scylladb/scylla-manager-agent 3.12.1
+image docker.io/scylladb/scylla-manager-agent 3.13.1
 image docker.io/velero/velero v1.18.4
 image docker.io/woodpeckerci/woodpecker-agent v3.21.0
 image docker.io/woodpeckerci/woodpecker-server v3.21.0
@@ -185,9 +185,9 @@ image git.pmon.dev/schnappy/chat 9f262bc
 image git.pmon.dev/schnappy/chess 7e12bbc
 image git.pmon.dev/schnappy/game-scp eff8727
 image git.pmon.dev/schnappy/hyperfoil latest
-image git.pmon.dev/schnappy/masi e433bc6
+image git.pmon.dev/schnappy/masi a37dd81
 image git.pmon.dev/schnappy/monitor 06779eb
-image git.pmon.dev/schnappy/site 1175d89
+image git.pmon.dev/schnappy/site bc67e41
 image grafana/grafana 13.4.0
 image grafana/k6 2.4.0
 image grafana/mimir 3.2.7
@@ -224,8 +224,8 @@ image registry.k8s.io/kube-state-metrics/kube-state-metrics v2.21.0
 image registry.k8s.io/metrics-server/metrics-server v0.9.0
 image scylladb/scylla 2026.2.12
 image scylladb/scylla 2026.2.5
-image scylladb/scylla-manager 3.12.1
-image scylladb/scylla-manager-agent 3.12.1
+image scylladb/scylla-manager 3.13.1
+image scylladb/scylla-manager-agent 3.13.1
 image scylladb/scylla-operator 1.23.0
 image sonarqube 26.12.0.136340-community
 image talinx/cert-manager-webhook-porkbun 1.0.0
@@ -245,8 +245,8 @@ image-digest quay.io/cilium/hubble-ui v0.13.6 049a80a
 image-digest quay.io/cilium/hubble-ui-backend v0.13.6 83b3fc7
 image-digest quay.io/cilium/operator-generic v1.20.5 c6e7de6
 image-digest rclone/rclone 1.76.1 62dae32
-image-digest scylladb/scylla-manager 3.12.1 ba54287
-image-digest scylladb/scylla-manager-agent 3.12.1 f47697d
+image-digest scylladb/scylla-manager 3.13.1 aef177d
+image-digest scylladb/scylla-manager-agent 3.13.1 57b68ce
 k8s server v1.36.8
 kafka-metadata schnappy-production/schnappy-production 4.3-IV0
 os debian 13.8
