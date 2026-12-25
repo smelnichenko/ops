@@ -51,14 +51,19 @@
   changed_when: false
   when: _no_downgrade_cluster.stat.exists
 
+# The running version is what follows the chart's name (each release's chart is named as the release), not what follows
+# the last hyphen: a pre-release has a hyphen of its own - cilium-1.21.0-pre.5 read as "pre.5" failed every run after
+# it. Compared as semver, which a chart version is: a pre-release below its release (1.21.0-pre.5 < 1.21.0-rc.0 <
+# 1.21.0) - compared loosely, 1.21.0 was a downgrade from its own pre-release and the pre-release none from 1.21.0
 - name: No downgrade - Cilium, and External Secrets where this playbook installs it
   vars:
     _chart: >-
       {{ (_no_downgrade_helm.stdout | default('[]') | from_json)
          | selectattr('name', 'equalto', item.release) | map(attribute='chart') | first | default('') }}
-    _running: "{{ _chart | regex_replace('^.*-', '') if _chart | length > 0 else '' }}"
+    _running: >-
+      {{ _chart | regex_replace('^' ~ (item.release | regex_escape) ~ '-', '') if _chart | length > 0 else '' }}
   ansible.builtin.assert:
-    that: _running == '' or _running is version(item.want, '<=')
+    that: _running == '' or _running is version(item.want, '<=', version_type='semver')
     fail_msg: >-
       REFUSED: Helm release {{ item.release }} runs chart {{ _running }}; this run would install {{ item.want }} -
       set {{ item.var }} to what runs first
@@ -77,13 +82,14 @@
   when: _no_downgrade_cluster.stat.exists and item.runs | bool
 
 # Cilium moves one minor at a time (its upgrade guide: from the latest patch of the minor before) - a run that would skip
-# one, or cross a major, is refused before anything changes
+# one, or cross a major, is refused before anything changes. A pre-release counts as its minor: 1.20 -> 1.21.0-pre.5 is
+# one minor, 1.21.0-pre.5 -> 1.21.0 none
 - name: No skipped minor - Cilium one minor at a time
   vars:
     _chart: >-
       {{ (_no_downgrade_helm.stdout | default('[]') | from_json)
          | selectattr('name', 'equalto', 'cilium') | map(attribute='chart') | first | default('') }}
-    _running: "{{ _chart | regex_replace('^.*-', '') if _chart | length > 0 else '' }}"
+    _running: "{{ _chart | regex_replace('^cilium-', '') if _chart | length > 0 else '' }}"
     _minor: "{{ cilium_version.split('.')[:2] | map('int') | list }}"
     _running_minor: "{{ _running.split('.')[:2] | map('int') | list if _running | length > 0 else [] }}"
   ansible.builtin.assert:
