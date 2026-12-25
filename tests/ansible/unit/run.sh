@@ -18,6 +18,33 @@ shopt -s nullglob
 harnesses=("$H"/*/run.sh)
 [ "${#harnesses[@]}" -gt 0 ] || { echo "no harness in $H (a directory of harness directories)"; exit 1; }
 
+# Which harnesses this run takes: all of them - or, UNIT_CHANGED=<file> (the change's files as git's --name-status
+# prints them, or "ALL <why>": scripts/ci-changed.sh), those the change touches by what each really OPENS (reads.py and
+# its map, reads.json - a harness opening none of the changed files cannot change its verdict). Those run in a private
+# copy of the tree with their opens recorded, and one that opens what the map does not hold for it fails: the map is
+# renewed in the same change. UNIT_RECORD=<file>: every harness run so and the map written there - with UNIT_CHANGED
+# beside it, the harnesses the change touches alone, their entries renewed in the map and the others kept.
+TRACE=""
+if [ -n "${UNIT_CHANGED:-}" ]; then
+  chosen=$(python3 "$H/reads.py" select "$H/reads.json" "$UNIT_CHANGED") || { echo "unit suite: the harnesses to run not chosen"; exit 1; }
+  case $chosen in
+    ALL*) echo "unit suite: every harness (${#harnesses[@]}) - ${chosen#ALL }" ;;
+    *)
+      all=${#harnesses[@]} kept=()
+      for r in "${harnesses[@]}"; do
+        if grep -qxF "$(basename "$(dirname "$r")")" <<< "$chosen"; then kept+=("$r"); fi
+      done
+      harnesses=("${kept[@]}")
+      echo "unit suite: ${#harnesses[@]} of $all harnesses - those this change touches"
+      [ "${#harnesses[@]}" -gt 0 ] || exit 0
+      TRACE=check ;;
+  esac
+fi
+if [ -n "${UNIT_RECORD:-}" ]; then
+  TRACE=record
+  mkdir "$ROOT/records"
+fi
+
 # run_one <index> <run.sh>: the harness's output in $ROOT/<index>.log, its verdict (0/1) in $ROOT/<index>.rc
 run_one() {
   local i=$1 r=$2 name fence scratch rc=0 t0=$SECONDS
@@ -41,14 +68,25 @@ run_one() {
     # its default - an ignored one survives the exec and cannot be trapped by bash (a caller's `nohup`, or this runner's
     # own background jobs, which ignore INT and QUIT, made a stop case pass on nothing); SIGPIPE and SIGXFSZ too: Python
     # ignores them (a write to a closed pipe then no longer ends a shell - vagrant-smoke's heartbeat case)
-    FENCE=$fence PATH="$fence:$PATH" TMPDIR=$scratch python3 -c 'import os, signal, sys
+    # (a harness that runs this runner itself - on its own directory of harnesses - is handed neither variable)
+    if [ -n "$TRACE" ]; then
+      FENCE=$fence PATH="$fence:$PATH" TMPDIR=$scratch env -u UNIT_CHANGED -u UNIT_RECORD \
+        python3 "$H/reads.py" run "$r" "$ROOT/$i.reads" < /dev/null || rc=1
+    else
+    FENCE=$fence PATH="$fence:$PATH" TMPDIR=$scratch env -u UNIT_CHANGED -u UNIT_RECORD python3 -c 'import os, signal, sys
 signal.pthread_sigmask(signal.SIG_SETMASK, [])
 for s in (signal.SIGPIPE, signal.SIGXFSZ, signal.SIGINT, signal.SIGHUP, signal.SIGQUIT, signal.SIGTERM):
     signal.signal(s, signal.SIG_DFL)
 os.execvp("bash", ["bash", sys.argv[1]])' "$r" < /dev/null || rc=1
+    fi
     if [ -s "$fence/hits" ]; then
       echo "FENCED: $name reached a real host: $(tr '\n' ';' < "$fence/hits")"
       rc=1
+    fi
+    if [ "$TRACE" = check ]; then
+      python3 "$H/reads.py" stale "$H/reads.json" "$name" "$ROOT/$i.reads" || rc=1
+    elif [ "$TRACE" = record ] && [ -s "$ROOT/$i.reads" ]; then
+      cp "$ROOT/$i.reads" "$ROOT/records/$name.json"
     fi
     # its last line: its time on the clock and its processes' CPU time - where the step's minutes go (long on the clock,
     # short on CPU: it waits; its CPU near its clock: it competes for the step's CPUs). `times` in this shell, never in a
@@ -97,4 +135,7 @@ while [ "$next" -lt "${#harnesses[@]}" ]; do
   rc=1
   next=$((next + 1))
 done
+if [ "$TRACE" = record ]; then
+  python3 "$H/reads.py" join "$ROOT/records" "$UNIT_RECORD" && echo "unit suite: the map written - $UNIT_RECORD" || rc=1
+fi
 exit $rc

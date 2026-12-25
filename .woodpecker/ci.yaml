@@ -46,7 +46,9 @@ steps:
   - name: ansible-lint
     image: git.pmon.dev/schnappy/ansible-lint:latest
     commands:
-      - ansible-lint deploy/ansible/playbooks/*.yml --exclude deploy/ansible/roles/
+      # every playbook, when the change touches Ansible's tree or the lint's own config - or its files are not known
+      # (scripts/ci-lint.sh, by scripts/ci-changed.sh); a change that touches neither has nothing for the lint to say
+      - bash scripts/ci-lint.sh
     backend_options:
       kubernetes:
         securityContext: *nonroot
@@ -62,7 +64,11 @@ steps:
     environment:
       UNIT_JOBS: "8"
     commands:
-      - bash tests/ansible/unit/run.sh
+      # the harnesses this change touches, by the files each really opens (tests/ansible/unit/reads.py and its map,
+      # reads.json; the change's files: scripts/ci-changed.sh) - every one when the runner or reads.py changed or the
+      # change's files are not known. The whole suite on every push was 16 minutes alone and 30 beside another build,
+      # whatever the push changed (the owner, 2026-12-25: it should be one minute)
+      - bash scripts/ci-changed.sh > /tmp/changed && UNIT_CHANGED=/tmp/changed bash tests/ansible/unit/run.sh
     backend_options:
       kubernetes:
         securityContext: *nonroot
@@ -125,7 +131,9 @@ steps:
         else
           sonar-scanner -Dsonar.qualitygate.wait=true
         fi
-    depends_on: [ansible-lint, ansible-unit, promql, skills]
+    # beside the lint and the unit suite, not after them: it judges the code, not their verdicts, and waiting for the
+    # longest step put its half minute at the build's end
+    depends_on: [promql, skills]
     backend_options:
       kubernetes:
         securityContext: *nonroot  # the node image's own user (uid 1000): the scanner's cache in its home
