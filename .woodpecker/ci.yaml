@@ -11,6 +11,9 @@
 # in the one slot.
 when:
   - event: push
+    # only the branches a round builds (the owner, 2026-12-25 - 28 builds on 14 branches in a day): main, Renovate's
+    # unit branches and the round's ONE branch of ours (batch/<name>). Any other branch builds nothing, whoever pushes it
+    branch: [main, 'renovate/**', 'batch/**']
     # documents alone run nothing - but an upgrade's record (docs/upgrades/, with production's inventory or alone) does:
     # it is the commit ops' CI judges after a unit (its merge commit skips; a record of docs alone skipped too would leave
     # main unjudged)

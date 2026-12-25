@@ -1,0 +1,185 @@
+"""one-branch-push.py - PreToolUse (Bash): Claude's `git push` to a schnappy repository goes through only as the round's
+ONE branch, and only when no build of that repository is running or queued.
+
+The owner, 2026-12-25, after 28 ops builds on 14 branches in a day (477 build-minutes; the rule "one push per repo per
+round" had been a note since 2026-11-21 and was broken anyway): one branch a batch, one build. A note did not hold; this
+does - the harness runs it, there is no marker that lets a push past it. The owner's own pushes (the `!` prefix, a
+terminal) do not come through here.
+
+Refused, each with its reason:
+  - a branch that is not main, renovate/<unit> (Renovate's own) or batch/<name> (the round's one branch of ours);
+  - batch/<name> while the repository's remote holds ANOTHER batch/ branch (one batch at a time: merge it first);
+  - any push while a build of that repository is running or queued in Woodpecker (two at once each take twice as long,
+    and a new head kills the one running);
+  - a push whose repository or branch cannot be read from the command (write it plainly:
+    git -C <absolute directory> push <remote> <branch>).
+Let through: a deletion (--delete, :branch), tags, a remote that is not git.pmon.dev/schnappy/*, and any push when
+Woodpecker's queue cannot be read (the cluster down: said, not refused).
+"""
+import json
+import os
+import re
+import shlex
+import subprocess
+import sys
+
+REMOTE = re.compile(r"git\.pmon\.dev[:/]+schnappy/([A-Za-z0-9._-]+?)(?:\.git)?/?$")
+ALLOWED = re.compile(r"^(main|renovate/.+|batch/.+)$")
+ASSIGN = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*)=([^\s;&|`$()]*)$")
+QUEUE = ("select p.number || ' ' || p.status || ' ' || p.branch from pipelines p join repos r on r.id = p.repo_id "
+         "where r.full_name = 'schnappy/%s' and p.status in ('running', 'pending') order by p.number")
+
+
+def deny(reason):
+    print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
+                                             "permissionDecisionReason": reason}}))
+    sys.exit(0)
+
+
+def git(directory, *args, timeout=15):
+    r = subprocess.run(["git", "-C", directory, *args], capture_output=True, text=True, timeout=timeout,
+                       env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})
+    return r.returncode, r.stdout.strip()
+
+
+def statements(command):
+    """the command's simple statements in order, each a list of words with $NAME of an earlier plain NAME=value put in"""
+    env = {}
+    for raw in re.split(r"&&|\|\||[;\n|]", command):
+        try:
+            words = shlex.split(raw, comments=True)
+        except ValueError:
+            words = raw.split()
+        words = [re.sub(r"\$\{?([A-Za-z_][A-Za-z0-9_]*)\}?", lambda m: env.get(m.group(1), m.group(0)), w) for w in words]
+        while words and ASSIGN.match(words[0]):
+            name, value = ASSIGN.match(words[0]).groups()
+            env[name] = value
+            words = words[1:]
+        if words:
+            yield words
+
+
+def pushes(command, cwd):
+    """each `git push` of the command: (directory or None when it cannot be read, the words after push)"""
+    here = cwd
+    for words in statements(command):
+        if words[0] == "cd" and len(words) > 1:
+            here = os.path.normpath(os.path.join(here or "/", os.path.expanduser(words[1]))) if "$" not in words[1] else None
+            continue
+        if "git" not in words:
+            continue
+        words = words[words.index("git") + 1:]
+        directory = here
+        while words and words[0] in ("-C", "-c"):
+            if words[0] == "-C" and len(words) > 1:
+                directory = None if "$" in words[1] or directory is None and not os.path.isabs(words[1]) \
+                    else os.path.normpath(os.path.join(directory or "/", os.path.expanduser(words[1])))
+            words = words[2:]
+        if words and words[0] == "push":
+            yield directory, words[1:]
+
+
+def branches(directory, args):
+    """the remote and the branches a push names; None for the branches: not readable"""
+    if any(a in ("--delete", "-d", "--tags", "--mirror", "--all") for a in args):
+        return None, [] if "--delete" in args or "-d" in args or "--tags" in args else None
+    plain, skip = [], False
+    for a in args:
+        if skip:
+            skip = False
+        elif a in ("-o", "--push-option", "--repo", "--receive-pack", "--exec"):
+            skip = True
+        elif not a.startswith("-"):
+            plain.append(a)
+    remote, refs = (plain[0] if plain else "origin"), plain[1:]
+    if not refs:
+        refs = ["HEAD"]
+    out = []
+    for ref in refs:
+        ref = ref.lstrip("+")
+        src, _, dst = ref.partition(":")
+        if ":" in ref and not src:
+            continue  # a deletion
+        name = dst or src
+        if name == "HEAD" or name == "@":
+            rc, name = git(directory, "symbolic-ref", "--short", "HEAD")
+            if rc != 0 or not name:
+                return remote, None
+        if name.startswith("refs/tags/"):
+            continue
+        if "$" in name or "*" in name:
+            return remote, None
+        out.append(name.removeprefix("refs/heads/"))
+    return remote, out
+
+
+def queue(repo):
+    """the repository's builds running or queued, a line each; None: not read"""
+    try:
+        r = subprocess.run(["kubectl", "--request-timeout=8s", "-n", "woodpecker", "exec", "-i", "woodpecker-postgres-1", "-c",
+                            "postgres", "--", "psql", "-At", "-d", "woodpecker", "-c", QUEUE % repo],
+                           capture_output=True, text=True, timeout=15)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return r.stdout.split("\n")[:-1] if r.returncode == 0 else None
+
+
+def verdict(command, cwd):
+    """why the command's push is refused, or None"""
+    for directory, args in pushes(command, cwd):
+        plain = "write it plainly: git -C <absolute directory> push <remote> <branch>"
+        if not directory or not os.path.isdir(directory):
+            return f"a git push whose directory this cannot read ({directory or 'a variable'}) - {plain}"
+        remote, names = branches(directory, args)
+        if names == []:
+            continue
+        # the URL as configured (get-url gives it after any insteadOf rewrite)
+        rc, url = git(directory, "config", "--get", f"remote.{remote or 'origin'}.url")
+        if rc != 0:
+            rc, url = (0, remote) if remote and "://" in remote or remote and "@" in remote else (rc, "")
+        m = REMOTE.search(url or "")
+        if not m:
+            if "pmon.dev" in (url or "") or not url:
+                return f"a git push whose remote this cannot read ({remote}) - {plain}"
+            continue
+        repo = m.group(1)
+        if names is None:
+            return f"a git push to schnappy/{repo} whose branch this cannot read - {plain}"
+        for name in names:
+            if not ALLOWED.match(name):
+                return (f"schnappy/{repo}: '{name}' is no branch a round pushes. One branch a round, one build (the owner, "
+                        f"2026-12-25): commit onto batch/<name> locally and push that once, when the round is complete")
+            if name.startswith("batch/"):
+                rc, heads = git(directory, "ls-remote", "--heads", remote or "origin", "refs/heads/batch/*", timeout=20)
+                if rc != 0:
+                    return f"schnappy/{repo}: its batch branches not read from the remote - nothing pushed"
+                others = sorted({h.split("refs/heads/", 1)[1] for h in heads.splitlines() if "refs/heads/" in h} - {name})
+                if others:
+                    return (f"schnappy/{repo} already has a batch branch ({', '.join(others)}): one batch at a time - put "
+                            f"the commits on it, or merge it first")
+        builds = queue(repo)
+        if builds:
+            return (f"schnappy/{repo} has a build running or queued ({'; '.join(builds)}): a push now halves both or kills "
+                    f"it. Push when it has ended")
+    return None
+
+
+def main():
+    try:
+        data = json.load(sys.stdin)
+    except ValueError:
+        sys.exit(0)
+    command = (data.get("tool_input") or {}).get("command") or ""
+    if data.get("tool_name") != "Bash" or not re.search(r"\bgit\b[^\n]*\bpush\b", command):
+        sys.exit(0)
+    try:
+        why = verdict(command, data.get("cwd") or os.getcwd())
+    except Exception as e:  # a push never passes on this hook's own failure
+        why = f"one-branch-push.py failed on a git push ({type(e).__name__}: {e}) - nothing pushed"
+    if why:
+        deny("REFUSED by one-branch-push: " + why)
+    sys.exit(0)
+
+
+if __name__ == "__main__":
+    main()
