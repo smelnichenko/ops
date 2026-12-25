@@ -3,11 +3,17 @@
 # instances: the copy must see CNPG's switchover and the major-version upgrade as production will. Sized with the apps'
 # overlay (its header: the 18 GB node, ~14.8 GiB requested in all, the JVMs' heaps).
 postgres:
+  # the copy's two instances keep 512MB of shared buffers (production: 1GB since 2026-12-24). With 1GB each held about
+  # 0.9 GB, and the copy's 18 GB node, at 16.2 GB used, ran out: the kernel killed masi there while it seeded its places
+  # (global_oom, 2026-12-25 03:11) - the smoke's masi request failed and the build with it. Production's 1GB was proven
+  # on the copy the night before (test:copy:change, 2026-12-24 22:42-23:08). The mirror refuses a change to this key
+  # from now on (it would pass untested): such a change is proven with this line taken out for its run
+  sharedBuffers: 512MB
   resources:
     # not below shared_buffers: CNPG's webhook refuses the Cluster, the data app's sync fails before its init-users
-    # hook and every app's login with it (2026-11-13, 384Mi under production's 512MB). Production's own request since
-    # its shared_buffers are 1GB (2026-12-24, the database at 4 GiB): 1 GiB more requested on the copy's node than at 512Mi
-    requests: { memory: 1Gi }        # ten: 1Gi (per instance, 2 instances)
+    # hook and every app's login with it (2026-11-13, 384Mi under 512MB). 512Mi again with the copy's 512MB (it asked
+    # 1Gi from 2026-12-24 to 12-25, for production's 1GB)
+    requests: { memory: 512Mi }      # ten: 1Gi (per instance, 2 instances)
 kafka:
   resources:
     requests: { memory: 384Mi }      # ten: 1536Mi
