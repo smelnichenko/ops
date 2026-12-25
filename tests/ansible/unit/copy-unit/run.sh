@@ -199,6 +199,11 @@ ISTIOD=clusters/production/argocd/apps/istiod.yaml
 ISTIO_OPS="deploy/ansible/playbooks/setup-istio.yml deploy/ansible/playbooks/setup-kubeadm.yml"
 unit infra istio-follow 's/targetRevision: 1.31.1/targetRevision: 1.31.4/' $ISTIOD
 unit ops istio-follow 's/"1.31.1"/"1.31.4"/' $ISTIO_OPS
+# a unit with a smoke (Renovate's own image) and a mesh restart: the smoke after every step that changes the copy
+unit infra smoke-and-mesh 's/targetRevision: 1.31.1/targetRevision: 1.31.4/' $ISTIOD
+(cd "$W/src/ops" && g switch -q -c renovate/smoke-and-mesh && sed -i 's/"1.31.1"/"1.31.4"/' $ISTIO_OPS \
+  && sed -i 's/44.198.3@sha256:a\{64\}/44.258.1@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/' scripts/upgrade-renovate.sh \
+  && g commit -qam smoke-and-mesh && g push -q origin renovate/smoke-and-mesh 2> /dev/null && g switch -q main && g branch -q -D renovate/smoke-and-mesh)
 unit infra istio-skew 's/targetRevision: 1.31.1/targetRevision: 1.32.0/' $ISTIOD
 unit ops istio-skew 's/"1.31.1"/"1.31.4"/' $ISTIO_OPS
 unit infra istio-half 's/targetRevision: 1.31.1/targetRevision: 1.31.4/' $ISTIOD
@@ -489,6 +494,10 @@ out=$(plan istio-follow); rc=$?
 check "  an Istio unit cut before it: its own move (its merge base's 1.31.1 to 1.31.4) - the restart to its version" \
   "$rc $(tr '\n' '|' <<< "$out")" \
   "0 test:copy:change INFRA_REF=renovate/istio-follow PLATFORM_REF=main|test:copy:playbook PLAYBOOK=restart-mesh-workloads.yml ARGS='-e istio_version=1.31.4'|"
+out=$(plan smoke-and-mesh)
+check "a smoke after every step that changes the copy (the checks run once, after the last of those - a smoke run before them found no backup to restore)" \
+  "$(sed -E 's/^(test:[a-z:-]+) (PLAYBOOK=[a-z-]+\.yml)?.*/\1 \2/' <<< "$out" | tr '\n' '|')" \
+  "test:copy:change |test:copy:playbook PLAYBOOK=restart-mesh-workloads.yml|test:copy:renovate-image |"
 # what the unit moves judged by the check after its last step that changes the copy, never earlier: an earlier step's
 # check asked for a later playbook's moves (wave-patches, 2026-11-27: cilium and kube-apiserver "NOT MOVED" at the end
 # of test:copy:change, before setup-kubeadm and upgrade-kubeadm ran); a smoke step runs no check
