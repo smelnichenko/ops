@@ -27,7 +27,7 @@
     k8s_version: "{{ k8s_package_version.split('.')[:2] | join('.') }}"
     # the exact package version: an unpinned install takes the repo's newest patch, not what ten runs
     # renovate: datasource=docker depName=registry.k8s.io/kube-apiserver versioning=semver
-    k8s_package_version: "1.36.8-1.1"
+    k8s_package_version: "1.37.4-1.1"
     # the minor's CNI plugins and crictl, as upgrade-kubeadm.yml's minor_packages pins them: unpinned, a rebuild took
     # the repository's newest, which no run tested. By the minor, so that they follow k8s_package_version as well: the
     # 1.37 repository still carries cri-tools 1.36.0-1.1, and a rebuild would install it where the upgrade leaves 1.37.0-1.2
