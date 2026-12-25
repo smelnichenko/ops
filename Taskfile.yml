@@ -573,6 +573,7 @@ tasks:
       PLATFORM_REF: '{{.PLATFORM_REF | default "main"}}'
       APPS_CHANGED: '{{.APPS_CHANGED | default "false"}}'
       SCRAPE_POOLS_GONE: '{{.SCRAPE_POOLS_GONE | default ""}}'
+      CHECK: '{{.CHECK | default "yes"}}'
     cmds:
       # one copy run at a time (scripts/copy-lock.sh): another session's run refused, named
       - cmd: scripts/copy-lock.sh
@@ -597,12 +598,20 @@ tasks:
       - cmd: cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/copy/argo-settled.yml -e expect_mirror=true {{if eq .APPS_CHANGED "true"}}-e record_apps=true{{else}}-e expect_apps=true{{end}} -e restart_stage=change-$(date +%Y%m%d%H%M%S) {{.COPY_SETTLE}}
       # the copy as the change left it, before any check: the change's own differences from it, a check's leftovers after
       - cmd: scripts/vagrant-inventory.sh && cp .copy/vagrant-inventory.txt .copy/vagrant-inventory-after-change.txt
-      - task: test:copy:check
+      # every check - or, CHECK=no, none here: a unit of several steps (scripts/copy-unit.sh) runs them ONCE, after its
+      # last step. Eleven steps each followed by the whole check were eleven times its 23 minutes (the owner, 2026-12-25)
+      - task: '{{if eq .CHECK "no"}}_copy:checks-at-the-end{{else}}test:copy:check{{end}}'
         vars:
           INFRA_REF: '{{.INFRA_REF}}'
           PLATFORM_REF: '{{.PLATFORM_REF}}'
           CHANGE: 'yes'
           SCRAPE_POOLS_GONE: '{{.SCRAPE_POOLS_GONE}}'
+
+  # what a step of a unit runs in the checks' place when the unit's last step will run them (CHECK=no)
+  _copy:checks-at-the-end:
+    internal: true
+    cmds:
+      - cmd: echo "the checks - once, after the unit's last step"
 
   test:copy:playbook:
     desc: "Apply an ops change - one playbook as production would run it (PLAYBOOK=<file in deploy/ansible/playbooks>, ARGS='-e k=v') - to the built copy behind the Vagrant guard, the isolation of the Pis and the cluster put back (a playbook on a host may rewrite what isolates it), Argo settled, then every check (test:copy:check, the change's inventory judged)"
@@ -614,6 +623,7 @@ tasks:
       # true for a playbook that restarts the control plane on purpose (upgrade-kubeadm, upgrade-containerd): its
       # restarts are recorded, not judged; the check after it judges against them
       RESTARTS_EXPECTED: '{{.RESTARTS_EXPECTED | default "false"}}'
+      CHECK: '{{.CHECK | default "yes"}}'
     cmds:
       # one copy run at a time (scripts/copy-lock.sh): another session's run refused, named
       - cmd: scripts/copy-lock.sh
@@ -635,7 +645,8 @@ tasks:
       - cmd: cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/copy/argo-settled.yml -e expect_apps=true -e restart_stage=playbook-$(date +%Y%m%d%H%M%S) -e restarts_expected={{.RESTARTS_EXPECTED}} {{.COPY_SETTLE}}
       # the copy as the change left it, before any check: the change's own differences from it, a check's leftovers after
       - cmd: scripts/vagrant-inventory.sh && cp .copy/vagrant-inventory.txt .copy/vagrant-inventory-after-change.txt
-      - task: test:copy:check
+      # every check - or none here with CHECK=no (a unit's steps but its last: see test:copy:change)
+      - task: '{{if eq .CHECK "no"}}_copy:checks-at-the-end{{else}}test:copy:check{{end}}'
         vars:
           CHANGE: 'yes'
 
