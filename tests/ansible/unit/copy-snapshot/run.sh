@@ -257,16 +257,25 @@ check "the bounds in a revert: reads 30 s, the revert 600 s" "$(grep -c '^600 sn
 
 # test:copy:ready's revert path, the Taskfile's own shell: a reverted base that does not come up forgotten at each step
 RD=$T/ready; mkdir -p "$RD/scripts" "$RD/deploy/ansible/venv/bin" "$RD/bin"
+# the follow's stand-in (scripts/copy-follow.sh): check answers FOLLOW_RC (3 - the copy cannot follow - unless a case says)
+printf '#!/bin/sh\necho "follow $*" >> "%s/calls"\n[ "$1" != check ] || exit "${FOLLOW_RC:-3}"\nexit 0\n' "$RD" > "$RD/scripts/copy-follow.sh"
 for s in copy-snapshot.sh; do printf '#!/bin/sh\necho "snap $*" >> "%s/calls"\n[ "$1" != revert ] || exit "${REVERT_RC:-0}"\nexit 0\n' "$RD" > "$RD/scripts/$s"; done
 printf '#!/bin/sh\necho "vagrant $*" >> "%s/calls"\n[ "${FAIL_AT:-}" != up ] || exit 1\n' "$RD" > "$RD/bin/vagrant"
 printf '#!/bin/sh\necho "playbook $*" >> "%s/calls"\ncase "$*" in *vms-ready*) [ "${FAIL_AT:-}" != ready ] || exit 1 ;; *base-fingerprint*) [ "${FAIL_AT:-}" != fp ] || exit 1 ;; esac\n' "$RD" > "$RD/deploy/ansible/venv/bin/ansible-playbook"
-printf '#!/bin/sh\necho "task $*" >> "%s/calls"\n[ "${FAIL_AT:-}" != argo ] || [ "$1" != test:copy:argo ] || exit 1\n' "$RD" > "$RD/bin/task"
+printf '#!/bin/sh\necho "task $*" >> "%s/calls"\n[ "${FAIL_AT:-}" != argo ] || [ "$1" != test:copy:argo ] || exit 1\n[ "${FAIL_AT:-}" != follow ] || [ "$1" != test:copy:follow ] || exit 1\n' "$RD" > "$RD/bin/task"
 chmod +x "$RD/scripts/"* "$RD/deploy/ansible/venv/bin/"* "$RD/bin/"*
 READY=$(python3 -c 'import yaml
 t = yaml.safe_load(open("'"$OPS"'/Taskfile.yml"))["tasks"]["test:copy:ready"]["cmds"]
 print([c["cmd"] for c in t if isinstance(c, dict) and "revert" in str(c.get("cmd", ""))][0])')
 ready() { rm -f "$RD/calls"; (cd "$RD" && env PATH="$RD/bin:$PATH" "$@" bash -c "$READY") > /dev/null 2>&1; echo "rc=$? $(grep -c 'snap forget' "$RD/calls")"; }
 check "ready: reverted, up, ready and layered - nothing forgotten" "$(ready)" "rc=0 0"
+check "  the follow asked first, and - refused - its record dropped before the revert" \
+  "$(grep -E '^(follow|snap revert)' "$RD/calls" | tr '\n' '|')" "follow check|follow unproven|snap revert|"
+check "ready, the copy can follow production: followed (test:copy:follow) - nothing reverted, nothing built" \
+  "$(ready FOLLOW_RC=0) $(grep -E '^(follow|task|snap|vagrant)' "$RD/calls" | tr '\n' '|')" "rc=0 0 follow check|task test:copy:follow|"
+check "  a follow that fails: its record dropped, the copy reverted and layered as ever" \
+  "$(ready FOLLOW_RC=0 FAIL_AT=follow) $(grep -E '^(follow|task|snap revert)' "$RD/calls" | tr '\n' '|')" \
+  "rc=0 0 follow check|task test:copy:follow|follow unproven|snap revert|task test:copy:argo|"
 for at in up ready argo; do
   check "  the reverted base not coming up ($at failing): forgotten, the run failed" "$(ready FAIL_AT=$at)" "rc=1 1"
 done
