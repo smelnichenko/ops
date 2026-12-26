@@ -189,7 +189,7 @@
     "vars": {}
    },
    "git status --short -- tests/ansible/copy/prod-inventory.txt tests/ansible/copy/pi-versions.yml",
-   "set -euo pipefail rc=0 scripts/copy-snapshot.sh revert || rc=$? case \"$rc\" in # a reverted base that does not come up - its cold boot, the VMs' readiness, the Argo layer - is forgotten: # the next run builds, never the same base again for a day 0) if ! { vagrant up --no-provision \\ && (cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/copy/vms-ready.yml) \\ && { [ -z \"${COPY_FINGERPRINT:-}\" ] || (cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/copy/base-fingerprint.yml -e \"label=$COPY_FINGERPRINT\"); } \\ && task test:copy:argo; }; then scripts/copy-snapshot.sh forget \"the reverted base did not come up\" exit 1 fi ;; 3) task test:copy:build ;; *) exit \"$rc\" ;; esac"
+   "set -euo pipefail # the copy that proved the last unit follows production, where it can (scripts/copy-follow.sh): no build if scripts/copy-follow.sh check; then if task test:copy:follow; then exit 0; fi echo \"the follow failed - the copy is reverted or built\" fi scripts/copy-follow.sh unproven rc=0 scripts/copy-snapshot.sh revert || rc=$? case \"$rc\" in # a reverted base that does not come up - its cold boot, the VMs' readiness, the Argo layer - is forgotten: # the next run builds, never the same base again for a day 0) if ! { vagrant up --no-provision \\ && (cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/copy/vms-ready.yml) \\ && { [ -z \"${COPY_FINGERPRINT:-}\" ] || (cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/copy/base-fingerprint.yml -e \"label=$COPY_FINGERPRINT\"); } \\ && task test:copy:argo; }; then scripts/copy-snapshot.sh forget \"the reverted base did not come up\" exit 1 fi ;; 3) task test:copy:build ;; *) exit \"$rc\" ;; esac"
   ],
   "vars": {}
  },
@@ -230,5 +230,29 @@
    "cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/copy/forgejo-check.yml"
   ],
   "vars": {}
+ },
+ "test:copy:follow": {
+  "cmds": [
+   "scripts/copy-lock.sh",
+   {
+    "task": "test:copy:change",
+    "vars": {
+     "INFRA_REF": "main",
+     "PLATFORM_REF": "main",
+     "APPS_CHANGED": "true",
+     "CHECK": "no"
+    }
+   },
+   "scripts/vagrant-inventory.sh",
+   "scripts/inventory-diff.sh tests/ansible/copy/prod-inventory.txt .copy/vagrant-inventory.txt {{.ALLOWED_MISSING}}",
+   "cp .copy/vagrant-inventory.txt .copy/vagrant-inventory-build.txt",
+   "for r in infra platform; do echo \"$r $(git -C ../$r rev-parse main)\"; done > .copy/copy-built",
+   "scripts/copy-refs.sh reset && scripts/copy-refs.sh set main main",
+   "cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/copy/metrics-check.yml -e record_scrape_pools=true",
+   "scripts/copy-follow.sh unproven"
+  ],
+  "vars": {
+   "ALLOWED_MISSING": "tests/ansible/copy/vagrant-allowed-missing.txt"
+  }
  }
 }

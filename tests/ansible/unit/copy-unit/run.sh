@@ -465,10 +465,12 @@ check "a unit changing the vendors' keys (renovate/keys): refused, never proven"
 # check that fails refuses the unit, nothing proven (task, a stub saying what it was asked)
 mkdir -p "$W/bin"
 # the task stub notes the locale's encoding as Ansible reads it at its start (it refuses any but UTF-8)
-printf '#!/bin/bash\necho "task $* moves=${COPY_UNIT_MOVES-unset}" >> "$W/ran"\npython3 -c "import locale; locale.setlocale(locale.LC_ALL, \\"\\"); print(locale.getlocale()[1])" > "$W/locale" 2>&1\n' > "$W/bin/task"
+printf '#!/bin/bash\necho "task $* moves=${COPY_UNIT_MOVES-unset}" >> "$W/ran"\npython3 -c "import locale; locale.setlocale(locale.LC_ALL, \\"\\"); print(locale.getlocale()[1])" > "$W/locale" 2>&1\nexit "${TASK_RC:-0}"\n' > "$W/bin/task"
+# the proof's record for the copy's follow (scripts/copy-follow.sh), a stub saying what it was asked and after how many tasks
+printf '#!/bin/bash\necho "$* after $(grep -c "^task" "$W/ran" 2> /dev/null || true) task(s)" >> "$W/follow"\n' > "$W/bin/follow"
 printf '#!/bin/bash\necho "pins $*" >> "$W/ran"\nexit "${PINS_RC:-0}"\n' > "$W/bin/pins"
-chmod +x "$W/bin/task" "$W/bin/pins"
-runit() { rm -f "$W/ran"; PATH="$W/bin:$PATH" W="$W" COPY_UNIT_SRC="$W/src" COPY_UNIT_PINS="$W/bin/pins" \
+chmod +x "$W/bin/task" "$W/bin/pins" "$W/bin/follow"
+runit() { rm -f "$W/ran" "$W/follow"; PATH="$W/bin:$PATH" W="$W" COPY_UNIT_SRC="$W/src" COPY_UNIT_PINS="$W/bin/pins" COPY_UNIT_FOLLOW="$W/bin/follow" \
   bash "$OPS/scripts/copy-unit.sh" "$1" > "$W/run.out" 2>&1; echo $?; }
 rc=$(runit vault)
 check "run: the build hashes checked first - the branch's changed pins (--check --changed --base main --ref renovate/vault) against main's keys - then the proof; proven" \
@@ -476,6 +478,11 @@ check "run: the build hashes checked first - the branch's changed pins (--check 
   "0 pins --check --changed --base main --ref renovate/vault --root $W/src/ops --keys $OPS/renovate/keys | task test:copy:playbook | 1"
 check "  its proof steps in a UTF-8 locale - Ansible refuses any other (LC_ALL=C: 'Detected None', the runner's first build 2026-11-16)" \
   "$(tr -d '-' < "$W/locale" | tr 'A-Z' 'a-z')" "utf8"
+check "  the proof recorded for the copy's follow: dropped before the first step, written only when every step passed" \
+  "$(tr '\n' '|' < "$W/follow")" "unproven after 0 task(s)|proven vault after $(grep -c '^task' "$W/ran") task(s)|"
+rc=$(TASK_RC=1 runit vault)
+check "  a step that fails: the unit not proven, no record written (the copy does not follow production from it)" \
+  "$rc $(tr '\n' '|' < "$W/follow") $(grep -c 'PROVEN' "$W/run.out")" "1 unproven after 0 task(s)| 0"
 rc=$(PINS_RC=1 runit vault)
 check "run: a build-hash check that fails refuses the unit - no proof step run" \
   "$rc $(grep -c '^task' "$W/ran") $(grep -c "REFUSED: renovate/vault's build hashes" "$W/run.out")" "1 0 1"

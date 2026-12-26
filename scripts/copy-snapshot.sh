@@ -23,6 +23,8 @@
 #   used     the copy halted after a run (the cycle): its Argo layer and the last unit on it - change, check and playbook
 #            refuse it (unused) until ready or a build lays a fresh Argo layer (layered).
 #   status   the record against now (read-only: production's inventory as last read, not read again here).
+#   changed  the files that build the base and differ from the proven base's list, a line each (none: nothing printed);
+#            exit 1 with no such list (copy-follow.sh reads it: whose commits moved them).
 #   drop     the copy destroyed (vagrant-libvirt deletes a domain's snapshots first), the record gone: the next run builds.
 #   disk     the host's free space on libvirt's pool against COPY_DISK_NEED_GB (exit 1 short).
 # Stale: no proven record (its age is no reason: nothing in a halted copy ages - the owner, 2026-12-25; what moved is
@@ -35,7 +37,7 @@
 # name another checkout's VMs could carry. A hash that cannot be computed fails closed (stale, NOT SAVED).
 #
 # Usage: scripts/copy-snapshot.sh begin | based | save | proven | revert | forget <why> | used | layered | unused |
-#                                 status | drop | disk
+#                                 status | changed | drop | disk
 # Env:   COPY_SNAPSHOT (off), COPY_DISK_NEED_GB (350: three 100 GiB disks at full size
 #        and their snapshots), VIRSH (default "virsh -c qemu:///system"), VAGRANT (default vagrant), COPY_DIR (.copy),
 #        COPY_POOL_PATH (libvirt's default pool's path; read from libvirt when unset)
@@ -207,6 +209,11 @@ case "${1:-}" in
     why=$(stale)
     if [ -z "$why" ]; then say "fresh"; exit 0; fi
     say "stale: $(echo "$why" | paste -sd ';' | sed 's/;/; /g')"; exit 3 ;;
+  changed)
+    [ -f "$D/tree.list" ] || die "no proven base's list of what built it"
+    now=$(tree_list) || die "the files that build the base not hashed"
+    # diff's exit 1 is "they differ", the answer asked for - not a failure of this reading
+    { diff <(sort "$D/tree.list") <(sort <<< "$now") || true; } | awk '/^[<>]/ {print $3}' | sort -u ;;
   revert)
     scripts/copy-lock.sh
     why=$(stale)
@@ -249,5 +256,5 @@ case "${1:-}" in
     why=$(disk_short)
     [ -z "$why" ] || die "$why"
     say "the host's disk: enough (${NEED_GB} GB needed)" ;;
-  *) echo "usage: $0 begin | based | save | proven | revert | forget <why> | used | layered | unused | status | drop | disk" >&2; exit 2 ;;
+  *) echo "usage: $0 begin | based | save | proven | revert | forget <why> | used | layered | unused | status | changed | drop | disk" >&2; exit 2 ;;
 esac

@@ -456,7 +456,7 @@ tasks:
       - cmd: scripts/copy-snapshot.sh proven
 
   test:copy:ready:
-    desc: "The Vagrant copy ready for a run: its base (the Pis and the node, Argo not yet) reverted from its snapshot when fresh and booted cold, then the Argo layer built as test:copy:build builds it (~28 min) - else built from nothing and the base snapshotted (test:copy:build, 49 min). Stale when a day old, never proven, production's inventory lines the base holds or the Pis' versions moved, the files building the base changed, a domain or its snapshot gone, or the host's disk short; a reverted base that does not come up is forgotten; COPY_SNAPSHOT=off builds always"
+    desc: "The Vagrant copy ready for a run: the running copy that proved the last unit FOLLOWS production where it can (that unit landed, what builds its base moved by Renovate's units alone - scripts/copy-follow.sh, test:copy:follow), no build; else its base (the Pis and the node, Argo not yet) reverted from its snapshot when fresh and booted cold, then the Argo layer built as test:copy:build builds it (~28 min) - else built from nothing and the base snapshotted (test:copy:build, 49 min). Stale when a day old, never proven, production's inventory lines the base holds or the Pis' versions moved, the files building the base changed, a domain or its snapshot gone, or the host's disk short; a reverted base that does not come up is forgotten; COPY_SNAPSHOT=off builds always"
     deps: [deploy:install]
     cmds:
       # one copy run at a time (scripts/copy-lock.sh): a build called from here is the same run
@@ -468,6 +468,12 @@ tasks:
       - cmd: git status --short -- tests/ansible/copy/prod-inventory.txt tests/ansible/copy/pi-versions.yml
       - cmd: |
           set -euo pipefail
+          # the copy that proved the last unit follows production, where it can (scripts/copy-follow.sh): no build
+          if scripts/copy-follow.sh check; then
+            if task test:copy:follow; then exit 0; fi
+            echo "the follow failed - the copy is reverted or built"
+          fi
+          scripts/copy-follow.sh unproven
           rc=0
           scripts/copy-snapshot.sh revert || rc=$?
           case "$rc" in
@@ -483,6 +489,34 @@ tasks:
             3) task test:copy:build ;;
             *) exit "$rc" ;;
           esac
+
+  # the running copy brought to production's main after the unit proven on it has landed (test:copy:ready, when
+  # scripts/copy-follow.sh check allows it): main mirrored onto it and Argo settled (test:copy:change with main - the
+  # apps recorded anew, a unit may add or remove one), then the judge every build ends on - every version the copy runs
+  # is production's - and the build's own records written from this state (the inventory a change is judged from, the
+  # mains, the refs, the scrape pools). One that fails here is no copy of production: the caller builds.
+  test:copy:follow:
+    desc: "The running Vagrant copy follows production: main mirrored onto the copy that proved the last unit, Argo settled, its inventory judged against production's - in a build's place (test:copy:ready runs it when scripts/copy-follow.sh check allows)"
+    deps: [deploy:install]
+    vars:
+      ALLOWED_MISSING: tests/ansible/copy/vagrant-allowed-missing.txt
+    cmds:
+      # one copy run at a time (scripts/copy-lock.sh): test:copy:ready's own run when it calls this
+      - cmd: scripts/copy-lock.sh
+      - task: test:copy:change
+        vars:
+          INFRA_REF: main
+          PLATFORM_REF: main
+          APPS_CHANGED: 'true'
+          CHECK: 'no'
+      - cmd: scripts/vagrant-inventory.sh
+      - cmd: scripts/inventory-diff.sh tests/ansible/copy/prod-inventory.txt .copy/vagrant-inventory.txt {{.ALLOWED_MISSING}}
+      - cmd: cp .copy/vagrant-inventory.txt .copy/vagrant-inventory-build.txt
+      - cmd: for r in infra platform; do echo "$r $(git -C ../$r rev-parse main)"; done > .copy/copy-built
+      - cmd: scripts/copy-refs.sh reset && scripts/copy-refs.sh set main main
+      - cmd: cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/copy/metrics-check.yml -e record_scrape_pools=true
+      # followed: this copy is a build's from here on - the next unit's proof starts its own record
+      - cmd: scripts/copy-follow.sh unproven
 
   test:copy:drop:
     desc: "The Vagrant copy destroyed with its snapshot: its disk back, the next run builds from nothing"

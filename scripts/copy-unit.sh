@@ -11,6 +11,7 @@
 # Usage: scripts/copy-unit.sh <unit> [--plan]     --plan: what it would run, one task a line; runs nothing
 # Env:   COPY_UNIT_SRC (the directory holding infra, platform and ops - default this repo's parent; the harness's own)
 #        COPY_UNIT_PINS (the build-hash check's command - default scripts/renovate-checksums.py; the harness's stub)
+#        COPY_UNIT_FOLLOW (the proof's record for the copy's follow - default scripts/copy-follow.sh; the harness's stub)
 set -euo pipefail
 export LC_ALL=C.UTF-8  # its proof steps run Ansible, which refuses any locale encoding but UTF-8 (LC_ALL=C: 'Detected None')
 unit=${1:-}
@@ -499,6 +500,10 @@ fi
 # - an earlier step's check would ask for a later playbook's moves (an infra change before setup-kubeadm's Cilium); an
 # image smoke runs no check
 moves=${COPY_UNIT_MOVES:-} judge=-1
+# a proof begun: the copy is no longer the one a unit was proven on (scripts/copy-follow.sh - the copy follows production
+# only from a proof that passed whole)
+follow=${COPY_UNIT_FOLLOW:-$ops/scripts/copy-follow.sh}
+"$follow" unproven
 for i in "${!steps[@]}"; do case ${steps[$i]} in "test:copy:change "* | "test:copy:playbook "*) judge=$i ;; esac; done
 for i in "${!steps[@]}"; do
   s=${steps[$i]}
@@ -509,4 +514,5 @@ for i in "${!steps[@]}"; do
   case $s in "test:copy:change "* | "test:copy:playbook "*) [ "$i" = "$judge" ] || s="$s CHECK=no" ;; esac
   eval "task $s"
 done
+"$follow" proven "$unit"
 echo "=== UNIT $unit PROVEN"
