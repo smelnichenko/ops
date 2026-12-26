@@ -159,11 +159,11 @@ helm argocd/argocd argo-cd-10.20.13 v3.6.7
 helm kube-system/cilium cilium-1.21.0-pre.5 1.21.0-pre.5
 image alpine 3.25
 image alpine/k8s 1.37.4
-image amazon/aws-cli 2.44.6
+image amazon/aws-cli 2.44.7
 image apache/kafka 4.3.1
 image busybox 1.38
 image centrifugo/centrifugo v6.10.6
-image clickhouse/clickhouse-server 26.8.72.6-alpine
+image clickhouse/clickhouse-server 26.8.73.10-alpine
 image cr.fluentbit.io/fluent/fluent-bit 5.2.2
 image curlimages/curl 8.24.0
 image docker.io/istio/install-cni 1.32.2
@@ -238,7 +238,7 @@ image sonarqube 26.12.0.136340-community
 image talinx/cert-manager-webhook-porkbun 1.0.0
 image valkey/valkey 9.2.2-alpine
 image velero/velero-plugin-for-aws v1.14.5
-image-digest amazon/aws-cli 2.44.6 e071881
+image-digest amazon/aws-cli 2.44.7 fb403a6
 image-digest curlimages/curl 8.24.0 7e4453d
 image-digest docker.io/scylladb/scylladb-node-exporter 1.13.1-4 caa344c
 image-digest ghcr.io/browserless/chromium v2.68.0 73ac8ef
