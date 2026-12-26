@@ -225,7 +225,7 @@
         path: /usr/local/bin/nerdctl
       register: _nerdctl_stat
 
-    - name: Install nerdctl-full (CLI + buildkit + buildctl — used by test:cicd image build/push)
+    - name: Install nerdctl-full (CLI + buildkit + buildctl — used by test:dr's image build/push)
       # nerdctl-full bundles buildkitd + buildctl (separate from the containerd
       # apt package, which doesn't ship them). `nerdctl build` needs buildkitd;
       # without it the build fails with "no buildkit host is available".

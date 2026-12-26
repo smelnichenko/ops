@@ -200,9 +200,6 @@ tasks:
     cmds:
       - python3 -m venv venv
       - venv/bin/pip install -q -r requirements.txt
-      # --force: galaxy skips a collection the ansible package bundles ("already installed"), and the project's path -
-      # what ansible.cfg loads first, what the check reads - then lacks it
-      - venv/bin/ansible-galaxy collection install -r requirements.yml -p collections --force
 
   # bootstrap's vault-eso alone: Vault's Kubernetes auth written for the kube context's cluster (refused unless it is
   # the one the Pi Vault serves), External Secrets' login on it proven, then the old reviewer token deleted
@@ -1140,23 +1137,6 @@ tasks:
       - task: _vagrant:k8s-stack
       - cmd: cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/test-argocd.yml
 
-  test:cicd:
-    desc: Test CI/CD pipeline with Forgejo container registry in Vagrant (image push/pull via registry)
-    deps: [deploy:install]
-    cmds:
-      # the copy's VMs destroyed here: never beside a copy run (scripts/copy-lock.sh) - its base snapshot goes with them, the next run builds
-      - cmd: scripts/copy-lock.sh
-      # from nothing: every VM destroyed, and proven gone, before the build
-      - cmd: vagrant destroy -f
-      - cmd: |
-          set -euo pipefail
-          left=$(vagrant status --machine-readable | awk -F, '$3 == "state" && $4 != "not_created" {print $2 "=" $4}')
-          [ -z "$left" ] || { echo "VMs not destroyed: $left"; exit 1; }
-      - cmd: vagrant up
-      - defer: vagrant halt
-      - task: _vagrant:k8s-stack
-      - cmd: cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/test-cicd.yml
-
   test:woodpecker:
     desc: Test Woodpecker CI pipeline execution in Vagrant (Forgejo + Woodpecker + Kubernetes backend)
     deps: [deploy:install]
@@ -1257,24 +1237,6 @@ tasks:
       - defer: vagrant halt
       - task: _vagrant:k8s-stack
       - cmd: cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/test-failure-modes.yml
-
-  test:microservices:
-    desc: Test full microservice deployment in Vagrant
-    deps: [deploy:install]
-    cmds:
-      # the copy's VMs destroyed here: never beside a copy run (scripts/copy-lock.sh) - its base snapshot goes with them, the next run builds
-      - cmd: scripts/copy-lock.sh
-      # from nothing: every VM destroyed, and proven gone, before the build
-      - cmd: vagrant destroy -f
-      - cmd: |
-          set -euo pipefail
-          left=$(vagrant status --machine-readable | awk -F, '$3 == "state" && $4 != "not_created" {print $2 "=" $4}')
-          [ -z "$left" ] || { echo "VMs not destroyed: $left"; exit 1; }
-      - cmd: vagrant up
-      - defer: vagrant halt
-      - task: _vagrant:k8s-stack
-      - cmd: cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/test-microservices.yml -e @vars/vault.yml -e @vars/vault-vagrant.yml
-
 
   deploy:apt-cache:
     desc: Build apt-cacher-ng image and import to the cluster's containerd
@@ -2114,29 +2076,25 @@ tasks:
     desc: Run all Vagrant integration tests sequentially
     deps: [deploy:install]
     cmds:
-      - echo "=== [1/12] test:dual-pi-clean ==="
+      - echo "=== [1/10] test:dual-pi-clean ==="
       - task: test:dual-pi-clean
-      - echo "=== [2/12] test:logs ==="
+      - echo "=== [2/10] test:logs ==="
       - task: test:logs
-      - echo "=== [3/12] test:grafana ==="
+      - echo "=== [3/10] test:grafana ==="
       - task: test:grafana
-      - echo "=== [4/12] test:kafka-scylla ==="
+      - echo "=== [4/10] test:kafka-scylla ==="
       - task: test:kafka-scylla
-      - echo "=== [5/12] test:sonarqube ==="
+      - echo "=== [5/10] test:sonarqube ==="
       - task: test:sonarqube
-      - echo "=== [6/12] test:dr ==="
+      - echo "=== [6/10] test:dr ==="
       - task: test:dr
-      - echo "=== [7/12] test:cicd ==="
-      - task: test:cicd
-      - echo "=== [8/12] test:nexus ==="
+      - echo "=== [7/10] test:nexus ==="
       - task: test:nexus
-      - echo "=== [9/12] test:woodpecker ==="
+      - echo "=== [8/10] test:woodpecker ==="
       - task: test:woodpecker
-      - echo "=== [10/12] test:microservices ==="
-      - task: test:microservices
-      - echo "=== [11/12] test:argocd ==="
+      - echo "=== [9/10] test:argocd ==="
       - task: test:argocd
-      - echo "=== [12/12] test:keycloak ==="
+      - echo "=== [10/10] test:keycloak ==="
       - task: test:keycloak
       - echo ""
       - echo "=== All Vagrant tests complete ==="

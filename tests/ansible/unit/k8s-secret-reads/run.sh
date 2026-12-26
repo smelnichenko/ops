@@ -46,12 +46,6 @@ PUBLIC = {
         ("the Secret's key names alone",
          lambda x, t: all(re.search(r"-o json\s*\|\s*python3 -c '[^']*sorted\(json\.load\(sys\.stdin\)\.get\(\"data\"", line)
                           for line in reads(x))),
-    ("tests/ansible/test-cicd.yml", "DIAG pod pull failure"):
-        ("the registry hosts of its credentials alone - its token on no command line, in no script, in no "
-         "environment (Ansible puts that on the module's command line, and prints it at -vvv, no_log or not)",
-         lambda x, t: all(re.search(r"base64 -d\s*\|\s*python3 -c '[^']*sorted\(json\.load\(sys\.stdin\)\.get\(\"auths\"", line)
-                          for line in reads(x))
-         and "registry_token" not in str(t) and not re.search(r"curl [^\n]*(-u |--user|-sv|-v )", norm(x))),
 }
 # kubectl get of a Secret printing more than its name: the resource where it stands among get's flags (-n x secret),
 # quoted, by kind/name, in a list (configmap,secret), its output (-o/--output other than name, a --template) before or

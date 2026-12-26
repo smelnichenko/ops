@@ -3,7 +3,7 @@
 # from the kubeadm node, and that the admin user auth still works.
 #
 # Used by tests that previously stood up a throwaway in-cluster Forgejo
-# (test:cicd, test:argocd, test:woodpecker) — Pi Forgejo is faster and
+# (test:argocd, test:woodpecker) — Pi Forgejo is faster and
 # matches the production CI flow.
 #
 # Sets these facts:
