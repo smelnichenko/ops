@@ -76,14 +76,14 @@ echo "ops-precheck: $(grep -m1 '^unit suite:' "$log" || echo 'unit suite: every 
 rm -f "$log"
 echo "ops-precheck: the Sonar gate ($(date +%T))"
 envfile=${OPS_ENV_FILE:-$dir/.env}
-SONAR_TOKEN=$(sed -n 's/^SONARQUBE_TOKEN=//p' "$envfile" 2> /dev/null | head -1 | tr -d "\"'")
+SONAR_TOKEN=$({ sed -n 's/^SONARQUBE_TOKEN=//p' "$envfile" 2> /dev/null || true; } | head -1 | tr -d "\"'")
 [ -n "$SONAR_TOKEN" ] || { echo "ops-precheck: no SONARQUBE_TOKEN in $envfile (OPS_ENV_FILE names the ops checkout's .env) - the Sonar gate not checked, nothing remembered"; exit 1; }
 export SONAR_TOKEN
 sonar=0
 if [ "$branch" = main ]; then project=(); else project=(-Dsonar.projectKey=schnappy-ops-pr "-Dsonar.projectName=Schnappy Ops (pull requests)"); fi
-docker run --rm --user "$me" -e HOME=/tmp -e SONAR_TOKEN -e SONAR_HOST_URL="${SONAR_HOST_URL:-https://sonar.pmon.dev}" -v "$work/w":/w -w /w git.pmon.dev/schnappy/sonar-scanner:latest sonar-scanner "${project[@]}" -Dsonar.qualitygate.wait=true > "$work/sonar" 2>&1 || sonar=$?
+docker run --rm --user "$me" -e HOME=/tmp -e SONAR_TOKEN -e SONAR_HOST_URL="${SONAR_HOST_URL:-https://sonar.pmon.dev}" -v "$work/w":/w -w /w --entrypoint sonar-scanner git.pmon.dev/schnappy/sonar-scanner:latest "${project[@]}" -Dsonar.qualitygate.wait=true > "$work/sonar" 2>&1 || sonar=$?
 if [ "$sonar" != 0 ]; then
-  grep -E 'QUALITY GATE|ERROR' "$work/sonar" | tail -5
+  { grep -iE 'QUALITY GATE|error' "$work/sonar" || tail -5 "$work/sonar"; } | tail -5
   echo "ops-precheck: the Sonar gate FAILED - nothing remembered (bash ~/.claude/skills/full-review/sonar.sh schnappy-ops-pr names the issue)"
   exit 1
 fi
