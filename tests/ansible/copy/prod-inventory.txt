@@ -1,6 +1,6 @@
 argo-chart cert-manager cert-manager@v1.22.0
 argo-chart cnpg cloudnative-pg@0.30.0
-argo-chart external-secrets external-secrets@2.15.0
+argo-chart external-secrets external-secrets@3.0.0
 argo-chart istio-base base@1.32.2
 argo-chart istio-cni cni@1.32.2
 argo-chart istiod istiod@1.32.2
@@ -9,7 +9,7 @@ argo-chart kagent-crds kagent-crds@0.9.9
 argo-chart metrics-server metrics-server@3.14.0
 argo-chart plugin-barman-cloud plugin-barman-cloud@0.9.0
 argo-chart porkbun-webhook cert-manager-webhook-porkbun@1.0.0
-argo-chart prometheus kube-prometheus-stack@94.7.1
+argo-chart prometheus kube-prometheus-stack@96.9.4
 argo-chart scylla-manager scylla-manager@v1.24.0
 argo-chart scylla-operator scylla-operator@v1.24.0
 argo-chart strimzi strimzi-kafka-operator@1.4.0
@@ -17,7 +17,7 @@ argo-chart velero velero@12.2.6
 argo-chart woodpecker woodpecker@3.7.8
 containerd-unit /usr/lib/systemd/system/containerd.service
 crd gateway-api v1.7.1
-crd prometheus-operator 0.95.2
+crd prometheus-operator 0.96.0
 crd-name acraccesstokens.generators.external-secrets.io
 crd-name agentharnesses.kagent.dev
 crd-name agents.kagent.dev
@@ -183,7 +183,7 @@ image ghcr.io/cloudnative-pg/cloudnative-pg 1.31.0
 image ghcr.io/cloudnative-pg/plugin-barman-cloud v0.16.0
 image ghcr.io/cloudnative-pg/plugin-barman-cloud-sidecar v0.16.0
 image ghcr.io/cloudnative-pg/postgresql 19.0-system-trixie
-image ghcr.io/external-secrets/external-secrets v2.15.0
+image ghcr.io/external-secrets/external-secrets v3.0.0
 image ghcr.io/versity/versitygw v1.12.0
 image git.pmon.dev/schnappy/admin f343820
 image git.pmon.dev/schnappy/apt-cacher-ng 7b46aea
@@ -200,7 +200,7 @@ image grafana/mimir 3.2.7
 image grafana/tempo 3.1.2
 image nginx 1.31-alpine
 image opensearchproject/opensearch 3.10.1
-image postgres 18-alpine
+image postgres 19-alpine
 image prom/alertmanager v0.35.1
 image prom/blackbox-exporter v0.30.0
 image quay.io/argoproj/argocd v3.6.7
@@ -213,10 +213,9 @@ image quay.io/cilium/operator-generic v1.21.0-pre.5
 image quay.io/jetstack/cert-manager-cainjector v1.22.0
 image quay.io/jetstack/cert-manager-controller v1.22.0
 image quay.io/jetstack/cert-manager-webhook v1.22.0
-image quay.io/prometheus-operator/prometheus-config-reloader v0.95.2
 image quay.io/prometheus-operator/prometheus-config-reloader v0.96.0
-image quay.io/prometheus-operator/prometheus-operator v0.95.2
-image quay.io/prometheus/prometheus v3.16.0-distroless
+image quay.io/prometheus-operator/prometheus-operator v0.96.0
+image quay.io/prometheus/prometheus v3.17.0-distroless
 image quay.io/prometheus/pushgateway v1.11.5
 image quay.io/strimzi/kafka 1.4.0-kafka-4.3.1
 image quay.io/strimzi/operator 1.4.0
@@ -245,7 +244,7 @@ image-digest ghcr.io/browserless/chromium v2.68.0 73ac8ef
 image-digest ghcr.io/cloudnative-pg/postgresql 19.0-system-trixie 9bcb068
 image-digest grafana/k6 2.4.0 d41bb79
 image-digest opensearchproject/opensearch 3.10.1 e4376b2
-image-digest postgres 18-alpine 8b91ad9
+image-digest postgres 19-alpine 6b82e2d
 image-digest quay.io/cilium/cilium v1.21.0-pre.5 d39450b
 image-digest quay.io/cilium/cilium-envoy v1.40.2-1795609771-5e051cda96b19825796c95997bea02dbb51b9fc6 618393c
 image-digest quay.io/cilium/hubble-relay v1.21.0-pre.5 87637fd
@@ -266,7 +265,7 @@ pi pi1 haproxy 3.0.11-1+deb13u4
 pi pi1 keepalived 1:2.3.3-1
 pi pi1 keycloak 26.8.4
 pi pi1 nexus 3.90.1-01
-pi pi1 patroni 4.1.6
+pi pi1 patroni 5.0.0
 pi pi1 pgbouncer 1.24.1-1+deb13u2
 pi pi1 postgresql-17 17.12-0+deb13u1
 pi pi1 vault 2.2.3
@@ -279,7 +278,7 @@ pi pi2 haproxy 3.0.11-1+deb13u4
 pi pi2 keepalived 1:2.3.3-1
 pi pi2 keycloak 26.8.4
 pi pi2 nexus 3.90.1-01
-pi pi2 patroni 4.1.6
+pi pi2 patroni 5.0.0
 pi pi2 pgbouncer 1.24.1-1+deb13u2
 pi pi2 postgresql-17 17.12-0+deb13u1
 pi pi2 vault 2.2.3
