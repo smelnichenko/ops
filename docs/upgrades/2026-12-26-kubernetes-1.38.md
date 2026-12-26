@@ -11,6 +11,8 @@ Times are EET, from each run's own log. No review before any of them (the owner'
   production verified 21:58.
 - After it: the node Ready on v1.38.0 (containerd 2.3.6), the control plane's four pods ready, etcd 3.7.3-0 (kubeadm
   1.38's own, the minor 1.37 left), CoreDNS v1.15.0, every Argo application Synced and Healthy, the public sites 200.
+- The Pis' daily restore check restores ten's etcd snapshot with production's own etcd image: its pin moved to
+  3.7.3-0 with this record (the digest ten's kubelet pulled, the registry's the same).
 - Its first two starts stopped before the copy, nothing merged: the unit's ops branch had been cut before the majors
   unit landed (rebased through Renovate by hand), then its ops build was red on the harness map (fixed on main, #249).
 - Run outside two upstream support lists as read that day: containerd's table has no row for 1.38 yet, and
