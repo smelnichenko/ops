@@ -112,22 +112,22 @@ queue() {
 }
 
 # --- vagrant up: the room it needs ---------------------------------------------------------------------------------
-ALL=$((2048 + 2048 + 18432))
+ALL=$((2048 + 2048 + 20480))
 fresh $((ALL + 2048 - 1))
 guard vagrant up; rc=$?
-check "up, nothing running: the Vagrantfile's three VMs (pi1, pi2 2048 MB, kubeadm 18432 MB) + 2048 MB - 1 MB short: refused, named" \
-  "$rc $(grep -c "REFUSED vagrant up: the host has $((ALL + 2047)) MB available; the VMs it starts (pi1 2048 MB, pi2 2048 MB, kubeadm 18432 MB) need $ALL MB, the running VMs may still take 0 MB, and 2048 MB stay" <<< "$out") $(alive)" "1 1 no"
+check "up, nothing running: the Vagrantfile's three VMs (pi1, pi2 2048 MB, kubeadm 20480 MB) + 2048 MB - 1 MB short: refused, named" \
+  "$rc $(grep -c "REFUSED vagrant up: the host has $((ALL + 2047)) MB available; the VMs it starts (pi1 2048 MB, pi2 2048 MB, kubeadm 20480 MB) need $ALL MB, the running VMs may still take 0 MB, and 2048 MB stay" <<< "$out") $(alive)" "1 1 no"
 fresh $((ALL + 2048))
 guard vagrant up; rc=$?
 check "  exactly that: started, and the watcher with it" "$rc $(alive)" "0 yes"
 stop_watcher
-# kubeadm running, its guest has touched 4 GB of its 18: the other 14 GB are promised, still counted as available
-fresh $((4096 + 14336 + 2048 - 1)) ops_kubeadm
+# kubeadm running, its guest has touched 4 GB of its 20: the other 16 GB are promised, still counted as available
+fresh $((4096 + 16384 + 2048 - 1)) ops_kubeadm
 echo $((4096 * 1024)) > "$STUB/rss.ops_kubeadm"
 guard vagrant up; rc=$?
-check "up with kubeadm running: the Pis' memory and what kubeadm has not touched yet (14336 MB) needed - 1 MB short refused" \
-  "$rc $(grep -c 'need 4096 MB, the running VMs may still take 14336 MB' <<< "$out")" "1 1"
-fresh $((4096 + 14336 + 2048)) ops_kubeadm
+check "up with kubeadm running: the Pis' memory and what kubeadm has not touched yet (16384 MB) needed - 1 MB short refused" \
+  "$rc $(grep -c 'need 4096 MB, the running VMs may still take 16384 MB' <<< "$out")" "1 1"
+fresh $((4096 + 16384 + 2048)) ops_kubeadm
 echo $((4096 * 1024)) > "$STUB/rss.ops_kubeadm"
 guard vagrant up; rc=$?
 check "  exactly that: started" "$rc" 0
