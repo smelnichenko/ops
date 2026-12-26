@@ -162,8 +162,8 @@ def revive(repo, sha, name):
     req = urllib.request.Request(f"{CI}/api/repos/{repo_id}/pipelines/{number}", method="POST")
     # the CI's token to the CI alone: never carried on to another host by a redirect
     req.add_unredirected_header("Authorization", "Bearer " + token)
-    with urllib.request.urlopen(req, timeout=60):
-        pass
+    with urllib.request.urlopen(req, timeout=60) as r:
+        r.read()
     say(f"build {number} of {name} errored before it ran (the forge did not answer the CI) - restarted")
 
 
