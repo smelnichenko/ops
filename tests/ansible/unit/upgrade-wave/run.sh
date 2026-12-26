@@ -4,6 +4,11 @@
 # they were asked into ONE list beside the forge's own writes, so the ORDER of everything is what is judged:
 #   - the test environment first: its twin approved on the dashboard, Renovate run, its build green, merged, verified
 #     on its commit - before the unit's own builds are even read;
+#   - the local mains brought to production's and the unit's branches judged (the CURRENT stand-in, wave-current.sh's
+#     place) after the test environment and before any build is read; a branch behind: its rebase ticked where a
+#     dashboard offers it, Renovate run, asked again - still behind, or no dashboard offering it: stopped there;
+#     wave-current.sh itself against real repositories: a local main behind fast-forwarded, a unit's branch cut from
+#     an older main exit 3, the same branch rebased exit 0, a repository not on main exit 1;
 #   - the unit's builds green, the plan read and judged WHOLE before the proof (an unknown line, a one-way step, a merge
 #     of no pull request: refused there, the copy not started), the copy ready, the proof;
 #   - a head moved since its proof: refused, nothing merged;
@@ -88,6 +93,7 @@ json.dump(s, open(W + "/state.json", "w"))
 P
     ;;
   PLAN) cat "$W/plan" ;;
+  CURRENT) n=$(cat "$W/behind" 2> /dev/null || echo 0); if [ "$n" -gt 0 ]; then echo $((n - 1)) > "$W/behind"; exit 3; fi ;;
   QUEUE) n=$(cat "$W/queue" 2> /dev/null || echo 0); [ "$n" -gt 0 ] && echo $((n - 1)) > "$W/queue"; echo "$n"; exit 0 ;;
   task)
     case "$*" in *"test:copy:unit"*) [ -z "${PROOF_MOVES:-}" ] || python3 - <<'P'
@@ -115,30 +121,35 @@ def check(name, got, want):
 def pr(repo, n, branch, sha):
     return {"repo": repo, "number": n, "title": f"unit {n}", "head": {"ref": branch, "sha": sha, "repo": {"full_name": "schnappy/" + repo}}}
 BOX = "- [ ] <!-- approve-branch=renovate/test-wave -->update wave"
+REBASE = "- [ ] <!-- rebase-branch=renovate/wave -->update wave"
 PLAN = ["merge infra renovate/wave", "merge platform renovate/wave", "verify", "task --yes deploy:patroni:upgrade -- -e @/x/patroni.yml",
         "builds-ended", "task --yes deploy:mesh:restart -- -e istio_version=1.32.2"]
-def fixture(plan=PLAN, builds=None, dash=True, twin=True, prs=None, queue=0, **more):
+def fixture(plan=PLAN, builds=None, dash=True, twin=True, prs=None, queue=0, behind=0, rebase=False, **more):
     s = {"prs": prs if prs is not None else [pr("infra", 137, "renovate/wave", "a" * 40), pr("platform", 152, "renovate/wave", "b" * 40),
                                              pr("ops", 213, "renovate/wave", "c" * 40)],
-         "builds": builds or {}, "dash": {"infra": ("intro\n" + BOX + "\nrest") if dash else "", "platform": ""},
+         "builds": builds or {}, "dash": {"infra": ("intro\n" + BOX + "\nrest") if dash else "", "platform": ("open\n" + REBASE + "\nrest") if rebase else ""},
          "renovate_opens": [pr("infra", 138, "renovate/test-wave", "d" * 40)] if twin else [], **more}
     json.dump(s, open(os.path.join(W, "state.json"), "w"))
     open(os.path.join(W, "plan"), "w").write("\n".join(plan) + "\n")
     open(os.path.join(W, "queue"), "w").write(str(queue))
+    open(os.path.join(W, "behind"), "w").write(str(behind))
     for name in ("ran", "auth"):
         if os.path.exists(os.path.join(W, name)):
             os.remove(os.path.join(W, name))
 def run(unit="wave", token="BOT", **env):
     e = {**os.environ, "W": W, "PATH": os.path.join(W, "bin") + ":" + os.environ["PATH"], "WAVE_API": f"http://127.0.0.1:{PORT}/api/v1",
          "WAVE_POLL": "0", "WAVE_BUILD_WAIT": "3", "RENOVATE_TOKEN": token,
-         **{"WAVE_RUN_" + n: f"{W}/bin/cmd {n}" + (" {unit}" if n == "PLAN" else "") for n in ("RENOVATE", "VERIFY", "PLAN", "QUEUE")}, **env}
+         **{"WAVE_RUN_" + n: f"{W}/bin/cmd {n}" + (" {unit}" if n in ("PLAN", "CURRENT") else "") for n in ("RENOVATE", "VERIFY", "PLAN", "QUEUE", "CURRENT")}, **env}
     r = subprocess.run([sys.executable, "scripts/upgrade-wave.py", unit], capture_output=True, text=True, env=e, timeout=120)
     return r.returncode, r.stdout + r.stderr
 def ran():
     try:
-        return [l.rstrip("\n") for l in open(os.path.join(W, "ran")) if not l.startswith("QUEUE")]
+        return [l for l in raw() if not l.startswith("CURRENT")]
     except FileNotFoundError:
         return []
+def raw():
+    """everything asked, the mains' check too (ran() leaves it out: every wave asks it once, in one place)"""
+    return [l.rstrip("\n") for l in open(os.path.join(W, "ran")) if not l.startswith("QUEUE")]
 FULL = ["TICK infra#56 True", "RENOVATE ", "MERGE infra#138 at " + "d" * 40, "VERIFY  [infra=merge-infra-138]", "PLAN wave",
         "task --yes test:copy:ready", "task --yes test:copy:unit UNIT=wave", "MERGE infra#137 at " + "a" * 40, "MERGE platform#152 at " + "b" * 40,
         "VERIFY  [infra=merge-infra-137 platform=merge-platform-152]", "task --yes deploy:patroni:upgrade -- -e @/x/patroni.yml",
@@ -158,6 +169,24 @@ check("  the ops half merged with [CI SKIP] in its merge commit's title (the rec
       [l.split(" as ")[1] if " as " in l else "plain" for l in ran() if l.startswith("MERGE ") and "#138" not in l],
       ["plain", "plain", "Merge pull request 'unit 213' (#213) from renovate/wave into main [CI SKIP]"])
 check("  as the bot: its token on every request", set(open(os.path.join(W, "auth")).read().split("\n")) - {""}, {"token BOT"})
+check("  the mains and the unit's branches judged once: after the test environment, before the plan and any build of the unit",
+      ([i for i, l in enumerate(raw()) if l == "CURRENT wave"], raw()[3][:6], raw()[5]), ([4], "VERIFY", "PLAN wave"))
+fixture(dash=False, twin=False, behind=1, rebase=True)
+rc, out = run()
+check("a unit's branch behind production's main: its rebase ticked where a dashboard offers it, Renovate run, asked again - then the wave",
+      (rc, raw()[:4], ran()[2:]), (0, ["CURRENT wave", "TICK platform#56 True", "RENOVATE ", "CURRENT wave"], FULL[4:]))
+fixture(dash=False, twin=False, behind=2, rebase=True)
+rc, out = run()
+check("  still behind after Renovate's run: stopped there, said - no build read, no plan, no copy",
+      (rc, "still behind production's main after Renovate's run" in out, raw()),
+      (1, True, ["CURRENT wave", "TICK platform#56 True", "RENOVATE ", "CURRENT wave"]))
+fixture(dash=False, twin=False, behind=1)
+rc, out = run()
+check("  behind and no dashboard offers the rebase: stopped, said - Renovate not run",
+      (rc, "no dashboard offers its rebase" in out, raw()), (1, True, ["CURRENT wave"]))
+fixture(dash=False, twin=False)
+rc, out = run(FAILS="CURRENT")
+check("  a main that cannot be brought to production's: stopped, said", (rc, "holding it failed (exit 1)" in out, raw()), (1, True, ["CURRENT wave"]))
 fixture(dash=False, twin=False)
 rc, out = run()
 check("a wave with no test twin: said, production as before", (rc, "nothing for the test environment" in out, ran()), (0, True, FULL[4:]))
@@ -211,6 +240,32 @@ check("a test unit named: usage - the twin is run by the wave itself", (rc, ran(
 fixture(prs=[], dash=False, twin=False)
 rc, out = run()
 check("no pull request of the unit anywhere: stopped, said", (rc, "no open pull request from renovate/wave" in out), (1, True))
+# wave-current.sh against real repositories: an origin, its clone as the local checkout, a unit's branch
+G = os.path.join(W, "git"); os.makedirs(G)
+def git(where, *a):
+    return subprocess.run(["git", "-C", where, "-c", "user.name=t", "-c", "user.email=t@example.com", *a], capture_output=True, text=True, check=True).stdout.strip()
+def commit(where, name):
+    open(os.path.join(where, name), "w").write(name); git(where, "add", name); git(where, "commit", "-q", "-m", name)
+def wave_current():
+    r = subprocess.run(["bash", "scripts/wave-current.sh", "wave"], capture_output=True, text=True,
+                       env={**os.environ, "WAVE_REPOS": os.path.join(G, "infra"), "COPY_BUILT_FILE": os.path.join(G, "none"), "COPY_CD_FILE": os.path.join(G, "none")})
+    return r.returncode, r.stdout + r.stderr
+subprocess.run(["git", "init", "-q", "-b", "main", os.path.join(G, "up")], check=True)
+up, local = os.path.join(G, "up"), os.path.join(G, "infra")
+commit(up, "one")
+subprocess.run(["git", "clone", "-q", up, local], check=True)
+commit(up, "two")
+rc, out = wave_current()
+check("wave-current.sh: a local main behind production's fast-forwarded, no branch of the unit: 0", (rc, git(local, "rev-parse", "main")), (0, git(up, "rev-parse", "main")))
+git(up, "checkout", "-q", "-b", "renovate/wave"); commit(up, "unit"); git(up, "checkout", "-q", "main"); commit(up, "three")
+rc, out = wave_current()
+check("wave-current.sh: the unit's branch cut from an older main: 3, said", (rc, "rebase it on origin/main first" in out), (3, True))
+git(up, "checkout", "-q", "renovate/wave"); git(up, "rebase", "-q", "main"); git(up, "checkout", "-q", "main")
+rc, out = wave_current()
+check("wave-current.sh: the same branch rebased on production's main: 0", (rc, "contains origin/main" in out), (0, True))
+git(local, "checkout", "-q", "-b", "other")
+rc, out = wave_current()
+check("wave-current.sh: a repository not on main: 1, said - no other branch brought forward", (rc, "main is not checked out" in out), (1, True))
 print("upgrade-wave: " + ("ALL-PASS" if not fails else f"{fails} FAILED"))
 sys.exit(1 if fails else 0)
 PYCHECK
