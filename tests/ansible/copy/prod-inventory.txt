@@ -172,7 +172,7 @@ image docker.io/istio/proxyv2 1.32.2
 image docker.io/library/postgres 18.3-alpine
 image docker.io/rancher/local-path-provisioner v0.0.39
 image docker.io/scylladb/scylla 2026.3.8
-image docker.io/scylladb/scylla-manager-agent 3.13.1
+image docker.io/scylladb/scylla-manager-agent 3.14.1
 image docker.io/scylladb/scylladb-node-exporter 1.13.1-4
 image docker.io/velero/velero v1.18.4
 image docker.io/woodpeckerci/woodpecker-agent v3.21.0
@@ -229,8 +229,8 @@ image registry.k8s.io/kube-scheduler v1.37.4
 image registry.k8s.io/kube-state-metrics/kube-state-metrics v2.21.0
 image registry.k8s.io/metrics-server/metrics-server v0.9.0
 image scylladb/scylla 2026.3.8
-image scylladb/scylla-manager 3.13.1
-image scylladb/scylla-manager-agent 3.13.1
+image scylladb/scylla-manager 3.14.1
+image scylladb/scylla-manager-agent 3.14.1
 image scylladb/scylla-operator 1.24.0
 image sonarqube 26.12.0.136340-community
 image talinx/cert-manager-webhook-porkbun 1.0.0
@@ -251,8 +251,8 @@ image-digest quay.io/cilium/hubble-ui v0.13.7 1773bca
 image-digest quay.io/cilium/hubble-ui-backend v0.13.7 e47a10f
 image-digest quay.io/cilium/operator-generic v1.21.0-pre.5 a6fb9d0
 image-digest rclone/rclone 1.76.1 62dae32
-image-digest scylladb/scylla-manager 3.13.1 aef177d
-image-digest scylladb/scylla-manager-agent 3.13.1 57b68ce
+image-digest scylladb/scylla-manager 3.14.1 219a5fa
+image-digest scylladb/scylla-manager-agent 3.14.1 7d48a00
 k8s server v1.37.4
 kafka-metadata schnappy-production/schnappy-production 4.3-IV0
 os debian 13.8
