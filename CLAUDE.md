@@ -190,7 +190,7 @@ Argo CD (namespace: argocd)        ← GitOps controller
 
 Nexus Repository Manager (Pi, systemd) ← caching proxy for artifacts + Docker
   ├─ https://nexus.pmon.dev (Caddy → :8081) → Maven Central, npmjs, PyPI (proxy), the web UI
-  └─ https://nexus-docker.pmon.dev (Caddy → :8082) → Docker Hub, Elastic, Quay (Docker group)
+  └─ https://nexus-docker.pmon.dev (Caddy → :8082) → Docker Hub, Quay (Docker group)
 apt-cacher-ng (namespace: schnappy)     ← caching proxy for apt in Docker builds
   └─ :3142 → Debian/Ubuntu mirrors (sonar-scanner's image build, by its http_proxy build-arg)
 
@@ -778,7 +778,7 @@ Caching proxy for Maven, npm, PyPI, and Docker on the Pi (192.168.11.4). Replace
 - **JVM:** OpenJDK 21, `-Xms512m -Xmx2g`, data at `/mnt/data/nexus`
 - **Addresses (HTTPS, through Caddy on the VIP's Pi; plan 130):** `https://nexus.pmon.dev` (web UI, Maven, npm, PyPI, raw) and `https://nexus-docker.pmon.dev` (the Docker group; ci-tools' `buildkitd.toml` uses it as Docker Hub's mirror)
 - **Plain ports 8081 and 8082:** open on the LAN only; CI pods cannot reach them (infra's `woodpecker-pipeline` NetworkPolicy)
-- **Repositories:** `docker-hub`, `docker-elastic`, `docker-quay` (proxies) → `docker-group` (group on 8082); `maven-central` → `maven-public`; `npm-registry` → `npm-public`; `pypi-proxy` + `pytorch-cpu` (hosted: PyTorch's CPU wheels, uploaded by setup-nexus.yml's converge play; PyTorch's own index cannot be proxied) → `pypi-public`; `gradle-distributions` (raw proxy → `https://services.gradle.org/distributions/`); `models` (raw hosted: model files builds fetch, each pinned by its sha256 and uploaded once by setup-nexus.yml - InsightFace's buffalo_l for masi's image, fetched from here before GitHub)
+- **Repositories:** `docker-hub`, `docker-quay` (proxies) → `docker-group` (group on 8082); `maven-central` → `maven-public`; `npm-registry` → `npm-public`; `pypi-proxy` + `pytorch-cpu` (hosted: PyTorch's CPU wheels, uploaded by setup-nexus.yml's converge play; PyTorch's own index cannot be proxied) → `pypi-public`; `gradle-distributions` (raw proxy → `https://services.gradle.org/distributions/`); `models` (raw hosted: model files builds fetch, each pinned by its sha256 and uploaded once by setup-nexus.yml - InsightFace's buffalo_l for masi's image, fetched from here before GitHub)
 - **CI's deploy account `ci-deploy`:** uploads to `maven-releases` (hosted, each version once; in `maven-public` - both Nexus's defaults, asserted) and nothing else; test-impact's cd.yaml publishes its Gradle plugin with it on a `v*` tag. `setup-nexus.yml` converges it (`tasks/nexus-ci-deploy.yml`, also `task deploy:nexus -- --tags converge`), its password `.env`'s `NEXUS_CI_DEPLOY_PASSWORD`, set every run; `seed-vault-secrets.yml` writes the same into Vault's woodpecker-ci (`nexus_deploy_user`, `nexus_deploy_password`), infra's `woodpecker-ci-secrets` hands them to pipelines
 - **CI integration:** `NEXUS_URL` and `NPM_CONFIG_REGISTRY` from Woodpecker secrets (`task deploy:seed-secrets -- --tags ci-addresses` writes the two addresses to Vault, every token kept); `build.gradle` uses Nexus when `NEXUS_URL` env var is set, falls back to Maven Central otherwise
 - **Gradle wrapper:** All repos' `gradle-wrapper.properties` point to `https://nexus.pmon.dev/repository/gradle-distributions/` for cached Gradle distribution downloads

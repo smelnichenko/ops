@@ -1,0 +1,63 @@
+---
+# Repositories nothing uses, taken out of a running Nexus on localhost (the owner, 2026-12-26: legacy out). Included by
+# setup-nexus.yml twice, as nexus-models.yml is: from the bootstrap play and from the converge play.
+# Expects: nexus_port, nexus_admin_password.
+#
+# - docker-elastic: a proxy of docker.elastic.co from the ELK time - no Elastic image is built or deployed any more.
+#   Out of docker-group first (a group member cannot be deleted), then deleted.
+# - nuget-group, nuget.org-proxy, nuget-hosted: Nexus's own defaults on a fresh install; nothing here is .NET.
+# Idempotent: each step only where the repository, or the membership, is still there.
+
+- name: List repositories (legacy)
+  ansible.builtin.uri:
+    follow_redirects: none
+    url: "http://localhost:{{ nexus_port }}/service/rest/v1/repositories"
+    url_username: admin
+    url_password: "{{ nexus_admin_password }}"
+    force_basic_auth: true
+    return_content: true
+  register: _legacy_repos
+  check_mode: false  # a read: a preview (--check) runs it, and what reads it
+
+- name: Read docker-group as Nexus holds it
+  ansible.builtin.uri:
+    follow_redirects: none
+    url: "http://localhost:{{ nexus_port }}/service/rest/v1/repositories/docker/group/docker-group"
+    url_username: admin
+    url_password: "{{ nexus_admin_password }}"
+    force_basic_auth: true
+    return_content: true
+  register: _docker_group
+  check_mode: false  # a read: a preview (--check) runs it, and what reads it
+  when: "'docker-group' in (_legacy_repos.json | map(attribute='name') | list)"
+
+# the group as it is, its members without docker-elastic: nothing else of it is restated here
+- name: Take docker-elastic out of docker-group
+  ansible.builtin.uri:
+    follow_redirects: none
+    url: "http://localhost:{{ nexus_port }}/service/rest/v1/repositories/docker/group/docker-group"
+    method: PUT
+    url_username: admin
+    url_password: "{{ nexus_admin_password }}"
+    force_basic_auth: true
+    body_format: json
+    body: "{{ _docker_group.json | combine({'group': _docker_group.json.group | combine({'memberNames': _docker_group.json.group.memberNames | difference(['docker-elastic'])})}) }}"
+    status_code: [204]
+  changed_when: true
+  when:
+    - _docker_group.json is defined
+    - "'docker-elastic' in _docker_group.json.group.memberNames"
+
+- name: Delete the repositories nothing uses
+  ansible.builtin.uri:
+    follow_redirects: none
+    url: "http://localhost:{{ nexus_port }}/service/rest/v1/repositories/{{ item }}"
+    method: DELETE
+    url_username: admin
+    url_password: "{{ nexus_admin_password }}"
+    force_basic_auth: true
+    status_code: [204]
+  changed_when: true
+  # the group before its members
+  loop: [docker-elastic, nuget-group, nuget.org-proxy, nuget-hosted]
+  when: "item in (_legacy_repos.json | map(attribute='name') | list)"

@@ -584,27 +584,6 @@
         status_code: [201]
       when: "'docker-hub' not in existing_repo_names"
 
-    - name: Create docker-elastic proxy
-      ansible.builtin.uri:
-        follow_redirects: none
-        url: "http://localhost:{{ nexus_port }}/service/rest/v1/repositories/docker/proxy"
-        method: POST
-        url_username: admin
-        url_password: "{{ nexus_admin_password }}"
-        force_basic_auth: true
-        body_format: json
-        body:
-          name: docker-elastic
-          online: true
-          storage: { blobStoreName: default, strictContentTypeValidation: true }
-          proxy: { remoteUrl: "https://docker.elastic.co", contentMaxAge: 10080, metadataMaxAge: 1440 }
-          negativeCache: { enabled: true, timeToLive: 1440 }
-          httpClient: { blocked: false, autoBlock: true }
-          docker: { v1Enabled: false, forceBasicAuth: false }
-          dockerProxy: { indexType: REGISTRY }
-        status_code: [201]
-      when: "'docker-elastic' not in existing_repo_names"
-
     - name: Create docker-quay proxy
       ansible.builtin.uri:
         follow_redirects: none
@@ -639,7 +618,7 @@
           name: docker-group
           online: true
           storage: { blobStoreName: default, strictContentTypeValidation: true }
-          group: { memberNames: [docker-hub, docker-elastic, docker-quay] }
+          group: { memberNames: [docker-hub, docker-quay] }
           docker: { v1Enabled: false, forceBasicAuth: false, httpPort: "{{ nexus_docker_port }}" }
         status_code: [201]
       when: "'docker-group' not in existing_repo_names"
@@ -795,6 +774,9 @@
     - name: Converge the models repository
       ansible.builtin.include_tasks: tasks/nexus-models.yml
 
+    - name: Take out the repositories nothing uses
+      ansible.builtin.include_tasks: tasks/nexus-legacy.yml
+
     - name: Converge CI's deploy account
       ansible.builtin.include_tasks: tasks/nexus-ci-deploy.yml
 
@@ -899,6 +881,12 @@
     - name: Converge the models repository
       ansible.builtin.include_tasks:
         file: tasks/nexus-models.yml
+        apply:
+          tags: [converge]
+
+    - name: Take out the repositories nothing uses
+      ansible.builtin.include_tasks:
+        file: tasks/nexus-legacy.yml
         apply:
           tags: [converge]
 
