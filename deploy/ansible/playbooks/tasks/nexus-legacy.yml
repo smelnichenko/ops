@@ -41,9 +41,12 @@
     url_password: "{{ nexus_admin_password }}"
     force_basic_auth: true
     body_format: json
-    body: "{{ _docker_group.json | combine({'group': _docker_group.json.group | combine({'memberNames': _docker_group.json.group.memberNames | difference(['docker-elastic'])})}) }}"
+    body: "{{ _docker_group.json | combine({'group': _group_without}) }}"
     status_code: [204]
   changed_when: true
+  vars:
+    _members: "{{ _docker_group.json.group.memberNames | difference(['docker-elastic']) }}"
+    _group_without: "{{ _docker_group.json.group | combine({'memberNames': _members}) }}"
   when:
     - _docker_group.json is defined
     - "'docker-elastic' in _docker_group.json.group.memberNames"
