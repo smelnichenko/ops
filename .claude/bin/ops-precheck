@@ -1,14 +1,25 @@
 #!/usr/bin/env bash
-# ops-precheck [ops checkout, default .] - what the ops build runs, here, in the build's own image, BEFORE a push: its
-# lint step and its unit step, each by the build's own command (scripts/ci-lint.sh; scripts/ci-changed.sh and the
-# runner's UNIT_CHANGED - the harnesses the change touches, every one when the runner changed). A pass is remembered for exactly this tree
-# (~/.claude/state/ops-precheck/<the commit's git tree>): one-branch-push.py refuses a push to schnappy/ops of a tree
-# with no pass remembered. One branch a round is one BUILD only when the tree pushed was seen green first: on
-# 2026-12-25 two rounds each built twice - a line the lint refuses, a header a harness refuses - found by the build
-# a quarter of an hour after the push.
+# ops-precheck [--renew] [ops checkout, default .] - what the ops build runs, here, in the build's own image, BEFORE a
+# push: its lint step and its unit step, each by the build's own command (scripts/ci-lint.sh; scripts/ci-changed.sh and
+# the runner's UNIT_CHANGED - the harnesses the change touches, every one when the runner changed). A pass is remembered
+# for exactly this tree (~/.claude/state/ops-precheck/<the commit's git tree>): one-branch-push.py refuses a push to
+# schnappy/ops of a tree with no pass remembered. One branch a round is one BUILD only when the tree pushed was seen
+# green first: on 2026-12-25 two rounds each built twice - a line the lint refuses, a header a harness refuses - found
+# by the build a quarter of an hour after the push.
+# Judged in a clean clone of the commit, as the build's own checkout is - never in the working directory: on 2026-12-26
+# a directory git ignores (.copy, left by an earlier run) made a harness open one directory less than in the build, the
+# map of what each harness reads was renewed that way, the check here passed on the same directory, and the build was
+# red (READS: ... opened what the map does not hold).
+# --renew: the map renewed for the committed change (tests/ansible/unit/reads.json, the runner's UNIT_RECORD) in that
+# same clean clone and copied into the checkout, to be committed; nothing is remembered.
 # The container runs as the caller's own user (never root over the checkout). The build's Sonar step is not run here
 # (it needs the server's token).
 set -euo pipefail
+renew=no
+if [ "${1:-}" = --renew ]; then
+  renew=yes
+  shift
+fi
 dir=$(cd "${1:-.}" && git rev-parse --show-toplevel)
 cd "$dir"
 [ -z "$(git status --porcelain --untracked-files=no)" ] || { echo "REFUSED: uncommitted changes - commit, then check what will be pushed"; exit 2; }
@@ -20,19 +31,40 @@ me="$(id -u):$(id -g)"
 branch=$(git symbolic-ref -q --short HEAD || true)
 ci="-e CI_PIPELINE_EVENT=push -e CI_COMMIT_BRANCH=$branch"
 jobs=${UNIT_JOBS:-8}
+map=tests/ansible/unit/reads.json
+filter='^unit suite:|^FAIL|[0-9]+ FAILED|FENCED|NO VERDICT|^READS:'
+work=$(mktemp -d)
+trap 'rm -rf "${work:?}"' EXIT
+git clone -q "$dir" "$work/w"
+if [ -n "$branch" ]; then
+  git -C "$work/w" checkout -q -B "$branch" "$(git rev-parse HEAD)"
+else
+  git -C "$work/w" checkout -q --detach "$(git rev-parse HEAD)"
+fi
+if [ "$renew" = yes ]; then
+  echo "ops-precheck: the map renewed in a clean clone ($(date +%T))"
+  renewed=0
+  docker run --rm --user "$me" -e HOME=/tmp $ci -e UNIT_JOBS="$jobs" -v "$work/w":/w -w /w "$image" sh -c "bash scripts/ci-changed.sh > /tmp/changed && UNIT_CHANGED=/tmp/changed UNIT_RECORD=$map bash tests/ansible/unit/run.sh" > "$work/log" 2>&1 || renewed=$?
+  if [ "$renewed" != 0 ]; then
+    grep -E "$filter" "$work/log" | head -20
+    echo "ops-precheck: the renewal FAILED"
+    exit 1
+  fi
+  cp "$work/w/$map" "$dir/$map"
+  echo "ops-precheck: $(grep -m1 '^unit suite:' "$work/log" || echo 'unit suite: every harness') - the map written to $map: commit it ($(date +%T))"
+  exit 0
+fi
 echo "ops-precheck: the lint ($(date +%T))"
 lint=0
-lintlog=$(mktemp)
-docker run --rm --user "$me" -e HOME=/tmp $ci -v "$dir":/w -w /w "$image" bash scripts/ci-lint.sh > "$lintlog" 2>&1 || lint=$?
-tail -2 "$lintlog"
-rm -f "$lintlog"
+docker run --rm --user "$me" -e HOME=/tmp $ci -v "$work/w":/w -w /w "$image" bash scripts/ci-lint.sh > "$work/lint" 2>&1 || lint=$?
+tail -2 "$work/lint"
 [ "$lint" = 0 ] || { echo "ops-precheck: the lint FAILED - nothing remembered"; exit 1; }
 echo "ops-precheck: the unit suite ($(date +%T))"
 log=$(mktemp)
 suite=0
-docker run --rm --user "$me" -e HOME=/tmp $ci -e UNIT_JOBS="$jobs" -v "$dir":/w -w /w "$image" sh -c 'bash scripts/ci-changed.sh > /tmp/changed && UNIT_CHANGED=/tmp/changed bash tests/ansible/unit/run.sh' > "$log" 2>&1 || suite=$?
+docker run --rm --user "$me" -e HOME=/tmp $ci -e UNIT_JOBS="$jobs" -v "$work/w":/w -w /w "$image" sh -c 'bash scripts/ci-changed.sh > /tmp/changed && UNIT_CHANGED=/tmp/changed bash tests/ansible/unit/run.sh' > "$log" 2>&1 || suite=$?
 if [ "$suite" != 0 ]; then
-  grep -E '^unit suite:|^FAIL|[0-9]+ FAILED|FENCED|NO VERDICT|^READS:' "$log" | head -20
+  grep -E "$filter" "$log" | head -20
   echo "ops-precheck: the unit suite FAILED - nothing remembered (its output: $log)"
   exit 1
 fi
