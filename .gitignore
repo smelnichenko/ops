@@ -5,7 +5,7 @@ deploy/ansible/vars/vault-pi-runtime.yml
 deploy/ansible/vars/sealed-secrets-key-backup.yaml
 deploy/ansible/vars/vault-recovery/
 deploy/ansible/venv
-# its collections, as requirements.yml pins them (deploy:install)
+# a leftover of the time collections were installed there (ansible.cfg's collections_path, kept empty)
 deploy/ansible/collections
 # DR drill run logs (task dr:drill)
 .dr/

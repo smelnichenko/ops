@@ -3,9 +3,7 @@
 # arguments, args: included) against the options and aliases its module documents, read by Ansible's own plugin loader.
 # An unsupported one fails only when the task runs: apt's download_only (dnf's, not apt's) stopped the full run of
 # 2026-10-07 two hours in, at step 14. set_fact and add_host take any key and are not checked. A module this Ansible
-# cannot load fails too (skipped, a whole collection's tasks went unchecked wherever it was missing), and every
-# collection a module resolves to (redirects followed: ansible.builtin.mount is ansible.posix's) is one
-# deploy/ansible/requirements.yml installs.
+# cannot load fails too (skipped, a whole collection's tasks went unchecked wherever it was missing).
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 PY=python3
@@ -78,9 +76,6 @@ for f in files():
         bad += [f"{f}: {t.get('name')}: {m}: {e}" for m, e in unsupported(t)]
 check(f"every task's arguments its module's ({seen} tasks)", bad, [])
 check("tasks found (the walk reaches them)", seen > 1500, True)
-installed = {c["name"] for c in yaml.safe_load(open("deploy/ansible/requirements.yml"))["collections"]}
-check("every module's collection installed by requirements.yml",
-      sorted({f"{c} ({m})" for m, c in collections.items() if c != "ansible.builtin" and c not in installed}), [])
 print("module-args: " + ("ALL-PASS" if not fails else f"{fails} FAILED"))
 sys.exit(1 if fails else 0)
 PY
