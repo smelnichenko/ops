@@ -133,34 +133,8 @@ KUBEADM_SCRIPT = <<-'KUBESCRIPT'
   # No host firewall here: ten has no UFW (its firewall is the base-filter nftables table from
   # setup-host-hardening.yml). A UFW here blocked Cilium's Hubble port 4244 (2026-10-02).
 
-  # Rsync target + build deps for tests that build monitor/gateway/site JARs
-  # (test:dr, test:microservices). Skipped cleanly if repos not mounted.
-  # Debian's apt nodejs is 18 — too old for the site's Vite. Pull Node 22
-  # from NodeSource so `npm run build` succeeds.
+  # rsync: the platform charts' synced folder below needs it in the guest
   apt-get -o DPkg::Lock::Timeout=600 install -y -qq rsync ca-certificates curl gnupg > /dev/null 2>&1 || true
-  if ! command -v node >/dev/null || [ "$(node -v 2>/dev/null | cut -d. -f1)" != "v22" ]; then
-    mkdir -p /etc/apt/keyrings
-    curl -fsSL https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key \
-      | gpg --dearmor -o /etc/apt/keyrings/nodesource.gpg --yes
-    echo "deb [signed-by=/etc/apt/keyrings/nodesource.gpg] https://deb.nodesource.com/node_22.x nodistro main" \
-      > /etc/apt/sources.list.d/nodesource.list
-    apt-get -o DPkg::Lock::Timeout=600 update -qq
-    apt-get -o DPkg::Lock::Timeout=600 install -y -qq nodejs > /dev/null 2>&1 || true
-  fi
-
-  # SDKMAN + Java 25 + Gradle (for source builds)
-  if [ ! -d /home/vagrant/.sdkman ]; then
-    sudo -iu vagrant bash <<'VSDK'
-set -e
-export HOME=/home/vagrant
-curl -fsSL "https://get.sdkman.io?rcupdate=false" | bash
-set +e
-source "$HOME/.sdkman/bin/sdkman-init.sh"
-yes | sdk install java 25.0.2-tem
-yes | sdk install gradle
-VSDK
-    [ -f /home/vagrant/.sdkman/bin/sdkman-init.sh ] && echo "SDKMAN ready" || echo "SDKMAN install FAILED"
-  fi
 
   echo "kubeadm node provisioned with IP $KUBEADM_IP"
 KUBESCRIPT
@@ -231,18 +205,8 @@ Vagrant.configure(VAGRANTFILE_API_VERSION) do |config|
       # on); thin-allocated, so it costs the host only what is written
       v.storage :file, size: "40G"
     end
-    # Source repos mounted for in-cluster image builds (test:dr, test:microservices).
+    # platform's charts, for the tests that install them from the checkout (tests/ansible/tasks/deploy-app.yml).
     # rsync (not NFS) to avoid cross-host mount races and keep the guest fs fast.
-    k.vm.synced_folder "../monitor",     "/vagrant-monitor",  type: "rsync",
-      rsync__exclude: [".git/", "build/", ".gradle/", "node_modules/"], create: true
-    k.vm.synced_folder "../api-gateway", "/vagrant-gateway",  type: "rsync",
-      rsync__exclude: [".git/", "build/", ".gradle/"], create: true
-    k.vm.synced_folder "../site",        "/vagrant-site",     type: "rsync",
-      rsync__exclude: [".git/", "node_modules/", "dist/"], create: true
-    k.vm.synced_folder "../admin",       "/vagrant-admin",    type: "rsync",
-      rsync__exclude: [".git/", "build/", ".gradle/"], create: true
-    k.vm.synced_folder "../chat",        "/vagrant-chat",     type: "rsync",
-      rsync__exclude: [".git/", "build/", ".gradle/"], create: true
     k.vm.synced_folder "../platform",    "/vagrant-platform", type: "rsync",
       rsync__exclude: [".git/"], create: true
     k.vm.provision "shell", inline: OS_UPGRADE_SCRIPT, reboot: true

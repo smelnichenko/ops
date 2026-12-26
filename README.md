@@ -70,7 +70,6 @@ task test:realtime        # Centrifugo realtime
 task test:dr              # Disaster recovery
 task test:failure-modes   # Fault injection
 task test:argocd          # Argo CD bootstrap
-task test:cicd            # End-to-end CI/CD
 ```
 
 ## Deployment
