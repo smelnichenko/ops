@@ -60,7 +60,7 @@
       - "shutdownGracePeriod: 180s"
       - "shutdownGracePeriodCriticalPods: 30s"
     # the CNI plugins and crictl each minor gets: its repository's newest when the upgrade was proven (pkgs.k8s.io,
-    # read 2026-10-05; 1.37's 2026-12-25, with the copy's proof to come) - a newer one published later would install
+    # read 2026-10-05; 1.37's 2026-12-25; 1.38's 2026-12-26, with the copy's proof to come) - a newer one published later would install
     # what no run tested. setup-kubeadm.yml's k8s_minor_packages restates them for a rebuild (k8s-package-holds holds
     # the two equal)
     minor_packages:
@@ -68,6 +68,7 @@
       "1.35": [kubernetes-cni=1.8.0-1.1, cri-tools=1.35.0-1.1]
       "1.36": [kubernetes-cni=1.9.1-1.1, cri-tools=1.36.0-1.1]
       "1.37": [kubernetes-cni=1.9.1-1.1, cri-tools=1.37.0-1.2]
+      "1.38": [kubernetes-cni=1.9.1-1.1, cri-tools=1.38.0-1.1]
     # etcd before a Kubernetes minor whose kubeadm brings a new etcd minor. etcd goes up one minor at a time, and only
     # from the patch its upgrade guide names; kubeadm writes the one etcd its version brings and moves etcd within no
     # minor, so nothing else takes the node from the patch the last kubeadm left it at to that floor. Per target minor:
@@ -79,6 +80,8 @@
     #   image  - what etcd moves to when it runs below the floor: the floor's minor at its newest patch on
     #            registry.k8s.io (registry.k8s.io/v2/etcd/tags/list, read 2026-12-25: 3.6.18-0).
     # The step moves etcd only when both hold: its minor is below the one kubeadm brings, and it is below the floor.
+    # 1.38 has no entry: its kubeadm brings etcd 3.7.3-0 (kubernetes v1.38.0, the same constants, read 2026-12-26),
+    # the minor 1.37 left the node on - no floor to reach first.
     minor_etcd:
       "1.37": {brings: "3.7.0", floor: "3.6.11", image: "registry.k8s.io/etcd:3.6.18-0"}
     # etcd's static pod, and etcd asked itself: its client port, with the certificate kubeadm makes for health checks
