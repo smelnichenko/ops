@@ -34,6 +34,7 @@
     k8s_minor_packages:
       "1.36": {kubernetes-cni: "1.9.1-1.1", cri-tools: "1.36.0-1.1"}
       "1.37": {kubernetes-cni: "1.9.1-1.1", cri-tools: "1.37.0-1.2"}
+      "1.38": {kubernetes-cni: "1.9.1-1.1", cri-tools: "1.38.0-1.1"}
     k8s_cni_version: "{{ k8s_minor_packages[k8s_version]['kubernetes-cni'] }}"
     k8s_cri_tools_version: "{{ k8s_minor_packages[k8s_version]['cri-tools'] }}"
     # nerdctl-full (CLI + buildkit) only where images are built on the node (Vagrant tests); ten has none.
