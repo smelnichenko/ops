@@ -2,6 +2,14 @@
 
 Status: proposed 2026-11-30. This is the minimum plan: the must-haves only, with the could-adds listed last.
 
+**2026-12-26, the operator: the store unit no longer freezes writes nor takes a snapshot.** No upgrade was ever
+undone here, and the freeze took monitor, admin, chat, chess and masi away for each unit (11:29-11:35 on 2026-12-26,
+ScyllaDB 2026.4). `task --yes deploy:store-unit UNIT=<unit> UNIT_PRS=<repo>#N,...` now runs the unit with the apps up:
+a running store backup waited for, the row counts before, the unit, the store checked, no table with fewer rows. What
+goes wrong is fixed forward or restored from the store's backup. Step 4 and decision 1 below are history. The
+snapshot playbook (`volumes-snapshot.yml`) and platform's `writeFreeze` switch stay where they are, used by nothing
+in the upgrade path.
+
 ## Why
 
 Routine upgrades must not risk data. Today a store's one-way upgrade is undone by restoring that store's backup, and

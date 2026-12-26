@@ -9,7 +9,7 @@
 #     dashboard offers it, Renovate run, asked again - still behind, or no dashboard offering it: stopped there;
 #     wave-current.sh itself against real repositories: a local main behind fast-forwarded, a unit's branch cut from
 #     an older main exit 3, the same branch rebased exit 0, a repository not on main exit 1;
-#   - the unit's builds green, the plan read and judged WHOLE before the proof (an unknown line, a one-way step, a merge
+#   - the unit's builds green, the plan read and judged WHOLE before the proof (an unknown line, a merge
 #     of no pull request: refused there, the copy not started), the copy ready, the proof;
 #   - a head moved since its proof: refused, nothing merged;
 #   - production line by line in the plan's order: merges at the heads read, the verify on those commits, the builds'
@@ -208,8 +208,12 @@ check("a build of the unit red: stopped before the plan and the copy - only the 
 fixture(builds={"a" * 40: "pending"})
 rc, out = run()
 check("a build that never ends: stopped when its wait is up, said", (rc, "did not end (pending" in out, ran()), (1, True, FULL[:4]))
-for bad, why in ((PLAN[:3] + ["task --yes deploy:kubeadm:upgrade -- -e k8s_upgrade_to=1.37.4"], "one-way step"),
-                 (PLAN[:3] + ["echo a-step-nobody-knows"], "a plan line this does not know"),
+KUBEADM = "task --yes deploy:kubeadm:upgrade -- -e k8s_upgrade_to=1.38.0"
+fixture(dash=False, twin=False, plan=PLAN[:3] + [KUBEADM])
+rc, out = run()
+check("Kubernetes' own upgrade in the plan: run in its place like any task - no unit set aside for a run by hand",
+      (rc, ran()), (0, FULL[4:10] + [KUBEADM] + FULL[12:]))
+for bad, why in ((PLAN[:3] + ["echo a-step-nobody-knows"], "a plan line this does not know"),
                  (["REFUSED: no production twin known for the proof step: x"], "REFUSED: no production twin"),
                  (["merge infra renovate/other", "verify"], "merges what no open pull request holds"), ([], "plan is empty")):
     fixture(plan=bad)
