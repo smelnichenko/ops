@@ -23,3 +23,17 @@ Times are EET, each read from the run's own timestamped log.
 - ops #232 (352dde87) merged 02:23 with [CI SKIP]; this record is the commit CI judges.
 - Not one-way until ScyllaDB 2026.4 lands: the way back is the two reverts. After 2026.4 the Manager cannot go back to
   3.13.
+
+## After it: ScyllaDB 2026.4.2, as far as the test environment
+
+- Renovate's run 02:28-02:29 rebased the release line's three pull requests onto this main (infra #90 and #91,
+  platform #91): cut before the data operators' unit, their trees still held operator 1.23 and agents 3.13.1.
+- Proven on the copy as the Manager's step left it (no rebuild): infra and platform renovate/scylladb-2026.4, change
+  and checks 02:30-02:43 (12 min 34 s). On the copy after it: ScyllaDB 2026.4.2, UN, one schema version, the schema job
+  complete, Manager 3.14.1 sees it (CQL and REST UP), its backup and repair tasks registered, no container killed for
+  memory.
+- The test environment first: infra #91 (070946f4) merged 02:43, settled and quiet 02:47 (3 min 6 s) - the test
+  ScyllaDB on 2026.4.2, UN, its schema job complete. One-way for that cluster's data from its first start.
+- Production's unit is the store unit (plan 132): its write freeze and the lift are open and green (infra #143 and
+  #144, on renovate/ names: the push hook knows no name for the pair), the unit is infra #90 with platform #91.
+  Not run when this was written.
