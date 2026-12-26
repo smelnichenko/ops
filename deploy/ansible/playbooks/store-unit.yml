@@ -1,39 +1,29 @@
 ---
-# A store unit in production's order, one run (plan 132; the order ScyllaDB 2026.2's took by hand: six merges and as many
-# waits). `task --yes deploy:store-unit` runs this, then scripts/upgrade-verify.sh (settled and quiet - no hold
-# after it), then the snapshot's removal. Production only: the merges, the verify and the reads act on production
-# whatever the inventory, so it refuses any other. Each step is what the hand run did; one that fails stops the run:
-#   1. every pull request read - the freeze (infra: platform's writeFreeze true), the unit's (infra and/or platform),
-#      the unfreeze (the freeze's revert, a branch on top of the freeze's: opened against main before the freeze merges,
-#      its net diff empty until then): open, against main, mergeable, green, each a different one; then one look at
-#      production (the verify's, no settle): nothing merged into a production already unwell
-#   2. the freeze merged; the verify's look until Argo runs it; every writer (monitor, admin, chat, chess, masi) at 0 and
-#      none of its pods left: Argo reads a Deployment at 0 Healthy while its pods still shut down - and write
-#   3. ScyllaDB's baseline: each table's row count outside the system and audit keyspaces
-#   4. the snapshot taken (volumes-snapshot.yml take, with its own refusals)
-#   5. the unit merged; the verify's look until Argo runs it
-#   6. ScyllaDB checked: every node on the version the unit set, UN, one schema version, the cluster settled, the same
-#      row counts
-#   7. the unfreeze merged; the verify's look until Argo runs it; every writer back at its count, all available
-# Stopped (each step prints why):
-#   before 4, or a take that failed (`lvs data` lists no pre-<unit>): nothing to undo but the freeze - merge the unfreeze
-#   during 5 with a unit pull request left unmerged: merge it by hand, then go on by hand from 5's look
-#   at 5 or 6: judge what it printed. The unit bad: the merge back (volumes-snapshot.yml merge and finish, the names take
-#     printed). Anything else (an alert or a pod elsewhere, a read that failed): finish by hand - the check, the
-#     unfreeze, upgrade-verify.sh, the snapshot's removal
-#   at 7: the apps write on the new store again - freeze again (a new freeze PR) before any merge back
-#   after this playbook (the verify): the snapshot stays until the verify is understood; remove it within 24 hours
-#     of the take
+# A store unit in production, one run: `task --yes deploy:store-unit` runs this, then scripts/upgrade-verify.sh (settled
+# and quiet - no hold after it). Production only: the merges, the verify and the reads act on production whatever the
+# inventory, so it refuses any other. One that fails stops the run there, said:
+#   1. the unit's pull requests read (infra and/or platform): open, against main, mergeable, green, each a different
+#      one; then one look at production (the verify's, no settle): nothing merged into a production already unwell
+#   2. a store backup that runs is waited for until it has ended
+#   3. ScyllaDB's row counts before: each table's outside the system and audit keyspaces
+#   4. the unit merged; the verify's look until Argo runs it
+#   5. ScyllaDB checked: every node on the version the unit set, UN, one schema version, the cluster settled; every
+#      table still there with no fewer rows than before (the apps write all along: more is expected)
+#   6. every app that writes to the store at its count, all available
+# No write freeze and no volume snapshot (the owner, 2026-12-26): both stood for a merge back that was never needed, and
+# the freeze took monitor, admin, chat, chess and masi away for the unit (11:29-11:35 on 2026-12-26). The apps run
+# through the unit; what goes wrong is fixed forward, or restored from the store's backup (Scylla Manager's daily one,
+# its restore proven on the copy).
 # Started at any hour: a store backup that runs is waited for until it has ended, nothing else (the owner, 2026-12-25:
 # five hours were refused for jobs that run minutes - ClickHouse's backup 02:15,
 # 6 min; Kafka's 02:30, 4 min; ScyllaDB's 03:00, 25 s; the hyperfoil load 03:00, 4 min; ScyllaDB's weekly repair Sunday
 # 04:00, seconds - all UTC, as read that day). The waits print when they end (each up to 30 minutes).
 #
-# Usage: task --yes deploy:store-unit UNIT=scylladb-2026.3 FREEZE_PR=infra#100 UNFREEZE_PR=infra#101 UNIT_PRS=infra#49,platform#69
-- name: A store unit - its pull requests ready, production well, the freeze merged and applied
+# Usage: task --yes deploy:store-unit UNIT=scylladb-2026.4 UNIT_PRS=infra#90,platform#91
+- name: A store unit - its pull requests ready, production well, the unit merged, its store checked
   hosts: localhost
   gather_facts: false
-  vars: &unit
+  vars:
     store_unit_api: https://git.pmon.dev/api/v1
     store_unit_ns: schnappy-production
     store_unit_ops: "{{ playbook_dir }}/../../.."
@@ -42,7 +32,7 @@
     store_unit_ten: target
     # each request bounded, on ten as the other playbooks read the cluster
     store_unit_kubectl: kubectl --kubeconfig /etc/kubernetes/admin.conf --request-timeout=60s
-    # the apps that write to a store: platform's writeFreeze stops these (helm/schnappy/values.yaml) - the two lists one
+    # the apps that write to a store: they run through the unit, and are read at its end
     store_unit_writers: [monitor, admin, chat, chess, masi]
     store_unit_scylla: schnappy-production-scylla
     # where the stores' backup CronJobs run (Kafka's beside the apps, ClickHouse's beside the stores)
@@ -68,19 +58,17 @@
           - ansible_inventory_sources | map('basename') | list == ['production.yml']
           - "'target' in groups['all']"
           - unit is match('^[a-z0-9]+([.-][a-z0-9]+)*$')
-          - freeze_pr is match('^infra#[0-9]+$')
-          - unfreeze_pr is match('^infra#[0-9]+$')
           - unit_prs.split(',') | reject('match', '^(infra|platform)#[0-9]+$') | list | length == 0
-          - ([freeze_pr, unfreeze_pr] + unit_prs.split(',')) | unique | length == unit_prs.split(',') | length + 2
+          - unit_prs.split(',') | unique | length == unit_prs.split(',') | length
         fail_msg: >-
-          usage: -i inventory/production.yml -e unit=<name> -e freeze_pr=infra#N -e unfreeze_pr=infra#N
-          -e unit_prs=<repo>#N[,<repo>#N] (infra or platform), each a different PR
+          usage: -i inventory/production.yml -e unit=<name> -e unit_prs=<repo>#N[,<repo>#N] (infra or platform), each a
+          different PR
         quiet: true
 
     - name: The bot's token (ops/.env RENOVATE_TOKEN - it merges as the bot, never an admin)
       ansible.builtin.set_fact:
         store_unit_token: "{{ lookup('ansible.builtin.env', 'RENOVATE_TOKEN') }}"
-        store_unit_prs: "{{ [freeze_pr] + unit_prs.split(',') + [unfreeze_pr] }}"
+        store_unit_prs: "{{ unit_prs.split(',') }}"
       no_log: true
 
     - name: The token set
@@ -95,7 +83,7 @@
       loop_control: { loop_var: pr }
       vars: { pr_merge: false }
 
-    - name: Production well before the freeze (the verify's look, no settle, no hold)
+    - name: Production well before the unit (the verify's look, no settle, no hold)
       ansible.builtin.command: scripts/upgrade-verify.sh
       args: { chdir: "{{ store_unit_ops }}" }
       environment:
@@ -132,44 +120,7 @@
       delay: 10
       changed_when: false
 
-    - name: The freeze merged
-      ansible.builtin.include_tasks: tasks/store-unit-pr.yml
-      vars: { pr: "{{ freeze_pr }}", pr_merge: true }
-
-    - name: Argo runs the freeze - every app Synced and Healthy on its commit (the verify's look, no hold)
-      ansible.builtin.command: scripts/upgrade-verify.sh
-      args: { chdir: "{{ store_unit_ops }}" }
-      environment:
-        UPGRADE_VERIFY_SETTLE: "30"
-        UPGRADE_VERIFY_HOLD: "0"
-        UPGRADE_VERIFY_REVISIONS: "infra={{ store_unit_merged.infra }}"
-      changed_when: false
-
-    - name: Every writer at 0 and none of its pods left (a terminating one still writes; a finished one does not)
-      ansible.builtin.shell: |
-        set -euo pipefail
-        ns={{ store_unit_ns }}; k="{{ store_unit_kubectl }} -n $ns"
-        for w in {{ store_unit_writers | join(' ') }}; do
-          n=$($k get deploy $ns-$w -o jsonpath='{.spec.replicas}')
-          [ "$n" = 0 ] || { echo "$ns-$w at $n replicas"; exit 1; }
-        done
-        left=$($k get pods -o jsonpath='{range .items[*]}{.metadata.ownerReferences[0].name} {.metadata.name} {.status.phase}{"\n"}{end}' \
-          | while read -r rs pod phase; do
-              case $phase in Succeeded|Failed) continue;; esac
-              for w in {{ store_unit_writers | join(' ') }}; do if [ "${rs%-*}" = "$ns-$w" ]; then echo "$pod"; fi; done
-            done)
-        [ -z "$left" ] || { echo "still running: $(echo $left)"; exit 1; }
-        echo "frozen: {{ store_unit_writers | join(' ') }}"
-      args: { executable: /bin/bash }
-      delegate_to: "{{ store_unit_ten }}"
-      become: true
-      register: _frozen
-      until: _frozen.rc == 0
-      retries: 30
-      delay: 10
-      changed_when: false
-
-    - name: ScyllaDB's row counts, frozen
+    - name: ScyllaDB's row counts before the unit
       ansible.builtin.shell: "{{ store_unit_scylla_counts }}"
       args: { executable: /bin/bash }
       delegate_to: "{{ store_unit_ten }}"
@@ -182,18 +133,6 @@
       ansible.builtin.debug:
         msg: "{{ _baseline.stdout_lines }}"
 
-- name: The snapshot taken
-  ansible.builtin.import_playbook: volumes-snapshot.yml
-  vars:
-    # volumes-snapshot.yml's own arguments (its -e action= -e name=)
-    action: take  # noqa: var-naming[no-reserved]
-    name: "pre-{{ unit }}"  # noqa: var-naming[no-reserved]
-
-- name: The unit merged, its store checked, the freeze lifted
-  hosts: localhost
-  gather_facts: false
-  vars: *unit
-  tasks:
     - name: The unit merged
       ansible.builtin.include_tasks: tasks/store-unit-pr.yml
       loop: "{{ unit_prs.split(',') }}"
@@ -248,26 +187,27 @@
       delay: 10
       changed_when: false
 
-    - name: ScyllaDB's row counts as frozen
+    # the apps write through the unit: a table with more rows is expected; one gone, or with fewer, is not
+    - name: Every table still there, none with fewer rows than before the unit
       ansible.builtin.assert:
-        that: _after.stdout_lines == _baseline.stdout_lines
-        fail_msg: "the counts moved - frozen: {{ _baseline.stdout_lines }}, now: {{ _after.stdout_lines }}"
+        that: store_unit_lost | length == 0
+        fail_msg: "rows lost - {{ store_unit_lost | join('; ') }} (before: {{ _baseline.stdout_lines }}, now: {{ _after.stdout_lines }})"
         quiet: true
+      vars:
+        # "<table> <count>" lines as a mapping
+        _was: "{{ dict(_baseline.stdout_lines | map('split', ' ')) }}"
+        _now: "{{ dict(_after.stdout_lines | map('split', ' ')) }}"
+        # a list, empty when nothing is lost (a template that renders nothing is no empty string to Ansible)
+        store_unit_lost: >-
+          {%- set ns = namespace(out=[]) -%}
+          {%- for table, rows in _was.items() -%}
+          {%- if table not in _now -%}{%- set ns.out = ns.out + [table ~ ' is gone'] -%}
+          {%- elif (_now[table] | int) < (rows | int) -%}{%- set ns.out = ns.out + [table ~ ' had ' ~ rows ~ ', has ' ~ _now[table]] -%}
+          {%- endif -%}
+          {%- endfor -%}
+          {{ ns.out }}
 
-    - name: The unfreeze merged
-      ansible.builtin.include_tasks: tasks/store-unit-pr.yml
-      vars: { pr: "{{ unfreeze_pr }}", pr_merge: true }
-
-    - name: Argo runs the unfreeze - the apps back, the k6 smoke test passed (the verify's look, no hold)
-      ansible.builtin.command: scripts/upgrade-verify.sh
-      args: { chdir: "{{ store_unit_ops }}" }
-      environment:
-        UPGRADE_VERIFY_SETTLE: "30"
-        UPGRADE_VERIFY_HOLD: "0"
-        UPGRADE_VERIFY_REVISIONS: "{{ store_unit_merged.items() | map('join', '=') | join(' ') }}"
-      changed_when: false
-
-    - name: Every writer back at its count, all available (a Deployment at 0 reads Healthy - the freeze would pass)
+    - name: Every app that writes to the store at its count, all available
       ansible.builtin.shell: |
         set -euo pipefail
         ns={{ store_unit_ns }}; k="{{ store_unit_kubectl }} -n $ns"

@@ -9,8 +9,9 @@ build per fix, waits nobody asked for. Here the order is the tool's and there is
   2. the local infra and platform mains brought to production's, the unit's branches holding it (wave-current.sh);
      one cut from an older main: its rebase ticked on the dashboard, Renovate run once, asked again - still behind stops;
      then the unit's own builds green, once - renovate/<unit> in infra, platform, ops (a repo it does not touch has none);
-  3. production's plan read (copy-unit.sh --production): the proof's order, the proof's values. A one-way step in it
-     (upgrade-kubeadm.yml) refuses the wave - such a unit is run by hand, said to the owner right before;
+  3. production's plan read (copy-unit.sh --production): the proof's order, the proof's values - Kubernetes' own
+     upgrade (deploy:kubeadm:upgrade) a line like any other since 2026-12-26 (the owner: no unit is set aside to be
+     run by hand because it cannot be reverted);
   4. the proof: the copy ready, the unit on it (task test:copy:ready, task test:copy:unit);
   5. the heads the proof ran are still the heads (a push since: refused, nothing merged);
   6. production, the plan line by line: merge, verify, builds-ended (no build running or queued), each task;
@@ -235,8 +236,6 @@ def check_line(line, prs):
     """why one plan line cannot be run, or None"""
     if line.startswith("REFUSED"):
         return line
-    if "deploy:kubeadm:upgrade" in line:
-        return "a one-way step (Kubernetes' own upgrade) is in the plan: this unit is run by hand, said to the owner first"
     if line.startswith("merge "):
         parts = line.split()
         known = len(parts) == 3 and parts[1] in prs and prs[parts[1]]["head"]["ref"] == parts[2]
@@ -247,7 +246,7 @@ def check_line(line, prs):
 
 
 def check_plan(plan, prs):
-    """the whole plan judged before the proof: nothing is found unknown, or one-way, half-way through production"""
+    """the whole plan judged before the proof: nothing is found unknown half-way through production"""
     if not plan:
         raise Stop("production's plan is empty")
     for line in plan:
