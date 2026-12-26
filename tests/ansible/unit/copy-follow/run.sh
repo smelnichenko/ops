@@ -122,9 +122,9 @@ order = [ready.index(s) for s in ("scripts/copy-follow.sh check", "task test:cop
                                   "scripts/copy-snapshot.sh revert", "task test:copy:build")]
 print("ready-order", order == sorted(order))
 follow = t["test:copy:follow"]["cmds"]
-first = follow[0]
-print("follow-first", first.get("task"), first["vars"]["INFRA_REF"], first["vars"]["PLATFORM_REF"], first["vars"]["CHECK"], first["vars"]["APPS_CHANGED"])
-cmds = [c["cmd"] for c in follow[1:]]
+first = follow[1]
+print("follow-first", follow[0]["cmd"], first.get("task"), first["vars"]["INFRA_REF"], first["vars"]["PLATFORM_REF"], first["vars"]["CHECK"], first["vars"]["APPS_CHANGED"])
+cmds = [c["cmd"] for c in follow[2:]]
 judge = [i for i, c in enumerate(cmds) if c.startswith("scripts/inventory-diff.sh tests/ansible/copy/prod-inventory.txt .copy/vagrant-inventory.txt")]
 print("follow-judge", len(judge), all("vagrant-inventory-build" not in c and "copy-built" not in c for c in cmds[:judge[0]]) if judge else None)
 print("follow-last", cmds[-1])
@@ -133,7 +133,7 @@ PYWIRE
 check "test:copy:ready: the follow asked first, run when allowed; one refused or failed drops the record, then the revert, then a build" \
   "$(grep '^ready-order' <<< "$wiring")" "ready-order True"
 check "test:copy:follow: production's main onto the copy (test:copy:change with main, no check there, the apps recorded anew)" \
-  "$(grep '^follow-first' <<< "$wiring")" "follow-first test:copy:change main main no true"
+  "$(grep '^follow-first' <<< "$wiring")" "follow-first scripts/copy-lock.sh test:copy:change main main no true"
 check "  judged once by the copy's inventory against production's, before any of a build's records is written from it; the record dropped last" \
   "$(grep -E '^follow-(judge|last)' <<< "$wiring" | tr '\n' '|')" "follow-judge 1 True|follow-last scripts/copy-follow.sh unproven|"
 u=scripts/copy-unit.sh

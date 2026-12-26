@@ -501,6 +501,8 @@ tasks:
     vars:
       ALLOWED_MISSING: tests/ansible/copy/vagrant-allowed-missing.txt
     cmds:
+      # one copy run at a time (scripts/copy-lock.sh): test:copy:ready's own run when it calls this
+      - cmd: scripts/copy-lock.sh
       - task: test:copy:change
         vars:
           INFRA_REF: main
