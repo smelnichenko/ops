@@ -6,7 +6,9 @@ build per fix, waits nobody asked for. Here the order is the tool's and there is
 
   1. the test environment first: renovate/test-<unit> in infra and platform - approved on Renovate's dashboard where it
      still waits (then Renovate run once), its build green, merged at the head read, verified (upgrade-verify.sh);
-  2. the unit's own builds green, once - renovate/<unit> in infra, platform, ops (a repo it does not touch has none);
+  2. the local infra and platform mains brought to production's, the unit's branches holding it (wave-current.sh);
+     one cut from an older main: its rebase ticked on the dashboard, Renovate run once, asked again - still behind stops;
+     then the unit's own builds green, once - renovate/<unit> in infra, platform, ops (a repo it does not touch has none);
   3. production's plan read (copy-unit.sh --production): the proof's order, the proof's values. A one-way step in it
      (upgrade-kubeadm.yml) refuses the wave - such a unit is run by hand, said to the owner right before;
   4. the proof: the copy ready, the unit on it (task test:copy:ready, task test:copy:unit);
@@ -44,6 +46,7 @@ QUEUE = ("kubectl -n woodpecker exec -i woodpecker-postgres-1 -c postgres -- psq
 # each command the wave runs, replaceable by the harness (WAVE_RUN_<NAME>)
 RUN = {
     "RENOVATE": "scripts/upgrade-renovate.sh",
+    "CURRENT": "scripts/wave-current.sh {unit}",
     "VERIFY": "scripts/upgrade-verify.sh",
     "PLAN": "scripts/copy-unit.sh {unit} --production",
     "READY": "task --yes test:copy:ready",
@@ -77,14 +80,20 @@ def command(name, unit):
     return os.environ.get("WAVE_RUN_" + name, RUN[name]).format(unit=unit)
 
 
-def run(what, cmd, env=None, capture=False):
-    """a command in the ops checkout; its time kept; a failure stops the wave"""
+def execute(what, cmd, env=None, capture=False):
+    """a command in the ops checkout, its time kept"""
     say(f"=== WAVE start: {what}")
     t0 = time.time()
     r = subprocess.run(shlex.split(cmd), cwd=OPS, env={**os.environ, **(env or {})}, text=True,
                        stdout=subprocess.PIPE if capture else None, check=False)
     TIMES.append((what, time.time() - t0))
     say(f"=== WAVE end rc={r.returncode}: {what}")
+    return r
+
+
+def run(what, cmd, env=None, capture=False):
+    """a command whose failure stops the wave"""
+    r = execute(what, cmd, env, capture)
     if r.returncode != 0:
         raise Stop(f"{what} failed (exit {r.returncode})" + (": " + r.stdout.strip()[-400:] if capture and r.stdout else ""))
     return r.stdout if capture else ""
@@ -167,22 +176,37 @@ def verify(unit, merged, what):
     run(what, command("VERIFY", unit), env={"UPGRADE_VERIFY_REVISIONS": revisions} if revisions else None)
 
 
-def approve_twins(unit):
-    """the test twin ticked on each dashboard where it still waits; True when any was ticked"""
-    box = f"- [ ] <!-- approve-branch=renovate/test-{unit} -->"
+def tick(box, what):
+    """a dashboard's box ticked in each repository that still shows it unticked; True when any was ticked"""
     ticked = False
     for repo in TWINS:
         for issue in call("GET", f"/repos/{OWNER}/{repo}/issues?state=open&type=issues&q=Dependency%20Dashboard&limit=10") or []:
             body = issue.get("body") or ""
             if box in body:
                 call("PATCH", f"/repos/{OWNER}/{repo}/issues/{issue[NUMBER]}", {"body": body.replace(box, box.replace("[ ]", "[x]"))})
-                say(f"approved renovate/test-{unit} on {repo}#{issue[NUMBER]}")
+                say(f"{what} on {repo}#{issue[NUMBER]}")
                 ticked = True
     return ticked
 
 
+def current(unit):
+    """the local mains at production's, the unit's branches holding it - a branch behind rebased by Renovate, once"""
+    what = "the mains at production's, the unit's branches holding it"
+    behind = 3
+    rc = execute(what, command("CURRENT", unit)).returncode
+    if rc == behind:
+        if not tick(f"- [ ] <!-- rebase-branch=renovate/{unit} -->", f"the rebase of renovate/{unit} ticked"):
+            raise Stop(f"renovate/{unit} is behind production's main and no dashboard offers its rebase")
+        run("Renovate rebases the unit", command("RENOVATE", unit))
+        rc = execute(what, command("CURRENT", unit)).returncode
+        if rc == behind:
+            raise Stop(f"renovate/{unit} is still behind production's main after Renovate's run")
+    if rc != 0:
+        raise Stop(f"{what} failed (exit {rc})")
+
+
 def test_first(unit):
-    if approve_twins(unit):
+    if tick(f"- [ ] <!-- approve-branch=renovate/test-{unit} -->", f"approved renovate/test-{unit}"):
         run("Renovate opens the approved test units", command("RENOVATE", unit))
     merged = {}
     for repo in TWINS:
@@ -249,6 +273,7 @@ def production(unit, plan, prs, heads):
 
 def wave(unit):
     test_first(unit)
+    current(unit)
     prs = {}
     for repo in REPOS:
         pr = open_pr(repo, f"renovate/{unit}")

@@ -9,7 +9,7 @@ argo-chart kagent-crds kagent-crds@0.9.9
 argo-chart metrics-server metrics-server@3.14.0
 argo-chart plugin-barman-cloud plugin-barman-cloud@0.9.0
 argo-chart porkbun-webhook cert-manager-webhook-porkbun@1.0.0
-argo-chart prometheus kube-prometheus-stack@94.5.0
+argo-chart prometheus kube-prometheus-stack@94.7.1
 argo-chart scylla-manager scylla-manager@v1.24.0
 argo-chart scylla-operator scylla-operator@v1.24.0
 argo-chart strimzi strimzi-kafka-operator@1.4.0
@@ -214,6 +214,7 @@ image quay.io/jetstack/cert-manager-cainjector v1.22.0
 image quay.io/jetstack/cert-manager-controller v1.22.0
 image quay.io/jetstack/cert-manager-webhook v1.22.0
 image quay.io/prometheus-operator/prometheus-config-reloader v0.95.2
+image quay.io/prometheus-operator/prometheus-config-reloader v0.96.0
 image quay.io/prometheus-operator/prometheus-operator v0.95.2
 image quay.io/prometheus/prometheus v3.16.0-distroless
 image quay.io/prometheus/pushgateway v1.11.5
