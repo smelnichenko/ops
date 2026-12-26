@@ -15,6 +15,10 @@
 #   - production line by line in the plan's order: merges at the heads read, the verify on those commits, the builds'
 #     end waited for (read again until none runs), each task; then the ops unit, a last verify, the inventory;
 #   - a red build, a failed proof, a failed task: the wave stops there, said, nothing after it; no token: refused;
+#   - a build that errored before it ran (no status of it on the commit; the CI's own record read - the PIPELINE
+#     stand-in): restarted through the CI's API as its token when the forge did not answer the CI, then waited for as
+#     any build; errored for another reason, or no CI token: stopped, said, nothing restarted; a build merely not
+#     started: waited for, nothing restarted;
 #   - every step's time printed at the end.
 # NOT COVERED: the forge's real answers, Renovate itself, the copy, production's tasks - the wave's first real run.
 set -u
@@ -49,14 +53,21 @@ class H(http.server.BaseHTTPRequestHandler):
         m = re.fullmatch(r"/repos/schnappy/([^/]+)/commits/([0-9a-f]+)/statuses", p)
         if m:
             # a status that is not the build's (Renovate's own) fails here: read as the build, every wave would stop
-            return self.answer([{"context": "ci/woodpecker/push/ci", "status": s["builds"].get(m.group(2), "success")},
-                                {"context": "renovate/stability-days", "status": "failure"}])
+            st = s["builds"].get(m.group(2), "success")  # "none": the commit carries no status of its build
+            return self.answer(([] if st == "none" else [{"context": "ci/woodpecker/push/ci", "status": st}])
+                               + [{"context": "renovate/stability-days", "status": "failure"}])
         m = re.fullmatch(r"/repos/schnappy/([^/]+)/issues", p)
         if m:
             return self.answer([{"number": 56, "body": s["dash"].get(m.group(1), "")}])
         self.answer({"message": "not found"}, 404)
     def do_POST(self):
         s, p, b = state(), urllib.parse.urlparse(self.path).path.removeprefix("/api/v1"), self.body()
+        m = re.fullmatch(r"/ci/api/repos/(\d+)/pipelines/(\d+)", p)
+        if m:  # the CI's restart: the build runs after all - its status on the commit from now on
+            ran(f"RESTART {m.group(1)}/{m.group(2)} as {self.headers.get('Authorization')}")
+            s["builds"] = {k: v for k, v in s["builds"].items() if v != "none"}
+            save(s)
+            return self.answer({})
         m = re.fullmatch(r"/repos/schnappy/([^/]+)/pulls/(\d+)/merge", p)
         pr = next(pr for pr in s["prs"] if pr["repo"] == m.group(1) and pr["number"] == int(m.group(2)))
         if b.get("head_commit_id") != pr["head"]["sha"] or s.get("refuse_merge") == f"{m.group(1)}#{m.group(2)}":
@@ -93,6 +104,7 @@ json.dump(s, open(W + "/state.json", "w"))
 P
     ;;
   PLAN) cat "$W/plan" ;;
+  PIPELINE) cat "$W/pipeline" ;;
   CURRENT) n=$(cat "$W/behind" 2> /dev/null || echo 0); if [ "$n" -gt 0 ]; then echo $((n - 1)) > "$W/behind"; exit 3; fi ;;
   QUEUE) n=$(cat "$W/queue" 2> /dev/null || echo 0); [ "$n" -gt 0 ] && echo $((n - 1)) > "$W/queue"; echo "$n"; exit 0 ;;
   task)
@@ -124,7 +136,7 @@ BOX = "- [ ] <!-- approve-branch=renovate/test-wave -->update wave"
 REBASE = "- [ ] <!-- rebase-branch=renovate/wave -->update wave"
 PLAN = ["merge infra renovate/wave", "merge platform renovate/wave", "verify", "task --yes deploy:patroni:upgrade -- -e @/x/patroni.yml",
         "builds-ended", "task --yes deploy:mesh:restart -- -e istio_version=1.32.2"]
-def fixture(plan=PLAN, builds=None, dash=True, twin=True, prs=None, queue=0, behind=0, rebase=False, **more):
+def fixture(plan=PLAN, builds=None, dash=True, twin=True, prs=None, queue=0, behind=0, rebase=False, pipeline="", **more):
     s = {"prs": prs if prs is not None else [pr("infra", 137, "renovate/wave", "a" * 40), pr("platform", 152, "renovate/wave", "b" * 40),
                                              pr("ops", 213, "renovate/wave", "c" * 40)],
          "builds": builds or {}, "dash": {"infra": ("intro\n" + BOX + "\nrest") if dash else "", "platform": ("open\n" + REBASE + "\nrest") if rebase else ""},
@@ -133,18 +145,20 @@ def fixture(plan=PLAN, builds=None, dash=True, twin=True, prs=None, queue=0, beh
     open(os.path.join(W, "plan"), "w").write("\n".join(plan) + "\n")
     open(os.path.join(W, "queue"), "w").write(str(queue))
     open(os.path.join(W, "behind"), "w").write(str(behind))
+    open(os.path.join(W, "pipeline"), "w").write(pipeline)
     for name in ("ran", "auth"):
         if os.path.exists(os.path.join(W, name)):
             os.remove(os.path.join(W, name))
-def run(unit="wave", token="BOT", **env):
+def run(unit="wave", token="BOT", ci_token="CI", **env):
     e = {**os.environ, "W": W, "PATH": os.path.join(W, "bin") + ":" + os.environ["PATH"], "WAVE_API": f"http://127.0.0.1:{PORT}/api/v1",
-         "WAVE_POLL": "0", "WAVE_BUILD_WAIT": "3", "RENOVATE_TOKEN": token,
+         "WAVE_POLL": "0", "WAVE_BUILD_WAIT": "3", "RENOVATE_TOKEN": token, "WOODPECKER_API_TOKEN": ci_token,
+         "WAVE_CI": f"http://127.0.0.1:{PORT}/ci", "WAVE_RUN_PIPELINE": f"{W}/bin/cmd PIPELINE {{repo}} {{sha}}",
          **{"WAVE_RUN_" + n: f"{W}/bin/cmd {n}" + (" {unit}" if n in ("PLAN", "CURRENT") else "") for n in ("RENOVATE", "VERIFY", "PLAN", "QUEUE", "CURRENT")}, **env}
     r = subprocess.run([sys.executable, "scripts/upgrade-wave.py", unit], capture_output=True, text=True, env=e, timeout=120)
     return r.returncode, r.stdout + r.stderr
 def ran():
     try:
-        return [l for l in raw() if not l.startswith("CURRENT")]
+        return [l for l in raw() if not l.startswith(("CURRENT", "PIPELINE", "RESTART"))]
     except FileNotFoundError:
         return []
 def raw():
@@ -208,6 +222,24 @@ check("a build of the unit red: stopped before the plan and the copy - only the 
 fixture(builds={"a" * 40: "pending"})
 rc, out = run()
 check("a build that never ends: stopped when its wait is up, said", (rc, "did not end (pending" in out, ran()), (1, True, FULL[:4]))
+SILENT = '5|7|error|[{"type":"generic","message":"could not load config from forge: forge did not answer within 30s (tried 3 times)"}]'
+ci = lambda: [l for l in raw() if l.startswith(("PIPELINE", "RESTART"))]
+fixture(dash=False, twin=False, builds={"a" * 40: "none"}, pipeline=SILENT)
+rc, out = run()
+check("a build that errored before it ran, the forge not answering the CI: the CI's record of that commit read, the build restarted"
+      " through the CI's API as its token - once - then waited for like any build; the wave as ever",
+      (rc, ci(), ran()), (0, ["PIPELINE infra " + "a" * 40, "RESTART 5/7 as Bearer CI"], FULL[4:]))
+fixture(dash=False, twin=False, builds={"a" * 40: "none"}, pipeline='5|7|error|[{"type":"linter","message":"steps: a step needs an image"}]')
+rc, out = run()
+check("  errored for another reason (its own configuration): stopped, said with the CI's words - nothing restarted",
+      (rc, "errored before it ran (build 7)" in out and "a step needs an image" in out, [l for l in ci() if l.startswith("RESTART")]), (1, True, []))
+fixture(dash=False, twin=False, builds={"a" * 40: "none"}, pipeline=SILENT)
+rc, out = run(ci_token="")
+check("  no CI token: stopped, said - nothing requested of the CI", (rc, "WOODPECKER_API_TOKEN is empty" in out, [l for l in ci() if l.startswith("RESTART")]), (1, True, []))
+fixture(dash=False, twin=False, builds={"a" * 40: "none"}, pipeline="5|7|pending|")
+rc, out = run()
+check("  a build merely not started yet (the CI has it pending): waited for, nothing restarted",
+      (rc, "did not end (none" in out, [l for l in ci() if l.startswith("RESTART")]), (1, True, []))
 KUBEADM = "task --yes deploy:kubeadm:upgrade -- -e k8s_upgrade_to=1.38.0"
 fixture(dash=False, twin=False, plan=PLAN[:3] + [KUBEADM])
 rc, out = run()

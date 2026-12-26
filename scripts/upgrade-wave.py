@@ -8,7 +8,9 @@ build per fix, waits nobody asked for. Here the order is the tool's and there is
      still waits (then Renovate run once), its build green, merged at the head read, verified (upgrade-verify.sh);
   2. the local infra and platform mains brought to production's, the unit's branches holding it (wave-current.sh);
      one cut from an older main: its rebase ticked on the dashboard, Renovate run once, asked again - still behind stops;
-     then the unit's own builds green, once - renovate/<unit> in infra, platform, ops (a repo it does not touch has none);
+     then the unit's own builds green, once - a build that errored before it ran because the forge did not answer
+     the CI (Renovate's burst of pushes: 12 builds on 2026-12-25, 4 on 2026-12-26, the wave waiting 29 minutes on
+     them) is restarted here through the CI's API; one that errored for another reason stops the wave, said - renovate/<unit> in infra, platform, ops (a repo it does not touch has none);
   3. production's plan read (copy-unit.sh --production): the proof's order, the proof's values - Kubernetes' own
      upgrade (deploy:kubeadm:upgrade) a line like any other since 2026-12-26 (the owner: no unit is set aside to be
      run by hand because it cannot be reverted);
@@ -22,7 +24,8 @@ first step that fails stops the wave there, said; nothing after it runs.
 NOT here: the backups a unit's moved images call for, the record (docs/upgrades, the inventory's commit) - the round's
 one branch carries those. A wave that stopped half-way is finished by hand from the step it names.
 
-Usage: scripts/upgrade-wave.py <unit>            Env: RENOVATE_TOKEN (ops/.env - merges and ticks as the bot)
+Usage: scripts/upgrade-wave.py <unit>            Env: RENOVATE_TOKEN (ops/.env - merges and ticks as the bot),
+                                                      WOODPECKER_API_TOKEN (ops/.env - restarts an errored build)
 Harness: tests/ansible/unit/upgrade-wave (WAVE_API, WAVE_RUN_<STEP> stand in for the forge and the commands).
 """
 import json
@@ -42,8 +45,13 @@ TWINS = ("infra", "platform")
 REPOS = ("infra", "platform", "ops")
 POLL = float(os.environ.get("WAVE_POLL", "20"))
 BUILD_WAIT = float(os.environ.get("WAVE_BUILD_WAIT", "7200"))
-QUEUE = ("kubectl -n woodpecker exec -i woodpecker-postgres-1 -c postgres -- psql -At -d woodpecker -c "
-         "\"select count(*) from pipelines where status in ('running','pending')\"")
+CI = os.environ.get("WAVE_CI", "https://ci.pmon.dev").rstrip("/")
+PSQL = "kubectl -n woodpecker exec -i woodpecker-postgres-1 -c postgres -- psql -At -d woodpecker -c "
+# the newest build of a commit, as the CI's own database has it: "<repo id>|<number>|<status>|<its errors>"
+PIPELINE = (PSQL + "\"select r.id, p.number, p.status, coalesce(p.errors::text, '') from pipelines p join repos r on "
+            "r.id = p.repo_id where r.full_name = 'schnappy/{repo}' and p.commit = '{sha}' order by p.id desc limit 1\"")
+FORGE_SILENT = "could not load config from forge"
+QUEUE = PSQL + "\"select count(*) from pipelines where status in ('running','pending')\""
 # each command the wave runs, replaceable by the harness (WAVE_RUN_<NAME>)
 RUN = {
     "RENOVATE": "scripts/upgrade-renovate.sh",
@@ -53,6 +61,7 @@ RUN = {
     "READY": "task --yes test:copy:ready",
     "PROOF": "task --yes test:copy:unit UNIT={unit}",
     "QUEUE": QUEUE,
+    "PIPELINE": PIPELINE,
     "INVENTORY": "task test:copy:inventory",
 }
 NUMBER = "number"
@@ -77,8 +86,8 @@ def call(method, path, body=None):
     return json.loads(raw) if raw.strip() else None
 
 
-def command(name, unit):
-    return os.environ.get("WAVE_RUN_" + name, RUN[name]).format(unit=unit)
+def command(name, unit, **more):
+    return os.environ.get("WAVE_RUN_" + name, RUN[name]).format(unit=unit, **more)
 
 
 def execute(what, cmd, env=None, capture=False):
@@ -137,6 +146,27 @@ def ci_state(repo, sha):
     return "green" if verdicts == {"success"} else "pending"
 
 
+def revive(repo, sha, name):
+    """a build that errored before it ran: restarted when the forge did not answer the CI, else the wave stops"""
+    out = subprocess.run(shlex.split(command("PIPELINE", "", repo=repo, sha=sha)), cwd=OPS, capture_output=True, text=True, check=False)
+    fields = out.stdout.strip().split("|", 3)
+    if out.returncode != 0 or len(fields) != 4 or fields[2] != "error":
+        return
+    repo_id, number, _, errors = fields
+    if FORGE_SILENT not in errors:
+        raise Stop(f"the build of {name} errored before it ran (build {number}): {errors[:300]}")
+    token = os.environ.get("WOODPECKER_API_TOKEN", "")
+    if not token:
+        raise Stop(f"the build of {name} errored before it ran (build {number}: the forge did not answer the CI) and "
+                   "WOODPECKER_API_TOKEN is empty (ops/.env) - restart it")
+    req = urllib.request.Request(f"{CI}/api/repos/{repo_id}/pipelines/{number}", method="POST")
+    # the CI's token to the CI alone: never carried on to another host by a redirect
+    req.add_unredirected_header("Authorization", "Bearer " + token)
+    with urllib.request.urlopen(req, timeout=60):
+        pass
+    say(f"build {number} of {name} errored before it ran (the forge did not answer the CI) - restarted")
+
+
 def green(repo, pr):
     """the pull request's head, once its build is green - waited for by its end; red stops the wave"""
     sha, name = pr["head"]["sha"], tag(repo, pr)
@@ -145,6 +175,8 @@ def green(repo, pr):
         state = ci_state(repo, sha)
         if state == "green":
             return sha
+        if state == "none":
+            revive(repo, sha, name)
         if state == "red":
             raise Stop(f"the build of {name} is red at {sha[:10]} - fixed on its branch, then the wave again")
         if time.time() > end:
