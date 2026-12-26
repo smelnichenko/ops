@@ -8,7 +8,7 @@
 #   kubeadm  192.168.56.10  — kubeadm cluster node
 #
 # Host requirements (Intel Core Ultra 125H, 32GB RAM - the radar station runs on it too):
-#   pi1: 2 CPUs, 2GB — pi2: 2 CPUs, 2GB — kubeadm: 14 CPUs, 18GB; started only with that much available and 2 GB more
+#   pi1: 2 CPUs, 2GB — pi2: 2 CPUs, 2GB — kubeadm: 14 CPUs, 20GB; started only with that much available and 2 GB more
 #
 # VIP: 192.168.56.50 (Keepalived, floats between pi1/pi2)
 #
@@ -217,10 +217,13 @@ Vagrant.configure(VAGRANTFILE_API_VERSION) do |config|
     k.vm.hostname = "ten"
     k.vm.network "private_network", ip: "192.168.56.10"
     k.vm.provider "libvirt" do |v|
-      # 18 GB (2026-11-13; was 20): the workstation's radar station needs its room (pi1's comment) - the copy's requests
-      # and the JVMs' heaps sized to it (tests/ansible/copy/vagrant-overlay, ~14.8 GiB of ~17.4 allocatable)
+      # 20 GB (the owner, 2026-12-26; 18 from 2026-11-13 for the workstation's radar station - pi1's comment): since
+      # Kubernetes 1.37 the copy at rest held 16.4 - 17.4 of the 18 GB (the API server alone 2 GB) and the kernel killed
+      # masi for the NODE's memory (global_oom) in three of that day's runs - twice in the readiness smoke, each after an
+      # hour's build. The copy's requests and the JVMs' heaps stay as sized for 18 (tests/ansible/copy/vagrant-overlay,
+      # ~14.8 GiB): the 2 GB are room, not load
       # VAGRANT_TEN_MEMORY for a test that runs no cluster on it (test:nexus: Gluster's arbiter alone); the guard reads it
-      v.memory = Integer(ENV.fetch("VAGRANT_TEN_MEMORY", "18432"))
+      v.memory = Integer(ENV.fetch("VAGRANT_TEN_MEMORY", "20480"))
       # production's pods request ~8 CPUs (ten: 20, 44% requested). With 8 the copy sat at 98% and a new pod - the
       # k6 smoke, a rollout's surge pod - could not be scheduled (2026-10-03). vCPUs cost the host no memory.
       v.cpus = 14
