@@ -1,0 +1,97 @@
+---
+# Paca's client: the software factory's board (ops plan 138) signs people in through Keycloak. Confidential, the
+# authorization code flow to Paca's one callback; no roles in its tokens (fullScopeAllowed off, no scope mapping), no
+# password grant, implicit flow, device grant or service account. Its secret is the environment's
+# PACA_KEYCLOAK_CLIENT_SECRET when set - the value Paca's SSO provider holds - and otherwise whatever the client has.
+# Created when absent, converged on every run, proven at the end; the realm itself is read, never written.
+# The way back: paca_client.enabled false, then this play.
+# Expects: paca_client, _kc_pw, keycloak_url, realm
+
+- name: A fresh Keycloak admin token for Paca's client
+  ansible.builtin.uri:
+    follow_redirects: none
+    url: "{{ keycloak_url }}/realms/master/protocol/openid-connect/token"
+    method: POST
+    body_format: form-urlencoded
+    body:
+      client_id: admin-cli
+      username: admin
+      password: "{{ _kc_pw.stdout | trim }}"
+      grant_type: password
+    validate_certs: true
+  register: kc_token
+  no_log: true
+
+- name: Paca's client as wanted, its secret from the environment when set
+  ansible.builtin.set_fact:
+    _paca_want: >-
+      {{ paca_client | combine({'secret': lookup('env', 'PACA_KEYCLOAK_CLIENT_SECRET')}
+         if lookup('env', 'PACA_KEYCLOAK_CLIENT_SECRET') else {}) }}
+  no_log: true  # the secret
+
+- name: Look up Paca's client
+  no_log: true  # a token in its headers: the module logs its arguments on its host
+  ansible.builtin.uri:
+    follow_redirects: none
+    url: "{{ keycloak_url }}/admin/realms/{{ realm }}/clients?clientId={{ paca_client.clientId | urlencode }}"
+    headers:
+      Authorization: "Bearer {{ kc_token.json.access_token }}"
+  register: _paca_found
+
+- name: Create Paca's client
+  no_log: true  # a token in its headers, the secret in its body
+  ansible.builtin.uri:
+    follow_redirects: none
+    url: "{{ keycloak_url }}/admin/realms/{{ realm }}/clients"
+    method: POST
+    headers:
+      Authorization: "Bearer {{ kc_token.json.access_token }}"
+    body_format: json
+    body: "{{ _paca_want }}"
+    status_code: [201]
+  when: _paca_found.json | length == 0
+  changed_when: true
+
+- name: Read Paca's client
+  no_log: true  # a token in its headers, the secret in the answer
+  ansible.builtin.uri:
+    follow_redirects: none
+    url: "{{ keycloak_url }}/admin/realms/{{ realm }}/clients?clientId={{ paca_client.clientId | urlencode }}"
+    headers:
+      Authorization: "Bearer {{ kc_token.json.access_token }}"
+  register: _paca_client
+
+# Converged: every field listed set as listed (a re-run writes nothing when they hold)
+- name: Paca's client as designed
+  no_log: true  # a token in its headers, the secret in its body
+  ansible.builtin.uri:
+    follow_redirects: none
+    url: "{{ keycloak_url }}/admin/realms/{{ realm }}/clients/{{ _paca_client.json[0].id }}"
+    method: PUT
+    headers:
+      Authorization: "Bearer {{ kc_token.json.access_token }}"
+    body_format: json
+    body: "{{ _paca_client.json[0] | combine(_paca_want, recursive=true) }}"
+    status_code: [204]
+  when: _paca_client.json[0] != (_paca_client.json[0] | combine(_paca_want, recursive=true))
+  changed_when: true
+
+- name: Read Paca's client's realm-role scope and the client as it stands
+  no_log: true  # a token in its headers, the secret in the answer
+  ansible.builtin.uri:
+    follow_redirects: none
+    url: "{{ keycloak_url }}/admin/realms/{{ realm }}/clients/{{ _paca_client.json[0].id }}{{ item }}"
+    headers:
+      Authorization: "Bearer {{ kc_token.json.access_token }}"
+  loop: ["", /scope-mappings/realm]
+  register: _paca_now
+
+- name: Paca's client is as designed - confidential, its one callback, no roles in its tokens
+  ansible.builtin.assert:
+    that:
+      - _paca_now.results[0].json == (_paca_now.results[0].json | combine(_paca_want, recursive=true))
+      - _paca_now.results[1].json | length == 0
+    fail_msg: >-
+      paca is not as designed - its listed fields as they stand:
+      {{ _paca_now.results[0].json | dict2items | selectattr('key', 'in', paca_client.keys() | list) | items2dict | to_json }};
+      its realm-role scope: {{ _paca_now.results[1].json | map(attribute='name') | list | to_json }}
