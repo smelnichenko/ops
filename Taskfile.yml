@@ -1807,6 +1807,11 @@ tasks:
   # kept. Each run rotates its tokens; the ones Vault held stay until the next run (the cluster's Secret holds them
   # until External Secrets refreshes). The admin's password from .env (FORGEJO_ADMIN_*). No preview (no CLI_ARGS: a
   # --check would only be refused - a run rotates the bot's password and tokens).
+  deploy:kagent-setup:
+    desc: "PRODUCTION: kagent 1.1 on Agent Substrate - the one-time steps no chart makes (task deploy:kagent-setup -- identity|store|database)"
+    cmds:
+      - scripts/kagent-setup.sh {{.CLI_ARGS}}
+
   deploy:ci-bot:
     desc: "PRODUCTION: Woodpecker CI's Forgejo account (woodpecker-ci, no admin), its teams and scoped tokens, in Vault"
     dir: deploy/ansible
