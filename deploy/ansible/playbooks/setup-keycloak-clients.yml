@@ -6,6 +6,7 @@
 # 2. Adds every app role to the "Admins" composite.
 # 3. Assigns realm roles to client service accounts (k6-smoke).
 # 3b. Keeps the masi-mcp client (Claude Code's sign-in to masi's MCP endpoint) as designed: JOBS alone, offline tokens capped.
+# 3b'. Keeps Paca's client (the factory's board, ops plan 138) as designed: confidential, its one callback, no roles.
 # 3c. Keeps the audience "centrifugo" in the tokens of `app`, the browser's client: live updates (chat, chess) need it.
 # 4. FAILS when a listed role is absent afterwards. The old assignment task selected the
 #    roles it found and silently dropped the rest — "VIEW" was never a realm role and the
@@ -70,6 +71,24 @@
         # its offline sessions (Claude Code's sign-in) capped: 7 days unused, 30 days at most - then sign in again
         client.offline.session.idle.timeout: "604800"
         client.offline.session.max.lifespan: "2592000"
+    # Paca's sign-in through Keycloak (tasks/keycloak-paca-client.yml): ops plan 138's board, on trial at paca.pmon.dev.
+    # Confidential, the authorization code flow to Paca's one callback, no roles in its tokens (Paca reads who signed in
+    # and nothing else), no password grant, implicit flow, device grant or service account. Its secret comes from the
+    # environment (PACA_KEYCLOAK_CLIENT_SECRET, the value Paca's SSO provider holds); unset, the client keeps the one it
+    # has. The way back: enabled false here, then this play.
+    paca_client:
+      clientId: paca
+      name: Paca, the software factory's board
+      enabled: true
+      publicClient: false
+      standardFlowEnabled: true
+      implicitFlowEnabled: false
+      directAccessGrantsEnabled: false
+      serviceAccountsEnabled: false
+      fullScopeAllowed: false
+      redirectUris: ["https://paca.pmon.dev/api/v1/auth/sso/keycloak/callback"]
+      attributes:
+        oauth2.device.authorization.grant.enabled: "false"
     # The audience Centrifugo requires of a browser's login token (the realtime values' jwks.audience), put there by a
     # mapper on the browser's client alone: no other client's token opens a connection. The way back: the mapper deleted
     # in Keycloak and this block's task taken out. Values are strings, as Keycloak keeps them
@@ -193,6 +212,9 @@
 
     - name: The masi-mcp client (Claude Code's sign-in to masi's MCP endpoint)
       ansible.builtin.include_tasks: tasks/keycloak-masi-mcp-client.yml
+
+    - name: Paca's client (the factory's board signs people in through Keycloak)
+      ansible.builtin.include_tasks: tasks/keycloak-paca-client.yml
 
     - name: The browser's client (its tokens name Centrifugo's audience)
       ansible.builtin.include_tasks: tasks/keycloak-realtime-audience.yml
