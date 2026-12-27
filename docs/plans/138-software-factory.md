@@ -60,26 +60,30 @@ and direct pushes are closed for every account except the operator's. No agent g
 
 ## To be worked out, each one, before this plan can be approved
 
-1. **The board.** Researched on 2026-12-27 (https://claude.ai/artifact/SEw8KCfdabA5pUY8YzSRK6); without kagent a
-   board that starts agents itself on a machine of ours fits. Read in depth the same evening:
+1. **The board.** Researched on 2026-12-27: boards for kagent (https://claude.ai/artifact/SEw8KCfdabA5pUY8YzSRK6), then
+   boards that start agents on a machine of ours (https://claude.ai/artifact/1TPyss1HJ2WdogBfPgQFiK). Multica, the
+   most used, is out: its licence adds terms to Apache 2.0 (the operator). Paperclip is out: no Helm chart, GitHub only,
+   its agents beside the board's own secrets. Proposed, to be tried in this order:
 
-   | | Multica (proposed) | Paperclip |
+   | | **Paca** (first) | **It's a Plan** (second) |
    |---|---|---|
-   | Agents in `agent-work` | its daemon runs there as an ordinary user, connects out only, drives Claude Code (Opus 5.5 listed) | its server runs there with the agents, or agents reached over SSH (experimental, off by default) |
-   | Server | official Helm chart 0.17.4, PostgreSQL | a container image; no Helm chart |
-   | Forgejo | each card's pull request and build mirrored, the card moved to Done on merge; the agent opens the pull request itself | none: pull requests and reviews GitHub only |
-   | Login | email code or Google; OIDC asked since April, not built | email and password; OIDC asked since April, not built |
-   | One agent per card | a run bound to one agent | atomic checkout, a second agent refused |
-   | Phone | installable web app | installable web app |
-   | Licence, maturity | Apache 2.0 with terms (no reselling or hosting for others, the name kept); 62k stars, 460 contributors, releases most weekdays | MIT; 125k stars, 367 contributors, weekly; 12 security advisories, 5 critical |
-   | Against it | Claude Code run with every prompt off; its token readable by the agent | agents beside the board's database and keys; secrets of the server visible to agents |
+   | Licence | Apache-2.0, no paid tiers promised | AGPL-3.0, its runner Apache-2.0; open core |
+   | Agents in `agent-work` | a bridge that connects out, Claude Code | a runner that connects out, a time-limited claim on a card with a heartbeat, Claude Code |
+   | Forgejo | a plugin, four days old, tried on Codeberg only | yes |
+   | Keycloak | yes | yes, free for the instance |
+   | Kubernetes | Helm chart | Helm chart |
+   | Latest release | v0.24.0, 23 Dec | v2.1.0, 21 Dec |
+   | Use (GitHub, 27 Dec) | 2,237 stars, 261 forks, 79 contributors, 12 people opening issues in 90 days | 3,510 stars, 478 forks, 80 contributors, 7 people opening issues in 90 days |
+   | Against it | several agents can take one card | agent-to-agent review and the audit log paid ($240 or $500 a year) |
 
-   Proposed: **Multica**, its server in the cluster, its daemon in `agent-work` on karabas. To settle with it: the
-   login (email codes through our mail, or Keycloak in front), the agent's Forgejo tool for pull requests, and that its
-   token is useless outside the board. Forgejo's own issues and Vikunja stay the fallbacks.
-2. **How a card wakes an agent**: with Multica, assigning a card to an agent starts a run on the daemon in
-   `agent-work`; the agent sets the card in progress, then in review, and the next step is the next agent's card.
-   Never a runner of our own.
+   The trial, for each: its agent program inside `agent-work`, a Claude Code run on a test card, a pull request on our
+   Forgejo, the login through Keycloak; for Paca whether one agent per card can be held, for It's a Plan whether its
+   free edition is enough without the paid review flow. Neither isolates the agent (both run Claude Code with its
+   prompts off): agent-box's container stays the wall. Forgejo's own issues stay the fallback, with Sortie (Apache-2.0)
+   starting Claude Code from them.
+2. **How a card wakes an agent**: the board itself - a card assigned to an agent is taken by that agent's program in
+   `agent-work`, which runs Claude Code on it, moves the card on and reports back on it; the next step is the next
+   agent's card. Never a runner of our own.
 3. **The specification agent and voice**: where the operator speaks (the board's page, the phone), and how the
    approved specification lands in the repository and on the board.
 4. **Our git server**: a git token per agent, and how it is kept from being read and sent anywhere when it sits in
