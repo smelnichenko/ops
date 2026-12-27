@@ -60,20 +60,26 @@ and direct pushes are closed for every account except the operator's. No agent g
 
 ## To be worked out, each one, before this plan can be approved
 
-1. **The board.** Researched on 2026-12-27 for kagent (https://claude.ai/artifact/SEw8KCfdabA5pUY8YzSRK6); without
-   kagent the field is wider: a board that starts agents itself on a machine of ours now fits. To decide:
-   - **Multica** (62k stars, 481 contributors, release of 25 Dec): the leading agent board; a Helm chart, Forgejo
-     support, agents connected over the network with a token. Against it: no Keycloak login, no claim of a card.
-   - **Paperclip** (125k stars, MIT): tickets, one agent per card, approvals, an audit trail; it wakes an agent by
-     calling an address we run. Against it: no Helm chart, GitHub only.
-   - **Forgejo's own issues**, labels as the columns: already running, behind Keycloak, card and pull request in one
-     place. Against it: no column board agents can move.
-   - **Vikunja**: Keycloak login, a phone app with a kanban, bot users as assignees, all free. Against it: no tool
-     connection for agents.
-   To check for each: that its agent side runs inside `agent-work` on karabas, and what it would put on karabas.
-2. **How a card wakes an agent**, and how the steps hand a card on: by the board itself where it starts agents
-   (Multica, Paperclip), or an agent started every few minutes that takes the next card of its column. Never a runner
-   of our own.
+1. **The board.** Researched on 2026-12-27 (https://claude.ai/artifact/SEw8KCfdabA5pUY8YzSRK6); without kagent a
+   board that starts agents itself on a machine of ours fits. Read in depth the same evening:
+
+   | | Multica (proposed) | Paperclip |
+   |---|---|---|
+   | Agents in `agent-work` | its daemon runs there as an ordinary user, connects out only, drives Claude Code (Opus 5.5 listed) | its server runs there with the agents, or agents reached over SSH (experimental, off by default) |
+   | Server | official Helm chart 0.17.4, PostgreSQL | a container image; no Helm chart |
+   | Forgejo | each card's pull request and build mirrored, the card moved to Done on merge; the agent opens the pull request itself | none: pull requests and reviews GitHub only |
+   | Login | email code or Google; OIDC asked since April, not built | email and password; OIDC asked since April, not built |
+   | One agent per card | a run bound to one agent | atomic checkout, a second agent refused |
+   | Phone | installable web app | installable web app |
+   | Licence, maturity | Apache 2.0 with terms (no reselling or hosting for others, the name kept); 62k stars, 460 contributors, releases most weekdays | MIT; 125k stars, 367 contributors, weekly; 12 security advisories, 5 critical |
+   | Against it | Claude Code run with every prompt off; its token readable by the agent | agents beside the board's database and keys; secrets of the server visible to agents |
+
+   Proposed: **Multica**, its server in the cluster, its daemon in `agent-work` on karabas. To settle with it: the
+   login (email codes through our mail, or Keycloak in front), the agent's Forgejo tool for pull requests, and that its
+   token is useless outside the board. Forgejo's own issues and Vikunja stay the fallbacks.
+2. **How a card wakes an agent**: with Multica, assigning a card to an agent starts a run on the daemon in
+   `agent-work`; the agent sets the card in progress, then in review, and the next step is the next agent's card.
+   Never a runner of our own.
 3. **The specification agent and voice**: where the operator speaks (the board's page, the phone), and how the
    approved specification lands in the repository and on the board.
 4. **Our git server**: a git token per agent, and how it is kept from being read and sent anywhere when it sits in
