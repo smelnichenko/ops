@@ -143,12 +143,21 @@
       "enabled": false
     },
     {
-      "description": "kagent is disabled in production and left alone - nothing upgrades it",
-      "matchFileNames": [
-        "clusters/production/argocd/apps/kagent.yaml",
-        "clusters/production/kagent/**"
+      "description": "kagent and Agent Substrate together, one unit at every update type (renovate/kagent): kagent's charts and Substrate's are released as one version and never upgraded apart (kagent's reference/versions page) - the six charts of clusters/production/argocd/apps/kagent.yaml and the worker image of clusters/production/kagent/values.yaml. Their 1.x has no upgrade path from 0.x; a major is read whole before it is approved",
+      "matchPackageNames": [
+        "kagent-crds",
+        "kagent",
+        "substrate-crds",
+        "substrate-podcert",
+        "substrate-atelet",
+        "substrate",
+        "/^ghcr\\.io\\/kagent-dev\\//"
       ],
-      "enabled": false
+      "groupName": "kagent",
+      "groupSlug": "kagent",
+      "group": {
+        "branchTopic": "kagent"
+      }
     },
     {
       "description": "The retired in-cluster Vault's values: no Argo app reads them (Vault runs on the Pis - deploy/ansible/vars/vault.yml)",
