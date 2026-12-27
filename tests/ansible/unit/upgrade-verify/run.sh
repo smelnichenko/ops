@@ -175,31 +175,30 @@ W_APPS = OK_APPS + [app("woodpecker", sources=[("https://git.pmon.dev/schnappy/i
                     app("schnappy-sonarqube", op="Succeeded", sources=[("https://git.pmon.dev/schnappy/platform.git", "main"),
                                                                        ("https://git.pmon.dev/schnappy/infra.git", "main")],
                         revisions=["b" * 40, "c" * 40]),
-                    app("kagent-crds"), app("schnappy-test-apps"), app("pr-12-site"), app("pr-13-site"), app("schnappy-testing")]
+                    app("schnappy-test-apps"), app("pr-12-site"), app("pr-13-site"), app("schnappy-testing")]
 W_APPS[-3]["metadata"]["ownerReferences"] = [{"kind": "ApplicationSet", "name": "schnappy-pr-envs"}]
 W_APPS[-2]["metadata"]["ownerReferences"] = [{"kind": "ApplicationSet", "name": "someone-elses"}]
 rc, out = run(W_APPS, OK_PODS, hold="2")
 lines = out.strip().splitlines()
 proven = [l for l in lines if l.startswith("PROVEN IN PRODUCTION ALONE")]
 P = "PROVEN IN PRODUCTION ALONE (the copy leaves it out): "
-check("the apps the copy leaves out named at the hold's end with their state - by a dropped app file's stem (kagent-crds "
-      "beside kagent's), a dropped directory, a dropped ApplicationSet's own; a multi-source app's revisions; the copy's own, "
+check("the apps the copy leaves out named at the hold's end with their state - by a dropped app file's stem (woodpecker) "
+      "or a name starting with one (schnappy-test-apps), a dropped directory, a dropped ApplicationSet's own; a multi-source app's revisions; the copy's own, "
       "another set's and a name only like one unnamed; the verdict still the last line", (rc, proven, lines[-1]),
-      (0, [P + "kagent-crds - Synced/Healthy at ?, its last sync Succeeded",
-           P + "pr-12-site - Synced/Healthy at ?, its last sync Succeeded",
+      (0, [P + "pr-12-site - Synced/Healthy at ?, its last sync Succeeded",
            P + "schnappy-sonarqube - Synced/Healthy at bbbbbbbb,cccccccc, its last sync Succeeded",
            P + "schnappy-test-apps - Synced/Healthy at ?, its last sync Succeeded",
            P + "woodpecker - Synced/Healthy at aaaaaaaa, its last sync Succeeded"],
        "SETTLED AND QUIET for 2 min"))
 # an app left out not healthy (the test environment's, which the looks leave unjudged), one with no last sync, a short
 # revision: each said as it is - never "proven"
-NP_APPS = OK_APPS + [app("schnappy-test-apps"), app("kagent", op=None),
+NP_APPS = OK_APPS + [app("schnappy-test-apps"), app("schnappy-sonarqube", op=None),
                      app("woodpecker", sources=[("https://git.pmon.dev/schnappy/infra.git", "main")], revisions=["abc"], single=True)]
 NP_FINAL = OK_APPS + [app("schnappy-test-apps", health="Degraded")] + NP_APPS[-2:]
 rc, out = run(NP_APPS, OK_PODS, hold="2", final_apps=NP_FINAL)
 said = [l for l in out.strip().splitlines() if "(the copy leaves it out)" in l]
 check("  an app left out not healthy: NOT PROVEN, its state said; no last sync: none; a short revision as it is",
-      said, ["PROVEN IN PRODUCTION ALONE (the copy leaves it out): kagent - Synced/Healthy at ?, its last sync none",
+      said, ["PROVEN IN PRODUCTION ALONE (the copy leaves it out): schnappy-sonarqube - Synced/Healthy at ?, its last sync none",
              "NOT PROVEN IN PRODUCTION (the copy leaves it out): schnappy-test-apps - Synced/Degraded at ?, its last sync Succeeded",
              "PROVEN IN PRODUCTION ALONE (the copy leaves it out): woodpecker - Synced/Healthy at abc, its last sync Succeeded"])
 # a Job made during the hold that failed for good (a CronJob's run on a moved image - no pod, a warning alert): not quiet,
