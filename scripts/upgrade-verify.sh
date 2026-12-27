@@ -271,7 +271,7 @@ if [ -n "$failed_jobs" ]; then echo "NOT QUIET: a Job made during the hold faile
 HOST="$host" MIRROR="$(dirname "$0")/vagrant-gitops-mirror.py" python3 -I - <<'PY_DROPPED'
 import json, os, re, subprocess
 # INFRA_DROP itself (vagrant-gitops-mirror.py): its app files' stems and its directories - an Application is left out of
-# the copy when its name is a stem or starts with one (kagent-crds, schnappy-test-apps), is a directory's, or an
+# the copy when its name is a stem or starts with one (woodpecker, schnappy-test-apps), is a directory's, or an
 # ApplicationSet named for a stem made it (the preview environments' pr-<n>-<repo>)
 src = open(os.environ["MIRROR"]).read()
 block = src[src.index("INFRA_DROP = ["):]

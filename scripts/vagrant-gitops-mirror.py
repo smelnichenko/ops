@@ -13,7 +13,7 @@ to the Vagrant Forgejo (through the Pis' VIP) under the `schnappy` org:
     - repo URLs https://git.pmon.dev/schnappy/<repo>.git -> the Vagrant Forgejo (application images still come from
       git.pmon.dev's registry);
     - left out (operator 2026-10-02: the VM had 20 GB - 18 from 2026-11-13, 20 again since 2026-12-26 -, ten's pods use ~30 GB): the schnappy-test environment,
-      kagent, SonarQube; and what cannot run outside production: Woodpecker (OAuth against git.pmon.dev) and the
+      SonarQube; and what cannot run outside production: Woodpecker (OAuth against git.pmon.dev) and the
       PR-environment generator (git.pmon.dev's API);
     - after every `$values/<dir>/<name>.yaml` value file, `$values/<dir>/<name>.vagrant.yaml` with
       ignoreMissingValueFiles: true; those files come from tests/ansible/copy/vagrant-overlay/infra/.
@@ -54,7 +54,6 @@ PROD_GIT = "https://git.pmon.dev/schnappy/"
 
 # infra paths the Vagrant copy leaves out (relative to the repo root)
 INFRA_DROP = [
-    "clusters/production/argocd/apps/kagent.yaml",
     "clusters/production/argocd/apps/schnappy-sonarqube.yaml",
     "clusters/production/argocd/apps/schnappy-test.yaml",
     "clusters/production/argocd/apps/schnappy-pr-envs.yaml",
