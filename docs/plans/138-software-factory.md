@@ -113,7 +113,12 @@ and direct pushes are closed for every account except the operator's. No agent g
      the repository's README and opened pull request 1 as factory-bot; the operator merged it.
    - Card FT-2: a pull request naming the card in its branch and title was linked to the card by Paca by itself, and
      its merge moved the card to Done.
-   - The login through Keycloak works (client `paca`, ops #256). Whether one agent per card can be held is not tried yet.
+   - The login through Keycloak works (client `paca`, ops #256).
+   - One agent per card, read in Paca 0.24.0's code (2026-12-29): an agent runs one conversation at a time
+     (`ParallelismLimit`, 1 unless raised; a further trigger waits in a queue), but nothing holds a card to one agent -
+     two agents mentioned on one card both work on it. It holds by our way of working alone: each card is given to one
+     agent, and the next step is the next agent's card. Not tried with a second agent: in one container toll holds one
+     key per site, so a second agent would use Builder's Paca key and act on the board as Builder.
 
    How Paca is set up. The chart (0.24.0), its database and its address are infra's (#157 to #159). These steps were
    done once, by hand, and live only in Paca and its database; a new install repeats them:
