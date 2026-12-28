@@ -538,7 +538,10 @@
           # LAN and resolve to 192.168.11.2, so they have to be
           # whitelisted explicitly. List domains, not CIDRs, so a new
           # service on this LAN doesn't accidentally inherit access.
-          ALLOWED_HOST_LIST = ci.pmon.dev,cd.pmon.dev,git.pmon.dev,external
+          # paca.pmon.dev: the software factory's board (ops plan 138), whose
+          # Gitea/Forgejo plugin registers a webhook on the repositories linked
+          # to it, so that a card follows its pull request (2026-12-28).
+          ALLOWED_HOST_LIST = ci.pmon.dev,cd.pmon.dev,git.pmon.dev,paca.pmon.dev,external
           [oauth2]
           # Woodpecker builds a pipeline's clone credential from the repo
           # owner's OAuth access token when the webhook arrives and only then
