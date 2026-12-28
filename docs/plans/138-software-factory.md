@@ -48,10 +48,26 @@ What agent-box gives, on karabas since 2026-12-24/25:
 Still planned in agent-box: a read-only port of the radar station (4b), a project moved in and its full test run timed
 there (5), a single deploy command and nothing else (6), the agent sessions moved into the container (7).
 
-What agent-box does not give, against what a per-session sandbox would:
+What agent-box does not give yet:
 - **One container for every agent and project**: one agent's mess, or one injected prompt, reaches all the others.
 - **The git token inside**: an agent can read it and send it anywhere.
 - **The internet open**: only the private ranges are closed.
+
+**The proxy is toll** (repository `toll`, the operator, 2026-12-28): the container reaches nothing but toll. toll holds
+the agent's list of sites and opens the HTTPS of our own pmon.dev names, so the host really asked for is the one listed
+(all of them share one gateway address). It keeps the keys out of the container ("keys that stay in toll"). Its reader
+and worker split is its answer to prompt injection: a container that reads the outside world holds nothing worth
+stealing. toll runs on karabas outside the agent's account, which controls its own Docker.
+
+Done on 2026-12-24 and 25 (karabas):
+- **The account `factory-bot`** on Forgejo: write access on the 13 app repositories, none on `infra`, `platform`, `ops`
+  or `agent-box`, no administrator. Its token is kept on karabas outside any repository (`~/.config/agent-box`); it does
+  not reach the container yet.
+- **Branch protection on the 13 app repositories**: `main` keeps its required CI check, and direct pushes to it are
+  closed for every account except the operator's; read back from the server with both logins. The rules as they were
+  before are saved beside the token.
+- **agent-box pull requests 9 and 10**: the account answers connections made from the host itself; the image has
+  `libatomic1` (Node's builds need it).
 
 The model for every agent: Claude Opus 5.5 at effort high, through the Anthropic API. No cheaper model. Git: the
 account `factory-bot`, write on the 13 app repositories and nothing else; on those, `main` keeps its required CI check
@@ -116,6 +132,11 @@ and direct pushes are closed for every account except the operator's. No agent g
 5. A specification or card whose text contains instructions to the agent is not obeyed (tried in a test repository).
 
 ## Rules
+
+- **Tests run in CI.** Agents push and read Woodpecker's result; they do not run a project's full tests on karabas.
+- **Installers are read before they run**, run only inside the container, and are pinned to a version.
+- **Text from outside steers an agent** (pull request bodies, changelogs, issues): held by toll's lists, by no merge
+  without a green check and a review, and by no access to `infra`, `platform` or `ops`.
 
 - No runner, scheduler or board of our own. If the technologies as shipped are not enough, this plan is reviewed, not
   extended (the lesson of plan 120).
