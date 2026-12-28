@@ -1,0 +1,72 @@
+---
+# docker-hosted: our own images, pushed by CI (tasks/nexus-ci-deploy.yml's account) at nexus-docker-push.pmon.dev
+# (setup-caddy.yml, to its port) and read without a login through docker-group at nexus-docker.pmon.dev, beside the
+# Docker Hub and Quay proxies. First user: agent-box's image of the agents' container (agent-work), pulled on karabas.
+# Open Source Nexus takes no push into a group: the hosted repository has a port of its own for that. A tag may be
+# written again (ALLOW): buildkit's cache rewrites its own tag on each build; the images' own tags are commits.
+# Converged through a running Nexus on localhost; included by setup-nexus.yml twice, as nexus-ci-deploy.yml is.
+# Expects: nexus_port, nexus_admin_password, nexus_docker_hosted_port.
+
+- name: The docker-hosted repository, if Nexus has it
+  ansible.builtin.uri:
+    follow_redirects: none
+    url: "http://localhost:{{ nexus_port }}/service/rest/v1/repositories/docker/hosted/docker-hosted"
+    url_username: admin
+    url_password: "{{ nexus_admin_password }}"
+    force_basic_auth: true
+    return_content: true
+    status_code: [200, 404]
+  register: _dh_repo
+  check_mode: false  # a read: a preview (--check) runs it, and what reads it
+
+- name: The docker-hosted repository made, or converged
+  ansible.builtin.uri:
+    follow_redirects: none
+    url: "http://localhost:{{ nexus_port }}/service/rest/v1/repositories/docker/hosted{{ '' if _dh_repo.status == 404 else '/docker-hosted' }}"
+    method: "{{ 'POST' if _dh_repo.status == 404 else 'PUT' }}"
+    url_username: admin
+    url_password: "{{ nexus_admin_password }}"
+    force_basic_auth: true
+    body_format: json
+    body: "{{ _dh_want }}"
+    status_code: [200, 201, 204]
+  changed_when: true
+  when: >-
+    _dh_repo.status == 404
+    or _dh_repo.json.docker.httpPort != nexus_docker_hosted_port
+    or _dh_repo.json.docker.forceBasicAuth
+    or _dh_repo.json.storage.writePolicy != 'ALLOW'
+  vars:
+    _dh_want:
+      name: docker-hosted
+      online: true
+      storage: { blobStoreName: default, strictContentTypeValidation: true, writePolicy: ALLOW }
+      docker: { v1Enabled: false, forceBasicAuth: false, httpPort: "{{ nexus_docker_hosted_port }}" }
+
+- name: The docker-group, as Nexus has it
+  ansible.builtin.uri:
+    follow_redirects: none
+    url: "http://localhost:{{ nexus_port }}/service/rest/v1/repositories/docker/group/docker-group"
+    url_username: admin
+    url_password: "{{ nexus_admin_password }}"
+    force_basic_auth: true
+    return_content: true
+  register: _dh_group
+  check_mode: false  # a read: a preview (--check) runs it, and what reads it
+
+- name: The docker-group serves docker-hosted too
+  ansible.builtin.uri:
+    follow_redirects: none
+    url: "http://localhost:{{ nexus_port }}/service/rest/v1/repositories/docker/group/docker-group"
+    method: PUT
+    url_username: admin
+    url_password: "{{ nexus_admin_password }}"
+    force_basic_auth: true
+    body_format: json
+    body: >-
+      {{ {'name': 'docker-group', 'online': _dh_group.json.online, 'storage': _dh_group.json.storage,
+          'group': {'memberNames': _dh_group.json.group.memberNames + ['docker-hosted']},
+          'docker': _dh_group.json.docker} }}
+    status_code: [204]
+  changed_when: true
+  when: "'docker-hosted' not in _dh_group.json.group.memberNames"

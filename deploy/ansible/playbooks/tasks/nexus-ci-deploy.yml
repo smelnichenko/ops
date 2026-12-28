@@ -1,6 +1,6 @@
 ---
-# The account CI publishes with (test-impact's cd.yaml: its Gradle plugin, on a v* tag): it uploads to maven-releases
-# and reads it, nothing else. Converged through a running Nexus on localhost; included by setup-nexus.yml twice, as
+# The account CI publishes with (test-impact's cd.yaml: its Gradle plugin, on a v* tag; agent-box's image): it uploads
+# to maven-releases and to docker-hosted (tasks/nexus-docker-hosted.yml) and reads them, nothing else. Converged through a running Nexus on localhost; included by setup-nexus.yml twice, as
 # nexus-models.yml is: from the bootstrap play and from the converge play (on whichever Pi holds the VIP).
 #
 # Its password is .env's NEXUS_CI_DEPLOY_PASSWORD (the inventory's nexus_ci_deploy_password), set on every run, so .env
@@ -61,8 +61,8 @@
   register: _ci_role
   check_mode: false  # a read: a preview (--check) runs it, and what reads it
 
-# add and edit: an upload, and maven-metadata.xml rewritten for the next version; read and browse: Gradle reads the
-# metadata before it writes. No other repository.
+# add and edit: an upload, and maven-metadata.xml rewritten for the next version (an image's layers and tags, in
+# docker-hosted); read and browse: Gradle reads the metadata before it writes. No other repository.
 - name: The deploy role made, its privileges maven-releases' alone
   ansible.builtin.uri:
     follow_redirects: none
@@ -75,14 +75,16 @@
     body:
       id: "{{ nexus_ci_deploy_user }}"
       name: "{{ nexus_ci_deploy_user }}"
-      description: "CI publishing: upload to maven-releases"
+      description: "CI publishing: upload to maven-releases and docker-hosted"
       privileges: "{{ _ci_privileges }}"
       roles: []
     status_code: [200, 204]
   changed_when: true
   when: _ci_role.status == 404 or (_ci_role.json.privileges | sort) != (_ci_privileges | sort) or (_ci_role.json.roles | length) > 0
   vars:
-    _ci_privileges: "{{ ['add', 'edit', 'read', 'browse'] | map('regex_replace', '^', 'nx-repository-view-maven2-maven-releases-') | list }}"
+    _ci_privileges: >-
+      {{ (['add', 'edit', 'read', 'browse'] | map('regex_replace', '^', 'nx-repository-view-maven2-maven-releases-') | list)
+         + (['add', 'edit', 'read', 'browse'] | map('regex_replace', '^', 'nx-repository-view-docker-docker-hosted-') | list) }}
 
 - name: The deploy account, if Nexus has it
   ansible.builtin.uri:
