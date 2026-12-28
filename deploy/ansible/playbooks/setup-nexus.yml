@@ -42,6 +42,8 @@
     nexus_gid: 901
     nexus_port: 8081
     nexus_docker_port: 8082
+    # docker-hosted's own port, for pushes (tasks/nexus-docker-hosted.yml; setup-caddy.yml's nexus-docker-push.pmon.dev)
+    nexus_docker_hosted_port: 8083
     # the tarball's .sha256 per arch - TLS alone, Sonatype signs no Nexus tarball (scripts/renovate-checksums.py: run
     # it after moving nexus_version - Renovate does not, its download names are no registry's tags)
     nexus_checksums:
@@ -325,6 +327,8 @@
     nexus_data_dir: /mnt/data/nexus
     nexus_port: 8081
     nexus_docker_port: 8082
+    # docker-hosted's own port, for pushes (tasks/nexus-docker-hosted.yml; setup-caddy.yml's nexus-docker-push.pmon.dev)
+    nexus_docker_hosted_port: 8083
     # nexus_admin_password comes from the inventory (vagrant.yml: test default,
     # production.yml: $NEXUS_ADMIN_PASSWORD). One source of truth.
     # CI's deploy account (tasks/nexus-ci-deploy.yml); its password, nexus_ci_deploy_password, from the inventory too
@@ -777,6 +781,9 @@
     - name: Take out the repositories nothing uses
       ansible.builtin.include_tasks: tasks/nexus-legacy.yml
 
+    - name: Converge the hosted Docker repository, in docker-group
+      ansible.builtin.include_tasks: tasks/nexus-docker-hosted.yml
+
     - name: Converge CI's deploy account
       ansible.builtin.include_tasks: tasks/nexus-ci-deploy.yml
 
@@ -832,6 +839,7 @@
   vars:
     vip: "{{ keepalived_vip }}"
     nexus_port: 8081
+    nexus_docker_hosted_port: 8083
     nexus_ci_deploy_user: ci-deploy
 
   tasks:
@@ -887,6 +895,12 @@
     - name: Take out the repositories nothing uses
       ansible.builtin.include_tasks:
         file: tasks/nexus-legacy.yml
+        apply:
+          tags: [converge]
+
+    - name: Converge the hosted Docker repository, in docker-group
+      ansible.builtin.include_tasks:
+        file: tasks/nexus-docker-hosted.yml
         apply:
           tags: [converge]
 
