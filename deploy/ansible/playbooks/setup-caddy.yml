@@ -233,12 +233,6 @@
             reverse_proxy localhost:8082
           }
 
-          # pushes to docker-hosted (setup-nexus.yml's tasks/nexus-docker-hosted.yml): CI's deploy account
-          nexus-docker-push.pmon.dev {
-            import wildcard_tls
-            reverse_proxy localhost:8083
-          }
-
           auth.pmon.dev {
             import wildcard_tls
             reverse_proxy localhost:8080
