@@ -1,11 +1,13 @@
 ---
-# docker-hosted: our own images, pushed by CI (tasks/nexus-ci-deploy.yml's account) at nexus-docker-push.pmon.dev
-# (setup-caddy.yml, to its port) and read without a login through docker-group at nexus-docker.pmon.dev, beside the
-# Docker Hub and Quay proxies. First user: agent-box's image of the agents' container (agent-work), pulled on karabas.
-# Open Source Nexus takes no push into a group: the hosted repository has a port of its own for that. A tag may be
-# written again (ALLOW): buildkit's cache rewrites its own tag on each build; the images' own tags are commits.
+# docker-hosted: our own images, pushed by CI (tasks/nexus-ci-deploy.yml's account) and read without a login through
+# docker-group at nexus-docker.pmon.dev, beside the Docker Hub and Quay proxies. First user: agent-box's image of the
+# agents' container (agent-work), pulled on karabas.
+# Open Source Nexus takes no push into a group: the hosted repository takes them itself, by Nexus's path routing at
+# nexus.pmon.dev (pathEnabled: an image named nexus.pmon.dev/docker-hosted/<name>), which Caddy already serves - no
+# port and no name of its own, so no router record. A tag may be written again (ALLOW): buildkit's cache rewrites its
+# own tag on each build; the images' own tags are commits.
 # Converged through a running Nexus on localhost; included by setup-nexus.yml twice, as nexus-ci-deploy.yml is.
-# Expects: nexus_port, nexus_admin_password, nexus_docker_hosted_port.
+# Expects: nexus_port, nexus_admin_password.
 
 - name: The docker-hosted repository, if Nexus has it
   ansible.builtin.uri:
@@ -33,7 +35,8 @@
   changed_when: true
   when: >-
     _dh_repo.status == 404
-    or _dh_repo.json.docker.httpPort != nexus_docker_hosted_port
+    or _dh_repo.json.docker.httpPort is not none
+    or not (_dh_repo.json.docker.pathEnabled | default(false))
     or _dh_repo.json.docker.forceBasicAuth
     or _dh_repo.json.storage.writePolicy != 'ALLOW'
   vars:
@@ -41,7 +44,7 @@
       name: docker-hosted
       online: true
       storage: { blobStoreName: default, strictContentTypeValidation: true, writePolicy: ALLOW }
-      docker: { v1Enabled: false, forceBasicAuth: false, httpPort: "{{ nexus_docker_hosted_port }}" }
+      docker: { v1Enabled: false, forceBasicAuth: false, pathEnabled: true }
 
 - name: The docker-group, as Nexus has it
   ansible.builtin.uri:
