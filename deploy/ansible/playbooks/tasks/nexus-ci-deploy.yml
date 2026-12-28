@@ -1,6 +1,7 @@
 ---
 # The account CI publishes with (test-impact's cd.yaml: its Gradle plugin, on a v* tag; agent-box's image): it uploads
-# to maven-releases and to docker-hosted (tasks/nexus-docker-hosted.yml) and reads them, nothing else. Converged through a running Nexus on localhost; included by setup-nexus.yml twice, as
+# to maven-releases and to docker-hosted (tasks/nexus-docker-hosted.yml) and reads them, nothing else. Converged
+# through a running Nexus on localhost; included by setup-nexus.yml twice, as
 # nexus-models.yml is: from the bootstrap play and from the converge play (on whichever Pi holds the VIP).
 #
 # Its password is .env's NEXUS_CI_DEPLOY_PASSWORD (the inventory's nexus_ci_deploy_password), set on every run, so .env
