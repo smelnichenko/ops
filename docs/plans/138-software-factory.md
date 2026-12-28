@@ -50,14 +50,26 @@ there (5), a single deploy command and nothing else (6), the agent sessions move
 
 What agent-box does not give yet:
 - **One container for every agent and project**: one agent's mess, or one injected prompt, reaches all the others.
-- **The git token inside**: an agent can read it and send it anywhere.
-- **The internet open**: only the private ranges are closed.
 
 **The proxy is toll** (repository `toll`, the operator, 2026-12-28): the container reaches nothing but toll. toll holds
 the agent's list of sites and opens the HTTPS of our own pmon.dev names, so the host really asked for is the one listed
 (all of them share one gateway address). It keeps the keys out of the container ("keys that stay in toll"). Its reader
 and worker split is its answer to prompt injection: a container that reads the outside world holds nothing worth
 stealing. toll runs on karabas outside the agent's account, which controls its own Docker.
+
+Done on 2026-12-28 (agent-box #11 to #22, toll 0.1.0 and 0.2.0):
+- **No way out but toll** (the operator's acceptance criterion: it works without any proxy setting, and there is no way
+  to switch it off or go around it). The account's firewall rules turn every name lookup to toll's name service and
+  every TCP connection, at any address and port, to toll; everything else is refused. Nothing in the container is told
+  of toll: no proxy variable, only toll's certificate in its trust. toll passes HTTP and HTTPS at any port
+  (`ports: any`, toll 0.2.0), under its rules; what speaks neither does not pass.
+- **The keys stay in toll**: factory-bot's git token, the operator's Claude token (`claude setup-token`), the Builder
+  agent's Paca key. The container holds stand-ins that toll replaces in its requests.
+- **The image of `agent-work` is built by agent-box's CI** and kept in Nexus (`docker-hosted`, ops #259/#260). A host
+  pulls it by the digest agent-box pins, through toll; the agent can neither push an image nor change the pin.
+  Node, Claude Code and Paca's bridge are in the image, each pinned.
+- **agent-box sets up the agents itself**: Paca's skill and MCP server, git's author, each agent's repository; the
+  container's start script runs each agent's bridge and starts it again when it stops.
 
 Done on 2026-12-24 and 25 (karabas):
 - **The account `factory-bot`** on Forgejo: write access on the 13 app repositories, none on `infra`, `platform`, `ops`
@@ -94,7 +106,26 @@ and direct pushes are closed for every account except the operator's. No agent g
 
    The trial, for each: its agent program inside `agent-work`, a Claude Code run on a test card, a pull request on our
    Forgejo, the login through Keycloak; for Paca whether one agent per card can be held, for It's a Plan whether its
-   free edition is enough without the paid review flow. Neither isolates the agent (both run Claude Code with its
+   free edition is enough without the paid review flow.
+
+   **Paca's trial, 2026-12-28** (https://paca.pmon.dev, the project "Factory trial", repository `schnappy/factory`):
+   - Card FT-1, given to the agent Builder (Claude Code, claude-opus-5-5, effort high) in `agent-work`: Builder wrote
+     the repository's README and opened pull request 1 as factory-bot; the operator merged it.
+   - Card FT-2: a pull request naming the card in its branch and title was linked to the card by Paca by itself, and
+     its merge moved the card to Done.
+   - The login through Keycloak works (client `paca`, ops #256). Whether one agent per card can be held is not tried yet.
+
+   How Paca is set up. The chart (0.24.0), its database and its address are infra's (#157 to #159). These steps were
+   done once, by hand, and live only in Paca and its database; a new install repeats them:
+   - its Secrets, and `GRANT CONNECT ON DATABASE paca TO PUBLIC` (CloudNativePG leaves PUBLIC without it, and Paca's
+     plugins connect as roles Paca makes): infra `clusters/production/paca/paca-once.sh`;
+   - the plugin Gitea/Forgejo (`com.paca.gitea` 0.1.0) installed, and `git.pmon.dev` added to its allowed outbound
+     domains (`PATCH /api/v1/admin/plugins/{id}` with its manifest). A reinstall of the plugin drops that domain;
+   - Forgejo takes webhooks to paca.pmon.dev (ops #258); factory-bot is Administrator on `schnappy/factory`, which
+     Paca needs to register its webhook there;
+   - in the project: the connection to git.pmon.dev with factory-bot's token, the repository linked (Paca registers
+     its webhook), and the automation "A merged pull request moves its card to Done" (the trigger Pull Request State
+     Changed, the condition merged, the action status Done). Neither isolates the agent (both run Claude Code with its
    prompts off): agent-box's container stays the wall. Forgejo's own issues stay the fallback, with Sortie (Apache-2.0)
    starting Claude Code from them.
 2. **How a card wakes an agent**: the board itself - a card assigned to an agent is taken by that agent's program in
@@ -149,5 +180,8 @@ and direct pushes are closed for every account except the operator's. No agent g
 - Planning board (2026-12-25): https://claude.ai/artifact/5pK5ThvvZgwje92wm1n7L9
 - agent-box: https://git.pmon.dev/schnappy/agent-box
 - Board research, 2026-12-27: https://claude.ai/artifact/SEw8KCfdabA5pUY8YzSRK6
+- Boards that start agents on a machine of ours, with their use: https://claude.ai/artifact/1TPyss1HJ2WdogBfPgQFiK
+- toll: https://git.pmon.dev/schnappy/toll
+- Paca: https://github.com/Paca-AI/paca
 - OpenSpec: https://github.com/Fission-AI/OpenSpec
 - Thoughtworks Technology Radar, November 2026: https://www.thoughtworks.com/radar
