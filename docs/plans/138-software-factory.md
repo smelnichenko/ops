@@ -226,7 +226,9 @@ and direct pushes are closed for every account except the operator's. No agent g
    Since agent-box #35 a card is handed on by assigning it alone: FT-14 (the checker says how many links it checked),
    17:10:49 to 17:19:24 on aqua, one session per step - Spec 14,759; 1,728,084; $1.28, the Reviewer's check of the change
    6,424; 746,729; $0.66, the Builder 14,540; 2,149,635; $1.36, the Reviewer's review 4,711; 740,682; $1.05 - $4.35 in
-   all.
+   all. Paca's merge leaves the card's branch (its git.merge_pr has only merge_method, and Forgejo 15 ignores the
+   repository's own default on a merge through the API); since agent-box #36 Spec deletes every branch already merged
+   into main when a card starts (FT-15, 17:46:20 to 17:58:46 on aqua: the merged branch gone within two minutes).
 
    "All tokens" are mostly cache reads; the cost is Claude Code's own estimate at API prices - on the operator's
    subscription a card spends its limits, not money.
