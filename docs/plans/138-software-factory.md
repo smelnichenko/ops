@@ -20,7 +20,12 @@ merge. Every step is an agent of its own, working on karabas inside agent-box.
 7. **Done** - the specification's requirements become part of the repository's standing specification.
 
 As built on `schnappy/factory` (2026-12-30): steps 1 and 3 are one agent, Spec, which writes the change with its tasks;
-there is no planner of its own. The approval of step 2 is not built: Spec hands the card straight to the Builder. Step 6
+there is no planner of its own. Step 2's approval is the Reviewer's (the operator, 2026-12-30): Spec hands its change to the Reviewer, which checks it
+against the card before any code is written and hands the card to the Builder, or back to Spec with what to fix
+(agent-box #34). FT-13 (a link checker that also checks links to headings) went through it with nobody's hands, from
+16:49:37 to 17:05:36 (`date` on aqua, by the commands that made the card and saw it merged): the Reviewer sent the change
+back once (out of date against main, a task that could not pass as written), Spec fixed both, the Reviewer approved it,
+the Builder built it, CI passed and the board merged it. Step 6
 is no agent: Paca's automation merges on the Reviewer's approval (the operator, 2026-12-29: "merge without me"). Step 7
 is OpenSpec's archive: the Builder archives the change, and its requirements land in `openspec/specs/` (FT-11).
 
@@ -211,11 +216,17 @@ and direct pushes are closed for every account except the operator's. No agent g
    | FT-6 | 5,008; 503,360; $0.48 | 3,458; 375,027; $0.33 |
    | FT-10 (from Spec) | 9,137; 1,288,827; $0.90 | 6,231; 542,417; $0.57 |
    | FT-11 (code, from Spec) | 29,266; 2,977,186; $1.93 | 7,544; 748,276; $0.70 |
+   | FT-13 (code, the spec checked; every step ran twice) | 28,296; 3,575,238; $4.25 (2) | 21,624; 3,434,788; $6.98 (5) |
 
    The Spec agent on top: FT-10 10,269; 965,948; $0.85 - FT-11 20,437; 1,496,459; $1.23. A card from Spec costs all
    three agents together: $2.32 for FT-10 (a page of documentation) and $3.86 for FT-11, the first card of code (a link
    checker in Python, 194 lines, and its 42 tests, which CI runs; card to merge in 11 minutes, 14:00:14 to 14:11:25 by
-   the commands that made and watched it).
+   the commands that made and watched it). FT-13 cost $18.19 with Spec's 37,495; 4,158,719; $6.96 (3): each hand-off both assigned the card
+   and mentioned the next agent with `@`, and Paca started that agent once for each, two sessions at once on one branch.
+   Since agent-box #35 a card is handed on by assigning it alone: FT-14 (the checker says how many links it checked),
+   17:10:49 to 17:19:24 on aqua, one session per step - Spec 14,759; 1,728,084; $1.28, the Reviewer's check of the change
+   6,424; 746,729; $0.66, the Builder 14,540; 2,149,635; $1.36, the Reviewer's review 4,711; 740,682; $1.05 - $4.35 in
+   all.
 
    "All tokens" are mostly cache reads; the cost is Claude Code's own estimate at API prices - on the operator's
    subscription a card spends its limits, not money.
