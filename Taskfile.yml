@@ -1871,6 +1871,13 @@ tasks:
     cmds:
       - venv/bin/ansible-playbook -i inventory/production.yml playbooks/setup-host-hardening.yml {{.CLI_ARGS}}
 
+  deploy:auto-upgrades:
+    desc: Debian's unattended-upgrades on the Pis, the same setup as ten's (tasks/auto-upgrades.yml) - the upgrade every morning, the reboot at 07:30 when an update asks for one
+    dir: deploy/ansible
+    deps: [deploy:install]
+    cmds:
+      - venv/bin/ansible-playbook -i inventory/production.yml playbooks/setup-auto-upgrades.yml {{.CLI_ARGS}}
+
   deploy:seed-secrets:
     # The playbook reads every env-sourced value with lookup('env') from the
     # dotenv-loaded environment; nothing is passed as an extra var. Precedence:
