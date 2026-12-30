@@ -37,19 +37,16 @@ on Agent Substrate was installed in the cluster the same day and removed again (
 useful views are paid, a conversation readable only by its starter, no way for a board to wake it, and a sandbox with
 no Docker for a project's test databases.
 
-What agent-box gives, on karabas since 2026-12-24/25:
-- **The Unix account `agent`**: locked password, no sudo, no groups, home 0700; a memory and CPU limit on all it runs.
-- **Its own rootless Docker**, for the projects' test databases; the system Docker never reachable.
-- **One container, `agent-work`**, all capabilities dropped, no new privileges, where every project is worked on and
-  every agent session runs.
-- **Firewall rules for the account**: the private address ranges blocked except an allow-list; our own services and
-  the other hosts out of reach.
+What agent-box gives, on karabas (since 2026-12-24/25; one box per agent since 2026-12-29, agent-box #23):
+- **A box per agent** (Builder: account `agent`; Reviewer: account `reviewer`): a Unix account with a locked password,
+  no sudo, no groups, home 0700, and a memory and CPU limit on all it runs; its own rootless Docker for the projects'
+  test databases, the system Docker never reachable; one container `agent-work`, all capabilities dropped, no new
+  privileges, where the agent's sessions run (its Paca bridge, started with the container).
+- **Firewall rules per account**: every name lookup and every TCP connection turned to the box's own toll, everything
+  else refused - no allow-list, our own services and the other hosts out of reach but for the sites toll lists.
 
-Still planned in agent-box: a read-only port of the radar station (4b), a project moved in and its full test run timed
-there (5), a single deploy command and nothing else (6), the agent sessions moved into the container (7).
-
-What agent-box does not give yet:
-- **One container for every agent and project**: one agent's mess, or one injected prompt, reaches all the others.
+Still planned in agent-box: a read-only port of the radar station (4b). Its steps 5 (a project's full test run in the
+container) and 6 (a deploy command for the account) are not built: tests run in CI, and no agent deploys (Rules).
 
 **The proxy is toll** (repository `toll`, the operator, 2026-12-28): the container reaches nothing but toll. toll holds
 the agent's list of sites and opens the HTTPS of our own pmon.dev names, so the host really asked for is the one listed
