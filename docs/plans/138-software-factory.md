@@ -200,9 +200,16 @@ and direct pushes are closed for every account except the operator's. No agent g
    | FT-4 | 5,167; 517,943; $0.45 | 4,552; 393,769; $0.42 |
    | FT-5 | 4,905; 505,565; $0.43 | 3,507; 262,862; $0.31 |
    | FT-6 | 5,008; 503,360; $0.48 | 3,458; 375,027; $0.33 |
+   | FT-10 (from Spec) | 9,137; 1,288,827; $0.90 | 6,231; 542,417; $0.57 |
+   | FT-11 (code, from Spec) | 29,266; 2,977,186; $1.93 | 7,544; 748,276; $0.70 |
+
+   The Spec agent on top: FT-10 10,269; 965,948; $0.85 - FT-11 20,437; 1,496,459; $1.23. A card from Spec costs all
+   three agents together: $2.32 for FT-10 (a page of documentation) and $3.86 for FT-11, the first card of code (a link
+   checker in Python, 194 lines, and its 42 tests, which CI runs; card to merge in 11 minutes, 14:00:14 to 14:11:25 by
+   the commands that made and watched it).
 
    "All tokens" are mostly cache reads; the cost is Claude Code's own estimate at API prices - on the operator's
-   subscription a card spends its limits, not money. These were small documentation cards: a card of code will cost more.
+   subscription a card spends its limits, not money.
    karabas: the boxes' slices peaked at 2.2 GB (Builder) and 3.0 GB (Reviewer) of 12 GB each; with both, the host
    had 19.9 GB available (`free`, 2026-12-30 10:30).
 
