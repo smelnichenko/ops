@@ -1,0 +1,15 @@
+---
+# Debian's unattended-upgrades on the Pis: the one setup every Debian host has (tasks/auto-upgrades.yml), with ten's
+# configuration - the upgrade every morning, the reboot at 07:30 when an update asks for one.
+#
+# Usage: task deploy:auto-upgrades   (the Vagrant copy: task test:copy:playbook PLAYBOOK=setup-auto-upgrades.yml)
+- name: Debian's packages kept current on the Pis
+  hosts: pis
+  become: true
+  gather_facts: false
+  vars:
+    auto_upgrades_reboot: true
+    auto_upgrades_reboot_time: "07:30"
+  tasks:
+    - name: Automatic Debian upgrades
+      ansible.builtin.import_tasks: tasks/auto-upgrades.yml
