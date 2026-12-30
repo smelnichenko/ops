@@ -158,8 +158,15 @@ and direct pushes are closed for every account except the operator's. No agent g
 2. **How a card wakes an agent** - done (2026-12-29): the board itself. A card assigned to an agent starts it, and
    Paca's automations hand the pull request on (above). Each agent's bridge runs in its own box; agent-box starts it
    with the container and restarts it.
-3. **The specification agent and voice**: where the operator speaks (the board's page, the phone), and how the
-   approved specification lands in the repository and on the board.
+3. **The specification agent and voice** - done (the operator, 2026-12-30: Paca's own page; an OpenSpec folder). A
+   person writes the card on paca.pmon.dev in plain words and assigns it to the Spec agent. Spec, in a box of its own
+   (agent-box #31; the Forgejo account factory-spec, write on `schnappy/factory`), writes an OpenSpec change with its
+   requirements and scenarios on a branch named after the card (OpenSpec 2.5.0, MIT, its skills in the repository;
+   its telemetry off), names it on the card and hands the card to the Builder. The Builder applies the change, ticks
+   its tasks, archives it and opens the pull request; CI validates the change (`openspec validate --all --strict`);
+   the Reviewer reviews against it. Each agent's role is in its box's CLAUDE.md (Paca passes an agent on its bridge
+   no instructions). FT-10, "An FAQ for newcomers", went from the card to Done with nobody's hands, from 13:12:42 to
+   13:18:22 (the times of the commands that created it and saw it merged).
 4. **Our git server** - done for the trial: a Forgejo account per agent (factory-bot, factory-review), each token
    held by its box's toll, never in the container; pull requests opened and reviewed through Forgejo's API.
 5. **What a merge sets off.** A merge to `main` is deployed, on some repositories straight to production. What the
