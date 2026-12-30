@@ -141,6 +141,16 @@ and direct pushes are closed for every account except the operator's. No agent g
      for changes leaves a comment for a person and stops.
    Cards FT-3 to FT-6 went through: FT-3 with a real request for changes, FT-6 from card to Done with nobody's hands,
    in 2 minutes 8 seconds (the times of the commands that created it and saw it merged).
+   Since 2026-12-30 the repository's own CI decides too: `schnappy/factory` has a Woodpecker check (markdownlint-cli2,
+   `.woodpecker/ci.yaml`) that `main` requires. The Reviewer first waits for it on Forgejo and, when it failed, asks for
+   changes naming the failure; Forgejo refuses a merge without it. After a fix the Builder asks the Reviewer again
+   with a mention of @reviewer on the card - a comment on the pull request does not reach Paca, being factory-bot's,
+   the identity of Paca's own connection. FT-7 went through green, FT-8 (pull request 9) red and then green. An agent
+   that is blocked (on FT-9 the Reviewer's Claude Code refused to post after reading the pull request: auto mode,
+   untrusted content) says so on the card and stops (agent-box #30).
+   The memory works on every card: both agents recall at the start and save at the end (their tool calls, FT-5 to
+   FT-8), and agentmemory summarizes each session and consolidates them through the subscription (on 2026-12-30:
+   9 sessions, 4 facts, 38 insights).
    The Reviewer has a box of its own on karabas (agent-box #23, #24: one account, toll and container per agent) and the
    Forgejo account factory-review (read on `schnappy/factory`; Forgejo refuses an approval by a pull request's own
    author, so its approval does not count as official, which `schnappy/factory` does not require).
