@@ -229,6 +229,13 @@ and direct pushes are closed for every account except the operator's. No agent g
    all. Paca's merge leaves the card's branch (its git.merge_pr has only merge_method, and Forgejo 15 ignores the
    repository's own default on a merge through the API); since agent-box #36 Spec deletes every branch already merged
    into main when a card starts (FT-15, 17:46:20 to 17:58:46 on aqua: the merged branch gone within two minutes).
+   Known gap: an agent reads CI's result (Forgejo's commit status) but not its log. `schnappy/factory` is private, and
+   Woodpecker's API gives a log only to a token of an account that signed in to it through Forgejo; the one there is
+   is the operator's, which opens every repository, and it is not put in a box. An agent finds a failure by running
+   the same check itself.
+   The memory rule (agent-box #33) holds: the memories saved since are facts about the repository, not a card's story,
+   and they found the next fixes themselves - the workspace's local main never current (agent-box #37), and Python's
+   bytecode not ignored, which the factory fixed as its own card (FT-16, 20:57:57 to 21:07:02 on aqua).
 
    "All tokens" are mostly cache reads; the cost is Claude Code's own estimate at API prices - on the operator's
    subscription a card spends its limits, not money.
