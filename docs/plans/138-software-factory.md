@@ -176,8 +176,21 @@ and direct pushes are closed for every account except the operator's. No agent g
      source, and may not be bundled into a published image.
 7. **agent-box's gaps** - closed (2026-12-28/29): one box per agent, the keys in toll, and no way out but toll.
 8. **agent-box's planned steps** 4b to 7, finished before the first card.
-9. **Cost and size**: tokens per card, measured on the first ones; karabas's memory and CPU under the account's
-   limits with several agents at once.
+9. **Cost and size** - measured on the first cards (2026-12-30), from Paca's record of each turn (its
+   agent_conversation_events of type turn_usage) and karabas's cgroups:
+
+   | Card | Builder: output tokens, all tokens, cost | Reviewer: output tokens, all tokens, cost |
+   |---|---|---|
+   | FT-1 | 5,385; 1,141,158; $0.77 (3 conversations) | - |
+   | FT-3 | 7,644; 811,914; $1.02 (2, a round of changes) | 5,945; 438,337; $0.78 (2) |
+   | FT-4 | 5,167; 517,943; $0.45 | 4,552; 393,769; $0.42 |
+   | FT-5 | 4,905; 505,565; $0.43 | 3,507; 262,862; $0.31 |
+   | FT-6 | 5,008; 503,360; $0.48 | 3,458; 375,027; $0.33 |
+
+   "All tokens" are mostly cache reads; the cost is Claude Code's own estimate at API prices - on the operator's
+   subscription a card spends its limits, not money. These were small documentation cards: a card of code will cost more.
+   karabas: the boxes' slices peaked at 2.2 GB (Builder) and 3.0 GB (Reviewer) of 12 GB each; with both, the host
+   had 19.9 GB available (`free`, 2026-12-30 10:30).
 
 ## What is done, in order
 
