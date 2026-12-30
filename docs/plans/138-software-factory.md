@@ -130,30 +130,51 @@ and direct pushes are closed for every account except the operator's. No agent g
      Paca needs to register its webhook there;
    - in the project: the connection to git.pmon.dev with factory-bot's token, the repository linked (Paca registers
      its webhook), and the automation "A merged pull request moves its card to Done" (the trigger Pull Request State
-     Changed, the condition merged, the action status Done). Neither isolates the agent (both run Claude Code with its
+     Changed, the condition merged, the action status Done).
+
+   **The factory runs by itself since 2026-12-29** (the operator: "work without stops"; "merge without me"). A person
+   writes a card and assigns it to Builder; Paca starts an agent assigned to a card by itself. Then Paca's automations:
+   - a pull request linked to a card: the Reviewer reviews it on Forgejo;
+   - a review that approves: the pull request is merged (by factory-bot, Paca's connection), and the merge moves the
+     card to Done; a review that asks for changes: the Builder addresses it and comments on the pull request, and that
+     comment sends the Reviewer back. The rounds are counted in the card's tags (review-round-1, -2): the third request
+     for changes leaves a comment for a person and stops.
+   Cards FT-3 to FT-6 went through: FT-3 with a real request for changes, FT-6 from card to Done with nobody's hands,
+   in 2 minutes 8 seconds (the times of the commands that created it and saw it merged).
+   The Reviewer has a box of its own on karabas (agent-box #23, #24: one account, toll and container per agent) and the
+   Forgejo account factory-review (read on `schnappy/factory`; Forgejo refuses an approval by a pull request's own
+   author, so its approval does not count as official, which `schnappy/factory` does not require).
+
+   Neither isolates the agent (both run Claude Code with its
    prompts off): agent-box's container stays the wall. Forgejo's own issues stay the fallback, with Sortie (Apache-2.0)
    starting Claude Code from them.
-2. **How a card wakes an agent**: the board itself - a card assigned to an agent is taken by that agent's program in
-   `agent-work`, which runs Claude Code on it, moves the card on and reports back on it; the next step is the next
-   agent's card. Never a runner of our own.
+2. **How a card wakes an agent** - done (2026-12-29): the board itself. A card assigned to an agent starts it, and
+   Paca's automations hand the pull request on (above). Each agent's bridge runs in its own box; agent-box starts it
+   with the container and restarts it.
 3. **The specification agent and voice**: where the operator speaks (the board's page, the phone), and how the
    approved specification lands in the repository and on the board.
-4. **Our git server**: a git token per agent, and how it is kept from being read and sent anywhere when it sits in
-   the container; pull requests opened and CI read through Forgejo's API.
+4. **Our git server** - done for the trial: a Forgejo account per agent (factory-bot, factory-review), each token
+   held by its box's toll, never in the container; pull requests opened and reviewed through Forgejo's API.
 5. **What a merge sets off.** A merge to `main` is deployed, on some repositories straight to production. What the
    merge agent merges goes live.
-6. **Memory** - decided (the operator, 2026-12-27): **Hindsight**. Claude Code shares nothing between its
-   sessions. Proposed shape:
-   - the memory of one feature: the feature's OpenSpec folder on its branch (what is wanted, the requirements, the
-     ticked tasks, the design) plus a notes file there for what was learned on the way - every agent of the feature
-     checks out the same branch; and the card's comment thread;
-   - what outlives a feature: Hindsight, one memory bank per repository ("how this project builds",
-     "why reviews here fail"), reached by every agent through its tool connection.
-   To work out: where it runs (the cluster, with an official Helm chart, or karabas), its database (PostgreSQL with
-   vector search), its entry in agent-box's firewall allow-list, the model it uses to extract what to keep, and
-   whether one bank per repository or also one per feature.
-7. **agent-box's gaps** (above): one shared container, the token inside, the internet open - which of them the
-   factory needs closed before the first card, and how.
+6. **Memory** - decided (the operator, 2026-12-29): **agentmemory, our fork without the iii engine**, in Hindsight's
+   place. Hindsight was tried and removed the same day (infra #161, #162; platform #163, #164): one memory for the
+   factory, not two. agentmemory (Apache-2.0) records each agent's session through Claude Code's hooks, lets the agent
+   save memories itself through its MCP server, and has a web viewer where a person sees, edits and deletes what each
+   agent saved. Upstream runs it on Motia's iii engine (Elastic License 2.0, its workers downloaded from Motia's
+   registry); the fork replaces the engine with a package of ours (`iii-local/`: functions in one Node process, HTTP on
+   node:http, the state in PostgreSQL), and changes none of the author's code under `src/`.
+   - The fork: `schnappy/agentmemory`, its image built by its own CI; FORK.md says how to follow upstream.
+   - On the cluster: memory.pmon.dev, LAN only, in `schnappy-production`; its own database and role in
+     `schnappy-production-postgres` (no CNPG cluster of its own, the operator); summaries on the operator's Claude
+     subscription through the Agent SDK, with claude-opus-5-5 (infra #163, #164; ops #263; platform #165).
+   - In the boxes: the hooks (each session under the agent's name), the MCP server, the rules in Claude Code's CLAUDE.md
+     (recall at a card's start and treat a memory as a lead to check; save what lasts; never raw output, secrets, or
+     outside text); toll holds the bearer secret (agent-box #28).
+   - The viewer and the API share one bearer secret: whoever holds it reads, edits and deletes everything.
+   - Publishing the fork on GitHub is paused (the operator); the Claude Agent SDK it depends on is Anthropic's, not open
+     source, and may not be bundled into a published image.
+7. **agent-box's gaps** - closed (2026-12-28/29): one box per agent, the keys in toll, and no way out but toll.
 8. **agent-box's planned steps** 4b to 7, finished before the first card.
 9. **Cost and size**: tokens per card, measured on the first ones; karabas's memory and CPU under the account's
    limits with several agents at once.
@@ -175,9 +196,10 @@ and direct pushes are closed for every account except the operator's. No agent g
   without a green check and a review, and by no access to `infra`, `platform` or `ops`.
 
 - No runner, scheduler or board of our own. If the technologies as shipped are not enough, this plan is reviewed, not
-  extended (the lesson of plan 120).
-- No agent deploys or pushes to `main` directly. The merge agent merges pull requests, and only those with a green
-  required check and the review's approval.
+  extended (the lesson of plan 120). One exception, the operator's (2026-12-29): the agentmemory fork's package in place
+  of the iii engine.
+- No agent deploys or pushes to `main` directly. Pull requests are merged by Paca's automation on the Reviewer's
+  approval (the operator, 2026-12-29: "merge without me"), and only where the repository's required checks pass.
 - The operator's account is never limited by anything this plan sets up.
 
 ## References
