@@ -1,5 +1,7 @@
 #!/bin/bash
-# tasks/auto-upgrades.yml (setup-host-hardening.yml), its conditions evaluated by Ansible itself (a condition that is no
+# tasks/auto-upgrades.yml (setup-host-hardening.yml on ten, setup-auto-upgrades.yml on the Pis), with what ops #266 moved
+# out of it - the logind mask and check (tasks/node-config.yml), the metrics (tasks/apt-upgrades-metrics.yml) - its
+# conditions evaluated by Ansible itself (a condition that is no
 # boolean fails here as it does on the host): apt reads the package's files as they ship (its 20auto-upgrades enabled
 # or disabled) and ours after them - nftables blacklisted, the reboot on (off on the copy) at 07:30, a failed lists
 # update a failure (apt-get update itself exits non-zero on an unreachable mirror with ours, zero without); the play's
@@ -27,8 +29,14 @@ def check(name, got, want):
 play = yaml.safe_load(open("deploy/ansible/playbooks/setup-host-hardening.yml"))[0]
 V = dict(play["vars"])
 tasks = yaml.safe_load(open("deploy/ansible/playbooks/tasks/auto-upgrades.yml"))
-T = {t["name"]: t for t in tasks}
+metrics = yaml.safe_load(open("deploy/ansible/playbooks/tasks/apt-upgrades-metrics.yml"))
+node = yaml.safe_load(open("deploy/ansible/playbooks/tasks/node-config.yml"))
+T = {t["name"]: t for t in tasks + metrics + node}
+check("no task name twice across the three files (each is looked up by its name)",
+      len(T), len(tasks) + len(metrics) + len(node))
 order = [t["name"] for t in tasks]
+morder = [t["name"] for t in metrics]
+norder = [t["name"] for t in node]
 def templar(**extra):
     return Templar(loader=DataLoader(), variables={**V, **extra})
 def tpl(s, **extra):  # a value, templated as Ansible does
@@ -42,20 +50,28 @@ def asserts(task, **extra):  # every `that` of an assert task, its task vars tem
     return all(cond(c, **ctx) for c in task["ansible.builtin.assert"]["that"])
 
 names = [t.get("name") for t in play["tasks"]]
-imp = [t for t in play["tasks"] if t.get("ansible.builtin.import_tasks") == "tasks/auto-upgrades.yml"]
-check("imported by setup-host-hardening.yml, once, after the textfile directory its metrics go to",
-      (len(imp), len(imp) == 1 and names.index(imp[0]["name"])
-       > names.index("The node_exporter textfile directory - root's, each job's file its own")), (1, True))
+imp = lambda f: [t for t in play["tasks"] if t.get("ansible.builtin.import_tasks") == f]
+up, mt = imp("tasks/auto-upgrades.yml"), imp("tasks/apt-upgrades-metrics.yml")
+check("setup-host-hardening.yml imports the upgrade setup once, then its metrics once, after the textfile directory",
+      (len(up), len(mt), len(up) == len(mt) == 1 and names.index(up[0]["name"]) < names.index(mt[0]["name"])
+       and names.index(mt[0]["name"]) > names.index("The node_exporter textfile directory - root's, each job's file its own")),
+      (1, 1, True))
+pis = yaml.safe_load(open("deploy/ansible/playbooks/setup-auto-upgrades.yml"))[0]
+check("setup-auto-upgrades.yml: the Pis get the same setup, the reboot at ten's time, no metrics",
+      (pis["hosts"], [t.get("ansible.builtin.import_tasks") for t in pis["tasks"]],
+       pis["vars"]["auto_upgrades_reboot"], pis["vars"]["auto_upgrades_reboot_time"]),
+      ("pis", ["tasks/auto-upgrades.yml"], True, V["auto_upgrades_reboot_time"]))
 inv = lambda name: yaml.safe_load(open(f"deploy/ansible/inventory/{name}.yml"))["all"]["vars"]
 check("the reboot on ten (the play's default, no production override), off on the copy; at 07:30 (operator, 2026-11-22)",
       (V["auto_upgrades_reboot"], "auto_upgrades_reboot" in inv("production"), inv("vagrant").get("auto_upgrades_reboot"),
        V["auto_upgrades_reboot_time"]), (True, False, False, "07:30"))
 
-# ── logind: the package's drop-in masked before the package lands ──
+# ── logind (tasks/node-config.yml, with the kubelet's grace): the package's drop-in masked, then the merge read ──
 MASK = "Mask unattended-upgrades' logind drop-in - the kubelet's 180 s shutdown delay stays in effect"
 mask = T[MASK]["ansible.builtin.file"]
-check("the package's logind drop-in replaced in /etc by a link to /dev/null (systemd's mask), before the install",
-      (mask["dest"], mask["src"], mask["state"], mask.get("force"), order.index(MASK) < order.index("Install unattended-upgrades")),
+check("the package's logind drop-in replaced in /etc by a link to /dev/null (systemd's mask), before logind is read",
+      (mask["dest"], mask["src"], mask["state"], mask.get("force"),
+       norder.index(MASK) < norder.index("Read logind's configuration as it is merged")),
       ("/etc/systemd/logind.conf.d/unattended-upgrades-logind-maxdelay.conf", "/dev/null", "link", True, True))
 # systemd-analyze cat-config systemd/logind.conf on trixie (read 2026-11-22): the package's /usr/lib drop-in sorts after
 # the kubelet's 99-kubelet.conf and its 30 s wins; masked, the file is listed with nothing under it
@@ -64,7 +80,7 @@ MERGED = ("# /etc/systemd/logind.conf\n[Login]\n#InhibitDelayMaxSec=5\n"
 UNMASKED = MERGED + "# /usr/lib/systemd/logind.conf.d/unattended-upgrades-logind-maxdelay.conf\n[Login]\n# delay\nInhibitDelayMaxSec=30\n"
 MASKED = MERGED + "# /etc/systemd/logind.conf.d/unattended-upgrades-logind-maxdelay.conf\n"
 lg = T["Check the kubelet's shutdown delay is the one in effect, not the package's 30 s"]
-logind = lambda out: asserts(lg, _auto_upgrades_logind={"stdout_lines": out.splitlines()})
+logind = lambda out: asserts(lg, _kubelet_logind={"stdout_lines": out.splitlines()})
 check("the play's logind check passes on the masked merge, fails on the package's 30 s last",
       (logind(MASKED), logind(UNMASKED)), (True, False))
 check("  and fails when no InhibitDelayMaxSec is read at all", logind("# /etc/systemd/logind.conf\n[Login]\n"), False)
@@ -212,8 +228,8 @@ check("the timer enabled and started after a daemon-reload - not in check mode (
 now = T["Report apt's daily units to Prometheus now"]
 check("the service run once before node_exporter is read",
       (now["ansible.builtin.systemd"]["name"], now["ansible.builtin.systemd"]["state"],
-       order.index("Report apt's daily units to Prometheus now")
-       < order.index("Check node_exporter serves them - the lists, the upgrade and the reboot owed")),
+       morder.index("Report apt's daily units to Prometheus now")
+       < morder.index("Check node_exporter serves them - the lists, the upgrade and the reboot owed")),
       ("apt-upgrades-metrics.service", "started", True))
 met = T["Check node_exporter serves them - the lists, the upgrade and the reboot owed"]
 served = ("# HELP apt_update_last_success_timestamp_seconds x\napt_update_last_success_timestamp_seconds 1.7637e+09\n"
