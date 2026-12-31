@@ -109,7 +109,7 @@ check "a real run: no report asked for, nothing after the image" \
 # --apps: the app repos' Renovate (task upgrade:apps:run) - every app repo and the CI tool images (the bot has write on
 # each since 2026-11-21),
 # never the upgrade cycle's three; each read through; with --lookup too
-APPS=schnappy/admin,schnappy/ansible-lint,schnappy/chat,schnappy/chess,schnappy/ci-tools,schnappy/hyperfoil,schnappy/masi,schnappy/monitor,schnappy/radar,schnappy/radio-scheduler,schnappy/site,schnappy/sonar-scanner,schnappy/target-scorer
+APPS=schnappy/admin,schnappy/agentmemory,schnappy/ansible-lint,schnappy/chat,schnappy/chess,schnappy/ci-tools,schnappy/hyperfoil,schnappy/masi,schnappy/monitor,schnappy/radar,schnappy/radio-scheduler,schnappy/site,schnappy/sonar-scanner,schnappy/target-scorer
 APPS_LOG=$(for r in ${APPS//,/ }; do printf '%s\n' " INFO: Repository started (repository=$r)" " INFO: Repository finished (repository=$r)" \
   '       "result": "done",'; done)
 ARGS=(--apps)

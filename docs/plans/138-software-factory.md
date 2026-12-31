@@ -204,41 +204,66 @@ and direct pushes are closed for every account except the operator's. No agent g
 7. **agent-box's gaps** - closed (2026-12-28/29): one box per agent, the keys in toll, and no way out but toll.
 8. **agent-box's planned steps** - 7 done (the agents' sessions run in their boxes); 5 and 6 not built (tests run
    in CI, and no agent deploys: Rules); 4b, the radar station's read-only port, is not needed by the factory.
-9. **Cost and size** - measured on the first cards (2026-12-30), from Paca's record of each turn (its
-   agent_conversation_events of type turn_usage) and karabas's cgroups:
+9. **Cost and size** - measured on cards FT-1 to FT-16 (2026-12-29/30), from Paca's record of each turn (its
+   agent_conversation_events of type turn_usage) and karabas's cgroups. A turn's cost_usd is the running total of the
+   Claude session it ran in: Paca continues an agent's session on a card, so a conversation that continues one (it
+   sends no available_commands_update) costs the difference from the agent's previous figure, and a new session costs
+   its own figure. (Before 2026-12-31 this item added up the running totals, and FT-3, FT-13 and FT-14 read too high.)
 
-   | Card | Builder: output tokens, all tokens, cost | Reviewer: output tokens, all tokens, cost |
+   | Card | Spec | Builder | Reviewer | Card |
+   |---|---|---|---|---|
+   | FT-1 | - | 5,385; 1,141,158; $0.77 (3) | - | $0.77 |
+   | FT-3 | - | 7,644; 811,914; $0.60 (2, a round of changes) | 5,945; 438,337; $0.46 (2) | $1.06 |
+   | FT-4 | - | 5,167; 517,943; $0.45 | 4,552; 393,769; $0.42 | $0.87 |
+   | FT-5 | - | 4,905; 505,565; $0.43 | 3,507; 262,862; $0.31 | $0.74 |
+   | FT-6 | - | 5,008; 503,360; $0.48 | 3,458; 375,027; $0.33 | $0.81 |
+   | FT-7 | - | 7,850; 630,175; $0.63 | 5,108; 456,183; $0.43 | $1.06 |
+   | FT-8 | - | 5,621; 551,025; $0.48 | 6,763; 800,606; $0.61 (2) | $1.09 |
+   | FT-10 (documentation) | 10,269; 965,948; $0.85 | 9,137; 1,288,827; $0.90 | 6,231; 542,417; $0.56 | $2.31 |
+   | FT-11 (code) | 20,437; 1,496,459; $1.23 | 29,266; 2,977,186; $1.93 | 7,544; 748,276; $0.70 | $3.86 |
+   | FT-13 (code; every step ran twice) | 37,495; 4,158,719; $2.63 (3) | 28,296; 3,575,238; $2.23 (2) | 21,624; 3,434,788; $2.18 (5) | $7.04 |
+   | FT-14 (code) | 14,759; 1,728,084; $1.28 | 14,540; 2,149,635; $1.36 | 11,135; 1,487,411; $1.05 (2) | $3.69 |
+   | FT-15 (code, a round of changes) | 26,045; 2,325,401; $1.69 | 20,286; 3,289,909; $1.84 (2) | 15,754; 1,710,109; $1.25 (3) | $4.78 |
+   | FT-16 (code) | 16,377; 1,743,066; $1.21 | 11,210; 1,692,890; $1.15 | 12,378; 1,362,682; $1.02 (2) | $3.38 |
+
+   Each cell: output tokens; all tokens; cost (conversations, when more than one). "All tokens" are mostly cache reads;
+   the cost is Claude Code's own estimate at API prices - on the operator's subscription a card spends its limits, not
+   money, and how much of them was not measured.
+
+   **What a step costs**, from the cards that ran the whole present flow once per step (FT-14, FT-15, FT-16; the
+   minutes are Paca's, a conversation's start to its last event):
+
+   | Step | Cost | Minutes |
    |---|---|---|
-   | FT-1 | 5,385; 1,141,158; $0.77 (3 conversations) | - |
-   | FT-3 | 7,644; 811,914; $1.02 (2, a round of changes) | 5,945; 438,337; $0.78 (2) |
-   | FT-4 | 5,167; 517,943; $0.45 | 4,552; 393,769; $0.42 |
-   | FT-5 | 4,905; 505,565; $0.43 | 3,507; 262,862; $0.31 |
-   | FT-6 | 5,008; 503,360; $0.48 | 3,458; 375,027; $0.33 |
-   | FT-10 (from Spec) | 9,137; 1,288,827; $0.90 | 6,231; 542,417; $0.57 |
-   | FT-11 (code, from Spec) | 29,266; 2,977,186; $1.93 | 7,544; 748,276; $0.70 |
-   | FT-13 (code, the spec checked; every step ran twice) | 28,296; 3,575,238; $4.25 (2) | 21,624; 3,434,788; $6.98 (5) |
+   | Spec writes the change | $1.21 to $1.69 | 3.5 to 5.2 |
+   | The Reviewer checks the change | $0.58 to $0.66 | 1.5 to 1.7 |
+   | The Builder builds, tests and opens the pull request | $1.15 to $1.47 | 4.0 to 4.4 |
+   | CI | not counted (Woodpecker on ten) | about a minute (the agents' polls) |
+   | The Reviewer reviews the pull request | $0.39 to $0.45 | 1.6 to 2.7 |
+   | A round of changes: the Builder fixes, the Reviewer reviews again (FT-15) | $0.37 + $0.22 | 1.6 + 0.8 |
+   | A round on the change: Spec fixes, the Reviewer checks again (FT-13, its sessions doubled) | about $0.49 + $0.34 | 1.2 + 0.9 |
 
-   The Spec agent on top: FT-10 10,269; 965,948; $0.85 - FT-11 20,437; 1,496,459; $1.23. A card from Spec costs all
-   three agents together: $2.32 for FT-10 (a page of documentation) and $3.86 for FT-11, the first card of code (a link
-   checker in Python, 194 lines, and its 42 tests, which CI runs; card to merge in 11 minutes, 14:00:14 to 14:11:25 by
-   the commands that made and watched it). FT-13 cost $18.19 with Spec's 37,495; 4,158,719; $6.96 (3): each hand-off both assigned the card
-   and mentioned the next agent with `@`, and Paca started that agent once for each, two sessions at once on one branch.
-   Since agent-box #35 a card is handed on by assigning it alone: FT-14 (the checker says how many links it checked),
-   17:10:49 to 17:19:24 on aqua, one session per step - Spec 14,759; 1,728,084; $1.28, the Reviewer's check of the change
-   6,424; 746,729; $0.66, the Builder 14,540; 2,149,635; $1.36, the Reviewer's review 4,711; 740,682; $1.05 - $4.35 in
-   all. Paca's merge leaves the card's branch (its git.merge_pr has only merge_method, and Forgejo 15 ignores the
-   repository's own default on a merge through the API); since agent-box #36 Spec deletes every branch already merged
-   into main when a card starts (FT-15, 17:46:20 to 17:58:46 on aqua: the merged branch gone within two minutes).
-   Known gap: an agent reads CI's result (Forgejo's commit status) but not its log. `schnappy/factory` is private, and
-   Woodpecker's API gives a log only to a token of an account that signed in to it through Forgejo; the one there is
-   is the operator's, which opens every repository, and it is not put in a box. An agent finds a failure by running
-   the same check itself.
-   The memory rule (agent-box #33) holds: the memories saved since are facts about the repository, not a card's story,
-   and they found the next fixes themselves - the workspace's local main never current (agent-box #37), and Python's
-   bytecode not ignored, which the factory fixed as its own card (FT-16, 20:57:57 to 21:07:02 on aqua).
+   A card of code in this repository: $3.38 to $4.78 and 9 to 13 minutes from the card to the merge; Spec is the dearest
+   step, about a third of it. Not in these figures: agentmemory's summaries of each session (Claude through the same
+   subscription, not recorded per card), CI's compute, karabas. They hold for a small repository: an agent reads more
+   of a larger one, and what that costs was not measured.
 
-   "All tokens" are mostly cache reads; the cost is Claude Code's own estimate at API prices - on the operator's
-   subscription a card spends its limits, not money.
+   Also found on these cards:
+   - FT-13: each hand-off both assigned the card and mentioned the next agent with `@`, and Paca started that agent
+     once for each, two sessions at once on one branch. Since agent-box #35 a card is handed on by assigning it alone;
+     FT-14 to FT-16 ran one session per step.
+   - Paca's merge leaves the card's branch (its git.merge_pr has only merge_method, and Forgejo 15 ignores the
+     repository's own default on a merge through the API); since agent-box #36 Spec deletes every branch already
+     merged into main when a card starts (FT-15: the merged branch gone within two minutes).
+   - An agent reads CI's result (Forgejo's commit status) but not its log: `schnappy/factory` is private, and
+     Woodpecker's API gives a log only to a token of an account that signed in to it through Forgejo; the one there is
+     is the operator's, which opens every repository, and it is not put in a box. An agent finds a failure by running
+     the same check itself.
+   - The memory rule (agent-box #33) holds: the memories saved since are facts about the repository, not a card's
+     story, and they found the next fixes themselves - the workspace's local main never current (agent-box #37), and
+     Python's bytecode not ignored, which the factory fixed as its own card (FT-16). The 21 card diaries saved before
+     the rule were replaced by 8 facts (2026-12-31).
+
    karabas: the boxes' slices peaked at 2.2 GB (Builder) and 3.0 GB (Reviewer) of 12 GB each; with both, the host
    had 19.9 GB available (`free`, 2026-12-30 10:30).
 
