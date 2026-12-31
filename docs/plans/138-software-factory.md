@@ -181,7 +181,7 @@ and direct pushes are closed for every account except the operator's. No agent g
 4. **Our git server** - done for the trial: a Forgejo account per agent (factory-bot, factory-review), each token
    held by its box's toll, never in the container; pull requests opened and reviewed through Forgejo's API.
    The accounts and their rights on `schnappy/factory` alone: factory-spec (Spec) write, factory-bot (the Builder, and
-   Paca's own connection, which merges) admin, factory-review (the Reviewer) read. factory-bot's write on 13 application
+   Paca's own connection, which merges) admin, factory-review (the Reviewer) read, factory-intake (Intake) write. factory-bot's write on 13 application
    repositories (admin, ansible-lint, chat, chess, ci-tools, hyperfoil, masi, monitor, radar, radio-scheduler, site,
    sonar-scanner, target-scorer), given on 2026-12-24/25 for a factory that would fix red Renovate pull requests, was
    unused (no pull request of its own) and was removed (the operator, 2026-12-31: "remove for now"); when the factory
@@ -273,6 +273,29 @@ and direct pushes are closed for every account except the operator's. No agent g
 
    karabas: the boxes' slices peaked at 2.2 GB (Builder) and 3.0 GB (Reviewer) of 12 GB each; with both, the host
    had 19.9 GB available (`free`, 2026-12-30 10:30).
+
+10. **Work from outside the board: Intake** - done (the operator, 2026-12-31: "the first way"). The factory started
+    only from a card a person wrote: what reached it any other way had no owner - a Renovate pull request (Paca reacts
+    to git events only through a card it is linked to, and Renovate's name none), a person's pull request with no
+    card, a red build on main. The missing part was intake: what arrives becomes a card. Built with Paca's own means
+    and nothing of ours:
+    - **Intake**, a fourth agent in a box of its own (agent-box #38, #39; account intake, toll on 3132/10056, the
+      Forgejo account factory-intake, write on `schnappy/factory`). It reads the pull request, makes one card for it
+      (what it changes, what to check, the link), and puts the card's key at the start of the pull request's title;
+      the board links the two, and the pull request goes to the Reviewer as any other. It assigns the card to nobody
+      and never changes the code.
+    - **What starts it**: Paca's own git triggers of the agent - auto_review for a new pull request by renovate-bot or
+      sm, and the label `paca:intake` on any other. A Paca automation's webhook was no way: Paca takes its token only
+      in `X-Webhook-Token`, which a Forgejo webhook cannot send; a relay would be a component of our own.
+    - **Renovate on `schnappy/factory`** (its `renovate.json`, the apps' preset; renovate-bot write): a trial run by hand
+      with `upgrade-renovate.sh`'s own settings opened PR 23 (Python 3.15 in CI) and PR 24 (Node 26). PR 23 went
+      through by hand (FT-17); PR 24 by the label (FT-18, 20:13:49 to 20:16:19 on aqua); the docs pull request 26,
+      opened with no card, by auto_review (FT-19, 20:17:34 to 20:20:07): each a card, the Reviewer's approval, the
+      merge, Done.
+    - **Cost**: Intake $0.48 to $0.54 a pull request, the Reviewer's review $0.46 to $0.69 - about $1 a Renovate pull
+      request (Paca's record, at API prices).
+    Not yet: a red build on main reaches no one (Paca's hook gets no commit statuses); `scripts/upgrade-renovate.sh`
+    does not list `schnappy/factory`, so Renovate runs there only by hand.
 
 ## What is done, in order
 
