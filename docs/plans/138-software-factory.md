@@ -180,6 +180,13 @@ and direct pushes are closed for every account except the operator's. No agent g
    13:18:22 (the times of the commands that created it and saw it merged).
 4. **Our git server** - done for the trial: a Forgejo account per agent (factory-bot, factory-review), each token
    held by its box's toll, never in the container; pull requests opened and reviewed through Forgejo's API.
+   The accounts and their rights on `schnappy/factory` alone: factory-spec (Spec) write, factory-bot (the Builder, and
+   Paca's own connection, which merges) admin, factory-review (the Reviewer) read. factory-bot's write on 13 application
+   repositories (admin, ansible-lint, chat, chess, ci-tools, hyperfoil, masi, monitor, radar, radio-scheduler, site,
+   sonar-scanner, target-scorer), given on 2026-12-24/25 for a factory that would fix red Renovate pull requests, was
+   unused (no pull request of its own) and was removed (the operator, 2026-12-31: "remove for now"); when the factory
+   moves to an application repository, that repository alone gets it back. Renovate keeps its own account,
+   renovate-bot, which the factory does not use.
 5. **What a merge sets off** - decided for now (the operator, 2026-12-30): a proof of concept on `schnappy/factory`
    alone, which nothing deploys; no application repository and nothing in production. If the factory ever works on an
    application, its merges go to the test environment only. A merge to `main` of an application is deployed, on some
