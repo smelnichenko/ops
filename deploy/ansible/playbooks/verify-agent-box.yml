@@ -1,0 +1,16 @@
+---
+# Reads, for each box of the host, the account, the cgroup limits, the loaded firewall rules and the running processes,
+# and fails on anything that differs from what agent-box sets up. Changes nothing and runs without become: what it reads
+# is world-readable, except two things it asks through `sudo -n` (an account's sudo rights and the loaded nftables
+# tables).
+#
+# Usage: task deploy:agent-box:verify (deploy:agent-box runs it after the setup)
+- name: Verify the host configuration of agent-box
+  hosts: agent_hosts
+  vars_files:
+    - ../vars/agent-box.yml
+  tasks:
+    - name: Verify each box (the account, its limits, firewall rules, rootless Docker and container)
+      ansible.builtin.include_role:
+        name: agent_box
+        tasks_from: verify

@@ -1,0 +1,78 @@
+---
+# What the container's start script reads (templates/start.sh.j2), written on the host before the container starts and
+# mounted read-only into it: the script itself, and for Paca's agents their list and their bridge tokens. A change to
+# either restarts the container, which reads them at its start. Each box has its own, in /var/lib/agent-box/<user>; in
+# the container they are at the same paths in every box (/var/lib/agent-box/start.sh, /var/lib/agent-box/paca).
+
+- name: Create the folder of the agents' files
+  ansible.builtin.file:
+    path: "/var/lib/agent-box/{{ agent_box_user }}/paca"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Write the container's start script
+  ansible.builtin.template:
+    src: start.sh.j2
+    dest: "/var/lib/agent-box/{{ agent_box_user }}/start.sh"
+    owner: root
+    group: root
+    mode: "0755"
+  register: agent_box_start_script
+
+- name: Write the list of the agents (id, workspace and project)
+  ansible.builtin.copy:
+    content: |
+      {% for agent in agent_box_paca.agents | default([]) %}
+      {{ agent.id }} {{ agent.workspace }} {{ agent.project | default('') }}
+      {% endfor %}
+    dest: "/var/lib/agent-box/{{ agent_box_user }}/paca/agents.list"
+    owner: root
+    group: root
+    mode: "0644"
+  register: agent_box_agents_list
+
+# A token given by value needs no file; one in a file is read from the host.
+- name: Read the files the bridge tokens are in
+  ansible.builtin.slurp:
+    src: "{{ item.token_file }}"
+  loop: "{{ agent_box_paca.agents | default([]) | rejectattr('token', 'defined') | list }}"
+  loop_control:
+    label: "{{ item.id }}"
+  register: agent_box_token_files
+  no_log: true  # the tokens
+
+# Owned by the account, which UID 0 in the container is: readable there, and by nobody else on the host
+- name: Write each agent's bridge token
+  ansible.builtin.copy:
+    content: >-
+      {{ item.token if item.token is defined else
+         ((agent_box_token_files.results | selectattr('item.id', 'equalto', item.id) | first).content | b64decode
+          | regex_search('(?m)^' ~ item.variable ~ '=(.*)$', '\1') | first) | trim }}
+    dest: "/var/lib/agent-box/{{ agent_box_user }}/paca/{{ item.id }}.token"
+    owner: "{{ agent_box_account.uid }}"
+    group: root
+    mode: "0400"
+  loop: "{{ agent_box_paca.agents | default([]) }}"
+  loop_control:
+    label: "{{ item.id }}"
+  no_log: true  # the tokens
+
+- name: Find the tokens of agents no longer listed
+  ansible.builtin.find:
+    paths: "/var/lib/agent-box/{{ agent_box_user }}/paca"
+    patterns: "*.token"
+  register: agent_box_tokens_now
+  no_log: true  # the tokens' files
+
+- name: Remove the tokens of agents no longer listed
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: absent
+  loop: >-
+    {{ agent_box_tokens_now.files | rejectattr('path', 'in',
+       (agent_box_paca.agents | default([]) | map(attribute='id')
+        | map('regex_replace', '^(.*)$', '/var/lib/agent-box/' ~ agent_box_user ~ '/paca/\1.token') | list)) | list }}
+  loop_control:
+    label: "{{ item.path }}"

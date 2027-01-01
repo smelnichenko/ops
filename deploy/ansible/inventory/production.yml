@@ -71,6 +71,18 @@ all:
       ansible_ssh_private_key_file: "~/.ssh/id_ed25519"
       ansible_python_interpreter: /usr/bin/python3
 
+    # the workstation the operator runs ops from, and the machine of the factory's agent boxes (group agent_hosts):
+    # Ansible runs on it, so no ssh
+    aqua:
+      ansible_connection: local
+      ansible_python_interpreter: /usr/bin/python3
+      # agent-box (setup-agent-box.yml): the memory limit for everything one box's account runs (cgroup MemoryMax) -
+      # measured 2027-01-01: 30 GB RAM, 27 GB available with the operator's work running; every box gets it, together
+      # they can go above it. Where every box's toll listens: aqua's own address.
+      agent_box_memory_max: 12G
+      agent_box_toll_address: 192.168.11.3
+      agent_box_readonly_mounts: []
+
     # the second copy of the Pi backup store (setup-karabas-backup-copy.yml): a ZFS dataset on karabas's raidz2
     karabas:
       ansible_host: 192.168.11.8
@@ -79,6 +91,10 @@ all:
       ansible_python_interpreter: /usr/bin/python3
 
   children:
+    # the machines the factory's agent boxes run on (setup-agent-box.yml, vars/agent-box.yml)
+    agent_hosts:
+      hosts:
+        aqua:
     pis:
       hosts:
         pi1:

@@ -1,0 +1,24 @@
+---
+# Computed values for the firewall rules of a box's account, shared by the role's main tasks and by the verification.
+#
+# The hash covers everything the rules are generated from. It is stored as the comment of the nftables table, so that a
+# missing table, or one loaded from an older rules file, can be told from the current one. The prefix before the hash
+# is the version of the template's fixed rules: raise it when those change, and keep agent_box_rules_required in step.
+- name: Set the table's name and the hash of the rules
+  ansible.builtin.set_fact:
+    # The box's own table: nftables takes the letters, digits, `-` and `_` of an account's name as they are.
+    agent_box_rules_table: "agent_box_{{ agent_box_user }}"
+    agent_box_rules_hash: >-
+      rules-4 {{ ((agent_box_account_number | string) ~ agent_box_toll_address ~ (agent_box_toll_transparent_port | string)
+                  ~ (agent_box_toll_names_port | string)) | hash('sha256') | truncate(16, True, '') }}
+    # The fixed rules as `nft list table` prints them: a loaded table that lacks one of them (a rule deleted by hand)
+    # is reloaded by the run and reported by the verification, whatever its comment says.
+    agent_box_rules_required:
+      - "meta skuid {{ agent_box_account_number }} jump account"
+      - "dnat ip to {{ agent_box_toll_address }}:{{ agent_box_toll_names_port }}"
+      - "dnat ip to {{ agent_box_toll_address }}:{{ agent_box_toll_transparent_port }}"
+      - "ct state established ip daddr 127.0.0.0/8 accept"
+      - "ct state established ip6 daddr ::1 accept"
+      - "ip daddr {{ agent_box_toll_address }} tcp dport {{ agent_box_toll_transparent_port }} accept"
+      - "ip daddr {{ agent_box_toll_address }} udp dport {{ agent_box_toll_names_port }} accept"
+      - "reject with icmpx admin-prohibited"

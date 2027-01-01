@@ -1,0 +1,310 @@
+---
+# Verification of one box, read from the system itself: the passwd database, sudo, the cgroup files, /proc and the
+# loaded nftables table. Run once for each box of the host (verify.yml). Read-only; the first check that fails ends the
+# run and says what to do.
+- name: Read the account from the passwd database
+  ansible.builtin.getent:
+    database: passwd
+    key: "{{ agent_box_user }}"
+    fail_key: false
+
+- name: Check that the account exists
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['getent_passwd'][agent_box_user] is sequence
+      - ansible_facts['getent_passwd'][agent_box_user] is not string
+    fail_msg: "The account {{ agent_box_user }} does not exist on this host; `task deploy:agent-box` creates it."
+    quiet: true
+
+- name: Read the account's groups
+  ansible.builtin.command:
+    cmd: "id -nG {{ agent_box_user }}"
+  register: agent_box_groups
+  changed_when: false
+  check_mode: false
+
+# Lists the sudo rights of ANOTHER user, which `become` cannot do.
+- name: Read the account's sudo rights
+  ansible.builtin.command:  # noqa: command-instead-of-module
+    cmd: "sudo -n -l -U {{ agent_box_user }}"
+  environment:
+    LC_ALL: C
+  register: agent_box_sudo
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: List the home directories
+  ansible.builtin.find:
+    paths: /home
+    file_type: directory
+    recurse: false
+  register: agent_box_homes
+
+- name: Check whether lingering is enabled for the account
+  ansible.builtin.stat:
+    path: "/var/lib/systemd/linger/{{ agent_box_user }}"
+  register: agent_box_linger
+
+- name: Read the limits in the cgroup of the account's slice
+  ansible.builtin.slurp:
+    src: "/sys/fs/cgroup/user.slice/user-{{ ansible_facts['getent_passwd'][agent_box_user][1] }}.slice/{{ item }}"
+  loop:
+    - memory.max
+    - cpu.max
+  register: agent_box_kernel
+  failed_when: false
+
+- name: Read the drop-in with the slice limits
+  ansible.builtin.slurp:
+    src: "/etc/systemd/system/user-{{ ansible_facts['getent_passwd'][agent_box_user][1] }}.slice.d/50-agent-box.conf"
+  register: agent_box_record
+  failed_when: false
+
+- name: Check that the account has no supplementary groups
+  ansible.builtin.assert:
+    that:
+      - agent_box_groups.stdout.split() == [agent_box_user]
+    fail_msg: >-
+      {{ agent_box_user }} has supplementary groups: "{{ agent_box_groups.stdout }}". Any group besides its own may give
+      it root or access to another user's files; `task deploy:agent-box` removes it from them.
+    quiet: true
+
+- name: Check that the account has no sudo rights
+  ansible.builtin.assert:
+    that:
+      - "'is not allowed to run sudo' in (agent_box_sudo.stdout ~ agent_box_sudo.stderr)"
+    fail_msg: >-
+      sudo rights for {{ agent_box_user }}: "{{ (agent_box_sudo.stdout ~ ' ' ~ agent_box_sudo.stderr) | trim }}". A rule
+      in /etc/sudoers or /etc/sudoers.d grants them: remove that rule.
+    quiet: true
+
+- name: Check the home directory modes
+  vars:
+    agent_box_own: "{{ agent_box_homes.files | selectattr('pw_name', 'equalto', agent_box_user) | list }}"
+    agent_box_open: >-
+      {{ agent_box_homes.files | rejectattr('pw_name', 'equalto', agent_box_user) | rejectattr('mode', 'match', '^[0-7]*0$')
+         | map(attribute='path') | list }}
+  ansible.builtin.assert:
+    that:
+      - agent_box_own | length == 1
+      - agent_box_own[0].mode == '0700'
+      - agent_box_open | length == 0
+    fail_msg: >-
+      Home directories accessible to other users: {{ agent_box_open | join(', ') | default('none', true) }}; home
+      directory of {{ agent_box_user }}: {{ agent_box_own | map(attribute='path') | join(', ') | default('missing', true) }}
+      {{ agent_box_own | map(attribute='mode') | join(', ') }}. A home directory with permissions for "other" can be
+      read by the agent: remove them (chmod o-rwx); `task deploy:agent-box` sets the agent's own to 0700.
+    quiet: true
+
+- name: Check that lingering is enabled
+  ansible.builtin.assert:
+    that:
+      - agent_box_linger.stat.exists
+    fail_msg: >-
+      Lingering is not enabled for {{ agent_box_user }}, so its slice and user services exist only while it has a
+      login session; `task deploy:agent-box` enables it.
+    quiet: true
+
+- name: Check memory.max of the account's slice
+  vars:
+    agent_box_has: "{{ agent_box_kernel.results[0].content | default('') | b64decode | trim }}"
+  ansible.builtin.assert:
+    that:
+      - agent_box_has == (agent_box_memory_max | human_to_bytes | string)
+    fail_msg: >-
+      memory.max of the slice of {{ agent_box_user }} is "{{ agent_box_has | default('unset', true) }}", not
+      {{ agent_box_memory_max }} ({{ agent_box_memory_max | human_to_bytes }} bytes); `task deploy:agent-box` sets it.
+    quiet: true
+
+- name: Check cpu.max of the account's slice
+  vars:
+    agent_box_has: "{{ (agent_box_kernel.results[1].content | default('') | b64decode | trim).split() }}"
+  ansible.builtin.assert:
+    that:
+      - agent_box_has | length == 2
+      - agent_box_has[0] != 'max'
+      - agent_box_has[0] | int == (agent_box_has[1] | int) * (agent_box_cores | int)
+    fail_msg: >-
+      cpu.max of the slice of {{ agent_box_user }} is "{{ agent_box_has | join(' ') | default('unset', true) }}", not a
+      quota of {{ agent_box_cores | int * 100 }}% ({{ agent_box_cores }} physical cores); `task deploy:agent-box` sets it.
+    quiet: true
+
+# The cgroup values last until reboot; after that the slice starts with what the drop-in says.
+- name: Check the drop-in with the slice limits
+  vars:
+    agent_box_lines: "{{ (agent_box_record.content | default('') | b64decode).splitlines() }}"
+  ansible.builtin.assert:
+    that:
+      - ('MemoryMax=' ~ agent_box_memory_max) in agent_box_lines
+      - ('CPUQuota=' ~ (agent_box_cores | int * 100) ~ '%') in agent_box_lines
+    fail_msg: >-
+      The slice drop-in of {{ agent_box_user }} (/etc/systemd/system/user-<UID>.slice.d/50-agent-box.conf) is missing
+      or has other values, so the limits would not survive a reboot; `task deploy:agent-box` writes it.
+    quiet: true
+
+# The account's rootless Docker, checked from outside: the account's home and its sockets are closed to other users,
+# the process list is not.
+- name: Read /etc/subuid and /etc/subgid
+  ansible.builtin.slurp:
+    src: "{{ item }}"
+  loop:
+    - /etc/subuid
+    - /etc/subgid
+  register: agent_box_subids
+
+- name: Check the account's subordinate UID and GID ranges
+  ansible.builtin.assert:
+    that:
+      - (item.content | b64decode) is search('(?m)^' ~ agent_box_user ~ ':[0-9]+:[0-9]{5,}$')
+    fail_msg: >-
+      {{ item.source }} has no subordinate ID range for {{ agent_box_user }}; `task deploy:agent-box` says how to add one.
+    quiet: true
+  loop: "{{ agent_box_subids.results }}"
+  loop_control:
+    label: "{{ item.source }}"
+
+- name: Find the account's dockerd process
+  ansible.builtin.command:
+    cmd: "pgrep -u {{ agent_box_user }} -x dockerd"
+  register: agent_box_dockerd
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Check that the account's rootless Docker is running
+  ansible.builtin.assert:
+    that:
+      - agent_box_dockerd.rc == 0
+      - agent_box_dockerd.stdout_lines | length == 1
+    fail_msg: >-
+      Found {{ agent_box_dockerd.stdout_lines | length }} rootless dockerd processes of {{ agent_box_user }}, expected
+      one: its projects' tests cannot start their database containers; `task deploy:agent-box` sets it up and starts it.
+    quiet: true
+
+- name: Read the cgroup of the account's dockerd
+  ansible.builtin.slurp:
+    src: "/proc/{{ agent_box_dockerd.stdout_lines[0] }}/cgroup"
+  register: agent_box_dockerd_group
+
+- name: Check that the account's dockerd runs in the account's slice
+  vars:
+    agent_box_has: "{{ agent_box_dockerd_group.content | b64decode | trim }}"
+  ansible.builtin.assert:
+    that:
+      - ('/user.slice/user-' ~ ansible_facts['getent_passwd'][agent_box_user][1] ~ '.slice/') in agent_box_has
+    fail_msg: >-
+      The dockerd of {{ agent_box_user }} runs in the cgroup "{{ agent_box_has }}", outside the account's slice, so the
+      slice limits do not apply to it and its containers.
+    quiet: true
+
+# The box's container, checked from outside. Its mounts cannot be read by another user; the capabilities and the
+# cgroup of its init process (tini, PID 1 in the container) can.
+- name: Find the init process of the account's container agent-work
+  ansible.builtin.command:
+    cmd: "pgrep -u {{ agent_box_user }} -x tini"
+  register: agent_box_container
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Check that the container agent-work is running
+  ansible.builtin.assert:
+    that:
+      - agent_box_container.rc == 0
+      - agent_box_container.stdout_lines | length == 1
+    fail_msg: >-
+      Found {{ agent_box_container.stdout_lines | length }} init processes of the container agent-work of
+      {{ agent_box_user }}, expected one; `task deploy:agent-box` pulls the image and starts the container.
+    quiet: true
+
+- name: Read the status and cgroup of the container's init process
+  ansible.builtin.slurp:
+    src: "/proc/{{ agent_box_container.stdout_lines[0] }}/{{ item }}"
+  loop:
+    - status
+    - cgroup
+  register: agent_box_container_read
+
+- name: Check that the container has no capabilities and no-new-privileges set
+  vars:
+    agent_box_has: "{{ agent_box_container_read.results[0].content | b64decode }}"
+  ansible.builtin.assert:
+    that:
+      - agent_box_has is search('(?m)^CapEff:\s+0000000000000000$')
+      - agent_box_has is search('(?m)^CapBnd:\s+0000000000000000$')
+      - agent_box_has is search('(?m)^NoNewPrivs:\s+1$')
+    fail_msg: >-
+      The container agent-work of {{ agent_box_user }} has capabilities or lacks no-new-privileges:
+      {{ agent_box_has | regex_findall('(?m)^(?:CapEff|CapBnd|NoNewPrivs):\s+\S+$') | join(', ') }}.
+      `task deploy:agent-box` recreates it with the right settings.
+    quiet: true
+
+- name: Read cpu.max of the container's cgroup
+  vars:
+    agent_box_container_cgroup: "{{ (agent_box_container_read.results[1].content | b64decode | trim).split('::')[1] }}"
+  ansible.builtin.slurp:
+    src: "/sys/fs/cgroup{{ agent_box_container_cgroup }}/cpu.max"
+  register: agent_box_container_cpu
+
+- name: Check the container's cgroup and its CPU limit
+  vars:
+    agent_box_container_cgroup: "{{ (agent_box_container_read.results[1].content | b64decode | trim).split('::')[1] }}"
+    agent_box_has: "{{ (agent_box_container_cpu.content | b64decode | trim).split() }}"
+  ansible.builtin.assert:
+    that:
+      - ('/user.slice/user-' ~ ansible_facts['getent_passwd'][agent_box_user][1] ~ '.slice/') in agent_box_container_cgroup
+      - agent_box_has | length == 2
+      - agent_box_has[0] != 'max'
+      - agent_box_has[0] | int == (agent_box_has[1] | int) * (agent_box_cores | int)
+    fail_msg: >-
+      The container agent-work of {{ agent_box_user }} is in the cgroup "{{ agent_box_container_cgroup }}" with cpu.max
+      "{{ agent_box_has | join(' ') }}", not inside the account's slice with a CPU limit of {{ agent_box_cores }} CPUs
+      (the physical cores): Java and Node would start one worker per logical CPU. `task deploy:agent-box` recreates it with
+      the right settings.
+    quiet: true
+
+# The account's firewall rules. The loaded nftables ruleset can only be listed as root, so this one read goes through
+# `sudo -n`, like the read of the account's sudo rights; it changes nothing.
+- name: Compute the rules' inputs
+  vars:
+    agent_box_account_number: "{{ ansible_facts['getent_passwd'][agent_box_user][1] }}"
+  ansible.builtin.include_tasks: network_figures.yml
+
+- name: Read the loaded nftables table
+  ansible.builtin.command:  # noqa: command-instead-of-module
+    cmd: "sudo -n /usr/sbin/nft list table inet {{ agent_box_rules_table }}"
+  register: agent_box_rules_live
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Check that the current firewall rules are loaded
+  vars:
+    agent_box_rules_missing: "{{ agent_box_rules_required | reject('in', agent_box_rules_live.stdout) | list }}"
+  ansible.builtin.assert:
+    that:
+      - agent_box_rules_live.rc == 0
+      - agent_box_rules_hash in agent_box_rules_live.stdout
+      - agent_box_rules_missing == []
+    fail_msg: >-
+      The nftables table inet {{ agent_box_rules_table }} is not loaded with the current rules for {{ agent_box_user }}: it is
+      missing, was loaded from an older rules file, lacks a rule
+      ({{ agent_box_rules_missing | join('; ') | default('none', true) }}), or sudo could not list it
+      ("{{ (agent_box_rules_live.stderr | default('')) | trim | truncate(120) }}"). `task deploy:agent-box` loads it.
+    quiet: true
+
+# An enabled unit is a symlink in the wants directory of its target.
+- name: Check for the enablement symlink of the unit that loads the rules
+  ansible.builtin.stat:
+    path: "/etc/systemd/system/sysinit.target.wants/agent-box-firewall-{{ agent_box_user }}.service"
+  register: agent_box_rules_start
+
+- name: Check that the unit that loads the rules is enabled
+  ansible.builtin.assert:
+    that:
+      - agent_box_rules_start.stat.exists
+    fail_msg: >-
+      agent-box-firewall-{{ agent_box_user }}.service is not enabled: after a reboot {{ agent_box_user }} would have every
+      way out, past its toll. `task deploy:agent-box` enables it.
+    quiet: true

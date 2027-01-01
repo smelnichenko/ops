@@ -1,0 +1,128 @@
+---
+# The boxes of the host, one for each agent: agent_box_boxes, set for the host in the inventory of whoever runs
+# agent-box (ops's, for the factory); required. A box is an
+# account of its own with its own slice limits, firewall rules, toll, rootless Docker and container.
+#
+# Why one account for each agent: toll tells its clients apart by their address alone, and every container of an
+# account's rootless Docker reaches it from the host's own address. Two agents in one container, or two containers of one
+# account, would share toll's keys (one key for a site). So each box has a toll of its own, at ports of its own, and the
+# firewall rules lead the account's UID to that toll and to no other.
+#
+# Each box:
+#   user                 the account the agent runs as
+#   transparent_port     its toll's transparent listener, where every TCP connection of the account is turned
+#   names_port           its toll's name service, where every name lookup of the account is turned
+#                        (both above 1024, toll's user having no right to the low ones; no two alike on the host)
+#   toll_internal_sites  names the container may reach at internal addresses through toll; every other internal name is
+#                        refused there. Their HTTPS is opened, so that the host really asked for is the one listed (sites
+#                        of ours share one gateway address). None unless listed.
+#   toll_keys            keys toll puts into the container's requests, the container holding none: a list of
+#                        {host, file, variable, user, header}, where file is a file on the host holding NAME=VALUE lines
+#                        and variable the name in it; `user`, when given, makes the key the password of that name, and
+#                        `header` names the header it goes into (Authorization, as Bearer, otherwise).
+#                        {host: git.example.org, value: <the key>, user: bot}, or the key in a file
+#                        on the host and the variable in it: {..., file: /home/me/bot.env, variable: BOT_TOKEN}
+#   container_env        variables of the container beside toll's settings: never a secret - a key stays in toll, and the
+#                        container gets at most a stand-in that toll replaces in its requests (toll_keys)
+#   git_identity         who the agent's commits are by: {name, email}. Left out: git's own.
+#   paca                 agents that take cards from a Paca board (schnappy/factory's board, ops plan 138): Paca's bridge
+#                        for each, started with the container and started again when it stops, with Paca's skill and MCP
+#                        server for Claude Code. Left out: none.
+#     server             the board, https://...
+#     version            the release of Paca's skill installer and MCP server, the board's own; the bridge in the image
+#                        is of the same release (image/Dockerfile, PACA_VERSION)
+#     skills_sha256      of the release's install-paca-skills.sh
+#     agents             [{id, project, workspace, repository, token_file, variable}]: the agent's id on the board, the
+#                        board project its cards are in (its conversations left running by a bridge that stopped are
+#                        retried there before the bridge starts again; left out: none are), its workspace
+#                        in the container (the repository is cloned there when it has none), and its bridge token (`token`, or read
+#                        from a file on the host holding NAME=VALUE lines (the bridge sends it itself, so it is in the
+#                        container: read-only)
+#   role                 the agent's role, put first in Claude Code's user-level CLAUDE.md, which it reads in every
+#                        session (Paca passes an agent on its bridge no instructions of its own); written with the
+#                        memory's rules, so for a box with agentmemory set. Empty: none
+#   agentmemory          the agents' long-term memory (our fork of agentmemory, schnappy/agentmemory; ops plan 138), for
+#                        Claude Code: its MCP server over HTTP, its hooks, which send each session to it (the prompts,
+#                        every tool call with its input and output, the replies), and the memory's rules. Left out or
+#                        with an empty url: none, and a server and hooks set up before are removed.
+#     url                the server, https://<host>, no path: the MCP server is at <url>/agentmemory/mcp and the hooks
+#                        send to <url>/agentmemory/... - HTTPS, toll putting a key into HTTPS requests alone. The
+#                        container holds no key for it: the host is one of the box's toll_internal_sites, with its key
+#                        in toll_keys (a bearer key, so without `header`)
+#     agent              the agent's name: what the hooks send as the session's agent (AGENT_ID), and in the memory's
+#                        rules (Claude Code's user-level CLAUDE.md, written with the server) the agentId each memory it
+#                        saves carries; required with url
+#   hindsight            Hindsight, the memory before agentmemory: its MCP server for Claude Code, over HTTP
+#                        ({url: https://<host>/mcp/<bank id>/}). Left out or with an empty url: none, and one set up
+#                        before is removed - which is all it is still for: the memory's rules are agentmemory's.
+#
+# The tasks of a box (tasks/box.yml and what it includes) read the box's values under the names below, which
+# tasks/main.yml and tasks/verify.yml set for each box in turn: agent_box_user, agent_box_toll_transparent_port,
+# agent_box_toll_names_port, agent_box_toll_internal_sites, agent_box_toll_keys, agent_box_container_env,
+# agent_box_git_identity, agent_box_paca, agent_box_agentmemory, agent_box_hindsight.
+
+# Host directories bind-mounted read-only into the container of every box, each at the same path. Set per host in the
+# inventory; none by default.
+agent_box_readonly_mounts: []
+
+# toll (schnappy/toll), the proxy every connection of a box's account goes through, its firewall rules leaving no other
+# way: it holds the container's list of sites, opens the HTTPS of the sites it must look into, and keeps the keys out of
+# the container. One runs for each box, on the host as a service of the user toll, outside the box's account, which
+# controls its own Docker.
+#
+# The release, from Nexus's maven-releases (toll's `v*` tags publish it there). The SHA-256 is of the linux-amd64 file.
+agent_box_toll_version: "0.2.0"
+agent_box_toll_sha256: "c395810f30f3f22f61f54c24fbe7593876c6a7fcf4b081464063471602b1bb03"
+agent_box_toll_url: >-
+  https://nexus.pmon.dev/repository/maven-releases/io/schnappy/toll/{{ agent_box_toll_version
+  }}/toll-{{ agent_box_toll_version }}-linux-amd64.bin
+# The host's own address on the network, where every box's toll listens (the firewall rules turn the accounts' traffic
+# there). Set per host in the inventory; required.
+agent_box_toll_address: ""
+
+# The image of the boxes' containers, with the agents' tools in it (Node, Claude Code, Paca's bridge: image/Dockerfile).
+# agent-box's CI builds it and pushes it to Nexus's docker-hosted under the commit's short sha; a host pulls it through
+# docker-group, by the digest named here: a new image is taken by changing this line.
+agent_box_image: >-
+  nexus-docker.pmon.dev/schnappy/agent-work:bfb6adb@sha256:2854441e687933e25d13167313adf2e6d701ec11c0e293e98209a9d970ce08a3
+# Its repository and registry; the registry is reached through toll as an internal site, its HTTPS opened by toll, whose
+# certificate the account's Docker trusts for it (container.yml).
+agent_box_image_repository: "{{ agent_box_image.split('@')[0] | regex_replace(':[^/:]*$', '') }}"
+agent_box_image_registry: "{{ agent_box_image.split('/')[0] }}"
+
+# agentmemory's hooks for Claude Code (a box's `agentmemory`): twelve Node scripts and the module they share, each a
+# program of its own that reads the hook's input and sends it to the server - no package from npm, no agentmemory
+# command, and nothing that starts or fetches the iii engine. With them the manifest that says which script runs at
+# which of Claude Code's events. They are downloaded into the work directory through toll, once for a commit, and
+# checked against the SHA-256 below before they are put in place.
+#
+# The commit is upstream's (rohitg00/agentmemory) that our fork's main carries: the fork changes nothing under plugin/,
+# so the files there are the fork's own, byte for byte (the SHA-256 was taken from the fork's main, 1952583). They come
+# from upstream's public repository because a box holds no key that reads ours. Once the fork changes a hook, name the
+# fork here (https://git.pmon.dev/schnappy/agentmemory/raw/commit/<commit>/plugin: toll puts the box's git key in, and
+# the box's account on the git server then needs to read that repository).
+# the hooks' version: the commit they are taken at
+agent_box_agentmemory_hooks_version: 92a09b384ff33960ddc8f0c1697c953c0b20b10f
+agent_box_agentmemory_hooks_url: >-
+  https://raw.githubusercontent.com/rohitg00/agentmemory/{{ agent_box_agentmemory_hooks_version }}/plugin
+# What is downloaded, under that address and under the hooks' folder alike.
+agent_box_agentmemory_hooks_files:
+  - hooks/hooks.json
+  - scripts/_capture.mjs
+  - scripts/notification.mjs
+  - scripts/post-tool-failure.mjs
+  - scripts/post-tool-use.mjs
+  - scripts/pre-compact.mjs
+  - scripts/pre-tool-use.mjs
+  - scripts/prompt-submit.mjs
+  - scripts/session-end.mjs
+  - scripts/session-start.mjs
+  - scripts/stop.mjs
+  - scripts/subagent-start.mjs
+  - scripts/subagent-stop.mjs
+  - scripts/task-completed.mjs
+# The SHA-256 of those files one after the other, in the order above (`cat <the files> | sha256sum`).
+agent_box_agentmemory_hooks_sha256: bd6ee95b8553a7e4cc1bf0ab620f0db7b688fc92927c813acab5fba3772e9b44
+# Where they are in the container: a folder for each commit, so a new pin never changes files a running session reads.
+# files/claude-hooks.jq knows a hook of ours by the part of this path before the commit.
+agent_box_agentmemory_hooks_dir: "/work/.local/share/agent-box/agentmemory-hooks/{{ agent_box_agentmemory_hooks_version }}"

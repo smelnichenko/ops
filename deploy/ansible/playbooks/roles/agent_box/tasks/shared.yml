@@ -1,0 +1,75 @@
+---
+# What the boxes share, set up once for the host before any box: the packages, toll's user and program, and the folders
+# each box gets a folder of its own in.
+
+- name: Fail if toll's address or release checksum is missing
+  ansible.builtin.assert:
+    that:
+      - agent_box_toll_address | length > 0
+      - agent_box_toll_sha256 | length == 64
+    fail_msg: >-
+      agent_box_toll_address (the host's own address, where the containers reach toll) and agent_box_toll_sha256 (of
+      toll {{ agent_box_toll_version }}'s linux-amd64 release) must be set for {{ inventory_hostname }}.
+    quiet: true
+
+# nftables for the firewall rules. For rootless Docker: uidmap provides newuidmap and newgidmap (the subordinate UID/GID
+# mapping), slirp4netns is the network driver that dockerd-rootless.sh picks first, and dbus-user-session provides the
+# D-Bus session bus that the user unit requires. python3-requests is the dependency of the community.docker modules.
+- name: Install the packages the boxes need
+  ansible.builtin.apt:
+    name:
+      - nftables
+      - uidmap
+      - slirp4netns
+      - dbus-user-session
+      - python3-requests
+    state: present
+    update_cache: true
+    cache_valid_time: 86400
+
+# One user for the toll of every box: toll is ours, outside every box's account, and no box's account is in its group.
+- name: Create the user toll
+  ansible.builtin.user:
+    name: toll
+    system: true
+    shell: /usr/sbin/nologin
+    home: /var/lib/toll
+    create_home: false
+    password: "!"
+
+# /var/lib/agent-box holds what a container is given of the host (toll's certificate, its start script). Not under /etc:
+# an account's rootless Docker sees a copy of /etc taken when it started (rootlesskit's copy-up), so a file put there
+# later does not exist for it, and the container does not start (karabas, 2026-12-28).
+- name: Create the folders each box has a folder of its own in
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: "{{ item.owner }}"
+    group: toll
+    mode: "{{ item.mode }}"
+  loop:
+    - { path: /usr/local/lib/toll, owner: root, mode: "0755" }
+    - { path: /etc/toll, owner: root, mode: "0750" }
+    - { path: /var/lib/toll, owner: toll, mode: "0700" }
+    - { path: /var/lib/agent-box, owner: root, mode: "0755" }
+    - { path: /etc/agent-box, owner: root, mode: "0755" }
+  loop_control:
+    label: "{{ item.path }}"
+
+- name: Check for the folder of toll's program
+  ansible.builtin.stat:
+    path: /usr/local/lib/toll
+  register: agent_box_toll_folder
+
+# Check mode creates no folder, and a download into a missing one fails: on a host without toll it is left to the real
+# run. A new program restarts the toll of every box (toll.yml).
+- name: Download toll {{ agent_box_toll_version }}
+  ansible.builtin.get_url:
+    url: "{{ agent_box_toll_url }}"
+    dest: "/usr/local/lib/toll/toll-{{ agent_box_toll_version }}"
+    checksum: "sha256:{{ agent_box_toll_sha256 }}"
+    owner: root
+    group: root
+    mode: "0755"
+  register: agent_box_toll_program
+  when: not ansible_check_mode or agent_box_toll_folder.stat.exists

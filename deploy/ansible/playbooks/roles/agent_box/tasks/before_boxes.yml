@@ -1,0 +1,143 @@
+---
+# The layout before boxes (until 2026-12-29) had one account for the host: one toll (toll.service, its settings directly
+# in /etc/toll, its state in /var/lib/toll/state), one table of firewall rules (inet agent_box, loaded by
+# agent-box-firewall.service from /etc/agent-box/firewall.nft), and the container's files directly in
+# /var/lib/agent-box. These tasks take a host that has it to boxes, in three parts at three places of the run
+# (agent_box_before_part):
+#
+#   toll     once, before any box: that toll is stopped and removed. Its ports may be the ones a box's toll is given.
+#            Until the box's toll runs, the account's connections are refused, not let out.
+#   account  for the box whose account that layout was for, after the box's own table of firewall rules is loaded and
+#            before its toll starts: the old table and its unit are removed - only now, so the account is never without
+#            firewall rules - and the old toll's state becomes the state of the box's toll, which so keeps its
+#            certificate authority, its log and its cache.
+#   files    for the same box, after its container runs from the box's own files: the container's old files are removed.
+#
+# Each part finds what is left of that layout by a file it removes last, so a run that stopped halfway goes on where it
+# stopped. On a host without that layout no part does anything.
+
+- name: Stop and remove the toll of the layout before boxes
+  when: agent_box_before_part == 'toll'
+  block:
+    - name: Check for the unit of the toll of the layout before boxes
+      ansible.builtin.stat:
+        path: /etc/systemd/system/toll.service
+      register: agent_box_before_toll
+
+    - name: Stop and disable the toll of the layout before boxes
+      ansible.builtin.systemd_service:
+        name: toll.service
+        state: stopped
+        enabled: false
+      when: agent_box_before_toll.stat.exists
+
+    # The unit last: while it is there, a later run finds the rest.
+    - name: Remove the settings, rules, keys and unit of the toll of the layout before boxes
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - /etc/toll/settings.yaml
+        - /etc/toll/rules.yaml
+        - /etc/toll/keys
+        - /etc/systemd/system/toll.service
+      when: agent_box_before_toll.stat.exists
+      notify: Reload systemd
+
+    - name: Flush handlers so that systemd forgets the removed unit now
+      ansible.builtin.meta: flush_handlers
+
+- name: Take over the account of the layout before boxes
+  when: agent_box_before_part == 'account'
+  block:
+    - name: Read the rules file of the layout before boxes
+      ansible.builtin.slurp:
+        src: /etc/agent-box/firewall.nft
+      register: agent_box_before_file
+      failed_when: false
+
+    - name: Read the loaded table of the layout before boxes
+      ansible.builtin.command:
+        cmd: /usr/sbin/nft list table inet agent_box
+      register: agent_box_before_table
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    # The file and the loaded table both name the UID of the account they are for, in the rule that sends its traffic
+    # through the table.
+    - name: Record whether the box's account is the one of the layout before boxes
+      ansible.builtin.set_fact:
+        agent_box_takes_over: >-
+          {{ ('meta skuid ' ~ agent_box_account.uid ~ ' jump account')
+             in ((agent_box_before_file.content | default('') | b64decode) ~ (agent_box_before_table.stdout | default(''))) }}
+
+    # The box's own table is loaded by now (network.yml, the tasks before these).
+    - name: Remove the firewall rules of the layout before boxes
+      when: agent_box_takes_over
+      block:
+        - name: Check for the unit that loads the table of the layout before boxes
+          ansible.builtin.stat:
+            path: /etc/systemd/system/agent-box-firewall.service
+          register: agent_box_before_firewall
+
+        # Stopping the unit deletes the table (its ExecStop).
+        - name: Stop and disable the unit that loads the table of the layout before boxes
+          ansible.builtin.systemd_service:
+            name: agent-box-firewall.service
+            state: stopped
+            enabled: false
+          when: agent_box_before_firewall.stat.exists
+
+        - name: List the loaded tables
+          ansible.builtin.command:
+            cmd: /usr/sbin/nft list tables
+          register: agent_box_before_tables
+          changed_when: false
+          check_mode: false
+
+        # Loaded by hand, or left by a unit that was removed by hand.
+        - name: Delete the table of the layout before boxes if it is still loaded
+          ansible.builtin.command:
+            cmd: /usr/sbin/nft delete table inet agent_box
+          changed_when: true
+          when: "'table inet agent_box' in agent_box_before_tables.stdout_lines"
+
+        - name: Remove the unit that loaded the table of the layout before boxes
+          ansible.builtin.file:
+            path: /etc/systemd/system/agent-box-firewall.service
+            state: absent
+          notify: Reload systemd
+
+    # That toll is stopped (part toll), so nothing writes to its state while it is moved.
+    - name: Give the state of the toll of the layout before boxes to the box's toll
+      when: agent_box_takes_over
+      block:
+        - name: Create the folder of the box's toll state
+          ansible.builtin.file:
+            path: "/var/lib/toll/{{ agent_box_user }}"
+            state: directory
+            owner: toll
+            group: toll
+            mode: "0700"
+
+        - name: Move the state (certificate authority, log, cache) to the box's toll
+          ansible.builtin.command:
+            cmd: "mv /var/lib/toll/state /var/lib/toll/{{ agent_box_user }}/state"
+            creates: "/var/lib/toll/{{ agent_box_user }}/state"
+            removes: /var/lib/toll/state
+
+# The rules file last: while it is there, a later run finds the box that takes over.
+- name: Remove the container's files of the layout before boxes, and its rules file
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /var/lib/agent-box/toll.crt
+    - /var/lib/agent-box/ca-bundle.crt
+    - /var/lib/agent-box/start.sh
+    - /var/lib/agent-box/paca
+    - /etc/agent-box/firewall.nft
+  when:
+    - agent_box_before_part == 'files'
+    - agent_box_takes_over

@@ -1,0 +1,83 @@
+---
+# Preconditions and computed values, shared by the role's main tasks and by the verification.
+- name: Fail if the host has no measured memory limit
+  ansible.builtin.assert:
+    that:
+      - agent_box_memory_max is defined
+      - agent_box_memory_max is match('^[1-9][0-9]*[MG]$')
+    fail_msg: >-
+      {{ inventory_hostname }} has no agent_box_memory_max. Measure how much memory this host can spare and set it for
+      the host in the inventory, with the measurement.
+    quiet: true
+
+# A box without its account's name or one of its toll's two ports cannot be set up. Two boxes with one name would be one
+# account, and two with a port in common would reach one toll: either way two agents with one set of keys, which the
+# boxes are there to prevent.
+- name: Fail if the host has no list of boxes, or a box lacks its account or one of its toll's two ports
+  ansible.builtin.assert:
+    that:
+      - agent_box_boxes is defined
+      - agent_box_boxes | rejectattr('user', 'defined') | list | length == 0
+      - agent_box_boxes | rejectattr('transparent_port', 'defined') | list | length == 0
+      - agent_box_boxes | rejectattr('names_port', 'defined') | list | length == 0
+    fail_msg: >-
+      {{ inventory_hostname }} needs agent_box_boxes in the inventory, each box with `user`, `transparent_port` and
+      `names_port` (roles/agent_box/defaults/main.yml).
+    quiet: true
+
+- name: Fail if two boxes share an account or a port
+  vars:
+    agent_box_users: "{{ agent_box_boxes | map(attribute='user') | map('string') | list }}"
+    agent_box_ports: >-
+      {{ (agent_box_boxes | map(attribute='transparent_port') | map('string') | list)
+         + (agent_box_boxes | map(attribute='names_port') | map('string') | list) }}
+  ansible.builtin.assert:
+    that:
+      - agent_box_users | unique | length == agent_box_users | length
+      - agent_box_ports | unique | length == agent_box_ports | length
+    fail_msg: >-
+      agent_box_boxes of {{ inventory_hostname }} names an account twice ({{ agent_box_users | join(', ') }}) or a port
+      twice ({{ agent_box_ports | join(', ') }}): each box is an account of its own, with a toll of its own at two ports
+      of its own.
+    quiet: true
+
+- name: Count the physical CPU cores
+  ansible.builtin.set_fact:
+    agent_box_cores: "{{ (ansible_facts['processor_cores'] | int) * (ansible_facts['processor_count'] | int) }}"
+
+- name: Fail on an impossible core count
+  ansible.builtin.assert:
+    that:
+      - agent_box_cores | int >= 1
+      - agent_box_cores | int <= ansible_facts['processor_vcpus'] | int
+    fail_msg: >-
+      Counted {{ agent_box_cores }} physical cores on a host with {{ ansible_facts['processor_vcpus'] }} logical CPUs:
+      check `lscpu` before going on.
+    quiet: true
+
+# Docker itself is a prerequisite of the host (docker-ce with the rootless extras and the buildx plugin, as on
+# karabas): the role sets up a rootless daemon for the account of each box, it does not install Docker.
+- name: Check for Docker's rootless tools and the buildx plugin
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  loop:
+    - /usr/bin/dockerd-rootless-setuptool.sh
+    - /usr/bin/dockerd-rootless.sh
+    - /usr/bin/rootlesskit
+    - /usr/libexec/docker/cli-plugins/docker-buildx
+  register: agent_box_docker_tools
+
+- name: Fail if Docker's rootless tools or the buildx plugin are missing
+  ansible.builtin.assert:
+    that:
+      - agent_box_docker_tools.results | map(attribute='stat.exists') | min
+    fail_msg: >-
+      {{ inventory_hostname }} lacks Docker's rootless tools (packages docker-ce, docker-ce-rootless-extras and
+      docker-buildx-plugin). Install them on the host first: agent-box does not install Docker.
+    quiet: true
+
+# A dry run without root (`task deploy:agent-box:check`) runs as the calling user; only the real run and a dry run with become
+# run as root.
+- name: Record whether this run is root
+  ansible.builtin.set_fact:
+    agent_box_root: "{{ ansible_facts['user_id'] == 'root' }}"

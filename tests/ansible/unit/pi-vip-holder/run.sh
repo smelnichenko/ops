@@ -166,12 +166,12 @@ pinned=$(grep -rnE "groups(\[.pis.\]|\.pis) *(\| *first|\[0\])|^ *(hosts|delegat
 check "no playbook pins the first Pi (but Vault's init, Nexus's bootstrap, Gluster's volumes, Patroni's first install)" \
   "$pinned" ""
 # every verify play checks each Pi (on pi1 alone it was skipped without a word while pi1 was down) - Gluster's backup
-# volumes' aside (their creation's, above)
+# volumes' aside (their creation's, above); the agent boxes' verification checks every machine of its own group
 unverified=$(python3 - "$ROOT/deploy/ansible/playbooks" <<'PYVER'
 import glob, sys, yaml
 for f in sorted(glob.glob(sys.argv[1] + "/*.yml")):
     for p in yaml.safe_load(open(f)) or []:
-        if isinstance(p, dict) and str(p.get("name", "")).startswith("Verify") and p.get("hosts") not in ("pis", "pi1,pi2", "target") \
+        if isinstance(p, dict) and str(p.get("name", "")).startswith("Verify") and p.get("hosts") not in ("pis", "pi1,pi2", "target", "agent_hosts") \
                 and (f.split("/")[-1], p["name"]) != ("setup-gluster.yml", "Verify backup volumes"):
             print(f.split("/")[-1], p["name"], p.get("hosts"))
 PYVER

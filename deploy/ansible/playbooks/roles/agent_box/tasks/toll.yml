@@ -1,0 +1,147 @@
+---
+# The box's toll (schnappy/toll): the proxy every request of the box's container goes through. It runs on the host as a
+# service of the user `toll` (shared.yml), outside the box's account, which controls its own Docker and so could stop or
+# change anything run there. It listens at the host's own address, at the box's two ports: the one place the account's
+# firewall rules let it reach. Its rules (templates/toll-rules.yaml.j2): the internet logged, internal addresses refused
+# but for the box's toll_internal_sites, whose HTTPS it opens; the keys of the box's toll_keys put into the container's
+# requests by toll, the container holding none.
+#
+# Every box has a toll of its own - unit toll-<user>.service, settings and keys in /etc/toll/<user>, state in
+# /var/lib/toll/<user>/state - because toll tells its clients apart by their address alone and every box's container
+# reaches it from the host's own address: behind one toll the boxes would share its keys.
+#
+# Its certificate authority, made by toll at its first start, is handed to the container: toll.crt and ca-bundle.crt (the
+# host's bundle with toll's certificate added) in /var/lib/agent-box/<user>, mounted read-only by container.yml.
+
+- name: Create the folders of the box's toll
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: "{{ item.owner }}"
+    group: toll
+    mode: "{{ item.mode }}"
+  loop:
+    - { path: "/etc/toll/{{ agent_box_user }}", owner: root, mode: "0750" }
+    - { path: "/etc/toll/{{ agent_box_user }}/keys", owner: root, mode: "0750" }
+    - { path: "/var/lib/toll/{{ agent_box_user }}", owner: toll, mode: "0700" }
+    - { path: "/var/lib/agent-box/{{ agent_box_user }}", owner: root, mode: "0755" }
+  loop_control:
+    label: "{{ item.path }}"
+
+# A key given by value needs no file; one in a file is read from the host.
+- name: Read the files the keys are in
+  ansible.builtin.slurp:
+    src: "{{ item.file }}"
+  loop: "{{ agent_box_toll_keys | rejectattr('value', 'defined') | list }}"
+  loop_control:
+    label: "{{ item.host }}"
+  register: agent_box_toll_key_files
+  no_log: true  # the keys
+
+- name: Write each key for the box's toll alone
+  ansible.builtin.copy:
+    content: >-
+      {{ item.value if item.value is defined else
+         ((agent_box_toll_key_files.results | selectattr('item.host', 'equalto', item.host) | first).content | b64decode
+          | regex_search('(?m)^' ~ item.variable ~ '=(.*)$', '\1') | first) | trim }}
+    dest: "/etc/toll/{{ agent_box_user }}/keys/{{ item.host }}"
+    owner: root
+    group: toll
+    mode: "0640"
+  loop: "{{ agent_box_toll_keys }}"
+  loop_control:
+    label: "{{ item.host }}"
+  no_log: true  # the keys
+
+- name: Write the settings of the box's toll
+  ansible.builtin.template:
+    src: toll-settings.yaml.j2
+    dest: "/etc/toll/{{ agent_box_user }}/settings.yaml"
+    owner: root
+    group: toll
+    mode: "0640"
+  register: agent_box_toll_settings
+
+# toll reads its rules file again when it changes: no restart
+- name: Write the rules of the box's toll
+  ansible.builtin.template:
+    src: toll-rules.yaml.j2
+    dest: "/etc/toll/{{ agent_box_user }}/rules.yaml"
+    owner: root
+    group: toll
+    mode: "0640"
+
+- name: Install the unit of the box's toll
+  ansible.builtin.template:
+    src: toll.service.j2
+    dest: "/etc/systemd/system/toll-{{ agent_box_user }}.service"
+    owner: root
+    group: root
+    mode: "0644"
+  register: agent_box_toll_unit
+  notify: Reload systemd
+
+- name: Flush handlers so that systemd reads the unit now
+  ansible.builtin.meta: flush_handlers
+
+- name: Check for the unit of the box's toll
+  ansible.builtin.stat:
+    path: "/etc/systemd/system/toll-{{ agent_box_user }}.service"
+  register: agent_box_toll_unit_now
+
+# Check mode writes no unit, so on a host without the box's toll there is nothing to start: it reports what the real
+# run does.
+- name: Report what check mode skips for the box's toll
+  ansible.builtin.debug:
+    msg: >-
+      toll-{{ agent_box_user }}.service is not installed: the real run writes its settings, rules and keys, starts it at
+      {{ agent_box_toll_address }}:{{ agent_box_toll_transparent_port }} (name service: {{ agent_box_toll_names_port }}),
+      and hands its certificate to the container.
+  when: not agent_box_toll_unit_now.stat.exists
+
+# A restart is this box's alone: a handler would not know which box notified it.
+- name: Restart the box's toll for a new program, new settings or a changed unit
+  ansible.builtin.systemd_service:
+    name: "toll-{{ agent_box_user }}.service"
+    state: restarted
+  when:
+    - agent_box_toll_program.changed or agent_box_toll_settings.changed or agent_box_toll_unit.changed
+    - agent_box_toll_unit_now.stat.exists
+
+- name: Enable and start the box's toll
+  ansible.builtin.systemd_service:
+    name: "toll-{{ agent_box_user }}.service"
+    enabled: true
+    state: started
+  when: agent_box_toll_unit_now.stat.exists
+
+- name: Wait for the certificate authority of the box's toll
+  ansible.builtin.wait_for:
+    path: "/var/lib/toll/{{ agent_box_user }}/state/authority/authority.crt"
+    timeout: 60
+  when: not ansible_check_mode
+
+- name: Read toll's certificate and the host's bundle of trusted certificates
+  ansible.builtin.slurp:
+    src: "{{ item }}"
+  loop:
+    - "/var/lib/toll/{{ agent_box_user }}/state/authority/authority.crt"
+    - /etc/ssl/certs/ca-certificates.crt
+  register: agent_box_toll_certs
+  when: not ansible_check_mode
+
+- name: Hand toll's certificate to the container, alone and in a bundle with the host's
+  ansible.builtin.copy:
+    content: "{{ item.content }}"
+    dest: "{{ item.dest }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - dest: "/var/lib/agent-box/{{ agent_box_user }}/toll.crt"
+      content: "{{ agent_box_toll_certs.results[0].content | b64decode }}"
+    - dest: "/var/lib/agent-box/{{ agent_box_user }}/ca-bundle.crt"
+      content: "{{ (agent_box_toll_certs.results[1].content | b64decode) ~ (agent_box_toll_certs.results[0].content | b64decode) }}"
+  loop_control:
+    label: "{{ item.dest }}"
+  when: not ansible_check_mode

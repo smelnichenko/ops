@@ -1,0 +1,37 @@
+---
+- name: Check preconditions and compute the limits
+  ansible.builtin.include_tasks: figures.yml
+
+# Check mode without root (`task deploy:agent-box:check`) reads only what any user can read: it sets up nothing of this.
+- name: Set up what the boxes share (packages, toll's user and program)
+  ansible.builtin.include_tasks: shared.yml
+  when: agent_box_root
+
+# Before any box: the ports of that toll may be the ones a box's toll is given.
+- name: Stop the toll of the layout before boxes
+  ansible.builtin.include_tasks: before_boxes.yml
+  vars:
+    agent_box_before_part: toll
+  when: agent_box_root
+
+# One box after the other, each from its account to its container. The tasks read the box's values under the names set
+# here; set here, they come before a variable of the same name left in the inventory from the layout before boxes,
+# which would give every box the same keys.
+- name: Set up each box
+  ansible.builtin.include_tasks: box.yml
+  loop: "{{ agent_box_boxes }}"
+  loop_control:
+    loop_var: agent_box_box
+    label: "{{ agent_box_box.user }}"
+  vars:
+    agent_box_user: "{{ agent_box_box.user }}"
+    agent_box_toll_transparent_port: "{{ agent_box_box.transparent_port }}"
+    agent_box_toll_names_port: "{{ agent_box_box.names_port }}"
+    agent_box_toll_internal_sites: "{{ agent_box_box.toll_internal_sites | default([]) }}"
+    agent_box_toll_keys: "{{ agent_box_box.toll_keys | default([]) }}"
+    agent_box_container_env: "{{ agent_box_box.container_env | default({}) }}"
+    agent_box_git_identity: "{{ agent_box_box.git_identity | default({}) }}"
+    agent_box_paca: "{{ agent_box_box.paca | default({}) }}"
+    agent_box_agentmemory: "{{ agent_box_box.agentmemory | default({}) }}"
+    agent_box_role: "{{ agent_box_box.role | default('') }}"
+    agent_box_hindsight: "{{ agent_box_box.hindsight | default({}) }}"

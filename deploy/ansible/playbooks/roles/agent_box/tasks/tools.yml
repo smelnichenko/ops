@@ -1,0 +1,181 @@
+---
+# What the agents keep in the container's work directory (the host's ~/work), which keeps it when the container is
+# recreated: git's author, Paca's skill and MCP server, agentmemory's hooks and MCP server and the memory's rules in
+# Claude Code's settings, each agent's repository. Their tools are in the image (image/Dockerfile). Each step looks first
+# and changes only what differs, saying CHANGED when it does. Every download goes through toll, as everything the
+# container does. Run as the account, in its rootless Docker.
+
+- name: Install the agents' tools in the container
+  become: true
+  become_user: "{{ agent_box_user }}"
+  environment: "{{ agent_box_session }}"
+  vars:
+    agent_box_in_container: &in_container
+      container: agent-work
+      docker_host: "{{ agent_box_docker_host }}"
+      chdir: /work
+  block:
+    - name: Git's author for the agents' commits
+      community.docker.docker_container_exec:
+        <<: *in_container
+        argv:
+          - sh
+          - -c
+          - >-
+            [ "$(git config --global user.name)|$(git config --global user.email)"
+            = "{{ agent_box_git_identity.name }}|{{ agent_box_git_identity.email }}" ]
+            || { git config --global user.name "{{ agent_box_git_identity.name }}"
+            && git config --global user.email "{{ agent_box_git_identity.email }}" && echo CHANGED; }
+      register: agent_box_git
+      changed_when: "'CHANGED' in agent_box_git.stdout"
+      when: agent_box_git_identity | length > 0
+
+    # The release's own installer, checked against its SHA-256; it fetches the skills from the board's API. Done once per
+    # release: a marker in the work directory says which one is in.
+    - name: Paca's skill for Claude Code, version {{ agent_box_paca.version | default('') }}
+      community.docker.docker_container_exec:
+        <<: *in_container
+        argv:
+          - sh
+          - -c
+          - >-
+            m="/work/.local/share/agent-box/paca-skills-{{ agent_box_paca.version }}"; [ -f "$m" ]
+            || { d=/work/.cache/agent-box-download && rm -rf "$d" && mkdir -p "$d" "$(dirname "$m")"
+            && curl -fsSL -o "$d/install-paca-skills.sh"
+            "https://raw.githubusercontent.com/Paca-AI/paca/v{{ agent_box_paca.version }}/scripts/install-paca-skills.sh"
+            && echo "{{ agent_box_paca.skills_sha256 }}  $d/install-paca-skills.sh" | sha256sum -c - >/dev/null
+            && PACA_API_URL="{{ agent_box_paca.server }}" bash "$d/install-paca-skills.sh" --platforms=claude >/dev/null
+            && test -f /work/.claude/skills/paca/SKILL.md && rm -rf "$d" && touch "$m" && echo CHANGED; }
+      register: agent_box_skills
+      changed_when: "'CHANGED' in agent_box_skills.stdout"
+      when: agent_box_paca | length > 0
+
+    - name: Paca's MCP server for Claude Code, version {{ agent_box_paca.version | default('') }}
+      community.docker.docker_container_exec:
+        <<: *in_container
+        argv:
+          - sh
+          - -c
+          - >-
+            claude mcp get paca 2>/dev/null | grep -qF "@paca-ai/paca-mcp@{{ agent_box_paca.version }}"
+            || { claude mcp remove --scope user paca >/dev/null 2>&1;
+            claude mcp add --scope user paca -- npx -y "@paca-ai/paca-mcp@{{ agent_box_paca.version }}" >/dev/null
+            && echo CHANGED; }
+      register: agent_box_mcp
+      changed_when: "'CHANGED' in agent_box_mcp.stdout"
+      when: agent_box_paca | length > 0
+
+    # agentmemory's hooks (defaults/main.yml says what they are and where they come from): the pinned files, fetched
+    # into a folder of their commit and put in place only when their SHA-256 is the pinned one. Done once for a commit:
+    # a marker in the folder says it is complete.
+    - name: The hooks of agentmemory, of commit {{ agent_box_agentmemory_hooks_version[:7] }}
+      community.docker.docker_container_exec:
+        <<: *in_container
+        argv:
+          - sh
+          - -c
+          - >-
+            d="{{ agent_box_agentmemory_hooks_dir }}"; [ -f "$d/.complete" ]
+            || { t=/work/.cache/agent-box-download && rm -rf "$t" && mkdir -p "$t/hooks" "$t/scripts" "$(dirname "$d")"
+            && for f in {{ agent_box_agentmemory_hooks_files | join(' ') }};
+            do curl -fsSL -o "$t/$f" "{{ agent_box_agentmemory_hooks_url }}/$f" || exit 1; done
+            && { [ "$(cd "$t" && cat {{ agent_box_agentmemory_hooks_files | join(' ') }} | sha256sum | cut -d' ' -f1)"
+            = "{{ agent_box_agentmemory_hooks_sha256 }}" ]
+            || { echo "the downloaded hooks of agentmemory do not have the pinned SHA-256" >&2; exit 1; }; }
+            && rm -rf "$d" && mv "$t" "$d" && touch "$d/.complete" && echo CHANGED; }
+      register: agent_box_agentmemory_hooks
+      changed_when: "'CHANGED' in agent_box_agentmemory_hooks.stdout"
+      when: agent_box_agentmemory.url | default('') | length > 0
+
+    # Claude Code runs them from its user settings: each event of the hooks' manifest with its script, the box's
+    # server and the box's agent name (files/claude-hooks.jq, which jq reads from this task's stdin). Hooks of ours
+    # from another pin, server or agent are replaced, and with the setting emptied they are taken out; every other
+    # setting and every other hook is left as it is. No key with them: toll puts the box's key into the requests for
+    # that host (toll_keys).
+    - name: The hooks of agentmemory in Claude Code's user settings
+      community.docker.docker_container_exec:
+        <<: *in_container
+        argv:
+          - sh
+          - -c
+          - >-
+            f=/work/.claude/settings.json; d="{{ agent_box_agentmemory_hooks_dir }}";
+            u="{{ agent_box_agentmemory.url | default('') }}";
+            if [ -z "$u" ] && [ ! -e "$f" ]; then exit 0; fi;
+            m=/dev/null; [ -z "$u" ] || m="$d/hooks/hooks.json";
+            mkdir -p /work/.claude; [ -s "$f" ] || echo '{}' >"$f";
+            now=$(jq -S . "$f") || exit 1;
+            new=$(jq -S --arg dir "$d" --arg url "$u" --arg agent "{{ agent_box_agentmemory.agent | default('') }}"
+            --slurpfile manifest "$m" -f /dev/stdin "$f") || exit 1;
+            [ "$new" = "$now" ] || { printf '%s\n' "$new" >"$f.new" && mv "$f.new" "$f" && echo CHANGED; }
+        stdin: "{{ lookup('ansible.builtin.file', 'claude-hooks.jq') }}"
+      register: agent_box_agentmemory_settings
+      changed_when: "'CHANGED' in agent_box_agentmemory_settings.stdout"
+
+    # agentmemory's MCP server is reached over HTTP: nothing to install, an address in Claude Code's settings. No key
+    # with it either. The address Claude Code has is compared with the box's: another one is replaced, and one left
+    # by a setting since emptied is removed.
+    - name: The MCP server of agentmemory for Claude Code
+      community.docker.docker_container_exec:
+        <<: *in_container
+        argv:
+          - sh
+          - -c
+          - >-
+            want="{{ (agent_box_agentmemory.url ~ '/agentmemory/mcp') if agent_box_agentmemory.url | default('') else '' }}";
+            [ "$(claude mcp get agentmemory 2>/dev/null | sed -n 's/^ *URL: //p')" = "$want" ]
+            || { claude mcp remove --scope user agentmemory >/dev/null 2>&1;
+            { [ -z "$want" ] || claude mcp add --scope user --transport http agentmemory "$want" >/dev/null; }
+            && echo CHANGED; }
+      register: agent_box_agentmemory_mcp
+      changed_when: "'CHANGED' in agent_box_agentmemory_mcp.stdout"
+
+    # Hindsight, the memory before agentmemory: its MCP server over HTTP, an address in Claude Code's settings. The
+    # address Claude Code has is compared with the box's: another one is replaced, and one left by a setting since
+    # emptied is removed - what this step is still for.
+    - name: Hindsight's MCP server for Claude Code
+      community.docker.docker_container_exec:
+        <<: *in_container
+        argv:
+          - sh
+          - -c
+          - >-
+            want="{{ agent_box_hindsight.url | default('') }}";
+            [ "$(claude mcp get hindsight 2>/dev/null | sed -n 's/^ *URL: //p')" = "$want" ]
+            || { claude mcp remove --scope user hindsight >/dev/null 2>&1;
+            { [ -z "$want" ] || claude mcp add --scope user --transport http hindsight "$want" >/dev/null; }
+            && echo CHANGED; }
+      register: agent_box_hindsight_mcp
+      changed_when: "'CHANGED' in agent_box_hindsight_mcp.stdout"
+
+    # Claude Code reads its user-level CLAUDE.md (the container's home is /work) in every session: the rules for the
+    # memory, with the box's agent name for the agentId each memory it saves carries. Paca passes no instructions to
+    # an agent that runs over its bridge, so they live here. Written only for a box with agentmemory set; a CLAUDE.md
+    # of a box without it is left as it is.
+    # Written by root, owned by the account: a file Ansible copies cannot be handed to an unprivileged user on a host
+    # without ACL tools (the VM test; karabas has them, which hid it).
+    - name: The memory's rules in Claude Code's user-level CLAUDE.md
+      become: true
+      become_user: root
+      ansible.builtin.template:
+        src: claude-memory.md.j2
+        dest: "{{ agent_box_account.home }}/work/.claude/CLAUDE.md"
+        owner: "{{ agent_box_account.uid }}"
+        group: "{{ agent_box_account.group }}"
+        mode: "0644"
+      when: agent_box_agentmemory.url | default('') | length > 0
+
+    - name: Each agent's repository in its workspace, when the workspace has none
+      community.docker.docker_container_exec:
+        <<: *in_container
+        argv:
+          - sh
+          - -c
+          - >-
+            [ -d "{{ item.workspace }}/.git" ]
+            || { git clone -q "{{ item.repository }}" "{{ item.workspace }}" && echo CHANGED; }
+      loop: "{{ agent_box_paca.agents | default([]) }}"
+      loop_control:
+        label: "{{ item.id }}"
+      register: agent_box_workspaces
+      changed_when: "'CHANGED' in agent_box_workspaces.stdout"

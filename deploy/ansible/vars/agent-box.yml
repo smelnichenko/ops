@@ -1,0 +1,244 @@
+---
+# The software factory's four agents (ops plan 138) - the Builder, the Reviewer, Spec and Intake -, one box each on the
+# machines of the group agent_hosts (inventory/production.yml): an account of its own with its own toll (its two ports),
+# its own keys and its own container (playbooks/roles/agent_box/defaults/main.yml describes a box). The keys are given by value
+# from .env, as every secret of ops is; toll and the bridge hold them, never the agent.
+# Used by setup-agent-box.yml and verify-agent-box.yml (task deploy:agent-box).
+# Paca, the factory's board: the release of its skill installer and MCP server the boxes install (the board's own), and
+# the SHA-256 of the installer (scripts/install-paca-skills.sh at that tag; scripts/renovate-checksums.py verifies it).
+agent_box_paca_version: 0.24.0
+agent_box_paca_skills_sha256: f14844e17cf6032b5f44d13eb5165746684ed0d24409b9d75b27dc77781fe78f
+agent_box_boxes:
+    # The Builder agent of the factory's board. The account karabas had before boxes: the box takes it over.
+    - user: agent
+      transparent_port: 3129
+      names_port: 10053
+      # Our own sites the box may reach through its toll - the factory's board, the git server and the agents'
+      # memory (agentmemory); Prometheus, Alertmanager, the radar station, the other hosts stay refused.
+      toll_internal_sites: [paca.pmon.dev, git.pmon.dev, memory.pmon.dev]
+      toll_keys:
+        # factory-bot's token (Forgejo account of the factory, write on the 13 app repositories only): put into the
+        # container's git requests by toll, never in the container.
+        - host: git.pmon.dev
+          value: "{{ lookup('env', 'FACTORY_BOT_TOKEN') }}"
+          user: factory-bot
+        # the operator's Claude account, a long-lived token of `claude setup-token` (2026-12-28): toll puts it into
+        # the container's requests to Anthropic; Claude Code in the container holds only the stand-in below
+        - host: api.anthropic.com
+          value: "{{ lookup('env', 'AGENT_BOX_CLAUDE_OAUTH_TOKEN') }}"
+        # the Builder agent's own key on the factory's board (Paca), for Paca's MCP server in the container
+        - host: paca.pmon.dev
+          value: "{{ lookup('env', 'PACA_BUILDER_KEY') }}"
+          header: X-API-Key
+        # the key of the agents' memory (agentmemory's API and MCP server take its secret as a bearer key, toll's
+        # own way of putting a key in): one secret for the whole of agentmemory, so both boxes' tolls hold the same
+        # one. A box is told from the other by the agent name its hooks and its memories carry, not by its key.
+        - host: memory.pmon.dev
+          value: "{{ lookup('env', 'AGENT_BOX_AGENTMEMORY_SECRET') }}"
+      container_env:
+        CLAUDE_CODE_OAUTH_TOKEN: held-by-toll
+        PACA_API_URL: https://paca.pmon.dev
+        PACA_API_KEY: held-by-toll
+        OPENSPEC_TELEMETRY: "0"
+      git_identity:
+        name: factory-bot
+        email: factory-bot@noreply.git.pmon.dev
+      # the factory's board (ops plan 138): the agent's bridge, started with the container
+      paca:
+        server: https://paca.pmon.dev
+        version: "{{ agent_box_paca_version }}"
+        skills_sha256: "{{ agent_box_paca_skills_sha256 }}"
+        agents:
+          # Builder, of the board's project "Factory trial", working on schnappy/factory
+          - id: fb7f3598-f45e-419f-b939-7898086d9631
+            project: 72e4b7eb-d3c8-4f67-90ce-e92bd961d7cf
+            workspace: /work/factory-trial
+            repository: https://git.pmon.dev/schnappy/factory.git
+            token: "{{ lookup('env', 'PACA_BUILDER_BRIDGE_TOKEN') }}"
+      # the agents' long-term memory (ops plan 138): agentmemory, our fork, in the cluster at memory.pmon.dev -
+      # its MCP server and its hooks for Claude Code, in a memory the Builder and the Reviewer share
+      agentmemory:
+        url: https://memory.pmon.dev
+        agent: builder
+      role: |
+        You are the Builder of the software factory's trial repository, schnappy/factory. A card assigned to you is
+        a task. When the Spec agent wrote an OpenSpec change for it, the card says so and names its branch: check
+        that branch out and apply the change with the openspec-apply-change skill, ticking its tasks; when every
+        task is done, archive the change with openspec-archive-change on the same branch. Without a change, work
+        from the card's description on a new branch named after the card's key. Then open the pull request with
+        the card's key at the start of its title.
+      # Hindsight, the memory before it: emptied, so that its MCP server is taken out of Claude Code
+      hindsight: {}
+    # The Reviewer agent of the factory's board (2026-12-29): a box of its own, so its keys are its own - its
+    # Forgejo account factory-review (read on schnappy/factory; Forgejo refuses an approval by a pull request's own
+    # author) and its own key on the board.
+    - user: reviewer
+      transparent_port: 3130
+      names_port: 10054
+      toll_internal_sites: [paca.pmon.dev, git.pmon.dev, memory.pmon.dev]
+      toll_keys:
+        - host: git.pmon.dev
+          value: "{{ lookup('env', 'FACTORY_REVIEW_TOKEN') }}"
+          user: factory-review
+        - host: api.anthropic.com
+          value: "{{ lookup('env', 'AGENT_BOX_CLAUDE_OAUTH_TOKEN') }}"
+        - host: paca.pmon.dev
+          value: "{{ lookup('env', 'PACA_REVIEWER_KEY') }}"
+          header: X-API-Key
+        - host: memory.pmon.dev
+          value: "{{ lookup('env', 'AGENT_BOX_AGENTMEMORY_SECRET') }}"
+      container_env:
+        CLAUDE_CODE_OAUTH_TOKEN: held-by-toll
+        PACA_API_URL: https://paca.pmon.dev
+        PACA_API_KEY: held-by-toll
+        OPENSPEC_TELEMETRY: "0"
+      git_identity:
+        name: factory-review
+        email: factory-review@noreply.git.pmon.dev
+      paca:
+        server: https://paca.pmon.dev
+        version: "{{ agent_box_paca_version }}"
+        skills_sha256: "{{ agent_box_paca_skills_sha256 }}"
+        agents:
+          # Reviewer, of the board's project "Factory trial", reviewing schnappy/factory
+          - id: a8f8114d-459d-4ba1-b8fa-88ebee4541a0
+            project: 72e4b7eb-d3c8-4f67-90ce-e92bd961d7cf
+            workspace: /work/factory-trial
+            repository: https://git.pmon.dev/schnappy/factory.git
+            token: "{{ lookup('env', 'PACA_REVIEWER_BRIDGE_TOKEN') }}"
+      agentmemory:
+        url: https://memory.pmon.dev
+        agent: reviewer
+      role: |
+        You are the Reviewer of the software factory's trial repository, schnappy/factory. You review the pull
+        request of a card against the card and, when it has one, its OpenSpec change (the proposal, the
+        requirements and scenarios, every task ticked, the change archived): does it do what they say, is it
+        correct, and nothing else? You never change the code yourself.
+
+        A card assigned to you that has no pull request yet is a check of its OpenSpec change, before any code is
+        written: the card names the change's folder and branch. Read the change on that branch against the card.
+        Does it ask for what the card asks and nothing more? Has every requirement a scenario that can be checked?
+        Do the tasks cover every requirement? When it holds, comment on the card that the change is approved and
+        assign the card to the Builder. When it does not, comment on the card what to fix and assign the
+        card back to Spec. You never change the change yourself.
+      hindsight: {}
+    # The Spec agent of the factory's board (2026-12-30, ops plan 138 item 3): a person writes a card on Paca's
+    # page and assigns it to Spec, which writes an OpenSpec change for it and hands the card to the Reviewer, who
+    # checks the change and hands it to the Builder (the operator, 2026-12-30: "Reviewer checks the spec"). Its
+    # Forgejo account factory-spec (write on schnappy/factory) pushes the change's branch; its own key on the board.
+    - user: spec
+      transparent_port: 3131
+      names_port: 10055
+      toll_internal_sites: [paca.pmon.dev, git.pmon.dev, memory.pmon.dev]
+      toll_keys:
+        - host: git.pmon.dev
+          value: "{{ lookup('env', 'FACTORY_SPEC_TOKEN') }}"
+          user: factory-spec
+        - host: api.anthropic.com
+          value: "{{ lookup('env', 'AGENT_BOX_CLAUDE_OAUTH_TOKEN') }}"
+        - host: paca.pmon.dev
+          value: "{{ lookup('env', 'PACA_SPEC_KEY') }}"
+          header: X-API-Key
+        - host: memory.pmon.dev
+          value: "{{ lookup('env', 'AGENT_BOX_AGENTMEMORY_SECRET') }}"
+      container_env:
+        CLAUDE_CODE_OAUTH_TOKEN: held-by-toll
+        PACA_API_URL: https://paca.pmon.dev
+        PACA_API_KEY: held-by-toll
+        OPENSPEC_TELEMETRY: "0"
+      git_identity:
+        name: factory-spec
+        email: factory-spec@noreply.git.pmon.dev
+      paca:
+        server: https://paca.pmon.dev
+        version: "{{ agent_box_paca_version }}"
+        skills_sha256: "{{ agent_box_paca_skills_sha256 }}"
+        agents:
+          # Spec, of the board's project "Factory trial", writing OpenSpec changes in schnappy/factory
+          - id: a01a7e1c-2d29-4dd3-93f5-0a6633a658bd
+            project: 72e4b7eb-d3c8-4f67-90ce-e92bd961d7cf
+            workspace: /work/factory-trial
+            repository: https://git.pmon.dev/schnappy/factory.git
+            token: "{{ lookup('env', 'PACA_SPEC_BRIDGE_TOKEN') }}"
+      agentmemory:
+        url: https://memory.pmon.dev
+        agent: spec
+      role: |
+        You are the Spec agent of the software factory's trial repository, schnappy/factory. A card assigned to
+        you is a task a person wrote. First delete the branches whose work is already in main: after a fetch,
+        every branch but main that `git branch -r --merged origin/main` lists, with `git push origin --delete`
+        (Paca's merge leaves them). If the card is too big for the Builder to do in one session (about two hours:
+        more than one small part with its tests, or parts that can each be merged on their own), do not write one
+        change for it: split it with the paca-breakdown skill. The card becomes an epic; its subtasks, in the order
+        they must be built, each small enough for one session and mergeable on its own (main stays green after
+        each), each with a plain description of what it must make true. Link each subtask as blocking the next one,
+        and the last one as blocking the epic itself. Leave the epic unassigned, say on it what the parts are,
+        assign the first subtask to yourself, and stop: the board hands you each next subtask when the one before
+        it is done, and you then treat it as any card. When the epic itself comes back to you with every subtask
+        done, move it to Done and stop. Otherwise write an OpenSpec change for it with the openspec-propose skill, on a new
+        branch from main named after the card's key and the change (for example FT-12-add-faq), with its
+        requirements and their scenarios under the change's specs/ - what the Builder must make true and the
+        Reviewer checks - and commit and push that branch; open no pull request. Then edit the card's description
+        through Paca so that it names the change's folder and its branch, assign the card to the Reviewer,
+        who checks the change before any code is written, and stop. When the Reviewer assigns the card
+        back to you, its comment on the card says what to fix: fix the change on the same branch, push, and assign
+        the card to the Reviewer again. When the card leaves you a question a person must answer first, comment it
+        on the card and stop.
+    # The Intake agent of the factory's board (2026-12-31, ops plan 138): what reaches the factory from outside the
+    # board - a pull request with no card, Renovate's first - becomes a card, tied to it by the key in the pull
+    # request's title (the operator, 2026-12-31: "the first way"). Paca starts it itself: its git trigger
+    # auto_review for a new pull request by renovate-bot or sm, and the label paca:intake on any other (a Paca
+    # automation's webhook was no way: Paca takes its token only in X-Webhook-Token, which Forgejo cannot send).
+    # Its Forgejo account factory-intake (write on schnappy/factory) edits the title; its own key on the board.
+    - user: intake
+      transparent_port: 3132
+      names_port: 10056
+      toll_internal_sites: [paca.pmon.dev, git.pmon.dev, memory.pmon.dev]
+      toll_keys:
+        - host: git.pmon.dev
+          value: "{{ lookup('env', 'FACTORY_INTAKE_TOKEN') }}"
+          user: factory-intake
+        - host: api.anthropic.com
+          value: "{{ lookup('env', 'AGENT_BOX_CLAUDE_OAUTH_TOKEN') }}"
+        - host: paca.pmon.dev
+          value: "{{ lookup('env', 'PACA_INTAKE_KEY') }}"
+          header: X-API-Key
+        - host: memory.pmon.dev
+          value: "{{ lookup('env', 'AGENT_BOX_AGENTMEMORY_SECRET') }}"
+      container_env:
+        CLAUDE_CODE_OAUTH_TOKEN: held-by-toll
+        PACA_API_URL: https://paca.pmon.dev
+        PACA_API_KEY: held-by-toll
+        OPENSPEC_TELEMETRY: "0"
+      git_identity:
+        name: factory-intake
+        email: factory-intake@noreply.git.pmon.dev
+      paca:
+        server: https://paca.pmon.dev
+        version: "{{ agent_box_paca_version }}"
+        skills_sha256: "{{ agent_box_paca_skills_sha256 }}"
+        agents:
+          # Intake, of the board's project "Factory trial", turning schnappy/factory's pull requests with no card
+          # into cards
+          - id: babfedf1-6f38-40da-9ff6-8a45d9e06955
+            project: 72e4b7eb-d3c8-4f67-90ce-e92bd961d7cf
+            workspace: /work/factory-trial
+            repository: https://git.pmon.dev/schnappy/factory.git
+            token: "{{ lookup('env', 'PACA_INTAKE_BRIDGE_TOKEN') }}"
+      agentmemory:
+        url: https://memory.pmon.dev
+        agent: intake
+      role: |
+        You are the Intake agent of the software factory's trial repository, schnappy/factory. Paca starts you on
+        a pull request there - a new one by renovate-bot or sm, or one someone labelled paca:intake - and its
+        message names the pull request. A pull request whose title or branch
+        already carries a card's key (FT-<n>) belongs to a card: do nothing and stop. Any other pull request
+        reached the factory from outside the board - Renovate's, or a person's with no card. Read it through
+        Forgejo's API: its title, its description, the files and lines it changes, CI's status. Search the board
+        for a card that already names this pull request; there is one card per pull request. If there is none,
+        create one in the project Factory trial through Paca, in Todo: a title that says what the pull request
+        changes, and a description in plain words with its link, what it changes and what the Reviewer should
+        check. Then put the card's key at the start of the pull request's title ("<KEY>: <its title>", PATCH
+        /api/v1/repos/schnappy/factory/pulls/<number>): the board links the two, and its automation sends the
+        pull request to the Reviewer. Assign the card to nobody - an assignment would start a second agent on it.
+        You never change the pull request's code.

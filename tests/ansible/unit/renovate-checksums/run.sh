@@ -67,7 +67,7 @@ old_keys = keys_dir("keys-old", [VENDOR, OLD], [VENDOR, OLD])       # a key expi
 V = {"vault": "1.22.900", "forgejo": "15.0.900", "helm": "v3.21.900", "node_exporter": "1.13.900", "nexus": "3.91.900-02",
      "smartctl_exporter": "0.14.900",
      "versitygw": "1.9.900", "consul": "1.21.900", "keycloak": "26.6.900", "gateway_api": "v1.6.900",
-     "insightface_buffalo_l": "0.908"}
+     "insightface_buffalo_l": "0.908", "toll": "0.2.900", "paca_skills": "0.24.900", "agentmemory_hooks": "9" * 40}
 M = os.path.join(W, "mirror")
 def put(url, data):
     p = os.path.join(M, url.split("://", 1)[1] + ("index.html" if url.endswith("/") else ""))
@@ -107,6 +107,17 @@ expect["gateway_api"] = {"noarch": h(f"gateway api {v} crds")}
 v = V["insightface_buffalo_l"]
 put(f"https://github.com/deepinsight/insightface/releases/download/v{v}/buffalo_l.zip", f"buffalo_l {v} zip")
 expect["insightface_buffalo_l"] = {"noarch": h(f"buffalo_l {v} zip")}
+v = V["toll"]
+put(f"https://nexus.pmon.dev/repository/maven-releases/io/schnappy/toll/{v}/toll-{v}-linux-amd64.bin", f"toll {v} binary")
+expect["toll"] = {"noarch": h(f"toll {v} binary")}
+v = V["paca_skills"]
+put(f"https://raw.githubusercontent.com/Paca-AI/paca/v{v}/scripts/install-paca-skills.sh", f"paca {v} installer")
+expect["paca_skills"] = {"noarch": h(f"paca {v} installer")}
+# agentmemory's hooks: each file at the commit, the hash of them all one after the other in the script's order
+v = V["agentmemory_hooks"]
+for f in rc.VENDORS["agentmemory-hooks"]["files"]:
+    put(f"https://raw.githubusercontent.com/rohitg00/agentmemory/{v}/plugin/{f}", f"hook {v} {f}\n")
+expect["agentmemory_hooks"] = {"noarch": h("".join(f"hook {v} {f}\n" for f in rc.VENDORS["agentmemory-hooks"]["files"]))}
 v = V["forgejo"]
 fj = {a: f"https://code.forgejo.org/forgejo/forgejo/releases/download/v{v}/forgejo-{v}-linux-{a}" for a in ("arm64", "amd64")}
 binaries = {a: f"forgejo {v} {a} binary".encode() for a in fj}
@@ -206,7 +217,7 @@ bump(*PIN)
 code, out = run("--changed")
 check("every pin moved: each rewritten from its vendor's signed material (or TLS, said); 0",
       (code, pins_now() == expect, out.count("rewritten"), "signed: HashiCorp" in out, "signed: Forgejo" in out,
-       "signed: Helm" in out, "signed: Keycloak" in out, "TLS alone" in out), (0, True, 12, True, True, True, True, True))
+       "signed: Helm" in out, "signed: Keycloak" in out, "TLS alone" in out), (0, True, 15, True, True, True, True, True))
 changed = diff_lines()
 check("  nothing else in the files changed: each moved version and each pin's hash, the rest as it was (the nexus "
       "map's sha256: prefix and quotes kept); versitygw's new version an entry of its own, as the ones before it; "
@@ -215,11 +226,11 @@ check("  nothing else in the files changed: each moved version and each pin's ha
            for l in changed),
        len([l for l in changed if l.startswith("+")]), any('"sha256:' + expect["nexus"]["x86_64"] + '"' in l for l in changed),
        len([l for l in changed if l.startswith("-") and "_version:" not in l])),
-      (True, 9 + 8 + 4 + 3 + 2 + 2 + 2, True, 8 + 4 + 2 + 1 + 1))
+      (True, 9 + 8 + 4 + 3 + 2 + 2 + 2 + 2 * 3, True, 8 + 4 + 2 + 1 + 1 + 3))
 vg_text = open(os.path.join(R, PIN["versitygw"]["file"])).read()
 check("  versitygw's new entry after the ones before it", re.findall(r'^\s+"(\d+\.\d+\.\d+)":$', vg_text, re.M)[-1:], [V["versitygw"]])
 code, out = run("--check")
-check("  --check after it: every pin ok; 0", (code, out.count("STALE"), out.count(" ok")), (0, 0, 18))
+check("  --check after it: every pin ok; 0", (code, out.count("STALE"), out.count(" ok")), (0, 0, 21))
 
 # --check: a stale pin, a missing versitygw entry - said, nothing written
 p = os.path.join(R, PIN["vault"]["file"])
