@@ -3,6 +3,21 @@
 Status: asked for 2027-01-02 by the operator; this is the design they set out in the conversation, written down before it
 is built. The pilot: radar on the factory, its agents reaching pi4.
 
+**On hold since 2027-01-02, until the cluster's secret store is replaced.** The operator's rules for any product in the
+system (2027-01-02): free of charge, an OSI-approved licence, no Enterprise or other paid edition beside the free one.
+HashiCorp Vault and Consul fail them (BSL 1.1, Enterprise editions); the report "Аналоги Teleport цены и лицензии"
+(/home/sm/scratch/claude-research/reports/, with the cluster's history weighed) found no Teleport-class product that
+passes, and OpenBao (MPL-2.0) as the store to move to. The operator's decisions on the way:
+
+- the agents' ssh certificates come from the cluster's main store, once it is OpenBao - not from Vault, not from a
+  separate factory CA on aqua ("completely unacceptable"), and not from plain per-box keys (no expiry);
+- ten holds no voter and no unseal shares of the new store;
+- so this plan waits for the store's move. Its helper's AppRole would be a store credential on aqua, against the rule of
+  2026-11-30 (nothing of production on the workstation): that exception is to be asked for when this plan resumes.
+
+Everything else here - `reach`, the boxes' firewall rules, the account on the machine, the record on it - does not
+depend on the store, and is built with the rest when the plan resumes.
+
 ## Why
 
 The operator, 2027-01-02: a project such as radar is developed "mostly through ssh" on another machine - a Raspberry Pi
