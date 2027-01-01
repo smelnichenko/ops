@@ -1,0 +1,152 @@
+---
+# The software factory's projects (ops plan 139, vars/factory.yml): for each, the factory's accounts' rights on its
+# repository (Forgejo), its project on the board with its four agents, their keys (written into ops's .env), the
+# repository linked, Intake's trigger and the automations (Paca) - then the boxes of every project on the machines of
+# agent_hosts (setup-agent-box.yml, with its verification). A second run changes nothing.
+#
+# Usage: task deploy:factory (check mode: task deploy:factory:check)
+- name: The projects on the board and the git server
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars_files:
+    - ../vars/factory.yml
+    - ../vars/agent-box.yml
+  vars:
+    factory_forgejo_admin:
+      user: "{{ lookup('ansible.builtin.env', 'FORGEJO_ADMIN_USER') }}"
+      password: "{{ lookup('ansible.builtin.env', 'FORGEJO_ADMIN_PASSWORD') }}"
+  tags: [factory]
+  tasks:
+    - name: Fail for a project whose name, board or prefix another one has, or whose name cannot name a box
+      ansible.builtin.assert:
+        that:
+          - factory_projects | map(attribute='name') | unique | length == factory_projects | length
+          - factory_projects | map(attribute='board') | unique | length == factory_projects | length
+          - factory_projects | map(attribute='prefix') | unique | length == factory_projects | length
+          - factory_projects | map(attribute='name') | reject('match', '^[a-z][a-z0-9-]{0,15}$') | list | length == 0
+        fail_msg: >-
+          REFUSED: vars/factory.yml - each project needs a name of its own (lower-case letters, digits, hyphens, at
+          most 16: a box is <name>-<role>, an account name), a board and a prefix of its own
+        quiet: true
+
+    - name: Fail without the keys the operator keeps in .env
+      ansible.builtin.assert:
+        that:
+          - factory_forgejo_admin.user | length > 0
+          - factory_forgejo_admin.password | length > 0
+          - >-
+            query('ansible.builtin.env', *(factory_roles | map(attribute='forgejo_token_env'))) | select('equalto', '')
+            | list | length == 0
+          - lookup('ansible.builtin.env', 'AGENT_BOX_CLAUDE_OAUTH_TOKEN') | length > 0
+          - lookup('ansible.builtin.env', 'AGENT_BOX_AGENTMEMORY_SECRET') | length > 0
+          - factory_env_file is file
+        fail_msg: >-
+          REFUSED: .env lacks one of FORGEJO_ADMIN_USER, FORGEJO_ADMIN_PASSWORD, {{ factory_roles
+          | map(attribute='forgejo_token_env') | join(', ') }}, AGENT_BOX_CLAUDE_OAUTH_TOKEN,
+          AGENT_BOX_AGENTMEMORY_SECRET (or there is no {{ factory_env_file }}) - nothing changed
+        quiet: true
+      no_log: true
+
+    # the board's admin, whose password Paca's chart keeps in the cluster (the secret paca-secrets); the test gives
+    # its own board's (factory_paca_admin_password)
+    - name: The board admin's password, from the cluster
+      kubernetes.core.k8s_info:
+        kind: Secret
+        namespace: paca
+        name: paca-secrets
+      register: factory_paca_secret
+      when: factory_paca_admin_password is not defined
+      no_log: true
+
+    - name: Sign in to the board as its admin
+      ansible.builtin.uri:
+        follow_redirects: none
+        url: "{{ factory_paca_url }}/api/v1/auth/login"
+        method: POST
+        body_format: json
+        body:
+          username: admin
+          password: >-
+            {{ factory_paca_admin_password | default(factory_paca_secret.resources[0].data.ADMIN_PASSWORD | b64decode) }}
+      register: factory_paca_login
+      check_mode: false
+      no_log: true
+
+    - name: The board admin's session
+      ansible.builtin.set_fact:
+        factory_paca_cookie: "{{ factory_paca_login.cookies_string }}"
+      no_log: true
+
+    # Paca's Gitea/Forgejo plugin links the repositories: installed from Paca's marketplace when the board lacks it,
+    # enabled, and our git server among the hosts it may reach (its manifest's allowedOutboundDomains: a self-hosted
+    # server must be listed there - on production added by hand on 2026-12-28, kept here since)
+    - name: The board's plugins
+      ansible.builtin.uri:
+        follow_redirects: none
+        url: "{{ factory_paca_url }}/api/v1/plugins"
+        headers:
+          Cookie: "{{ factory_paca_cookie }}"
+      register: factory_paca_plugins
+      check_mode: false
+
+    - name: "The board's plugin for the git server, installed from Paca's marketplace: {{ factory_paca_git_provider }}"
+      ansible.builtin.uri:
+        follow_redirects: none
+        url: "{{ factory_paca_url }}/api/v1/admin/plugins/marketplace/install"
+        method: POST
+        headers:
+          Cookie: "{{ factory_paca_cookie }}"
+        body_format: json
+        body:
+          name: "{{ factory_paca_git_provider }}"
+          enabled: true
+        status_code: [200, 201]
+      when: >-
+        factory_paca_plugins.json.data.plugins | selectattr('name', 'equalto', factory_paca_git_provider) | list
+        | length == 0
+      changed_when: true
+
+    - name: The board's plugins, as they are now
+      ansible.builtin.uri:
+        follow_redirects: none
+        url: "{{ factory_paca_url }}/api/v1/plugins"
+        headers:
+          Cookie: "{{ factory_paca_cookie }}"
+      register: factory_paca_plugins
+      check_mode: false
+
+    - name: "The plugin enabled, with our git server among the hosts it may reach: {{ factory_forgejo_host }}"
+      vars:
+        factory_plugin: >-
+          {{ factory_paca_plugins.json.data.plugins | selectattr('name', 'equalto', factory_paca_git_provider) | first }}
+        factory_plugin_domains: "{{ factory_plugin.manifest.backend.allowedOutboundDomains | default([]) }}"
+      ansible.builtin.uri:
+        follow_redirects: none
+        url: "{{ factory_paca_url }}/api/v1/admin/plugins/{{ factory_plugin.id }}"
+        method: PATCH
+        headers:
+          Cookie: "{{ factory_paca_cookie }}"
+        body_format: json
+        body:
+          enabled: true
+          manifest: >-
+            {{ factory_plugin.manifest | combine({'backend': {'allowedOutboundDomains':
+            factory_plugin_domains | union([factory_forgejo_host])}}, recursive=true) }}
+      when: >-
+        factory_paca_plugins.json.data.plugins | selectattr('name', 'equalto', factory_paca_git_provider) | list
+        | length > 0 and (not factory_plugin.enabled or factory_forgejo_host not in factory_plugin_domains)
+      changed_when: true
+
+    - name: Each project
+      ansible.builtin.include_role:
+        name: factory_project
+      loop: "{{ factory_projects }}"
+      loop_control:
+        loop_var: factory_project
+        label: "{{ factory_project.name }}"
+
+# the boxes of every project, with their verification: one sudo password for all of it
+- name: The boxes (setup-agent-box.yml, with its verification)
+  ansible.builtin.import_playbook: setup-agent-box.yml
+  tags: [boxes]

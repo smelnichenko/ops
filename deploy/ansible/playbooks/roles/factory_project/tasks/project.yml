@@ -1,0 +1,57 @@
+---
+# The board's project: made when missing, its description and card prefix corrected when they differ.
+- name: "The board's projects"
+  ansible.builtin.uri:
+    follow_redirects: none
+    url: "{{ factory_project_paca_api }}/projects?page_size=100"
+    headers:
+      Cookie: "{{ factory_paca_cookie }}"
+  register: factory_project_projects_on_board
+  check_mode: false
+  changed_when: false
+
+- name: "The project made: {{ factory_project.board }}"
+  ansible.builtin.uri:
+    follow_redirects: none
+    url: "{{ factory_project_paca_api }}/projects"
+    method: POST
+    headers:
+      Cookie: "{{ factory_paca_cookie }}"
+    body_format: json
+    body:
+      name: "{{ factory_project.board }}"
+      description: "{{ factory_project.description }}"
+      task_id_prefix: "{{ factory_project.prefix }}"
+    status_code: [201]
+  register: factory_project_made
+  when: >-
+    factory_project_projects_on_board.json.data['items'] | selectattr('name', 'equalto', factory_project.board) | list
+    | length == 0
+  changed_when: true
+
+- name: "The project's id"
+  ansible.builtin.set_fact:
+    factory_project_board_project: >-
+      {{ factory_project_made.json.data if factory_project_made is changed else
+      (factory_project_projects_on_board.json.data['items'] | selectattr('name', 'equalto', factory_project.board) | first) }}
+  # in check mode a project to be made has no id: the tasks after it have nothing to read
+  when: >-
+    factory_project_made is changed or (factory_project_projects_on_board.json.data['items']
+    | selectattr('name', 'equalto', factory_project.board) | list | length > 0)
+
+- name: "The project's description and card prefix"
+  ansible.builtin.uri:
+    follow_redirects: none
+    url: "{{ factory_project_paca_api }}/projects/{{ factory_project_board_project.id }}/"
+    method: PATCH
+    headers:
+      Cookie: "{{ factory_paca_cookie }}"
+    body_format: json
+    body:
+      name: "{{ factory_project.board }}"
+      description: "{{ factory_project.description }}"
+      task_id_prefix: "{{ factory_project.prefix }}"
+  when: >-
+    factory_project_board_project.id is defined and (factory_project_board_project.description != factory_project.description
+    or factory_project_board_project.task_id_prefix != factory_project.prefix)
+  changed_when: true

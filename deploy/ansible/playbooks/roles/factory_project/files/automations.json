@@ -1,0 +1,358 @@
+[
+ {
+  "name": "A linked pull request goes to the Reviewer",
+  "description": "The Reviewer reviews every pull request linked to a card, on Forgejo.",
+  "nodes": [
+   {
+    "key": "n1",
+    "kind": "trigger",
+    "type": "git.pr_linked",
+    "config": {},
+    "pos_x": 0,
+    "pos_y": 0
+   },
+   {
+    "key": "n2",
+    "kind": "action",
+    "type": "trigger_ai_agent",
+    "config": {
+     "message": "Pull request {{event.number}} ({{event.url}}) was linked to this card. First the repository's check: read the combined status of the pull request's head commit on Forgejo (GET https://git.pmon.dev/api/v1/repos/@REPOSITORY@/commits/<head sha>/status, the context ci/woodpecker/pr/ci) and wait while it is pending, checking again every 20 seconds. If it failed, read why (the status' target_url is the build on Woodpecker) and submit a review with event REQUEST_CHANGES that names the failure, without reviewing further. Only when it passed, review the pull request: does it do what the card's description says, is it correct, and nothing else? Submit your review on Forgejo through its API (https://git.pmon.dev/api/v1/repos/@REPOSITORY@/pulls/{{event.number}}/reviews, event APPROVED or REQUEST_CHANGES, with your reasons in the body); your requests to git.pmon.dev are signed for you. An approval merges the pull request.",
+     "member_id": "@REVIEWER_MEMBER@"
+    },
+    "pos_x": 300,
+    "pos_y": 0
+   }
+  ],
+  "edges": [
+   {
+    "source": "n1",
+    "handle": null,
+    "target": "n2"
+   }
+  ]
+ },
+ {
+  "name": "A comment on the pull request asks the Reviewer again",
+  "description": "A comment on a card's pull request (the Builder's, after addressing a review) sends the Reviewer back to it.",
+  "nodes": [
+   {
+    "key": "n1",
+    "kind": "trigger",
+    "type": "git.pr_comment_created",
+    "config": {},
+    "pos_x": 0,
+    "pos_y": 0
+   },
+   {
+    "key": "n2",
+    "kind": "action",
+    "type": "trigger_ai_agent",
+    "config": {
+     "message": "Pull request {{event.number}} ({{event.url}}) has a new comment: \"{{event.text}}\". Review it again. First the repository's check: read the combined status of the pull request's head commit on Forgejo (GET https://git.pmon.dev/api/v1/repos/@REPOSITORY@/commits/<head sha>/status, the context ci/woodpecker/pr/ci) and wait while it is pending, checking again every 20 seconds. If it failed, read why (the status' target_url is the build on Woodpecker) and submit a review with event REQUEST_CHANGES that names the failure, without reviewing further. Only when it passed, review the pull request: does it do what the card's description says, is it correct, and nothing else? Submit your review on Forgejo through its API (https://git.pmon.dev/api/v1/repos/@REPOSITORY@/pulls/{{event.number}}/reviews, event APPROVED or REQUEST_CHANGES, with your reasons in the body); your requests to git.pmon.dev are signed for you. An approval merges the pull request.",
+     "member_id": "@REVIEWER_MEMBER@"
+    },
+    "pos_x": 300,
+    "pos_y": 0
+   }
+  ],
+  "edges": [
+   {
+    "source": "n1",
+    "handle": null,
+    "target": "n2"
+   }
+  ]
+ },
+ {
+  "name": "A review decides: an approval merges, changes go back to the Builder twice at most",
+  "description": "An approving review merges the pull request (the merge moves the card to Done). A request for changes sends the Builder back, at most twice (the rounds are the card's tags review-round-1 and review-round-2); the third leaves a comment for a person and stops.",
+  "nodes": [
+   {
+    "key": "n1",
+    "kind": "condition",
+    "type": "git.pr_review_state",
+    "config": {
+     "expected_state": "approved"
+    },
+    "pos_x": 300,
+    "pos_y": -150
+   },
+   {
+    "key": "n2",
+    "kind": "action",
+    "type": "git.merge_pr",
+    "config": {
+     "merge_method": "merge"
+    },
+    "pos_x": 600,
+    "pos_y": -150
+   },
+   {
+    "key": "n3",
+    "kind": "trigger",
+    "type": "git.pr_review_submitted",
+    "config": {},
+    "pos_x": 0,
+    "pos_y": 0
+   },
+   {
+    "key": "n4",
+    "kind": "action",
+    "type": "add_comment",
+    "config": {
+     "comment": {
+      "text": "The Reviewer asked for changes a third time on pull request {{event.number}} ({{event.url}}). The Builder is not sent back again: a person decides how this card goes on."
+     }
+    },
+    "pos_x": 900,
+    "pos_y": 0
+   },
+   {
+    "key": "n5",
+    "kind": "condition",
+    "type": "git.pr_review_state",
+    "config": {
+     "expected_state": "changes_requested"
+    },
+    "pos_x": 300,
+    "pos_y": 150
+   },
+   {
+    "key": "n6",
+    "kind": "condition",
+    "type": "condition",
+    "config": {
+     "branches": [
+      {
+       "tree": {
+        "field": "tags",
+        "value": "review-round-2",
+        "operator": "contains"
+       },
+       "label": "review-round-2 on the card",
+       "handle": "third"
+      },
+      {
+       "tree": {
+        "field": "tags",
+        "value": "review-round-1",
+        "operator": "contains"
+       },
+       "label": "review-round-1 on the card",
+       "handle": "second"
+      }
+     ]
+    },
+    "pos_x": 600,
+    "pos_y": 150
+   },
+   {
+    "key": "n7",
+    "kind": "action",
+    "type": "update_task",
+    "config": {
+     "update": {
+      "tags": [
+       "review-round-2"
+      ]
+     }
+    },
+    "pos_x": 900,
+    "pos_y": 150
+   },
+   {
+    "key": "n8",
+    "kind": "action",
+    "type": "trigger_ai_agent",
+    "config": {
+     "message": "The Reviewer asked for changes on pull request {{event.number}} ({{event.url}}): read the review on Forgejo (it may name a failure of the repository's check: read that build), make the changes on the same branch and push. When done, add a comment to this card through Paca that mentions @reviewer and says what you changed: that comment asks the Reviewer to review it again. A comment on the pull request itself does not reach it.",
+     "member_id": "@BUILDER_MEMBER@"
+    },
+    "pos_x": 1200,
+    "pos_y": 150
+   },
+   {
+    "key": "n9",
+    "kind": "action",
+    "type": "update_task",
+    "config": {
+     "update": {
+      "tags": [
+       "review-round-1"
+      ]
+     }
+    },
+    "pos_x": 900,
+    "pos_y": 300
+   },
+   {
+    "key": "n10",
+    "kind": "action",
+    "type": "trigger_ai_agent",
+    "config": {
+     "message": "The Reviewer asked for changes on pull request {{event.number}} ({{event.url}}): read the review on Forgejo (it may name a failure of the repository's check: read that build), make the changes on the same branch and push. When done, add a comment to this card through Paca that mentions @reviewer and says what you changed: that comment asks the Reviewer to review it again. A comment on the pull request itself does not reach it.",
+     "member_id": "@BUILDER_MEMBER@"
+    },
+    "pos_x": 1200,
+    "pos_y": 300
+   }
+  ],
+  "edges": [
+   {
+    "source": "n1",
+    "handle": "true",
+    "target": "n2"
+   },
+   {
+    "source": "n3",
+    "handle": null,
+    "target": "n1"
+   },
+   {
+    "source": "n3",
+    "handle": null,
+    "target": "n5"
+   },
+   {
+    "source": "n5",
+    "handle": "true",
+    "target": "n6"
+   },
+   {
+    "source": "n6",
+    "handle": "else",
+    "target": "n9"
+   },
+   {
+    "source": "n6",
+    "handle": "second",
+    "target": "n7"
+   },
+   {
+    "source": "n6",
+    "handle": "third",
+    "target": "n4"
+   },
+   {
+    "source": "n7",
+    "handle": null,
+    "target": "n8"
+   },
+   {
+    "source": "n9",
+    "handle": null,
+    "target": "n10"
+   }
+  ]
+ },
+ {
+  "name": "A merged pull request moves its card to Done and hands the next one to Spec",
+  "description": "The card is the one its branch or title names (@PREFIX@-n).",
+  "nodes": [
+   {
+    "key": "n1",
+    "kind": "trigger",
+    "type": "git.pr_state_changed",
+    "config": {},
+    "pos_x": 0,
+    "pos_y": 0
+   },
+   {
+    "key": "n2",
+    "kind": "condition",
+    "type": "git.pr_state",
+    "config": {
+     "expected_state": "merged"
+    },
+    "pos_x": 300,
+    "pos_y": 0
+   },
+   {
+    "key": "n3",
+    "kind": "action",
+    "type": "update_task",
+    "config": {
+     "update": {
+      "status_id": "@DONE_STATUS@"
+     }
+    },
+    "pos_x": 600,
+    "pos_y": 0
+   },
+   {
+    "key": "n4",
+    "kind": "action",
+    "type": "update_task",
+    "config": {
+     "target": {
+      "kind": "blocks"
+     },
+     "update": {
+      "assignee_ids": [
+       "@SPEC_MEMBER@"
+      ]
+     }
+    },
+    "pos_x": 900,
+    "pos_y": 0
+   }
+  ],
+  "edges": [
+   {
+    "source": "n1",
+    "handle": null,
+    "target": "n2"
+   },
+   {
+    "source": "n2",
+    "handle": "true",
+    "target": "n3"
+   },
+   {
+    "source": "n3",
+    "handle": null,
+    "target": "n4"
+   }
+  ]
+ },
+ {
+  "name": "A finished card hands the next one to Spec",
+  "description": "When a card moves to Done, every card it blocks is assigned to Spec: the next subtask of a big card starts by itself.",
+  "nodes": [
+   {
+    "key": "n1",
+    "kind": "trigger",
+    "type": "status_changed",
+    "config": {
+     "status_id": "@DONE_STATUS@"
+    },
+    "pos_x": 0,
+    "pos_y": 0
+   },
+   {
+    "key": "n2",
+    "kind": "action",
+    "type": "update_task",
+    "config": {
+     "target": {
+      "kind": "blocks"
+     },
+     "update": {
+      "assignee_ids": [
+       "@SPEC_MEMBER@"
+      ]
+     }
+    },
+    "pos_x": 300,
+    "pos_y": 0
+   }
+  ],
+  "edges": [
+   {
+    "source": "n1",
+    "handle": null,
+    "target": "n2"
+   }
+  ]
+ }
+]

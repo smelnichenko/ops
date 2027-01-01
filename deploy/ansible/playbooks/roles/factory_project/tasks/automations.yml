@@ -1,0 +1,37 @@
+---
+# The board's five automations for the project (files/automations.json: the trial's, 2026-12-28 to 2027-01-01, with
+# the project's members, its Done status, its repository and card prefix put in). Each is compared by its name with
+# what is on the board - its description, its nodes and their settings, its edges, active -, and made again whole
+# when it differs; one the board has and the file does not is left as it is.
+- name: "The automations wanted for {{ factory_project.board }}"
+  vars:
+    factory_done: >-
+      {{ factory_project_statuses_on_board.json.data['items'] | selectattr('name', 'equalto', 'Done') | map(attribute='id')
+      | first }}
+  ansible.builtin.set_fact:
+    factory_project_automations_wanted: >-
+      {{ lookup('ansible.builtin.file', role_path ~ '/files/automations.json')
+      | replace('@BUILDER_MEMBER@', factory_project_agents.builder.member_id)
+      | replace('@REVIEWER_MEMBER@', factory_project_agents.reviewer.member_id)
+      | replace('@SPEC_MEMBER@', factory_project_agents.spec.member_id)
+      | replace('@DONE_STATUS@', factory_done)
+      | replace('@REPOSITORY@', factory_project.repository)
+      | replace('@PREFIX@', factory_project.prefix)
+      | from_json }}
+
+- name: "The project's automations"
+  ansible.builtin.uri:
+    follow_redirects: none
+    url: "{{ factory_project_paca_api }}/projects/{{ factory_project_board_project.id }}/automations/"
+    headers:
+      Cookie: "{{ factory_paca_cookie }}"
+  register: factory_project_automations_on_board
+  check_mode: false
+  changed_when: false
+
+- name: "Each automation"
+  ansible.builtin.include_tasks: automation.yml
+  loop: "{{ factory_project_automations_wanted }}"
+  loop_control:
+    loop_var: factory_automation
+    label: "{{ factory_automation.name }}"

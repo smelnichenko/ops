@@ -1,0 +1,182 @@
+---
+# The board's connection to the git server - the Builder's account (factory-bot), by its token, the project's own - and
+# the repository linked through it, with Paca's webhook on it; the project's git settings; Intake's trigger.
+- name: "The connection's account: the Builder's"
+  ansible.builtin.set_fact:
+    factory_project_connection_role: "{{ factory_roles | selectattr('role', 'equalto', 'builder') | first }}"
+
+- name: "The project's connections to git servers"
+  ansible.builtin.uri:
+    follow_redirects: none
+    url: "{{ factory_project_paca_api }}/projects/{{ factory_project_board_project.id }}/git/connections"
+    headers:
+      Cookie: "{{ factory_paca_cookie }}"
+  register: factory_project_connections
+  check_mode: false
+  changed_when: false
+
+- name: "The connection begun, as {{ factory_project_connection_role.forgejo_user }}"
+  ansible.builtin.uri:
+    follow_redirects: none
+    url: "{{ factory_project_paca_api }}/projects/{{ factory_project_board_project.id }}/git/connections/setup"
+    method: POST
+    headers:
+      Cookie: "{{ factory_paca_cookie }}"
+    body_format: json
+    body:
+      provider_id: "{{ factory_paca_git_provider }}"
+      host: "{{ factory_forgejo_host }}"
+    status_code: [201]
+  register: factory_project_connection_begun
+  when: >-
+    (factory_project_connections.json.data | selectattr('handle', 'equalto', factory_project_connection_role.forgejo_user)
+    | selectattr('host', 'equalto', factory_forgejo_host) | list | length) == 0
+  changed_when: true
+
+- name: "The connection's token given, as {{ factory_project_connection_role.forgejo_user }}"
+  ansible.builtin.uri:
+    follow_redirects: none
+    url: "{{ factory_project_paca_api }}/projects/{{ factory_project_board_project.id }}/git/connections/setup/complete"
+    method: POST
+    headers:
+      Cookie: "{{ factory_paca_cookie }}"
+    body_format: json
+    body:
+      state: "{{ factory_project_connection_begun.json.data.state }}"
+      params:
+        token: "{{ lookup('ansible.builtin.env', factory_project_connection_role.forgejo_token_env) }}"
+  when: factory_project_connection_begun is not skipped
+  changed_when: true
+  no_log: true
+
+- name: "The project's connections, as they are now"
+  ansible.builtin.uri:
+    follow_redirects: none
+    url: "{{ factory_project_paca_api }}/projects/{{ factory_project_board_project.id }}/git/connections"
+    headers:
+      Cookie: "{{ factory_paca_cookie }}"
+  register: factory_project_connections
+  check_mode: false
+  changed_when: false
+
+- name: "The connection's id"
+  ansible.builtin.set_fact:
+    factory_project_connection: >-
+      {{ factory_project_connections.json.data | selectattr('handle', 'equalto', factory_project_connection_role.forgejo_user)
+      | selectattr('host', 'equalto', factory_forgejo_host) | first }}
+
+- name: "The project's repositories"
+  ansible.builtin.uri:
+    follow_redirects: none
+    url: "{{ factory_project_paca_api }}/projects/{{ factory_project_board_project.id }}/git/repositories/"
+    headers:
+      Cookie: "{{ factory_paca_cookie }}"
+  register: factory_project_repositories
+  check_mode: false
+  changed_when: false
+
+- name: "The repository linked through the connection: {{ factory_project.repository }}"
+  ansible.builtin.uri:
+    follow_redirects: none
+    url: "{{ factory_project_paca_api }}/projects/{{ factory_project_board_project.id }}/git/repositories/"
+    method: POST
+    headers:
+      Cookie: "{{ factory_paca_cookie }}"
+    body_format: json
+    body:
+      provider_id: "{{ factory_paca_git_provider }}"
+      host: "{{ factory_forgejo_host }}"
+      path_or_url: "{{ factory_project.repository }}"
+      identity_id: "{{ factory_project_connection.id }}"
+      description: "{{ factory_project.description }}"
+    status_code: [201]
+  register: factory_project_repository_made
+  when: >-
+    (factory_project_repositories.json.data | selectattr('full_path', 'equalto', factory_project.repository) | list
+    | length) == 0
+  changed_when: true
+
+- name: "The linked repository"
+  ansible.builtin.set_fact:
+    factory_project_repository: >-
+      {{ factory_project_repository_made.json.data if factory_project_repository_made is changed else
+      (factory_project_repositories.json.data | selectattr('full_path', 'equalto', factory_project.repository) | first) }}
+
+- name: "The webhooks of {{ factory_project.repository }}"
+  ansible.builtin.uri:
+    follow_redirects: none
+    url: "{{ factory_project_forgejo_api }}/repos/{{ factory_project.repository }}/hooks"
+    user: "{{ factory_forgejo_admin.user }}"
+    password: "{{ factory_forgejo_admin.password }}"
+    force_basic_auth: true
+  register: factory_project_hooks
+  check_mode: false
+  changed_when: false
+
+- name: "Paca's webhook registered by the board on {{ factory_project.repository }}"
+  ansible.builtin.uri:
+    follow_redirects: none
+    url: "{{ factory_project_paca_api }}/projects/{{ factory_project_board_project.id }}/git/repositories/{{ factory_project_repository.id }}/webhook"
+    method: POST
+    headers:
+      Cookie: "{{ factory_paca_cookie }}"
+    status_code: [200, 201]
+  when: >-
+    (factory_project_hooks.json | map(attribute='config.url') | select('match', factory_paca_webhook_url ~ '/api/v1/git/webhooks/')
+    | list | length) == 0
+  changed_when: true
+
+- name: "The project's git settings"
+  ansible.builtin.uri:
+    follow_redirects: none
+    url: "{{ factory_project_paca_api }}/projects/{{ factory_project_board_project.id }}/git/settings"
+    headers:
+      Cookie: "{{ factory_paca_cookie }}"
+  register: factory_project_git_settings_on_board
+  check_mode: false
+  changed_when: false
+
+- name: "The project's git settings, where they differ"
+  ansible.builtin.uri:
+    follow_redirects: none
+    url: "{{ factory_project_paca_api }}/projects/{{ factory_project_board_project.id }}/git/settings"
+    method: PUT
+    headers:
+      Cookie: "{{ factory_paca_cookie }}"
+    body_format: json
+    body: "{{ factory_git_settings }}"
+  when: >-
+    factory_git_settings != (factory_project_git_settings_on_board.json.data | dict2items
+    | selectattr('key', 'in', factory_git_settings.keys() | list) | items2dict)
+  changed_when: true
+
+- name: "Intake's git triggers"
+  ansible.builtin.uri:
+    follow_redirects: none
+    url: "{{ factory_project_paca_api }}/projects/{{ factory_project_board_project.id }}/agents/{{ factory_project_agents.intake.id }}/git/triggers"
+    headers:
+      Cookie: "{{ factory_paca_cookie }}"
+  register: factory_project_intake_triggers
+  check_mode: false
+  changed_when: false
+
+- name: "Intake started on a new pull request by {{ factory_project.intake_authors | join(', ') }}"
+  vars:
+    factory_trigger: "{{ factory_project_intake_triggers.json.data | selectattr('kind', 'equalto', 'auto_review') | first }}"
+    factory_trigger_wanted:
+      enabled: true
+      config:
+        authors: "{{ factory_project.intake_authors }}"
+        branches: []
+  ansible.builtin.uri:
+    follow_redirects: none
+    url: "{{ factory_project_paca_api }}/projects/{{ factory_project_board_project.id }}/agents/{{ factory_project_agents.intake.id }}/git/triggers/auto_review"
+    method: PUT
+    headers:
+      Cookie: "{{ factory_paca_cookie }}"
+    body_format: json
+    body: "{{ factory_trigger_wanted }}"
+  when: >-
+    not factory_trigger.explicit or factory_trigger.enabled != factory_trigger_wanted.enabled
+    or factory_trigger.config != factory_trigger_wanted.config
+  changed_when: true

@@ -8,6 +8,7 @@
 - name: Verify the host configuration of agent-box
   hosts: agent_hosts
   vars_files:
+    - ../vars/factory.yml
     - ../vars/agent-box.yml
   tasks:
     - name: Verify each box (the account, its limits, firewall rules, rootless Docker and container)

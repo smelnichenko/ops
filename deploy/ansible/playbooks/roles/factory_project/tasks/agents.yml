@@ -1,0 +1,130 @@
+---
+# The project's statuses and its four agents (members of the project as Editors). What exists is compared with
+# vars/factory.yml and corrected; what is missing is made.
+- name: "The project's statuses"
+  ansible.builtin.uri:
+    follow_redirects: none
+    url: "{{ factory_project_paca_api }}/projects/{{ factory_project_board_project.id }}/task-statuses/"
+    headers:
+      Cookie: "{{ factory_paca_cookie }}"
+  register: factory_project_statuses_on_board
+  check_mode: false
+  changed_when: false
+
+- name: "The statuses it lacks"
+  ansible.builtin.uri:
+    follow_redirects: none
+    url: "{{ factory_project_paca_api }}/projects/{{ factory_project_board_project.id }}/task-statuses/"
+    method: POST
+    headers:
+      Cookie: "{{ factory_paca_cookie }}"
+    body_format: json
+    body:
+      name: "{{ item.0.name }}"
+      category: "{{ item.0.category }}"
+      position: "{{ item.1 + 1 }}"
+    status_code: [201]
+  loop: "{{ factory_statuses | zip(range(factory_statuses | length)) | list }}"
+  loop_control:
+    label: "{{ item.0.name }}"
+  when: item.0.name not in (factory_project_statuses_on_board.json.data['items'] | map(attribute='name') | list)
+  changed_when: true
+  register: factory_project_statuses_made
+
+- name: "The project's statuses, as they are now"
+  ansible.builtin.uri:
+    follow_redirects: none
+    url: "{{ factory_project_paca_api }}/projects/{{ factory_project_board_project.id }}/task-statuses/"
+    headers:
+      Cookie: "{{ factory_paca_cookie }}"
+  register: factory_project_statuses_on_board
+  check_mode: false
+  changed_when: false
+
+- name: "The project's roles"
+  ansible.builtin.uri:
+    follow_redirects: none
+    url: "{{ factory_project_paca_api }}/projects/{{ factory_project_board_project.id }}/roles/"
+    headers:
+      Cookie: "{{ factory_paca_cookie }}"
+  register: factory_project_board_roles
+  check_mode: false
+  changed_when: false
+
+- name: "The project's agents"
+  ansible.builtin.uri:
+    follow_redirects: none
+    url: "{{ factory_project_paca_api }}/projects/{{ factory_project_board_project.id }}/agents/"
+    headers:
+      Cookie: "{{ factory_paca_cookie }}"
+  register: factory_project_agents_on_board
+  check_mode: false
+  changed_when: false
+
+- name: "The agents it lacks, members of the project as {{ factory_agent_board_role }}"
+  vars:
+    factory_board_role_id: >-
+      {{ (factory_project_board_roles.json.data['items'] | default(factory_project_board_roles.json.data))
+      | selectattr('name', 'equalto', factory_agent_board_role) | map(attribute='id') | first }}
+  ansible.builtin.uri:
+    follow_redirects: none
+    url: "{{ factory_project_paca_api }}/projects/{{ factory_project_board_project.id }}/agents/"
+    method: POST
+    headers:
+      Cookie: "{{ factory_paca_cookie }}"
+    body_format: json
+    body: >-
+      {{ factory_agent_settings | combine({'name': item.name, 'handle': item.role, 'description': item.description,
+      'role_ids': [factory_board_role_id]}) }}
+    status_code: [201]
+  loop: "{{ factory_roles }}"
+  loop_control:
+    label: "{{ item.name }}"
+  when: item.role not in (factory_project_agents_on_board.json.data['items'] | map(attribute='handle') | list)
+  changed_when: true
+  register: factory_project_agents_made
+
+- name: "The agents' settings, where they differ"
+  vars:
+    factory_agent: "{{ factory_project_agents_on_board.json.data['items'] | selectattr('handle', 'equalto', item.role) | first }}"
+    factory_agent_wanted: >-
+      {{ factory_agent_settings | combine({'name': item.name, 'description': item.description}) }}
+  ansible.builtin.uri:
+    follow_redirects: none
+    url: "{{ factory_project_paca_api }}/projects/{{ factory_project_board_project.id }}/agents/{{ factory_agent.id }}"
+    method: PATCH
+    headers:
+      Cookie: "{{ factory_paca_cookie }}"
+    body_format: json
+    body: "{{ factory_agent_wanted }}"
+  loop: "{{ factory_roles }}"
+  loop_control:
+    label: "{{ item.name }}"
+  when: >-
+    item.role in (factory_project_agents_on_board.json.data['items'] | map(attribute='handle') | list)
+    and factory_agent_wanted != (factory_agent | dict2items
+    | selectattr('key', 'in', factory_agent_wanted.keys() | list) | items2dict)
+  changed_when: true
+
+- name: "The project's agents, as they are now"
+  ansible.builtin.uri:
+    follow_redirects: none
+    url: "{{ factory_project_paca_api }}/projects/{{ factory_project_board_project.id }}/agents/"
+    headers:
+      Cookie: "{{ factory_paca_cookie }}"
+  register: factory_project_agents_on_board
+  check_mode: false
+  changed_when: false
+
+- name: "Each role's agent on the board"
+  ansible.builtin.set_fact:
+    factory_project_agents: >-
+      {{ factory_project_agents | combine(dict(factory_project_agents_on_board.json.data['items']
+      | selectattr('handle', 'equalto', item.role) | map(attribute='handle')
+      | zip(factory_project_agents_on_board.json.data['items'] | selectattr('handle', 'equalto', item.role)))) }}
+    factory_project_agents_new: >-
+      {{ factory_project_agents_new | default([]) + ([item.role] if item.role in (factory_project_agents_made.results | default([])
+      | selectattr('changed') | map(attribute='item.role') | list) else []) }}
+  loop: "{{ factory_roles }}"
+  loop_control:
+    label: "{{ item.role }}"

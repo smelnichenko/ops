@@ -1,12 +1,14 @@
 ---
-# Host configuration for agent-box (the factory's boxes, vars/agent-box.yml): for each box of the host, the agent's account, its resource limits and firewall
-# rules, its toll, its rootless Docker and its container. Root is used for the real run only: check mode without become
+# Host configuration for agent-box (the factory's boxes, vars/agent-box.yml, made from vars/factory.yml): for each box
+# of the host, the agent's account, its resource limits and firewall rules, its toll, its rootless Docker and its
+# container. Root is used for the real run only: check mode without become
 # (`--check -e ansible_become=false`) reads only what any user can read.
 #
 # Usage: task deploy:agent-box (check mode: task deploy:agent-box:check)
 - name: Configure the host for agent-box
   hosts: agent_hosts
   vars_files:
+    - ../vars/factory.yml
     - ../vars/agent-box.yml
   become: true
   roles:

@@ -1,0 +1,63 @@
+{#- The factory's boxes (agent_box_boxes), made from its projects (vars/factory.yml): for each project its four agents,
+    one box each, named <project>-<role>, in the order of the projects and of the roles; the toll's two ports given
+    in that order from 3129 and 10053. What the board issued - each agent's id, its key and its bridge token, and the
+    board project's id - is read from ops's .env (factory_env_text), where setup-factory.yml wrote it; the Forgejo
+    accounts' tokens, the Claude account's and the memory's are the operator's, in the same .env, read from the
+    environment as every key of ops is. -#}
+{%- macro envfile(name) -%}
+{{ (factory_env_text | regex_findall('(?m)^' ~ name ~ '=(.*)$') + [''])[0] | trim }}
+{%- endmacro -%}
+{%- set ns = namespace(i=0) -%}
+{%- for p in factory_projects %}
+{%- set up = p.name | upper | replace('-', '_') %}
+{%- for r in factory_roles %}
+{%- set key = 'FACTORY_' ~ up ~ '_' ~ (r.role | upper) %}
+- user: {{ (p.name ~ '-' ~ r.role) | to_json }}
+  transparent_port: {{ 3129 + ns.i }}
+  names_port: {{ 10053 + ns.i }}
+  # our own sites the box may reach through its toll: the board, the git server and the agents' memory
+  toll_internal_sites: [{{ factory_paca_url | urlsplit('hostname') | to_json }}, {{ factory_forgejo_host | to_json }}, {{ agent_box_factory_memory_url | urlsplit('hostname') | to_json }}]
+  toll_keys:
+    # the role's Forgejo account ({{ r.forgejo_user }}), put into the container's git requests by toll
+    - host: {{ factory_forgejo_host | to_json }}
+      value: {{ lookup('ansible.builtin.env', r.forgejo_token_env) | to_json }}
+      user: {{ r.forgejo_user | to_json }}
+    # the operator's Claude account: toll puts it into the container's requests to Anthropic
+    - host: api.anthropic.com
+      value: {{ lookup('ansible.builtin.env', 'AGENT_BOX_CLAUDE_OAUTH_TOKEN') | to_json }}
+    # the agent's own key on the board, for Paca's MCP server in the container
+    - host: {{ factory_paca_url | urlsplit('hostname') | to_json }}
+      value: {{ envfile(key ~ '_PACA_KEY') | to_json }}
+      header: X-API-Key
+    # the key of the agents' memory (one secret for the whole of agentmemory)
+    - host: {{ agent_box_factory_memory_url | urlsplit('hostname') | to_json }}
+      value: {{ lookup('ansible.builtin.env', 'AGENT_BOX_AGENTMEMORY_SECRET') | to_json }}
+  container_env:
+    CLAUDE_CODE_OAUTH_TOKEN: held-by-toll
+    PACA_API_URL: {{ factory_paca_url | to_json }}
+    PACA_API_KEY: held-by-toll
+    OPENSPEC_TELEMETRY: "0"
+  git_identity:
+    name: {{ r.forgejo_user | to_json }}
+    email: {{ (r.forgejo_user ~ '@noreply.' ~ factory_forgejo_host) | to_json }}
+  paca:
+    server: {{ factory_paca_url | to_json }}
+    version: {{ agent_box_paca_version | to_json }}
+    skills_sha256: {{ agent_box_paca_skills_sha256 | to_json }}
+    agents:
+      # {{ r.name }} of the board's project "{{ p.board }}", working on {{ p.repository }}
+      - id: {{ envfile(key ~ '_AGENT_ID') | to_json }}
+        project: {{ envfile('FACTORY_' ~ up ~ '_PROJECT_ID') | to_json }}
+        workspace: {{ ('/work/' ~ p.name) | to_json }}
+        repository: {{ ('https://' ~ factory_forgejo_host ~ '/' ~ p.repository ~ '.git') | to_json }}
+        token: {{ envfile(key ~ '_BRIDGE_TOKEN') | to_json }}
+  # the agents' long-term memory (agentmemory, at memory.pmon.dev): the agent's name there is its box's
+  agentmemory:
+    url: {{ agent_box_factory_memory_url | to_json }}
+    agent: {{ (p.name ~ '-' ~ r.role) | to_json }}
+  role: {{ lookup('ansible.builtin.template', playbook_dir ~ '/roles/factory_project/templates/role-' ~ r.role ~ '.md.j2', template_vars={'p': p}) | to_json }}
+  # Hindsight, the memory before agentmemory: emptied, so that its MCP server is taken out of Claude Code
+  hindsight: {}
+{% set ns.i = ns.i + 1 -%}
+{%- endfor %}
+{%- endfor %}

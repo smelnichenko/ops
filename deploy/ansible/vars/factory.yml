@@ -1,0 +1,106 @@
+---
+# The software factory's projects (ops plan 139): each project listed here gets, by `task deploy:factory`
+# (setup-factory.yml), its four agents - the Builder, the Reviewer, Spec and Intake - on the board (Paca), their rights
+# on its repository (Forgejo), their keys in .env, and a box each on the machines of agent_hosts (setup-agent-box.yml,
+# the boxes made from this list by vars/agent-box.yml). `task deploy:factory:remove PROJECT=<name>` takes a project off.
+#
+# A project:
+#   name              the boxes' and the keys' names are made from it: box <name>-<role>, key FACTORY_<NAME>_<ROLE>_...
+#                     (letters, digits and hyphens; the keys' names take it upper-cased, hyphens as underscores)
+#   repository        owner/name on our Forgejo
+#   board             the board project's name on Paca
+#   description       the board project's description
+#   prefix            the board's card keys (<prefix>-<n>)
+#   intake_authors    the Forgejo accounts whose new pull requests Paca hands to Intake (its auto_review trigger)
+factory_projects:
+  # the operator, 2027-01-01: "start using masi on the factory"; its deploy order unchanged - a merge to main goes to
+  # test and production, as every merge does ("Test only" was the trial's)
+  - name: masi
+    repository: schnappy/masi
+    board: masi
+    description: >-
+      masi, the job search (schnappy/masi) on the software factory (ops plans 138 and 139): a card from the
+      specification to the merged pull request.
+    prefix: MASI
+    intake_authors: [renovate-bot, sm]
+
+# The board and the git server
+factory_paca_url: https://paca.pmon.dev
+# the board's address in the webhook it registers on a repository: where the git server reaches it (the board's own
+# address; the test's Forgejo reaches its board at another)
+factory_paca_webhook_url: "{{ factory_paca_url }}"
+factory_forgejo_url: https://git.pmon.dev
+factory_forgejo_host: git.pmon.dev
+# Paca's Gitea/Forgejo plugin (com.paca.gitea), through which the board links a repository, installed on the board
+factory_paca_git_provider: com.paca.gitea
+
+# Every project's four agents, in the order of their boxes. For each role: its agent on the board (name, handle,
+# description), its Forgejo account (its token in .env, set by the operator, one account per role for every project)
+# and that account's right on the project's repository, and the text of its role in its box's CLAUDE.md.
+#   factory-bot is admin: the Builder pushes with it, and it is the board's connection to the repository - Paca merges
+#   with it and registers its webhook, which needs admin. factory-review reads only: Forgejo refuses an approval by a
+#   pull request's own author, so the Reviewer is an account of its own, and it changes no code.
+factory_roles:
+  - role: builder
+    name: Builder
+    description: ""
+    forgejo_user: factory-bot
+    forgejo_permission: admin
+    forgejo_token_env: FACTORY_BOT_TOKEN
+  - role: reviewer
+    name: Reviewer
+    description: "Reviews the pull request of a card: does it meet the card, and our standards."
+    forgejo_user: factory-review
+    forgejo_permission: read
+    forgejo_token_env: FACTORY_REVIEW_TOKEN
+  - role: spec
+    name: Spec
+    description: >-
+      Turns a card written by a person into an OpenSpec change on the card branch, then hands the card to the
+      Builder.
+    forgejo_user: factory-spec
+    forgejo_permission: write
+    forgejo_token_env: FACTORY_SPEC_TOKEN
+  - role: intake
+    name: Intake
+    description: >-
+      Turns what reaches the factory from outside the board (a pull request with no card) into a card, and ties
+      the two together.
+    forgejo_user: factory-intake
+    forgejo_permission: write
+    forgejo_token_env: FACTORY_INTAKE_TOKEN
+
+# Every agent's settings on the board (the trial's, 2026-12-28 to 2027-01-01): Claude Code through the bridge in its
+# box, Opus 5.5 at effort high (Opus 5.6 is not used), two hours a session (the trial's 30 minutes were too short for a
+# card), one session at a time
+factory_agent_settings:
+  agent_type: acp
+  acp_provider: claude-code
+  acp_model: claude-opus-5-5
+  acp_effort: high
+  max_iterations: 500
+  timeout_minutes: 120
+  parallelism_limit: 1
+# the board's role of the agents in their project
+factory_agent_board_role: Editor
+# the project's statuses, in order, with their category; Done is where the automations move a merged card
+factory_statuses:
+  - {name: Refinement, category: refinement}
+  - {name: Backlog, category: backlog}
+  - {name: Todo, category: todo}
+  - {name: In Progress, category: inprogress}
+  - {name: Done, category: done}
+# the label that sends a person's pull request to Intake
+factory_intake_label:
+  name: "paca:intake"
+  color: "5319e7"
+  description: Intake makes a card for this pull request and ties the two together
+# the board's git settings for the project: an agent run is started by someone with write on the repository
+factory_git_settings:
+  min_actor_permission: write
+  paused: false
+  default_responder_agent_id: null
+
+# The text of each role in its box's CLAUDE.md (templates/factory-role-<role>.md.j2), with the project's repository,
+# board and card keys in it; the rest of that file (the workspace, handing a card on, the memory) is the agent_box
+# role's own (claude-memory.md.j2).
