@@ -1,0 +1,118 @@
+# Plan 139: a project onto the software factory by one task
+
+Status: approved 2027-01-01 (the operator: "describe it in a document, then you may start building it"). The first
+project is masi; the trial (`schnappy/factory`, the board's project "Factory trial") is removed by the same mechanism.
+
+## Why
+
+The operator, 2027-01-01: "a mechanism for onboarding onto the factory, to put a new project or an existing one there,
+without repeating by hand some magic sequence; automated through a task, Ansible". And: "we can kill this trial as
+unneeded and start using masi on the factory". The trial of plan 138 was set up by hand, step by step, over 2026-12-24 to
+2027-01-01: the board's project, its agents, their keys, the automations, the repository link, the bots' rights, the
+boxes. None of it can be repeated for a second project without that history.
+
+What the operator settled on the way, 2027-01-01:
+
+- "Test only" (plan 138 item 5: a machine merge may put only the test environment in motion) belonged to the trial:
+  "it's gone". masi's deploy order stays as it is: every push to its `main` goes to test and production.
+- Onboarding writes the keys Paca issues into ops's `.env` (point 3 of the proposal the operator approved).
+
+## What a project on the factory is (read from the trial, 2027-01-01)
+
+| Where | What | The trial |
+|---|---|---|
+| Forgejo | the bots' rights on the repository | factory-bot admin (the Builder's pushes, and the board's connection, which merges), factory-spec write, factory-intake write, factory-review read (Forgejo refuses an approval by a pull request's own author, so the Reviewer is an account of its own) |
+| Forgejo | the label that sends a person's pull request to Intake | `paca:intake` |
+| Forgejo | Paca's webhook | registered by Paca when the repository is linked (`/api/v1/git/webhooks/<key>`) |
+| Forgejo | branch protection of `main` | the repository's own, unchanged: CI's status (`ci/woodpecker/pr/ci`), no required approval - masi has the same |
+| Paca | the project | name, description, card prefix (FT); its five statuses (Refinement, Backlog, Todo, In Progress, Done) |
+| Paca | four agents, members of the project as Editors | Builder, Reviewer, Spec, Intake: ACP, Claude Code, `claude-opus-5-5`, effort high, 120 minutes a session |
+| Paca | each agent's MCP key and bridge token | issued once by Paca; today in `.env` as `PACA_<ROLE>_KEY`, `PACA_<ROLE>_BRIDGE_TOKEN` |
+| Paca | the repository link | through the project's connection of factory-bot's token; git settings: runs started by people with write |
+| Paca | Intake's trigger | `auto_review` for pull requests by renovate-bot and sm |
+| Paca | five automations | a linked pull request goes to the Reviewer; a comment on it asks the Reviewer again; a review decides (an approval merges, changes back to the Builder twice at most); a merge moves the card to Done and hands the card it blocks to Spec; a card moved to Done by hand does the same |
+| Boxes | four, one per agent | `agent`, `reviewer`, `spec`, `intake` on aqua: each with its own toll, keys and container; the workspace `/work/factory-trial`, cloned from `schnappy/factory`; each agent's role in its box's CLAUDE.md |
+| Forgejo accounts | factory-bot, factory-review, factory-spec, factory-intake | their tokens in `.env` (`FACTORY_*_TOKEN`), one account per role, shared by every project |
+
+## Why four boxes for each project
+
+- Paca's bridge holds one working folder for each agent, for good: every session of the agent starts in it (Paca
+  0.24.0, `apps/acp-bridge/internal/runner/runner.go`, `r.workspace`). One agent therefore works on one repository.
+- The agents are project-scoped: an agent belongs to one project on the board.
+- An agent's key to the board sits in its box's toll, one key for a site. Two agents in one box would act on the board
+  with one key.
+
+So each project has its own four agents, and each agent its own box. masi replaces the trial: four boxes before, four
+after. A second project after it is four more.
+
+## The mechanism
+
+All in ops, as every other setup is:
+
+- `deploy/ansible/vars/factory.yml`: the projects. For each, its name (the boxes' and keys' names are made from it),
+  its repository, its board project's name, description and card prefix, the authors whose pull requests go to Intake.
+  Everything the same for every project is there once: the four roles, their Forgejo accounts and rights, the model,
+  effort and session limit, the statuses, the automations, the role texts with the project's repository in them.
+- `deploy/ansible/playbooks/setup-factory.yml`, `task deploy:factory`: brings every project listed to that state, then
+  sets up the boxes (the `agent_box` role, as `task deploy:agent-box` does today). A second run changes nothing.
+  `task deploy:factory:check` reads what it would change.
+- `deploy/ansible/playbooks/remove-factory-project.yml`, `task deploy:factory:remove PROJECT=<name>`: takes a project off
+  the factory. It refuses a project still listed in `vars/factory.yml`.
+
+What `task deploy:factory` does for a project, in order:
+
+1. **Forgejo** (its API, as the admin of ops's `.env`): the four accounts get their rights on the repository; the label
+   `paca:intake` exists. Nothing else of the repository changes: its branch protection, its CI and its CD stay the
+   repository's own.
+2. **Paca** (its API, as the board's admin; the password read from the cluster's secret `paca-secrets`, where Paca's
+   chart keeps it): the project with its prefix; its statuses; the four agents with their settings, members as Editors;
+   the connection of factory-bot's token and the repository linked through it, with Paca's webhook registered; the git
+   settings; Intake's trigger; the five automations, made from the trial's definitions with the project's own statuses
+   and members put in. An object that exists is compared and corrected, not made again.
+3. **Keys**: when it makes an agent - or finds one whose key or bridge token is missing from `.env` - it has Paca issue
+   them and writes them into ops's `.env` (`FACTORY_<PROJECT>_<ROLE>_PACA_KEY`, `FACTORY_<PROJECT>_<ROLE>_BRIDGE_TOKEN`;
+   the file keeps its mode 0600; the values never printed, `no_log`). This is the first time ops writes `.env`; every
+   other key stays put there by the operator.
+4. **Boxes**: four for the project, named `<project>-<role>` (masi-builder, masi-reviewer, masi-spec, masi-intake),
+   their toll ports given in order of the list, each with the project's workspace `/work/<project>` cloned from its
+   repository, its role text, its Forgejo account's token and its keys. The boxes of every project are made from the
+   list: `vars/agent-box.yml`'s hand-written boxes go.
+
+What `task deploy:factory:remove PROJECT=<name>` does: its four boxes removed (the removal tasks of
+`remove-agent-box.yml`, box by box); the board's project deleted (Paca marks it deleted and keeps its rows); Paca's
+webhook and the four accounts' rights removed from the repository; its keys removed from `.env`. The repository itself
+stays as it is.
+
+## How it is tested
+
+In agent-box's VM test (`task test:agent-box`, plan 138), extended: a throw-away Forgejo and a throw-away Paca 0.24.0
+started in the VM from their images (Paca from its own `deploy/docker-compose.e2e.yml`), a test repository on that
+Forgejo, and `setup-factory.yml` run against them: every object made, a second run with no change, one object changed
+by hand and corrected, a key removed from `.env` and issued again, then the removal and nothing of the project left on
+either. No step is tried first on the real board or the real Forgejo.
+
+## The move to masi
+
+1. masi listed in `vars/factory.yml`: repository `schnappy/masi`, prefix MASI, Intake for renovate-bot and sm (as the
+   trial had).
+2. `task deploy:factory`: masi's board, agents, keys and boxes.
+3. The trial taken off: `task deploy:factory:remove PROJECT=trial`, its boxes `agent`, `reviewer`, `spec`, `intake`
+   removed with it; `schnappy/factory` archived (read-only, not deleted); its keys (`PACA_*`) removed from `.env`.
+4. Plan 138 updated: the factory works on masi.
+5. A first small card on masi's board.
+
+Known before it starts:
+
+- The agents read masi's own `CLAUDE.md` (Claude Code loads the repository's file), so masi's rules are theirs.
+- Spec writes OpenSpec changes into the repository; masi has no `openspec/` folder yet. Spec's role says to run
+  `openspec init` on its branch when there is none.
+- The operator's and this session's pull requests on masi (account sm) go to Intake and the Reviewer, as on the trial.
+- Renovate merges some of masi's pull requests itself (the preset's automerge); those may merge before the Reviewer
+  has read them.
+- agentmemory is one memory for every agent: the trial's memories stay in it, and masi's agents recall them too.
+
+## Order of the work
+
+1. This plan.
+2. The playbooks, the vars file and the tasks; the VM test extended; `ops-precheck` and the test green.
+3. The move to masi (above).
