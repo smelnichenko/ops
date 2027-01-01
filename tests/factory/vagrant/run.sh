@@ -2,8 +2,9 @@
 # Integration test of the factory's onboarding (ops plan 139: setup-factory.yml, the role factory_project) on a
 # throw-away VM with a Forgejo and a Paca of its own (compose.yml): a test project is put onto the factory - every object
 # on both made, its keys written into a .env of the test's -, a second run changes nothing, each manual change is
-# corrected, a key missing from .env is issued again, check mode on a new project changes nothing, and the project,
-# marked absent, is taken off by the same run, nothing of it left on either. The boxes are agent-box's test
+# corrected, a key missing from .env is issued again, check mode on a new project changes nothing, a second project is
+# set up beside it, and both, marked absent, are taken off by the same run, nothing of them left on either. The board
+# has, before the first run, a project of its own whose agent holds the handle builder, as the trial's did. The boxes are agent-box's test
 # (tests/agent-box, task test:agent-box); here the plays run with --tags factory. On success the VM is destroyed; on
 # failure it is kept for inspection (`vagrant destroy -f` in this directory removes it).
 set -euo pipefail
@@ -64,14 +65,21 @@ for u in factory-bot factory-review factory-spec factory-intake; do
   export "FACTORY_${v}_TOKEN=$t"
 done
 api -o /dev/null -X POST "$forgejo/api/v1/orgs" -d '{"username":"schnappy"}' || die "the organisation"
-api -o /dev/null -X POST "$forgejo/api/v1/orgs/schnappy/repos" -d '{"name":"demo","auto_init":true,"default_branch":"main"}' \
-  || die "the repository"
+for repo in demo demo2; do
+  api -o /dev/null -X POST "$forgejo/api/v1/orgs/schnappy/repos" -d "{\"name\":\"$repo\",\"auto_init\":true,\"default_branch\":\"main\"}" \
+    || die "the repository $repo"
+done
 
 # Paca: signed in as its admin, for the checks (the test's Paca has no plugin: the run installs it)
 jar="$ctl/paca.jar"
 curl -sS -c "$jar" -o /dev/null -H 'Content-Type: application/json' -X POST "$paca/api/v1/auth/login" \
   -d '{"username":"admin","password":"factory-test-admin"}' || die "signing in to the test's Paca"
 pc() { curl -sS -b "$jar" -H 'Content-Type: application/json' "$@"; }
+# A board project set up by hand before the mechanism, as the trial was: its agent holds the handle builder, which
+# Paca keeps unique across the board.
+old=$(pc -X POST "$paca/api/v1/projects" -d '{"name":"old-trial","task_id_prefix":"OLD"}' | jget "d['data']['id']") || die "the old project"
+pc -o /dev/null -X POST "$paca/api/v1/projects/$old/agents/" -d '{"name":"Builder","handle":"builder","agent_type":"acp","acp_provider":"claude-code"}' \
+  || die "the old project's agent"
 
 # The plays, from this machine: the board and the git server over HTTP at the VM's address; the plugin reaches
 # git.test, and Forgejo reaches the board at the API's name. The project is the test's; .env is the test's.
@@ -100,10 +108,10 @@ pid=$(board "projects?page_size=100" | jget "[p['id'] for p in d['data']['items'
 [ "$(board "projects/$pid/task-statuses/" | jget "[s['name'] for s in d['data']['items']]")" = \
   "['Refinement', 'Backlog', 'Todo', 'In Progress', 'Done']" ] || die "the statuses"
 [ "$(board "projects/$pid/agents/" | jget "sorted((a['handle'],a['acp_model'],a['acp_effort'],a['timeout_minutes']) for a in d['data']['items'])")" = \
-  "[('builder', 'claude-opus-5-5', 'high', 120), ('intake', 'claude-opus-5-5', 'high', 120), ('reviewer', 'claude-opus-5-5', 'high', 120), ('spec', 'claude-opus-5-5', 'high', 120)]" ] \
+  "[('demo-builder', 'claude-opus-5-5', 'high', 120), ('demo-intake', 'claude-opus-5-5', 'high', 120), ('demo-reviewer', 'claude-opus-5-5', 'high', 120), ('demo-spec', 'claude-opus-5-5', 'high', 120)]" ] \
   || die "the agents and their settings"
 [ "$(board "projects/$pid/members/" | jget "sorted((m['username'],[r['name'] for r in m['roles']]) for m in d['data']['items'] if m['member_type']=='agent')")" = \
-  "[('builder', ['Editor']), ('intake', ['Editor']), ('reviewer', ['Editor']), ('spec', ['Editor'])]" ] || die "the agents as Editors"
+  "[('demo-builder', ['Editor']), ('demo-intake', ['Editor']), ('demo-reviewer', ['Editor']), ('demo-spec', ['Editor'])]" ] || die "the agents as Editors"
 [ "$(board "projects/$pid/git/repositories/" | jget "[(r['full_path'], r['identity_handle']) for r in d['data']]")" = \
   "[('schnappy/demo', 'factory-bot')]" ] || die "the repository linked through factory-bot"
 [ "$(board "projects/$pid/git/settings" | jget "d['data']['min_actor_permission']")" = write ] || die "the git settings"
@@ -113,7 +121,7 @@ intake=$(envval FACTORY_DEMO_INTAKE_AGENT_ID)
 [ "$(board "projects/$pid/automations/" | jget "sorted((a['name'][:24],a['status']) for a in d['data']['items'])" | grep -o active | wc -l)" = 5 ] \
   || die "five active automations"
 done_id=$(board "projects/$pid/task-statuses/" | jget "[s['id'] for s in d['data']['items'] if s['name']=='Done'][0]")
-spec_member=$(board "projects/$pid/agents/" | jget "[a['member_id'] for a in d['data']['items'] if a['handle']=='spec'][0]")
+spec_member=$(board "projects/$pid/agents/" | jget "[a['member_id'] for a in d['data']['items'] if a['handle']=='demo-spec'][0]")
 chain=$(board "projects/$pid/automations/" | jget "[a['id'] for a in d['data']['items'] if a['name'].startswith('A finished card')][0]")
 board "projects/$pid/automations/$chain" | grep -qF "$done_id" || die "the chain's trigger does not name the project's Done"
 board "projects/$pid/automations/$chain" | grep -qF "$spec_member" || die "the chain does not hand the card to the project's Spec"
@@ -180,6 +188,27 @@ grep -q "demo2: the board project demo2 would be made" "$out" || die "check mode
 board "projects?page_size=100" | jget "[p['name'] for p in d['data']['items']]" | grep -q demo2 && die "check mode made the project"
 cmp -s "$env" "$ctl/env.before" || die "check mode changed .env"
 
+say "a second project on the factory beside the first: agents, keys and repository of its own"
+python3 -I - "$ctl/vars.json" <<'PY'
+import json, sys
+p = sys.argv[1]; v = json.load(open(p))
+v['factory_projects'].append({'name': 'demo2', 'repository': 'schnappy/demo2', 'board': 'demo2', 'prefix': 'DEMOB',
+                              'description': 'A second test project.', 'intake_authors': ['sm']})
+json.dump(v, open(p + '.two', 'w'))
+PY
+two() { ANSIBLE_CONFIG="$ops/deploy/ansible/ansible.cfg" ANSIBLE_FORCE_COLOR=0 "$ops/deploy/ansible/venv/bin/ansible-playbook" -i localhost, \
+  -e "@$ctl/vars.json.two" "$ops/deploy/ansible/playbooks/setup-factory.yml" --tags factory >"$out" 2>&1; }
+two || die "the run with two projects"
+pid2=$(board "projects?page_size=100" | jget "[p['id'] for p in d['data']['items'] if p['name']=='demo2'][0]") || die "no board project demo2"
+[ "$(board "projects/$pid2/agents/" | jget "sorted(a['handle'] for a in d['data']['items'])")" = \
+  "['demo2-builder', 'demo2-intake', 'demo2-reviewer', 'demo2-spec']" ] || die "the second project's agents"
+[ "$(board "projects/$pid2/git/repositories/" | jget "[r['full_path'] for r in d['data']]")" = "['schnappy/demo2']" ] \
+  || die "the second project's repository"
+[ -n "$(envval FACTORY_DEMO2_BUILDER_PACA_KEY)" ] && [ "$(envval FACTORY_DEMO2_PROJECT_ID)" = "$pid2" ] || die ".env lacks the second project's keys"
+[ "$(board "projects/$pid/agents/" | jget "len(d['data']['items'])")" = 4 ] || die "the first project's agents changed"
+two || die "the second run with two projects"
+grep -q "changed=0 " "$out" || die "the second run with two projects changed something"
+
 say "the project marked absent: the same run takes it off - nothing of it left on either, its repository archived"
 # and a second entry marked absent, set up before the mechanism as the trial was: a key of its own name in .env
 printf 'LEGACY_KEY=gone\n' >>"$env"
@@ -188,14 +217,19 @@ import json, sys
 p = sys.argv[1]; v = json.load(open(p))
 demo = v['factory_projects'][0]
 demo.update({'state': 'absent', 'archive_repository': True})
-v['factory_projects'] = [demo, {'name': 'legacy', 'state': 'absent', 'repository': 'schnappy/demo', 'board': 'Legacy board',
-                                 'env_names': ['LEGACY_KEY'], 'boxes': ['old-agent']}]
+v['factory_projects'] = [demo, {'name': 'demo2', 'state': 'absent', 'repository': 'schnappy/demo2', 'board': 'demo2'},
+                         {'name': 'legacy', 'state': 'absent', 'repository': 'schnappy/demo', 'board': 'old-trial',
+                          'env_names': ['LEGACY_KEY'], 'boxes': ['old-agent']}]
 json.dump(v, open(p + '.absent', 'w'))
 PY
 takeoff() { ANSIBLE_CONFIG="$ops/deploy/ansible/ansible.cfg" ANSIBLE_FORCE_COLOR=0 "$ops/deploy/ansible/venv/bin/ansible-playbook" -i localhost, \
   -e "@$ctl/vars.json.absent" "$ops/deploy/ansible/playbooks/setup-factory.yml" --tags factory >"$out" 2>&1; }
 takeoff || die "the run that takes the project off"
-board "projects?page_size=100" | jget "[p['name'] for p in d['data']['items']]" | grep -q "'demo'" && die "the board project is left"
+board "projects?page_size=100" | jget "[p['name'] for p in d['data']['items']]" | grep -q -E "'(demo|demo2|old-trial)'" \
+  && die "a board project is left"
+grep -q '^FACTORY_DEMO2_' "$env" && die ".env keeps the second project's keys"
+[ "$(api "$forgejo/api/v1/repos/schnappy/demo2/collaborators" | jget "[c['login'] for c in d]")" = "[]" ] || die "an account's right on demo2 is left"
+[ "$(api "$forgejo/api/v1/repos/schnappy/demo2" | jget "d['archived']")" = False ] || die "demo2 was archived without its entry saying so"
 api "$forgejo/api/v1/repos/schnappy/demo/hooks" | jget "[h['config']['url'] for h in d]" | grep -q webhooks && die "Paca's webhook is left"
 [ "$(api "$forgejo/api/v1/repos/schnappy/demo/collaborators" | jget "[c['login'] for c in d]")" = "[]" ] || die "an account's right is left"
 grep -q '^FACTORY_DEMO_' "$env" && die ".env keeps the project's keys"

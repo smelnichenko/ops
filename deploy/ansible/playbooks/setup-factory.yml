@@ -142,10 +142,11 @@
         | length > 0 and (not factory_plugin.enabled or factory_forgejo_host not in factory_plugin_domains)
       changed_when: true
 
+    # the projects marked absent taken off first, then the others set up
     - name: Each project
       ansible.builtin.include_role:
         name: factory_project
-      loop: "{{ factory_projects }}"
+      loop: "{{ factory_projects_absent + factory_projects_present }}"
       loop_control:
         loop_var: factory_project
         label: "{{ factory_project.name }}"

@@ -1,6 +1,7 @@
 ---
-# The project's statuses and its four agents (members of the project as Editors). What exists is compared with
-# vars/factory.yml and corrected; what is missing is made.
+# The project's statuses and its four agents (members of the project as Editors), each agent's handle
+# <project>-<role>: Paca keeps a handle unique across the whole board. What exists is compared with vars/factory.yml
+# and corrected; what is missing is made.
 - name: "The project's statuses"
   ansible.builtin.uri:
     follow_redirects: none
@@ -74,19 +75,23 @@
       Cookie: "{{ factory_paca_cookie }}"
     body_format: json
     body: >-
-      {{ factory_agent_settings | combine({'name': item.name, 'handle': item.role, 'description': item.description,
-      'role_ids': [factory_board_role_id]}) }}
+      {{ factory_agent_settings | combine({'name': item.name, 'handle': (factory_project.name ~ '-' ~ item.role),
+      'description': item.description, 'role_ids': [factory_board_role_id]}) }}
     status_code: [201]
   loop: "{{ factory_roles }}"
   loop_control:
     label: "{{ item.name }}"
-  when: item.role not in (factory_project_agents_on_board.json.data['items'] | map(attribute='handle') | list)
+  when: >-
+    (factory_project.name ~ '-' ~ item.role) not in (factory_project_agents_on_board.json.data['items']
+    | map(attribute='handle') | list)
   changed_when: true
   register: factory_project_agents_made
 
 - name: "The agents' settings, where they differ"
   vars:
-    factory_agent: "{{ factory_project_agents_on_board.json.data['items'] | selectattr('handle', 'equalto', item.role) | first }}"
+    factory_agent: >-
+      {{ factory_project_agents_on_board.json.data['items']
+      | selectattr('handle', 'equalto', (factory_project.name ~ '-' ~ item.role)) | first }}
     factory_agent_wanted: >-
       {{ factory_agent_settings | combine({'name': item.name, 'description': item.description}) }}
   ansible.builtin.uri:
@@ -101,7 +106,8 @@
   loop_control:
     label: "{{ item.name }}"
   when: >-
-    item.role in (factory_project_agents_on_board.json.data['items'] | map(attribute='handle') | list)
+    (factory_project.name ~ '-' ~ item.role) in (factory_project_agents_on_board.json.data['items']
+    | map(attribute='handle') | list)
     and factory_agent_wanted != (factory_agent | dict2items
     | selectattr('key', 'in', factory_agent_wanted.keys() | list) | items2dict)
   changed_when: true
@@ -119,9 +125,8 @@
 - name: "Each role's agent on the board"
   ansible.builtin.set_fact:
     factory_project_agents: >-
-      {{ factory_project_agents | combine(dict(factory_project_agents_on_board.json.data['items']
-      | selectattr('handle', 'equalto', item.role) | map(attribute='handle')
-      | zip(factory_project_agents_on_board.json.data['items'] | selectattr('handle', 'equalto', item.role)))) }}
+      {{ factory_project_agents | combine(dict([item.role] | zip(factory_project_agents_on_board.json.data['items']
+      | selectattr('handle', 'equalto', (factory_project.name ~ '-' ~ item.role))))) }}
     factory_project_agents_new: >-
       {{ factory_project_agents_new | default([]) + ([item.role] if item.role in (factory_project_agents_made.results | default([])
       | selectattr('changed') | map(attribute='item.role') | list) else []) }}
