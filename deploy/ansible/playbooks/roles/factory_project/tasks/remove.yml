@@ -1,0 +1,124 @@
+---
+# A project marked `state: absent` in vars/factory.yml, taken off the factory: its board project deleted (Paca marks it
+# deleted and keeps its rows), Paca's webhook and the factory's accounts' rights removed from its repository, its keys
+# removed from ops's .env, the repository archived when the entry says so. Its boxes are removed by setup-factory.yml's
+# play on agent_hosts. A second run finds nothing to remove.
+- name: "The board's projects"
+  ansible.builtin.uri:
+    follow_redirects: none
+    url: "{{ factory_project_paca_api }}/projects?page_size=100"
+    headers:
+      Cookie: "{{ factory_paca_cookie }}"
+  register: factory_project_projects_on_board
+  check_mode: false
+  changed_when: false
+
+- name: "The board project deleted: {{ factory_project.board }}"
+  ansible.builtin.uri:
+    follow_redirects: none
+    url: "{{ factory_project_paca_api }}/projects/{{ item.id }}/"
+    method: DELETE
+    headers:
+      Cookie: "{{ factory_paca_cookie }}"
+    status_code: [200, 204]
+  loop: >-
+    {{ factory_project_projects_on_board.json.data['items'] | selectattr('name', 'equalto', factory_project.board)
+    | list }}
+  loop_control:
+    label: "{{ item.name }}"
+  changed_when: true
+
+- name: "The webhooks of {{ factory_project.repository }}"
+  ansible.builtin.uri:
+    follow_redirects: none
+    url: "{{ factory_project_forgejo_api }}/repos/{{ factory_project.repository }}/hooks"
+    user: "{{ factory_forgejo_admin.user }}"
+    password: "{{ factory_forgejo_admin.password }}"
+    force_basic_auth: true
+  register: factory_project_hooks
+  check_mode: false
+  changed_when: false
+
+- name: "Paca's webhook removed from {{ factory_project.repository }}"
+  ansible.builtin.uri:
+    follow_redirects: none
+    url: "{{ factory_project_forgejo_api }}/repos/{{ factory_project.repository }}/hooks/{{ item.id }}"
+    method: DELETE
+    user: "{{ factory_forgejo_admin.user }}"
+    password: "{{ factory_forgejo_admin.password }}"
+    force_basic_auth: true
+    status_code: [204]
+  loop: >-
+    {{ factory_project_hooks.json | selectattr('config.url', 'match', factory_paca_webhook_url ~ '/api/v1/git/webhooks/')
+    | list }}
+  loop_control:
+    label: "{{ item.id }}"
+  changed_when: true
+
+- name: "Whether each factory account is a collaborator of {{ factory_project.repository }}"
+  ansible.builtin.uri:
+    follow_redirects: none
+    url: "{{ factory_project_forgejo_api }}/repos/{{ factory_project.repository }}/collaborators/{{ item.forgejo_user }}"
+    user: "{{ factory_forgejo_admin.user }}"
+    password: "{{ factory_forgejo_admin.password }}"
+    force_basic_auth: true
+    status_code: [204, 404]
+  loop: "{{ factory_roles }}"
+  loop_control:
+    label: "{{ item.forgejo_user }}"
+  register: factory_project_collaborator
+  check_mode: false
+  changed_when: false
+
+- name: "The factory's accounts' rights removed from {{ factory_project.repository }}"
+  ansible.builtin.uri:
+    follow_redirects: none
+    url: >-
+      {{ factory_project_forgejo_api }}/repos/{{ factory_project.repository }}/collaborators/{{ item.item.forgejo_user }}
+    method: DELETE
+    user: "{{ factory_forgejo_admin.user }}"
+    password: "{{ factory_forgejo_admin.password }}"
+    force_basic_auth: true
+    status_code: [204]
+  loop: "{{ factory_project_collaborator.results | selectattr('status', 'equalto', 204) | list }}"
+  loop_control:
+    label: "{{ item.item.forgejo_user }}"
+  changed_when: true
+
+# the keys this mechanism wrote (every line starting with FACTORY_<NAME>_), or the ones the entry names (the trial's,
+# set up by hand before it)
+- name: "The project's keys removed from .env"
+  ansible.builtin.lineinfile:
+    path: "{{ factory_env_file }}"
+    regexp: >-
+      {{ '^(' ~ (factory_project.env_names | map('regex_escape') | join('|')) ~ ')='
+      if factory_project.env_names is defined else '^' ~ factory_project_key_prefix ~ '_' }}
+    state: absent
+  no_log: true
+
+- name: "The repository {{ factory_project.repository }}"
+  ansible.builtin.uri:
+    follow_redirects: none
+    url: "{{ factory_project_forgejo_api }}/repos/{{ factory_project.repository }}"
+    user: "{{ factory_forgejo_admin.user }}"
+    password: "{{ factory_forgejo_admin.password }}"
+    force_basic_auth: true
+  register: factory_project_repository_on_forgejo
+  when: factory_project.archive_repository | default(false)
+  check_mode: false
+  changed_when: false
+
+- name: "The repository archived (read-only, not deleted): {{ factory_project.repository }}"
+  ansible.builtin.uri:
+    follow_redirects: none
+    url: "{{ factory_project_forgejo_api }}/repos/{{ factory_project.repository }}"
+    method: PATCH
+    user: "{{ factory_forgejo_admin.user }}"
+    password: "{{ factory_forgejo_admin.password }}"
+    force_basic_auth: true
+    body_format: json
+    body:
+      archived: true
+  when: >-
+    factory_project.archive_repository | default(false) and not factory_project_repository_on_forgejo.json.archived
+  changed_when: true

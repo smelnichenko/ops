@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Integration test of the factory's onboarding (ops plan 139: setup-factory.yml, the role factory_project,
-# remove-factory-project.yml) on a throw-away VM with a Forgejo and a Paca of its own (compose.yml): a test project is
-# put onto the factory - every object on both made, its keys written into a .env of the test's -, a second run changes
-# nothing, each manual change is corrected, a key missing from .env is issued again, check mode on a new project
-# changes nothing, and the removal leaves nothing of the project on either. The boxes are agent-box's test
+# Integration test of the factory's onboarding (ops plan 139: setup-factory.yml, the role factory_project) on a
+# throw-away VM with a Forgejo and a Paca of its own (compose.yml): a test project is put onto the factory - every object
+# on both made, its keys written into a .env of the test's -, a second run changes nothing, each manual change is
+# corrected, a key missing from .env is issued again, check mode on a new project changes nothing, and the project,
+# marked absent, is taken off by the same run, nothing of it left on either. The boxes are agent-box's test
 # (tests/agent-box, task test:agent-box); here the plays run with --tags factory. On success the VM is destroyed; on
 # failure it is kept for inspection (`vagrant destroy -f` in this directory removes it).
 set -euo pipefail
@@ -180,23 +180,31 @@ grep -q "demo2: the board project demo2 would be made" "$out" || die "check mode
 board "projects?page_size=100" | jget "[p['name'] for p in d['data']['items']]" | grep -q demo2 && die "check mode made the project"
 cmp -s "$env" "$ctl/env.before" || die "check mode changed .env"
 
-say "the removal: refused while the project is listed; then nothing of it left on either, the rest of .env kept"
-play "$ops/deploy/ansible/playbooks/remove-factory-project.yml" -e factory_remove=demo -e factory_remove_repository=schnappy/demo \
-  && die "the removal ran for a listed project"
-grep -q "REFUSED" "$out" || die "the refusal does not say why"
-python3 -I -c "import json,sys; v=json.load(open(sys.argv[1])); v['factory_projects']=[]; json.dump(v,open(sys.argv[1]+'.none','w'))" "$ctl/vars.json"
-remove() { ANSIBLE_CONFIG="$ops/deploy/ansible/ansible.cfg" ANSIBLE_FORCE_COLOR=0 "$ops/deploy/ansible/venv/bin/ansible-playbook" -i localhost, \
-  -e "@$ctl/vars.json.none" "$ops/deploy/ansible/playbooks/remove-factory-project.yml" -e factory_remove=demo \
-  -e factory_remove_repository=schnappy/demo >"$out" 2>&1; }
-remove || die "the removal"
+say "the project marked absent: the same run takes it off - nothing of it left on either, its repository archived"
+# and a second entry marked absent, set up before the mechanism as the trial was: a key of its own name in .env
+printf 'LEGACY_KEY=gone\n' >>"$env"
+python3 -I - "$ctl/vars.json" <<'PY'
+import json, sys
+p = sys.argv[1]; v = json.load(open(p))
+demo = v['factory_projects'][0]
+demo.update({'state': 'absent', 'archive_repository': True})
+v['factory_projects'] = [demo, {'name': 'legacy', 'state': 'absent', 'repository': 'schnappy/demo', 'board': 'Legacy board',
+                                 'env_names': ['LEGACY_KEY'], 'boxes': ['old-agent']}]
+json.dump(v, open(p + '.absent', 'w'))
+PY
+takeoff() { ANSIBLE_CONFIG="$ops/deploy/ansible/ansible.cfg" ANSIBLE_FORCE_COLOR=0 "$ops/deploy/ansible/venv/bin/ansible-playbook" -i localhost, \
+  -e "@$ctl/vars.json.absent" "$ops/deploy/ansible/playbooks/setup-factory.yml" --tags factory >"$out" 2>&1; }
+takeoff || die "the run that takes the project off"
 board "projects?page_size=100" | jget "[p['name'] for p in d['data']['items']]" | grep -q "'demo'" && die "the board project is left"
 api "$forgejo/api/v1/repos/schnappy/demo/hooks" | jget "[h['config']['url'] for h in d]" | grep -q webhooks && die "Paca's webhook is left"
 [ "$(api "$forgejo/api/v1/repos/schnappy/demo/collaborators" | jget "[c['login'] for c in d]")" = "[]" ] || die "an account's right is left"
 grep -q '^FACTORY_DEMO_' "$env" && die ".env keeps the project's keys"
-[ "$(envval OTHER)" = keep ] || die "the removal changed another line of .env"
-api "$forgejo/api/v1/repos/schnappy/demo" | jget "d['full_name']" | grep -qx schnappy/demo || die "the removal took the repository"
-remove || die "a second removal"
-grep -q "changed=0 " "$out" || die "a second removal changed something"
+grep -q '^LEGACY_KEY=' "$env" && die ".env keeps the key the absent entry names"
+[ "$(envval OTHER)" = keep ] || die "the run changed another line of .env"
+[ "$(api "$forgejo/api/v1/repos/schnappy/demo" | jget "(d['full_name'], d['archived'])")" = "('schnappy/demo', True)" ] \
+  || die "the repository is not there, archived"
+takeoff || die "a second run with the project absent"
+grep -q "changed=0 " "$out" || die "a second run with the project absent changed something"
 
 say "passed: destroying the VM"
 vagrant destroy -f >/dev/null 2>&1
