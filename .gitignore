@@ -16,3 +16,5 @@ __pycache__/
 .upgrade/
 # the upgrade cycle's state: its open pages, an apply's journal, its lock (scripts/upgrade-cycle.sh)
 .upgrade-cycle/
+# the ssh configuration tests/agent-box/vagrant/run.sh writes for its VM
+tests/agent-box/vagrant/vm.ssh

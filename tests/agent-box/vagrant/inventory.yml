@@ -1,0 +1,16 @@
+---
+# The test VM, reached with the ssh configuration that the test writes next to this file (vm.ssh).
+agent_hosts:
+  vars:
+    ansible_user: vagrant
+    ansible_ssh_common_args: "-F {{ inventory_dir }}/vm.ssh"
+    # A directory the test creates on the VM, bind-mounted read-only into the container of each box. The boxes
+    # themselves are in boxes.yml, and toll's address is only known once the VM is up: run.sh gives both to the plays.
+    agent_box_readonly_mounts:
+      - /srv/recordings
+  hosts:
+    agent-box-test:
+      agent_box_memory_max: 512M
+    # The same VM under a second inventory name, without a memory limit set.
+    agent-box-test-unmeasured:
+      ansible_host: agent-box-test

@@ -1454,6 +1454,12 @@ tasks:
     cmds:
       - venv/bin/ansible-playbook -i inventory/production.yml playbooks/setup-pi-restore-check.yml {{.CLI_ARGS}}
 
+  test:agent-box:
+    desc: "agent-box on a throw-away VM (needs vagrant-libvirt and network access): ops's role and playbooks - the setup, the verification, each manual change it must detect, the removal; the VM destroyed on success, kept on failure (vagrant destroy -f in tests/agent-box/vagrant)"
+    deps: [deploy:install]
+    cmds:
+      - tests/agent-box/vagrant/run.sh
+
   deploy:agent-box:
     desc: "The factory's agent boxes on the machines of agent_hosts (aqua): each agent's account, limits, firewall rules, toll, rootless Docker and container (setup-agent-box.yml, vars/agent-box.yml, keys from .env), then the verification. sudo asks for its password once: run it yourself. Its whole log, with times, in .copy/agent-box-<date>-<time>.log"
     dir: deploy/ansible
