@@ -1,7 +1,12 @@
 # Plan 138: the software factory
 
 Status: DRAFT, 2026-12-27. A proof of concept on `schnappy/factory` alone (the operator, 2026-12-30): there the
-pipeline runs from a card to the merge with nobody's hands (items 2, 3, 9); no other repository is touched.
+pipeline runs from a card to the merge with nobody's hands (items 2, 3, 9). Since 2027-01-01 the factory works on masi
+(the operator: "we can kill this trial as unneeded and start using masi on the factory"): a project is put onto it,
+or taken off, by `task deploy:factory` from ops's `vars/factory.yml` (plan 139); the trial was taken off by it
+(`schnappy/factory` archived), masi put on - its board project MASI, four agents with boxes of their own on aqua, its
+deploy order unchanged (a merge to main goes to test and production; "Test only" was the trial's). Its first card,
+MASI-1, a page on how masi is worked on, went to Spec on 2027-01-01.
 
 A task is a card. It moves from left to right, one step at a time, and reaches `main` only through the check and the
 merge. Every step is an agent of its own, working inside agent-box on the machines of the inventory's group agent_hosts
