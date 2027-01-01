@@ -1,0 +1,143 @@
+---
+# One automation (automations.yml): compared with the board's of the same name, made again whole when it differs.
+- name: "The board's automation of that name"
+  ansible.builtin.set_fact:
+    factory_project_automation_on_board: >-
+      {{ factory_project_automations_on_board.json.data['items'] | selectattr('name', 'equalto', factory_automation.name)
+      | list }}
+
+- name: "Its nodes and edges"
+  ansible.builtin.uri:
+    follow_redirects: none
+    url: >-
+      {{ factory_project_paca_api }}/projects/{{ factory_project_board_project.id }}/automations/{{
+      factory_project_automation_on_board[0].id }}
+    headers:
+      Cookie: "{{ factory_paca_cookie }}"
+  register: factory_project_automation_graph
+  when: factory_project_automation_on_board | length > 0
+  check_mode: false
+  changed_when: false
+
+# the same signature of both: each node by its kind, type and settings, each edge by its two nodes and its handle;
+# the nodes' places on the canvas and their ids are not compared
+- name: "What is wanted and what the board has, compared"
+  vars:
+    factory_sig_wanted: >-
+      {%- set s = {} -%}
+      {%- for n in factory_automation.nodes -%}
+      {%- set _ = s.update({n.key: n.kind ~ '|' ~ n.type ~ '|' ~ (n.config | to_json(sort_keys=True))}) -%}
+      {%- endfor -%}
+      {%- set edges = [] -%}
+      {%- for e in factory_automation.edges -%}
+      {%- set _ = edges.append(s[e.source] ~ '>' ~ (e.handle or '') ~ '>' ~ s[e.target]) -%}
+      {%- endfor -%}
+      {{ {'description': factory_automation.description, 'status': 'active', 'nodes': s.values() | sort,
+      'edges': edges | sort} | to_json }}
+    factory_sig_board: >-
+      {%- if factory_project_automation_graph is not skipped -%}
+      {%- set g = factory_project_automation_graph.json.data -%}
+      {%- set s = {} -%}
+      {%- for n in g.nodes -%}
+      {%- set _ = s.update({n.id: n.kind ~ '|' ~ n.type ~ '|' ~ (n.config | to_json(sort_keys=True))}) -%}
+      {%- endfor -%}
+      {%- set edges = [] -%}
+      {%- for e in g.edges -%}
+      {%- set _ = edges.append(s[e.source_node_id] ~ '>' ~ (e.source_handle or '') ~ '>' ~ s[e.target_node_id]) -%}
+      {%- endfor -%}
+      {{ {'description': g.automation.description, 'status': g.automation.status, 'nodes': s.values() | sort,
+      'edges': edges | sort} | to_json }}
+      {%- endif -%}
+  ansible.builtin.set_fact:
+    factory_project_automation_due: "{{ factory_sig_wanted != factory_sig_board }}"
+
+- name: "The automation as it was, deleted"
+  ansible.builtin.uri:
+    follow_redirects: none
+    url: >-
+      {{ factory_project_paca_api }}/projects/{{ factory_project_board_project.id }}/automations/{{
+      factory_project_automation_on_board[0].id }}
+    method: DELETE
+    headers:
+      Cookie: "{{ factory_paca_cookie }}"
+    status_code: [200, 204]
+  when: factory_project_automation_due and factory_project_automation_on_board | length > 0
+  changed_when: true
+
+- name: "The automation made"
+  ansible.builtin.uri:
+    follow_redirects: none
+    url: "{{ factory_project_paca_api }}/projects/{{ factory_project_board_project.id }}/automations/"
+    method: POST
+    headers:
+      Cookie: "{{ factory_paca_cookie }}"
+    body_format: json
+    body:
+      name: "{{ factory_automation.name }}"
+      description: "{{ factory_automation.description }}"
+    status_code: [201]
+  register: factory_project_automation_made
+  when: factory_project_automation_due
+  changed_when: true
+
+- name: "Its nodes"
+  ansible.builtin.uri:
+    follow_redirects: none
+    url: >-
+      {{ factory_project_paca_api }}/projects/{{ factory_project_board_project.id }}/automations/{{
+      factory_project_automation_made.json.data.id }}/nodes
+    method: POST
+    headers:
+      Cookie: "{{ factory_paca_cookie }}"
+    body_format: json
+    body:
+      kind: "{{ item.kind }}"
+      type: "{{ item.type }}"
+      config: "{{ item.config }}"
+      pos_x: "{{ item.pos_x }}"
+      pos_y: "{{ item.pos_y }}"
+    status_code: [201]
+  loop: "{{ factory_automation.nodes }}"
+  loop_control:
+    label: "{{ item.key }}: {{ item.type }}"
+  register: factory_project_automation_nodes
+  when: factory_project_automation_due
+  changed_when: true
+
+- name: "Its edges"
+  vars:
+    factory_node_ids: >-
+      {{ dict(factory_project_automation_nodes.results | map(attribute='item.key')
+      | zip(factory_project_automation_nodes.results | map(attribute='json.data.id'))) }}
+  ansible.builtin.uri:
+    follow_redirects: none
+    url: >-
+      {{ factory_project_paca_api }}/projects/{{ factory_project_board_project.id }}/automations/{{
+      factory_project_automation_made.json.data.id }}/edges
+    method: POST
+    headers:
+      Cookie: "{{ factory_paca_cookie }}"
+    body_format: json
+    body:
+      source_node_id: "{{ factory_node_ids[item.source] }}"
+      source_handle: "{{ item.handle }}"
+      target_node_id: "{{ factory_node_ids[item.target] }}"
+    status_code: [201]
+  loop: "{{ factory_automation.edges }}"
+  loop_control:
+    label: "{{ item.source }} -> {{ item.target }}"
+  when: factory_project_automation_due
+  changed_when: true
+
+- name: "The automation activated"
+  ansible.builtin.uri:
+    follow_redirects: none
+    url: >-
+      {{ factory_project_paca_api }}/projects/{{ factory_project_board_project.id }}/automations/{{
+      factory_project_automation_made.json.data.id }}/activate
+    method: POST
+    headers:
+      Cookie: "{{ factory_paca_cookie }}"
+    status_code: [200, 204]
+  when: factory_project_automation_due
+  changed_when: true

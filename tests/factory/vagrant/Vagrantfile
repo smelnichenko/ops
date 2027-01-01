@@ -1,0 +1,21 @@
+# -*- mode: ruby -*-
+# vi: set ft=ruby :
+#
+# A throw-away VM for the factory's test (ops plan 139): a Forgejo and a Paca of its own, in containers, so that no
+# test touches the real board or the real git server. 4 GB RAM: Paca's API, its PostgreSQL, Valkey and object store,
+# Forgejo and the TLS front run side by side in it.
+#
+# Usage: task test:factory   (tests/factory/vagrant/run.sh starts it, runs the plays against it, and destroys it)
+
+Vagrant.configure("2") do |config|
+  config.vm.box = "debian/trixie64"
+  config.vm.synced_folder ".", "/vagrant", disabled: true
+
+  config.vm.define "factory-test" do |m|
+    m.vm.hostname = "factory-test"
+    m.vm.provider "libvirt" do |v|
+      v.memory = 4096
+      v.cpus = 2
+    end
+  end
+end

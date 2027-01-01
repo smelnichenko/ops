@@ -1,0 +1,83 @@
+---
+# Each agent's key to the board (for Paca's MCP server in its box, put in by its toll) and its bridge token: Paca shows
+# them once, when it issues them, and keeps only their hashes. They are issued for an agent made in this run, and for
+# one whose key, token or id .env lacks or holds for another agent (an agent made again after a removal); issuing
+# ends the one issued before. Written into ops's .env with the agent's id and the project's id, which the boxes read
+# (vars/agent-box.yml); never printed.
+- name: "The agents whose keys are issued now"
+  vars:
+    factory_env_now: "{{ lookup('ansible.builtin.file', factory_env_file) }}"
+    factory_name: "{{ factory_project_key_prefix }}_{{ item.role | upper }}"
+    factory_held_id: "{{ (factory_env_now | regex_findall('(?m)^' ~ factory_name ~ '_AGENT_ID=(.*)$') + [''])[0] | trim }}"
+    factory_held_key: "{{ (factory_env_now | regex_findall('(?m)^' ~ factory_name ~ '_PACA_KEY=(.*)$') + [''])[0] | trim }}"
+    factory_held_token: >-
+      {{ (factory_env_now | regex_findall('(?m)^' ~ factory_name ~ '_BRIDGE_TOKEN=(.*)$') + [''])[0] | trim }}
+  ansible.builtin.set_fact:
+    factory_project_keys_due: >-
+      {{ factory_project_keys_due + ([item.role] if item.role in factory_project_agents_new
+      or factory_held_id != factory_project_agents[item.role].id or factory_held_key | length == 0
+      or factory_held_token | length == 0 else []) }}
+  loop: "{{ factory_roles }}"
+  loop_control:
+    label: "{{ item.role }}"
+  no_log: true
+
+- name: "Each such agent's key to the board, issued"
+  ansible.builtin.uri:
+    follow_redirects: none
+    url: "{{ factory_project_paca_api }}/projects/{{ factory_project_board_project.id }}/agents/{{ factory_project_agents[item].id }}/mcp-agent-key"
+    method: POST
+    headers:
+      Cookie: "{{ factory_paca_cookie }}"
+  loop: "{{ factory_project_keys_due }}"
+  register: factory_project_mcp_keys
+  changed_when: true
+  no_log: true
+
+- name: "Each such agent's bridge token, issued"
+  ansible.builtin.uri:
+    follow_redirects: none
+    url: "{{ factory_project_paca_api }}/projects/{{ factory_project_board_project.id }}/agents/{{ factory_project_agents[item].id }}/acp-bridge-token"
+    method: POST
+    headers:
+      Cookie: "{{ factory_paca_cookie }}"
+  loop: "{{ factory_project_keys_due }}"
+  register: factory_project_bridge_tokens
+  changed_when: true
+  no_log: true
+
+- name: "The lines for .env: each such agent's id and key"
+  vars:
+    factory_name: "{{ factory_project_key_prefix }}_{{ item.item | upper }}"
+  ansible.builtin.set_fact:
+    factory_project_env_lines: >-
+      {{ factory_project_env_lines + [[factory_name ~ '_AGENT_ID', factory_project_agents[item.item].id],
+      [factory_name ~ '_PACA_KEY', item.json.data.token]] }}
+  loop: "{{ factory_project_mcp_keys.results | default([]) }}"
+  when: item is not skipped
+  no_log: true
+
+- name: "The lines for .env: each such agent's bridge token"
+  vars:
+    factory_name: "{{ factory_project_key_prefix }}_{{ item.item | upper }}"
+  ansible.builtin.set_fact:
+    factory_project_env_lines: "{{ factory_project_env_lines + [[factory_name ~ '_BRIDGE_TOKEN', item.json.data.token]] }}"
+  loop: "{{ factory_project_bridge_tokens.results | default([]) }}"
+  when: item is not skipped
+  no_log: true
+
+- name: "Written into .env: each such agent's id, key and bridge token"
+  ansible.builtin.lineinfile:
+    path: "{{ factory_env_file }}"
+    regexp: "^{{ item.0 }}="
+    line: "{{ item.0 }}={{ item.1 }}"
+    mode: "0600"
+  loop: "{{ factory_project_env_lines }}"
+  no_log: true
+
+- name: "Written into .env: the board project's id"
+  ansible.builtin.lineinfile:
+    path: "{{ factory_env_file }}"
+    regexp: "^{{ factory_project_key_prefix }}_PROJECT_ID="
+    line: "{{ factory_project_key_prefix }}_PROJECT_ID={{ factory_project_board_project.id }}"
+    mode: "0600"

@@ -68,36 +68,49 @@ What `task deploy:factory` does for a project, in order:
    chart keeps it): the project with its prefix; its statuses; the four agents with their settings, members as Editors;
    the connection of factory-bot's token and the repository linked through it, with Paca's webhook registered; the git
    settings; Intake's trigger; the five automations, made from the trial's definitions with the project's own statuses
-   and members put in. An object that exists is compared and corrected, not made again.
-3. **Keys**: when it makes an agent - or finds one whose key or bridge token is missing from `.env` - it has Paca issue
-   them and writes them into ops's `.env` (`FACTORY_<PROJECT>_<ROLE>_PACA_KEY`, `FACTORY_<PROJECT>_<ROLE>_BRIDGE_TOKEN`;
-   the file keeps its mode 0600; the values never printed, `no_log`). This is the first time ops writes `.env`; every
-   other key stays put there by the operator.
+   and members put in. An object that exists is compared and corrected, not made again. First the board's Paca's
+   Gitea/Forgejo plugin (`com.paca.gitea`), which links the repositories: installed from Paca's marketplace when the
+   board lacks it, enabled, and our git server among the hosts it may reach (its manifest's `allowedOutboundDomains`;
+   a self-hosted server must be listed there - on production added by hand on 2026-12-28).
+3. **Keys**: when it makes an agent - or finds one whose key, bridge token or id is missing from `.env` or names
+   another agent - it has Paca issue them and writes them into ops's `.env` (`FACTORY_<PROJECT>_<ROLE>_PACA_KEY`,
+   `FACTORY_<PROJECT>_<ROLE>_BRIDGE_TOKEN`, with the agent's id `FACTORY_<PROJECT>_<ROLE>_AGENT_ID` and the board
+   project's `FACTORY_<PROJECT>_PROJECT_ID`, which the boxes need: the bridge's agent and the project whose stale
+   conversations a box stops; the file keeps its mode 0600; the values never printed, `no_log`). This is the first time
+   ops writes `.env`; every other key stays put there by the operator. The boxes read these lines from the file itself
+   (`vars/agent-box.yml`): the run that wrote them started with an environment that lacks them.
 4. **Boxes**: four for the project, named `<project>-<role>` (masi-builder, masi-reviewer, masi-spec, masi-intake),
    their toll ports given in order of the list, each with the project's workspace `/work/<project>` cloned from its
    repository, its role text, its Forgejo account's token and its keys. The boxes of every project are made from the
    list: `vars/agent-box.yml`'s hand-written boxes go.
 
-What `task deploy:factory:remove PROJECT=<name>` does: its four boxes removed (the removal tasks of
+What `task deploy:factory:remove PROJECT=<name> REPOSITORY=<owner/name>` does: its four boxes removed (the removal tasks of
 `remove-agent-box.yml`, box by box); the board's project deleted (Paca marks it deleted and keeps its rows); Paca's
-webhook and the four accounts' rights removed from the repository; its keys removed from `.env`. The repository itself
-stays as it is.
+webhook and the four accounts' rights removed from the repository; its keys removed from `.env` (every line starting
+with `FACTORY_<PROJECT>_`). The repository itself stays as it is. A project set up before this mechanism - the trial -
+names its own board, boxes and keys (`-e factory_remove_board=... -e '{"factory_remove_boxes": [...],
+"factory_remove_env_names": [...]}'`).
 
 ## How it is tested
 
-In agent-box's VM test (`task test:agent-box`, plan 138), extended: a throw-away Forgejo and a throw-away Paca 0.24.0
-started in the VM from their images (Paca from its own `deploy/docker-compose.e2e.yml`), a test repository on that
-Forgejo, and `setup-factory.yml` run against them: every object made, a second run with no change, one object changed
-by hand and corrected, a key removed from `.env` and issued again, then the removal and nothing of the project left on
-either. No step is tried first on the real board or the real Forgejo.
+A VM test of its own, `tests/factory/vagrant` (`task test:factory`): a throw-away Forgejo (production's release, behind
+a TLS front as `git.test`: the plugin speaks HTTPS only, and trusts the test's CA) and a throw-away Paca of production's
+release (its API with PostgreSQL, Valkey and its object store, as Paca's own compose files run it, the plugin
+installed from the marketplace) in containers in the VM, a test repository on that Forgejo, and `setup-factory.yml`
+run against them with a `.env` of the test's: every object made, a second run with no change, an object changed by
+hand on each side and corrected, a key removed from `.env` and issued again (the one before it refused), check mode
+on a second project making nothing, then the removal - refused while the project is listed - and nothing of the
+project left on either. The boxes made from the projects are the `agent_box` role's, tested by `task test:agent-box`
+(plan 138). No step is tried first on the real board or the real Forgejo.
 
 ## The move to masi
 
 1. masi listed in `vars/factory.yml`: repository `schnappy/masi`, prefix MASI, Intake for renovate-bot and sm (as the
    trial had).
-2. `task deploy:factory`: masi's board, agents, keys and boxes.
-3. The trial taken off: `task deploy:factory:remove PROJECT=trial`, its boxes `agent`, `reviewer`, `spec`, `intake`
-   removed with it; `schnappy/factory` archived (read-only, not deleted); its keys (`PACA_*`) removed from `.env`.
+2. The trial taken off first - masi's boxes take the toll ports its boxes hold: `task deploy:factory:remove
+   PROJECT=trial REPOSITORY=schnappy/factory` with its board "Factory trial", its boxes `agent`, `reviewer`, `spec`,
+   `intake` and its keys (`PACA_*`); then `schnappy/factory` archived (read-only, not deleted).
+3. `task deploy:factory`: masi's board, agents, keys and boxes.
 4. Plan 138 updated: the factory works on masi.
 5. A first small card on masi's board.
 

@@ -1,0 +1,10 @@
+---
+# A project on the software factory (ops plan 139), set up by setup-factory.yml for each project of vars/factory.yml.
+# The role is given:
+#   factory_project          the project (vars/factory.yml: name, repository, board, description, prefix, intake_authors)
+#   factory_paca_cookie      the board admin's session (setup-factory.yml signs in once)
+#   factory_forgejo_admin    {user, password}: the git server's admin (ops's .env, FORGEJO_ADMIN_USER/_PASSWORD)
+#   factory_env_file         ops's .env, into which the role writes what the board issues for each agent
+# and reads the rest of vars/factory.yml (factory_roles, factory_agent_settings, factory_statuses, ...).
+factory_project_paca_api: "{{ factory_paca_url }}/api/v1"
+factory_project_forgejo_api: "{{ factory_forgejo_url }}/api/v1"

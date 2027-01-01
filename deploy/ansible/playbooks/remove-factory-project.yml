@@ -1,0 +1,174 @@
+---
+# Takes a project off the software factory (ops plan 139): its board project deleted (Paca marks it deleted and keeps
+# its rows), Paca's webhook and the factory's accounts' rights removed from its repository, its keys removed from
+# ops's .env, its boxes removed from the machines of agent_hosts. The repository itself stays as it is.
+#
+# Refused for a project still listed in vars/factory.yml: remove it from there first.
+#
+# Given: factory_remove (the project's name), factory_remove_repository (owner/name). By default the board project is
+# the name, the boxes are <name>-<role> and the keys every line of .env that starts with FACTORY_<NAME>_; a project set
+# up before this mechanism (the trial) names its own: factory_remove_board, factory_remove_boxes (a list),
+# factory_remove_env_names (a list).
+#
+# Usage: task deploy:factory:remove PROJECT=<name> REPOSITORY=<owner/name>
+- name: The project off the board and the git server
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars_files:
+    - ../vars/factory.yml
+    - ../vars/agent-box.yml
+  vars:
+    factory_forgejo_admin:
+      user: "{{ lookup('ansible.builtin.env', 'FORGEJO_ADMIN_USER') }}"
+      password: "{{ lookup('ansible.builtin.env', 'FORGEJO_ADMIN_PASSWORD') }}"
+    factory_remove_board_name: "{{ factory_remove_board | default(factory_remove) }}"
+    factory_remove_prefix: "FACTORY_{{ factory_remove | upper | replace('-', '_') }}_"
+  tasks:
+    - name: Fail without a project, or for one still on the factory
+      ansible.builtin.assert:
+        that:
+          - factory_remove | default('') | length > 0
+          - factory_remove_repository | default('') is match('^[^/]+/[^/]+$')
+          - factory_remove not in (factory_projects | map(attribute='name') | list)
+        fail_msg: >-
+          REFUSED: give the project (PROJECT) and its repository (REPOSITORY, owner/name); a project listed in
+          vars/factory.yml is on the factory - remove it from there first
+        quiet: true
+
+    - name: The board admin's password, from the cluster
+      kubernetes.core.k8s_info:
+        kind: Secret
+        namespace: paca
+        name: paca-secrets
+      register: factory_paca_secret
+      when: factory_paca_admin_password is not defined
+      no_log: true
+
+    - name: Sign in to the board as its admin
+      ansible.builtin.uri:
+        follow_redirects: none
+        url: "{{ factory_paca_url }}/api/v1/auth/login"
+        method: POST
+        body_format: json
+        body:
+          username: admin
+          password: >-
+            {{ factory_paca_admin_password | default(factory_paca_secret.resources[0].data.ADMIN_PASSWORD | b64decode) }}
+      register: factory_paca_login
+      check_mode: false
+      no_log: true
+
+    - name: The board's projects
+      ansible.builtin.uri:
+        follow_redirects: none
+        url: "{{ factory_paca_url }}/api/v1/projects?page_size=100"
+        headers:
+          Cookie: "{{ factory_paca_login.cookies_string }}"
+      register: factory_projects_on_board
+      check_mode: false
+
+    - name: "The board project deleted: {{ factory_remove_board_name }}"
+      ansible.builtin.uri:
+        follow_redirects: none
+        url: "{{ factory_paca_url }}/api/v1/projects/{{ item.id }}/"
+        method: DELETE
+        headers:
+          Cookie: "{{ factory_paca_login.cookies_string }}"
+        status_code: [200, 204]
+      loop: >-
+        {{ factory_projects_on_board.json.data['items'] | selectattr('name', 'equalto', factory_remove_board_name)
+        | list }}
+      loop_control:
+        label: "{{ item.name }}"
+      changed_when: true
+
+    - name: "The webhooks of {{ factory_remove_repository }}"
+      ansible.builtin.uri:
+        follow_redirects: none
+        url: "{{ factory_forgejo_url }}/api/v1/repos/{{ factory_remove_repository }}/hooks"
+        user: "{{ factory_forgejo_admin.user }}"
+        password: "{{ factory_forgejo_admin.password }}"
+        force_basic_auth: true
+      register: factory_hooks
+      check_mode: false
+
+    - name: "Paca's webhook, removed from {{ factory_remove_repository }}"
+      ansible.builtin.uri:
+        follow_redirects: none
+        url: "{{ factory_forgejo_url }}/api/v1/repos/{{ factory_remove_repository }}/hooks/{{ item.id }}"
+        method: DELETE
+        user: "{{ factory_forgejo_admin.user }}"
+        password: "{{ factory_forgejo_admin.password }}"
+        force_basic_auth: true
+        status_code: [204]
+      loop: >-
+        {{ factory_hooks.json | selectattr('config.url', 'match', factory_paca_webhook_url ~ '/api/v1/git/webhooks/') | list }}
+      loop_control:
+        label: "{{ item.id }}"
+      changed_when: true
+
+    - name: "Whether each factory account is a collaborator of {{ factory_remove_repository }}"
+      ansible.builtin.uri:
+        follow_redirects: none
+        url: "{{ factory_forgejo_url }}/api/v1/repos/{{ factory_remove_repository }}/collaborators/{{ item.forgejo_user }}"
+        user: "{{ factory_forgejo_admin.user }}"
+        password: "{{ factory_forgejo_admin.password }}"
+        force_basic_auth: true
+        status_code: [204, 404]
+      loop: "{{ factory_roles }}"
+      loop_control:
+        label: "{{ item.forgejo_user }}"
+      register: factory_collaborator
+      check_mode: false
+
+    - name: "The factory's accounts' rights, removed from {{ factory_remove_repository }}"
+      ansible.builtin.uri:
+        follow_redirects: none
+        url: >-
+          {{ factory_forgejo_url }}/api/v1/repos/{{ factory_remove_repository }}/collaborators/{{
+          item.item.forgejo_user }}
+        method: DELETE
+        user: "{{ factory_forgejo_admin.user }}"
+        password: "{{ factory_forgejo_admin.password }}"
+        force_basic_auth: true
+        status_code: [204]
+      loop: "{{ factory_collaborator.results | selectattr('status', 'equalto', 204) | list }}"
+      loop_control:
+        label: "{{ item.item.forgejo_user }}"
+      changed_when: true
+
+    - name: The project's keys, removed from .env
+      ansible.builtin.lineinfile:
+        path: "{{ factory_env_file }}"
+        regexp: >-
+          {{ '^(' ~ (factory_remove_env_names | map('regex_escape') | join('|')) ~ ')='
+          if factory_remove_env_names is defined else '^' ~ factory_remove_prefix }}
+        state: absent
+      no_log: true
+
+- name: The project's boxes off the machines of agent_hosts
+  hosts: agent_hosts
+  become: true
+  gather_facts: false
+  vars_files:
+    - ../vars/factory.yml
+  vars:
+    factory_remove_users: >-
+      {{ factory_remove_boxes | default(factory_roles | map(attribute='role') | map('regex_replace', '^',
+      factory_remove ~ '-') | list) }}
+  tasks:
+    - name: Read the accounts
+      ansible.builtin.getent:
+        database: passwd
+
+    - name: Remove each box
+      ansible.builtin.include_tasks: tasks/agent-box-remove-box.yml
+      loop: "{{ factory_remove_users }}"
+      loop_control:
+        loop_var: agent_box_user
+      when: agent_box_user in ansible_facts['getent_passwd']
+
+    - name: Reload systemd for the removed units
+      ansible.builtin.systemd_service:
+        daemon_reload: true

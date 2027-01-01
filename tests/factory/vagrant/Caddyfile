@@ -1,0 +1,10 @@
+# git.test over HTTPS with the test's certificate (run.sh makes it), in front of Forgejo
+{
+	auto_https disable_redirects
+	admin off
+}
+
+https://git.test {
+	tls /certs/git.crt /certs/git.key
+	reverse_proxy forgejo:3000
+}

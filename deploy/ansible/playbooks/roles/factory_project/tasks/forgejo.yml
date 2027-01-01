@@ -1,0 +1,80 @@
+---
+# The four accounts' rights on the project's repository, and the label that sends a person's pull request to Intake.
+# Nothing else of the repository is touched: its branch protection, its CI and its CD are its own.
+- name: "Whether each account is a collaborator of {{ factory_project.repository }}"
+  ansible.builtin.uri:
+    follow_redirects: none
+    url: "{{ factory_project_forgejo_api }}/repos/{{ factory_project.repository }}/collaborators/{{ item.forgejo_user }}"
+    user: "{{ factory_forgejo_admin.user }}"
+    password: "{{ factory_forgejo_admin.password }}"
+    force_basic_auth: true
+    status_code: [204, 404]
+  loop: "{{ factory_roles }}"
+  loop_control:
+    label: "{{ item.forgejo_user }}"
+  register: factory_project_collaborator
+  check_mode: false
+  changed_when: false
+
+- name: "Each account's right on {{ factory_project.repository }}"
+  ansible.builtin.uri:
+    follow_redirects: none
+    url: "{{ factory_project_forgejo_api }}/repos/{{ factory_project.repository }}/collaborators/{{ item.item.forgejo_user }}/permission"
+    user: "{{ factory_forgejo_admin.user }}"
+    password: "{{ factory_forgejo_admin.password }}"
+    force_basic_auth: true
+  loop: "{{ factory_project_collaborator.results }}"
+  loop_control:
+    label: "{{ item.item.forgejo_user }}"
+  register: factory_project_permission
+  check_mode: false
+  changed_when: false
+
+- name: "The accounts' rights set on {{ factory_project.repository }}"
+  ansible.builtin.uri:
+    follow_redirects: none
+    url: "{{ factory_project_forgejo_api }}/repos/{{ factory_project.repository }}/collaborators/{{ item.item.item.forgejo_user }}"
+    method: PUT
+    user: "{{ factory_forgejo_admin.user }}"
+    password: "{{ factory_forgejo_admin.password }}"
+    force_basic_auth: true
+    body_format: json
+    body:
+      permission: "{{ item.item.item.forgejo_permission }}"
+    status_code: [204]
+  loop: "{{ factory_project_permission.results }}"
+  loop_control:
+    label: "{{ item.item.item.forgejo_user }}: {{ item.item.item.forgejo_permission }}"
+  when: item.item.status == 404 or item.json.permission != item.item.item.forgejo_permission
+  changed_when: true
+
+- name: "The labels of {{ factory_project.repository }}"
+  ansible.builtin.uri:
+    follow_redirects: none
+    url: "{{ factory_project_forgejo_api }}/repos/{{ factory_project.repository }}/labels?limit=100"
+    user: "{{ factory_forgejo_admin.user }}"
+    password: "{{ factory_forgejo_admin.password }}"
+    force_basic_auth: true
+  register: factory_project_labels
+  check_mode: false
+  changed_when: false
+
+- name: "The label {{ factory_intake_label.name }}"
+  vars:
+    factory_label: "{{ factory_project_labels.json | selectattr('name', 'equalto', factory_intake_label.name) | list }}"
+  ansible.builtin.uri:
+    follow_redirects: none
+    url: >-
+      {{ factory_project_forgejo_api }}/repos/{{ factory_project.repository }}/labels{{
+      ('/' ~ factory_label[0].id) if factory_label | length > 0 else '' }}
+    method: "{{ 'PATCH' if factory_label | length > 0 else 'POST' }}"
+    user: "{{ factory_forgejo_admin.user }}"
+    password: "{{ factory_forgejo_admin.password }}"
+    force_basic_auth: true
+    body_format: json
+    body: "{{ factory_intake_label }}"
+    status_code: [200, 201]
+  when: >-
+    factory_label | length == 0 or factory_label[0].color | regex_replace('^#', '') != factory_intake_label.color
+    or factory_label[0].description != factory_intake_label.description
+  changed_when: true

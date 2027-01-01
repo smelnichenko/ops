@@ -1,0 +1,141 @@
+# The test's git server and board (ops plan 139), started in the VM by run.sh: Forgejo as production runs it, behind
+# a TLS front that answers as git.test (Paca's Gitea/Forgejo plugin speaks HTTPS only, and trusts the test's CA), and
+# Paca's API of production's release with what it needs - PostgreSQL, Valkey, its object store. The versions are
+# production's: Forgejo vars/forgejo.yml, Paca infra's clusters/production/paca.
+name: factory-test
+
+services:
+  forgejo:
+    image: codeberg.org/forgejo/forgejo:15.0.15
+    environment:
+      FORGEJO__server__ROOT_URL: https://git.test/
+      FORGEJO__server__HTTP_PORT: "3000"
+      FORGEJO__database__DB_TYPE: sqlite3
+      FORGEJO__security__INSTALL_LOCK: "true"
+      FORGEJO__service__DISABLE_REGISTRATION: "true"
+      # Paca's webhook, at the API's name on this network
+      FORGEJO__webhook__ALLOWED_HOST_LIST: "*"
+    ports:
+      - "3000:3000"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO/dev/null -T 3 http://127.0.0.1:3000/api/healthz || exit 1"]
+      interval: 5s
+      retries: 30
+
+  front:
+    image: caddy:2-alpine
+    volumes:
+      - ./certs:/certs:ro
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+    entrypoint: ["caddy", "run", "--config", "/etc/caddy/Caddyfile"]
+    networks:
+      default:
+        aliases: [git.test]
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: paca
+      POSTGRES_USER: paca
+      POSTGRES_PASSWORD: factory-test-postgres
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U paca -d paca"]
+      interval: 5s
+      retries: 30
+
+  valkey:
+    image: valkey/valkey:8-alpine
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 5s
+      retries: 30
+
+  rustfs-init:
+    image: rustfs/rustfs:1.0.7
+    user: root
+    entrypoint: ["/bin/sh", "-c", "chown -R 10001:10001 /data/rustfs0"]
+    volumes:
+      - rustfs_data:/data/rustfs0
+
+  rustfs:
+    image: rustfs/rustfs:1.0.7
+    depends_on:
+      rustfs-init:
+        condition: service_completed_successfully
+    environment:
+      RUSTFS_ACCESS_KEY: factory-test-access
+      RUSTFS_SECRET_KEY: factory-test-secret
+      RUSTFS_VOLUMES: /data/rustfs0
+      RUSTFS_ADDRESS: 0.0.0.0:9000
+    volumes:
+      - rustfs_data:/data/rustfs0
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:9000/health"]
+      interval: 5s
+      retries: 30
+
+  api:
+    image: ghcr.io/paca-ai/paca-api:0.24.0
+    environment:
+      ENV: test
+      PORT: "8080"
+      DATABASE_URL: postgres://paca:factory-test-postgres@postgres:5432/paca?sslmode=disable
+      REDIS_URL: redis://valkey:6379/0
+      JWT_SECRET: factory-test-jwt-secret
+      COOKIE_SECURE: "false"
+      AUTH_RATE_LIMIT_PER_MINUTE: "0"
+      ADMIN_USERNAME: admin
+      ADMIN_PASSWORD: factory-test-admin
+      STORAGE_PROVIDER: rustfs
+      STORAGE_ENDPOINT: rustfs:9000
+      STORAGE_PUBLIC_URL: http://localhost/storage
+      STORAGE_REGION: us-east-1
+      STORAGE_BUCKET: paca
+      STORAGE_ACCESS_KEY_ID: factory-test-access
+      STORAGE_SECRET_ACCESS_KEY: factory-test-secret
+      STORAGE_USE_SSL: "false"
+      # the agent runner is not run here (the factory's agents are bridges in their boxes); the API needs its address
+      AI_AGENT_URL: http://agent-runner:8080
+      AI_AGENT_INTERNAL_KEY: factory-test-internal-key
+      ENCRYPTION_KEY: 0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c4b5a69788796a5b4c3d2e1f0
+      # as production has them (infra clusters/production/paca): the plugin may reach git.test at its private
+      # address, and may read the key that encrypts its stored tokens
+      PLUGIN_FETCH_PRIVATE_HOSTS: git.test
+      PLUGINS_ENCRYPTION_KEY_ALLOWLIST: com.paca.github,com.paca.gitlab,com.paca.smtp,com.paca.webhook,com.paca.gitea
+      PLUGINS_STORE: local
+      PLUGINS_WASM_DIR: /plugins
+      PLUGINS_FRONTEND_DIR: /plugins-frontend
+      PLUGINS_MCP_DIR: /plugins-mcp
+      PLUGINS_SKILLS_DIR: /plugins-skills
+      # the board's address, and the one in the webhook the plugin registers on Forgejo: the API's name here, where
+      # Forgejo reaches it
+      PUBLIC_URL: http://api:8080
+      GIT_WEBHOOK_PUBLIC_URL: http://api:8080
+      # the plugin trusts the test's CA for git.test
+      SSL_CERT_FILE: /certs/bundle.crt
+    volumes:
+      - ./certs:/certs:ro
+      - plugins:/plugins
+      - plugins_frontend:/plugins-frontend
+      - plugins_mcp:/plugins-mcp
+      - plugins_skills:/plugins-skills
+    depends_on:
+      postgres:
+        condition: service_healthy
+      valkey:
+        condition: service_healthy
+      rustfs:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO/dev/null -T 3 http://127.0.0.1:8080/api/healthz || exit 1"]
+      interval: 5s
+      retries: 40
+
+volumes:
+  rustfs_data:
+  plugins:
+  plugins_frontend:
+  plugins_mcp:
+  plugins_skills:

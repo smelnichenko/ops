@@ -12,6 +12,7 @@
   hosts: "{{ agent_box_remove_host | default('no-machine-named') }}"
   become: true
   vars_files:
+    - ../vars/factory.yml
     - ../vars/agent-box.yml
   vars:
     agent_box_remove_users: "{{ agent_box_boxes | map(attribute='user') | list }}"
