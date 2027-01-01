@@ -30,7 +30,8 @@
 # As the read of a box's table: the loaded ruleset can only be listed as root.
 - name: List the loaded nftables tables
   ansible.builtin.command:  # noqa: command-instead-of-module
-    cmd: sudo -n /usr/sbin/nft list tables
+    cmd: /usr/sbin/nft list tables
+  become: true
   register: agent_box_tables_live
   changed_when: false
   failed_when: false

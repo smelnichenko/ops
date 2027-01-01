@@ -27,6 +27,7 @@
 - name: Read the account's sudo rights
   ansible.builtin.command:  # noqa: command-instead-of-module
     cmd: "sudo -n -l -U {{ agent_box_user }}"
+  become: true
   environment:
     LC_ALL: C
   register: agent_box_sudo
@@ -265,7 +266,7 @@
     quiet: true
 
 # The account's firewall rules. The loaded nftables ruleset can only be listed as root, so this one read goes through
-# `sudo -n`, like the read of the account's sudo rights; it changes nothing.
+# root (become), like the read of the account's sudo rights; it changes nothing.
 - name: Compute the rules' inputs
   vars:
     agent_box_account_number: "{{ ansible_facts['getent_passwd'][agent_box_user][1] }}"
@@ -273,7 +274,8 @@
 
 - name: Read the loaded nftables table
   ansible.builtin.command:  # noqa: command-instead-of-module
-    cmd: "sudo -n /usr/sbin/nft list table inet {{ agent_box_rules_table }}"
+    cmd: "/usr/sbin/nft list table inet {{ agent_box_rules_table }}"
+  become: true
   register: agent_box_rules_live
   changed_when: false
   failed_when: false

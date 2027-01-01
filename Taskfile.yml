@@ -1460,7 +1460,7 @@ tasks:
     deps: [deploy:install]
     cmds:
       - venv/bin/ansible-playbook -i inventory/production.yml playbooks/setup-agent-box.yml --ask-become-pass --diff {{.CLI_ARGS}}
-      - venv/bin/ansible-playbook -i inventory/production.yml playbooks/verify-agent-box.yml {{.CLI_ARGS}}
+      - venv/bin/ansible-playbook -i inventory/production.yml playbooks/verify-agent-box.yml --ask-become-pass {{.CLI_ARGS}}
 
   deploy:agent-box:check:
     desc: "What deploy:agent-box would change on the machines of agent_hosts, without root and without changing anything"
@@ -1474,7 +1474,7 @@ tasks:
     dir: deploy/ansible
     deps: [deploy:install]
     cmds:
-      - venv/bin/ansible-playbook -i inventory/production.yml playbooks/verify-agent-box.yml {{.CLI_ARGS}}
+      - venv/bin/ansible-playbook -i inventory/production.yml playbooks/verify-agent-box.yml --ask-become-pass {{.CLI_ARGS}}
 
   deploy:karabas-backup-copy:
     desc: "PRODUCTION: the second copy of the Pi backup store - nightly into karabas's ZFS dataset karabas/backup, a dated snapshot after each good run (setup-karabas-backup-copy.yml)"

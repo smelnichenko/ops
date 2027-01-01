@@ -1,8 +1,8 @@
 ---
 # Reads, for each box of the host, the account, the cgroup limits, the loaded firewall rules and the running processes,
 # and fails on anything that differs from what agent-box sets up. Changes nothing and runs without become: what it reads
-# is world-readable, except two things it asks through `sudo -n` (an account's sudo rights and the loaded nftables
-# tables).
+# is world-readable, except two things it reads as root (become: an account's sudo rights and the loaded nftables
+# tables) - sudo asks for its password on aqua.
 #
 # Usage: task deploy:agent-box:verify (deploy:agent-box runs it after the setup)
 - name: Verify the host configuration of agent-box
