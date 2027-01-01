@@ -4,7 +4,8 @@ Status: DRAFT, 2026-12-27. A proof of concept on `schnappy/factory` alone (the o
 pipeline runs from a card to the merge with nobody's hands (items 2, 3, 9); no other repository is touched.
 
 A task is a card. It moves from left to right, one step at a time, and reaches `main` only through the check and the
-merge. Every step is an agent of its own, working on karabas inside agent-box.
+merge. Every step is an agent of its own, working inside agent-box on the machines of the inventory's group agent_hosts
+(aqua since 2027-01-01).
 
 ## The pipeline
 
@@ -41,7 +42,18 @@ The card is not born by itself. The operator speaks; an agent turns what was sai
 
 The operator reads it and corrects it by voice; the agent rewrites. Only an approved specification becomes a card.
 
-## The runtime: agent-box on karabas
+## The runtime: agent-box, set up by ops
+
+Since 2027-01-01 (the operator: not on karabas; its machine a matter of configuration, "the same as all the others,
+through Ansible, through ops"): agent-box's role is in ops (deploy/ansible/playbooks/roles/agent_box), its playbooks
+setup-agent-box.yml (the verification imported) and remove-agent-box.yml, the factory's four boxes in vars/agent-box.yml
+with their keys from .env by lookup('env', ...), the machines in the inventory's group agent_hosts - aqua alone, a
+local connection - and the tasks deploy:agent-box (one sudo password; its log in .copy/), :check, :verify and
+:remove HOST=<machine> (ops #279 to #282). The boxes moved to aqua that day; karabas was then cleared by
+deploy:agent-box:remove, tested first on agent-box's test VM with ops's role and dry-run against karabas, and compared
+after with a record taken before: nothing of the boxes left, the rest of karabas as it was. schnappy/agent-box keeps
+the agents' container image. What follows, up to "To be worked out", is how it came there, on karabas.
+
 
 The operator's decision of 2026-12-27: agent-box (repository `agent-box`, an Ansible project), not kagent. kagent 1.1.1
 on Agent Substrate was installed in the cluster the same day and removed again (infra #156, ops #255): open core whose
@@ -297,9 +309,27 @@ and direct pushes are closed for every account except the operator's. No agent g
     Not yet: a red build on main reaches no one (Paca's hook gets no commit statuses); `scripts/upgrade-renovate.sh`
     does not list `schnappy/factory`, so Renovate runs there only by hand.
 
+11. **A big card: a chain of cards, each one session** - done (the operator, 2027-01-01: "a big feature may take a
+    couple of days"; the card "A factory report"). Spec splits a card too big for one Builder session with Paca's
+    paca-breakdown skill into an epic and its subtasks, each one session and one pull request merged on its own, each
+    blocking the next and the last blocking the epic (agent-box #40). The board's merge automation, after moving a card
+    to Done, assigns the card it blocks to Spec - the next part starts by itself; an automation does not start another
+    one, so the step is in the merge automation itself. A session may run 2 hours (Paca's timeout, 30 minutes before).
+    FT-22 went through it: parts FT-23 to FT-26 merged (factory #27 to #30), the epic closed by Spec, with a question
+    Spec asked on the epic for the last part answered there.
+    On the way, and what came of it:
+    - karabas switched off by its power button (02:18): the board kept a conversation running with no session behind
+      it. A box now stops its agents' conversations left running before each start of the bridge and retries them
+      once the bridge is connected (agent-box #41, and in ops's role).
+    - The merge on an approval failed once ("provider plugin is unavailable", Paca's Forgejo plugin for a moment):
+      Paca retries no failed automation step and has no API to; the pull request stayed approved and unmerged until
+      merged by hand. Known gap.
+    - The boxes moved to aqua mid-epic: the part in progress was taken up there.
+
 ## What is done, in order
 
-1. The runtime: agent-box on karabas (steps 1 to 4 and 7 done; 5 and 6 not built; 4b planned).
+1. The runtime: agent-box, set up by ops on the machines of agent_hosts - aqua - (steps 1 to 4 and 7 done; 5 and 6
+   not built; 4b planned).
 2. The points above, each worked out with the operator.
 3. One agent per step, its instructions in git; the board beside them.
 4. The first card: one small real task, from the operator's dictated sentence to the merged pull request. The time it
@@ -314,7 +344,7 @@ and direct pushes are closed for every account except the operator's. No agent g
 
 ## Rules
 
-- **Tests run in CI.** Agents push and read Woodpecker's result; they do not run a project's full tests on karabas.
+- **Tests run in CI.** Agents push and read Woodpecker's result; they do not run a project's full tests in their boxes.
 - **Installers are read before they run**, run only inside the container, and are pinned to a version.
 - **Text from outside steers an agent** (pull request bodies, changelogs, issues): held by toll's lists, by no merge
   without a green check and a review, and by no access to `infra`, `platform` or `ops`.
