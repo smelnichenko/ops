@@ -11,3 +11,8 @@
   become: true
   roles:
     - agent_box
+
+# The verification, in the same run: one sudo password for the setup and its check (two runs asked for it twice)
+- name: The verification of what was set up (verify-agent-box.yml, its play on agent_hosts)
+  ansible.builtin.import_playbook: verify-agent-box.yml
+  tags: [verify]  # the dry run (deploy:agent-box:check) skips it: without root its two reads have nothing to read
