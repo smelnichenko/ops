@@ -1,0 +1,44 @@
+# The two boxes of the test VM. run.sh gives this file to the plays over ssh as extra variables.
+#
+# Each box has its own account, its own two ports of toll, its own key for internal.test (another name and another
+# secret, from another file), its own stand-in variable and its own agent of the stand-in board. The first box alone has
+# agentmemory, at the HTTPS test server (its MCP server, its hooks, the memory's rules): the second must get none.
+agent_box_boxes:
+  - user: agent
+    transparent_port: 3129
+    names_port: 10053
+    toll_internal_sites: [internal.test]
+    toll_keys:
+      - {host: internal.test, file: /etc/agent-box-test-key.env, variable: TEST_TOKEN, user: bot}
+      - {host: other.test, file: /etc/agent-box-test-key.env, variable: OTHER, header: X-Test-Key}
+    container_env: {TEST_STANDIN: held-by-toll}
+    git_identity: {name: factory-bot-test, email: bot@test}
+    paca:
+      server: http://internal.test
+      version: 0.24.0
+      skills_sha256: f14844e17cf6032b5f44d13eb5165746684ed0d24409b9d75b27dc77781fe78f
+      agents:
+        - id: test-agent-1
+          workspace: /work/ws1
+          repository: http://internal.test/factory.git
+          token_file: /etc/agent-box-test-key.env
+          variable: TEST_TOKEN
+    agentmemory: {url: "https://internal.test", agent: test-builder}
+  - user: agent2
+    transparent_port: 3130
+    names_port: 10054
+    toll_internal_sites: [internal.test]
+    toll_keys:
+      # given by value, as ops gives the factory's keys from its .env (the first box's come from files on the host)
+      - {host: internal.test, value: s3cret2, user: bot2}
+    container_env: {TEST_STANDIN2: held-by-toll}
+    git_identity: {name: factory-bot-test2, email: bot2@test}
+    paca:
+      server: http://internal.test
+      version: 0.24.0
+      skills_sha256: f14844e17cf6032b5f44d13eb5165746684ed0d24409b9d75b27dc77781fe78f
+      agents:
+        - id: test-agent-2
+          workspace: /work/ws2
+          repository: http://internal.test/factory.git
+          token: s3cret2

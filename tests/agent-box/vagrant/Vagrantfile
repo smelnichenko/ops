@@ -1,0 +1,22 @@
+# -*- mode: ruby -*-
+# vi: set ft=ruby :
+#
+# A throw-away VM for the integration test, so that no test touches a real account or a real limit.
+# One socket with 2 cores and 2 threads per core: the count of physical cores (2) differs from the logical CPUs (4).
+# 2 GB RAM: the system Docker daemon and the rootless ones of the two boxes run side by side in it.
+#
+# Usage: task test   (test/vagrant/run.sh starts it, runs the plays against it over ssh, and destroys it)
+
+Vagrant.configure("2") do |config|
+  config.vm.box = "debian/trixie64"
+  config.vm.synced_folder ".", "/vagrant", disabled: true
+
+  config.vm.define "agent-box-test" do |m|
+    m.vm.hostname = "agent-box-test"
+    m.vm.provider "libvirt" do |v|
+      v.memory = 2048
+      v.cpus = 4
+      v.cputopology sockets: "1", cores: "2", threads: "2"
+    end
+  end
+end
