@@ -1,7 +1,7 @@
 ---
 # The software factory's four agents (ops plan 138) - the Builder, the Reviewer, Spec and Intake -, one box each on the
 # machines of the group agent_hosts (inventory/production.yml): an account of its own with its own toll (its two ports),
-# its own keys and its own container (roles/agent_box/defaults/main.yml describes a box). The keys are given by value
+# its own keys and its own container (playbooks/roles/agent_box/defaults/main.yml describes a box). The keys are given by value
 # from .env, as every secret of ops is; toll and the bridge hold them, never the agent.
 # Used by setup-agent-box.yml and verify-agent-box.yml (task deploy:agent-box).
 agent_box_boxes:
