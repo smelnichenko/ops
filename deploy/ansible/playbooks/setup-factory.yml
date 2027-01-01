@@ -50,13 +50,15 @@
 
     # the board's admin, whose password Paca's chart keeps in the cluster (the secret paca-secrets); the test gives
     # its own board's (factory_paca_admin_password)
+    # read by the operator's kubectl on this machine (its own kubeconfig): the controller's venv has no kubernetes
+    # library for k8s_info
     - name: The board admin's password, from the cluster
-      kubernetes.core.k8s_info:
-        kind: Secret
-        namespace: paca
-        name: paca-secrets
+      ansible.builtin.command:
+        argv: [kubectl, -n, paca, get, secret, paca-secrets, -o, "jsonpath={.data.ADMIN_PASSWORD}"]
       register: factory_paca_secret
       when: factory_paca_admin_password is not defined
+      changed_when: false
+      check_mode: false
       no_log: true
 
     - name: Sign in to the board as its admin
@@ -68,7 +70,7 @@
         body:
           username: admin
           password: >-
-            {{ factory_paca_admin_password | default(factory_paca_secret.resources[0].data.ADMIN_PASSWORD | b64decode) }}
+            {{ factory_paca_admin_password | default(factory_paca_secret.stdout | b64decode) }}
       register: factory_paca_login
       check_mode: false
       no_log: true
