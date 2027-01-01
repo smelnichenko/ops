@@ -1,4 +1,5 @@
-{#- The factory's boxes (agent_box_boxes), made from its projects (vars/factory.yml): for each project its four agents,
+{#- The factory's boxes (agent_box_boxes), made from its projects on the factory (vars/factory.yml, not those marked
+    absent): for each project its four agents,
     one box each, named <project>-<role>, in the order of the projects and of the roles; the toll's two ports given
     in that order from 3129 and 10053. What the board issued - each agent's id, its key and its bridge token, and the
     board project's id - is read from ops's .env (factory_env_text), where setup-factory.yml wrote it; the Forgejo
@@ -8,7 +9,7 @@
 {{ (factory_env_text | regex_findall('(?m)^' ~ name ~ '=(.*)$') + [''])[0] | trim }}
 {%- endmacro -%}
 {%- set ns = namespace(i=0) -%}
-{%- for p in factory_projects %}
+{%- for p in factory_projects_present %}
 {%- set up = p.name | upper | replace('-', '_') %}
 {%- for r in factory_roles %}
 {%- set key = 'FACTORY_' ~ up ~ '_' ~ (r.role | upper) %}

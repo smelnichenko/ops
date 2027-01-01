@@ -2,7 +2,8 @@
 # The software factory's projects (ops plan 139, vars/factory.yml): for each, the factory's accounts' rights on its
 # repository (Forgejo), its project on the board with its four agents, their keys (written into ops's .env), the
 # repository linked, Intake's trigger and the automations (Paca) - then the boxes of every project on the machines of
-# agent_hosts (setup-agent-box.yml, with its verification). A second run changes nothing.
+# agent_hosts (setup-agent-box.yml, with its verification). A project marked `state: absent` is taken off: its board
+# project, webhook, rights and keys, then its boxes. A second run changes nothing.
 #
 # Usage: task deploy:factory (check mode: task deploy:factory:check)
 - name: The projects on the board and the git server
@@ -23,7 +24,8 @@
         that:
           - factory_projects | map(attribute='name') | unique | length == factory_projects | length
           - factory_projects | map(attribute='board') | unique | length == factory_projects | length
-          - factory_projects | map(attribute='prefix') | unique | length == factory_projects | length
+          - >-
+            factory_projects_present | map(attribute='prefix') | unique | length == factory_projects_present | length
           - factory_projects | map(attribute='name') | reject('match', '^[a-z][a-z0-9-]{0,15}$') | list | length == 0
         fail_msg: >-
           REFUSED: vars/factory.yml - each project needs a name of its own (lower-case letters, digits, hyphens, at
@@ -148,7 +150,31 @@
         loop_var: factory_project
         label: "{{ factory_project.name }}"
 
-# the boxes of every project, with their verification: one sudo password for all of it
+# the boxes of the projects taken off first: the boxes of those on the factory may take their toll ports
+- name: The boxes of the projects marked absent, removed
+  hosts: agent_hosts
+  become: true
+  gather_facts: false
+  vars_files:
+    - ../vars/factory.yml
+  tags: [boxes]
+  tasks:
+    - name: Read the accounts
+      ansible.builtin.getent:
+        database: passwd
+
+    - name: Remove each of their boxes
+      ansible.builtin.include_tasks: tasks/agent-box-remove-box.yml
+      loop: "{{ factory_boxes_absent }}"
+      loop_control:
+        loop_var: agent_box_user
+      when: agent_box_user in ansible_facts['getent_passwd']
+
+    - name: Reload systemd for the removed units
+      ansible.builtin.systemd_service:
+        daemon_reload: true
+
+# the boxes of every project on the factory, with their verification: one sudo password for all of it
 - name: The boxes (setup-agent-box.yml, with its verification)
   ansible.builtin.import_playbook: setup-agent-box.yml
   tags: [boxes]

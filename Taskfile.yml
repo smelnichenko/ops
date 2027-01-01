@@ -1455,7 +1455,7 @@ tasks:
       - venv/bin/ansible-playbook -i inventory/production.yml playbooks/setup-pi-restore-check.yml {{.CLI_ARGS}}
 
   test:factory:
-    desc: "The factory's onboarding on a throw-away VM with a Forgejo and a Paca of its own (needs vagrant-libvirt and network access): setup-factory.yml makes a test project on both, a second run changes nothing, manual changes are corrected, a missing key is issued again, then remove-factory-project.yml leaves nothing of it; the VM destroyed on success, kept on failure (vagrant destroy -f in tests/factory/vagrant)"
+    desc: "The factory's onboarding on a throw-away VM with a Forgejo and a Paca of its own (needs vagrant-libvirt and network access): setup-factory.yml makes a test project on both, a second run changes nothing, manual changes are corrected, a missing key is issued again, then the project marked absent is taken off by the same run, nothing of it left; the VM destroyed on success, kept on failure (vagrant destroy -f in tests/factory/vagrant)"
     deps: [deploy:install]
     cmds:
       - tests/factory/vagrant/run.sh
@@ -1467,7 +1467,7 @@ tasks:
       - tests/agent-box/vagrant/run.sh
 
   deploy:factory:
-    desc: "The software factory's projects (vars/factory.yml, ops plan 139): for each its accounts' rights on its repository, its board project with four agents, their keys (written into .env), the repository linked, Intake's trigger and the automations; then every project's boxes on agent_hosts with their verification (setup-factory.yml). sudo asks for its password once: run it yourself. Its whole log in .copy/factory-<date>-<time>.log"
+    desc: "The software factory's projects (vars/factory.yml, ops plan 139): for each its accounts' rights on its repository, its board project with four agents, their keys (written into .env), the repository linked, Intake's trigger and the automations; then every project's boxes on agent_hosts with their verification (setup-factory.yml). A project marked state: absent there is taken off by the same run. sudo asks for its password once: run it yourself. Its whole log in .copy/factory-<date>-<time>.log"
     dir: deploy/ansible
     deps: [deploy:install]
     vars:
@@ -1485,21 +1485,6 @@ tasks:
     deps: [deploy:install]
     cmds:
       - venv/bin/ansible-playbook -i inventory/production.yml playbooks/setup-factory.yml --check --diff --tags factory {{.CLI_ARGS}}
-
-  deploy:factory:remove:
-    desc: "Take a project off the factory (remove-factory-project.yml): its board project deleted, Paca's webhook and the accounts' rights removed from its repository, its keys removed from .env, its boxes removed. Refused for a project still in vars/factory.yml. PROJECT=<name> REPOSITORY=<owner/name>; the trial names its own board, boxes and keys (ops plan 139). Its log in .copy/factory-remove-<date>-<time>.log"
-    dir: deploy/ansible
-    deps: [deploy:install]
-    requires:
-      vars: [PROJECT, REPOSITORY]
-    vars:
-      LOG:
-        sh: echo "{{.ROOT_DIR}}/.copy/factory-remove-$(date +%Y%m%d-%H%M%S).log"
-    env:
-      ANSIBLE_LOG_PATH: "{{.LOG}}"
-    cmds:
-      - mkdir -p "{{.ROOT_DIR}}/.copy" && echo "the log of this run - {{.LOG}}"
-      - venv/bin/ansible-playbook -i inventory/production.yml playbooks/remove-factory-project.yml --ask-become-pass -e factory_remove={{.PROJECT}} -e factory_remove_repository={{.REPOSITORY}} {{.CLI_ARGS}}
 
   deploy:agent-box:
     desc: "The factory's agent boxes on the machines of agent_hosts (aqua): each agent's account, limits, firewall rules, toll, rootless Docker and container (setup-agent-box.yml, vars/agent-box.yml, keys from .env), then the verification. sudo asks for its password once: run it yourself. Its whole log, with times, in .copy/agent-box-<date>-<time>.log"

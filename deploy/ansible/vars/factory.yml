@@ -2,7 +2,8 @@
 # The software factory's projects (ops plan 139): each project listed here gets, by `task deploy:factory`
 # (setup-factory.yml), its four agents - the Builder, the Reviewer, Spec and Intake - on the board (Paca), their rights
 # on its repository (Forgejo), their keys in .env, and a box each on the machines of agent_hosts (setup-agent-box.yml,
-# the boxes made from this list by vars/agent-box.yml). `task deploy:factory:remove PROJECT=<name>` takes a project off.
+# the boxes made from this list by vars/agent-box.yml). A project marked `state: absent` is taken off by the same
+# task: its boxes, its board project, its webhook and the accounts' rights on its repository, its keys in .env.
 #
 # A project:
 #   name              the boxes' and the keys' names are made from it: box <name>-<role>, key FACTORY_<NAME>_<ROLE>_...
@@ -12,6 +13,11 @@
 #   description       the board project's description
 #   prefix            the board's card keys (<prefix>-<n>)
 #   intake_authors    the Forgejo accounts whose new pull requests Paca hands to Intake (its auto_review trigger)
+#   state             absent: taken off the factory (no state: on it); the entry can stay, a run then finds nothing
+# and for a project taken off:
+#   archive_repository  true: its repository archived (read-only, not deleted) once the rest is off
+#   boxes, env_names    its boxes' accounts and its keys' names in .env, when not the ones this mechanism gives
+#                       (<name>-<role>, FACTORY_<NAME>_...): the trial's, set up by hand before it
 factory_projects:
   # the operator, 2027-01-01: "start using masi on the factory"; its deploy order unchanged - a merge to main goes to
   # test and production, as every merge does ("Test only" was the trial's)
@@ -23,6 +29,16 @@ factory_projects:
       specification to the merged pull request.
     prefix: MASI
     intake_authors: [renovate-bot, sm]
+  # the trial of plan 138 (2026-12-24 to 2027-01-01), taken off: the operator, 2027-01-01, "we can kill this trial as
+  # unneeded"; set up by hand before this mechanism, so its boxes and keys have names of their own
+  - name: trial
+    state: absent
+    repository: schnappy/factory
+    board: Factory trial
+    archive_repository: true
+    boxes: [agent, reviewer, spec, intake]
+    env_names: [PACA_BUILDER_KEY, PACA_REVIEWER_KEY, PACA_SPEC_KEY, PACA_INTAKE_KEY, PACA_BUILDER_BRIDGE_TOKEN,
+                PACA_REVIEWER_BRIDGE_TOKEN, PACA_SPEC_BRIDGE_TOKEN, PACA_INTAKE_BRIDGE_TOKEN]
 
 # The board and the git server
 factory_paca_url: https://paca.pmon.dev
@@ -33,6 +49,19 @@ factory_forgejo_url: https://git.pmon.dev
 factory_forgejo_host: git.pmon.dev
 # Paca's Gitea/Forgejo plugin (com.paca.gitea), through which the board links a repository, installed on the board
 factory_paca_git_provider: com.paca.gitea
+
+# The projects on the factory, and the ones taken off
+factory_projects_present: "{{ factory_projects | rejectattr('state', 'defined') | list + (factory_projects
+  | selectattr('state', 'defined') | selectattr('state', 'equalto', 'present') | list) }}"
+factory_projects_absent: "{{ factory_projects | selectattr('state', 'defined') | selectattr('state', 'equalto', 'absent') | list }}"
+# the boxes of the projects taken off: each one's own list, or <name>-<role>
+factory_boxes_absent: >-
+  {%- set out = [] -%}
+  {%- for p in factory_projects_absent -%}
+  {%- set _ = out.extend(p.boxes if p.boxes is defined else (factory_roles | map(attribute='role')
+      | map('regex_replace', '^', p.name ~ '-') | list)) -%}
+  {%- endfor -%}
+  {{ out }}
 
 # Every project's four agents, in the order of their boxes. For each role: its agent on the board (name, handle,
 # description), its Forgejo account (its token in .env, set by the operator, one account per role for every project)

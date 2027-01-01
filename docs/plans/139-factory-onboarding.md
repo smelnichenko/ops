@@ -56,8 +56,9 @@ All in ops, as every other setup is:
 - `deploy/ansible/playbooks/setup-factory.yml`, `task deploy:factory`: brings every project listed to that state, then
   sets up the boxes (the `agent_box` role, as `task deploy:agent-box` does today). A second run changes nothing.
   `task deploy:factory:check` reads what it would change.
-- `deploy/ansible/playbooks/remove-factory-project.yml`, `task deploy:factory:remove PROJECT=<name>`: takes a project off
-  the factory. It refuses a project still listed in `vars/factory.yml`.
+- A project is taken off by the same task: marked `state: absent` in `vars/factory.yml` (the operator, 2027-01-01, on
+  a removal command with its names typed out: "you want me to run a shit line like this?"). The entry can stay; a
+  run then finds nothing to take off.
 
 What `task deploy:factory` does for a project, in order:
 
@@ -84,12 +85,13 @@ What `task deploy:factory` does for a project, in order:
    repository, its role text, its Forgejo account's token and its keys. The boxes of every project are made from the
    list: `vars/agent-box.yml`'s hand-written boxes go.
 
-What `task deploy:factory:remove PROJECT=<name> REPOSITORY=<owner/name>` does: its four boxes removed (the removal tasks of
-`remove-agent-box.yml`, box by box); the board's project deleted (Paca marks it deleted and keeps its rows); Paca's
-webhook and the four accounts' rights removed from the repository; its keys removed from `.env` (every line starting
-with `FACTORY_<PROJECT>_`). The repository itself stays as it is. A project set up before this mechanism - the trial -
-names its own board, boxes and keys (`-e factory_remove_board=... -e '{"factory_remove_boxes": [...],
-"factory_remove_env_names": [...]}'`).
+What `task deploy:factory` does for a project marked `state: absent`: the board's project deleted (Paca marks it
+deleted and keeps its rows); Paca's webhook and the four accounts' rights removed from the repository; its keys removed
+from `.env` (every line starting with `FACTORY_<PROJECT>_`); the repository archived when the entry says
+`archive_repository: true`, else left as it is; then its four boxes removed (the removal tasks of
+`remove-agent-box.yml`, box by box), before the boxes of the projects on the factory are set up, which may take their
+toll ports. A project set up before this mechanism - the trial - names its own boxes and keys in its entry (`boxes`,
+`env_names`).
 
 ## How it is tested
 
@@ -107,10 +109,10 @@ project left on either. The boxes made from the projects are the `agent_box` rol
 
 1. masi listed in `vars/factory.yml`: repository `schnappy/masi`, prefix MASI, Intake for renovate-bot and sm (as the
    trial had).
-2. The trial taken off first - masi's boxes take the toll ports its boxes hold: `task deploy:factory:remove
-   PROJECT=trial REPOSITORY=schnappy/factory` with its board "Factory trial", its boxes `agent`, `reviewer`, `spec`,
-   `intake` and its keys (`PACA_*`); then `schnappy/factory` archived (read-only, not deleted).
-3. `task deploy:factory`: masi's board, agents, keys and boxes.
+2. The trial in `vars/factory.yml` too, marked `state: absent`: its board "Factory trial", its boxes `agent`,
+   `reviewer`, `spec`, `intake`, its keys (`PACA_*`), `schnappy/factory` archived (read-only, not deleted).
+3. One `task deploy:factory`: the trial off - its boxes first, as masi's take their toll ports -, then masi's board,
+   agents, keys and boxes.
 4. Plan 138 updated: the factory works on masi.
 5. A first small card on masi's board.
 

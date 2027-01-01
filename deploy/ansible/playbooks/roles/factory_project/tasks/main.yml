@@ -1,10 +1,12 @@
 ---
-# One project onto the factory: its repository's rights on Forgejo first (the board's connection needs admin there to
-# register its webhook), then the board: the project, its agents and their keys, the repository link, the trigger of
-# Intake, the automations.
+# One project of vars/factory.yml. On the factory (no state, or state: present): its repository's rights on Forgejo
+# first (the board's connection needs admin there to register its webhook), then the board: the project, its agents
+# and their keys, the repository link, the trigger of Intake, the automations. Marked state: absent: taken off
+# (remove.yml).
 - name: "The names of the project's keys in .env ({{ factory_project.name }})"
   ansible.builtin.set_fact:
     factory_project_key_prefix: "FACTORY_{{ factory_project.name | upper | replace('-', '_') }}"
+    factory_project_present: "{{ factory_project.state | default('present') == 'present' }}"
     # what the project's tasks collect: each role's agent on the board, the roles whose agent was made in this run
     factory_project_agents: {}
     factory_project_agents_new: []
@@ -12,32 +14,38 @@
     factory_project_keys_due: []
     factory_project_env_lines: []
 
+- name: "A project marked absent, taken off the factory: {{ factory_project.name }}"
+  ansible.builtin.include_tasks: remove.yml
+  when: not factory_project_present
+
 - name: "Forgejo: the factory's accounts on {{ factory_project.repository }}"
   ansible.builtin.include_tasks: forgejo.yml
+  when: factory_project_present
 
 - name: "The board: the project {{ factory_project.board }}"
   ansible.builtin.include_tasks: project.yml
+  when: factory_project_present
 
 - name: "The board: its statuses and agents"
   ansible.builtin.include_tasks: agents.yml
-  when: factory_project_board_project.id is defined
+  when: factory_project_present and factory_project_board_project.id is defined
 
 # Check mode stops a project at the first thing a real run would make: what comes after it needs its id.
 - name: "The board: the agents' keys, written into .env"
   ansible.builtin.include_tasks: keys.yml
-  when: factory_project_agents | length == factory_roles | length
+  when: factory_project_present and factory_project_agents | length == factory_roles | length
 
 - name: "The board: the repository linked and Intake's trigger, for {{ factory_project.repository }}"
   ansible.builtin.include_tasks: git.yml
-  when: factory_project_agents | length == factory_roles | length
+  when: factory_project_present and factory_project_agents | length == factory_roles | length
 
 - name: "The board: the automations"
   ansible.builtin.include_tasks: automations.yml
-  when: factory_project_agents | length == factory_roles | length
+  when: factory_project_present and factory_project_agents | length == factory_roles | length
 
 - name: "Check mode: what is not on the board yet"
   ansible.builtin.debug:
     msg: >-
       {{ factory_project.name }}: {{ 'the board project ' ~ factory_project.board if factory_project_board_project.id is not
       defined else 'agents of ' ~ factory_project.board }} would be made; check mode reads nothing after that
-  when: factory_project_agents | length < factory_roles | length
+  when: factory_project_present and factory_project_agents | length < factory_roles | length
