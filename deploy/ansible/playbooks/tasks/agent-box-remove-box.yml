@@ -1,8 +1,11 @@
 ---
 # One agent box off a machine (remove-agent-box.yml): agent_box_user is the box's account.
 - name: The account's number
-  ansible.builtin.set_fact:
-    agent_box_uid: "{{ ansible_facts['getent_passwd'][agent_box_user][1] }}"
+  ansible.builtin.command:
+    cmd: "id -u {{ agent_box_user }}"
+  register: agent_box_account_id
+  changed_when: false
+  check_mode: false
 
 # Lingering off first: the account's user manager stops, and with it its rootless Docker and the box's container.
 - name: Stop the account's user manager (lingering off)
@@ -59,7 +62,7 @@
     - "/etc/systemd/system/toll-{{ agent_box_user }}.service"
     - "/etc/systemd/system/agent-box-firewall-{{ agent_box_user }}.service"
     - "/etc/systemd/system/sysinit.target.wants/agent-box-firewall-{{ agent_box_user }}.service"
-    - "/etc/systemd/system/user-{{ agent_box_uid }}.slice.d"
+    - "/etc/systemd/system/user-{{ agent_box_account_id.stdout }}.slice.d"
     - "/etc/toll/{{ agent_box_user }}"
     - "/etc/agent-box/{{ agent_box_user }}"
     - "/var/lib/agent-box/{{ agent_box_user }}"
