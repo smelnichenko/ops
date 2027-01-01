@@ -1455,10 +1455,18 @@ tasks:
       - venv/bin/ansible-playbook -i inventory/production.yml playbooks/setup-pi-restore-check.yml {{.CLI_ARGS}}
 
   deploy:agent-box:
-    desc: "The factory's agent boxes on the machines of agent_hosts (aqua): each agent's account, limits, firewall rules, toll, rootless Docker and container (setup-agent-box.yml, vars/agent-box.yml, keys from .env), then the verification. sudo asks for its password: run it yourself"
+    desc: "The factory's agent boxes on the machines of agent_hosts (aqua): each agent's account, limits, firewall rules, toll, rootless Docker and container (setup-agent-box.yml, vars/agent-box.yml, keys from .env), then the verification. sudo asks for its password: run it yourself. Its whole log, with times, in .copy/agent-box-<date>-<time>.log"
     dir: deploy/ansible
     deps: [deploy:install]
+    vars:
+      LOG:
+        sh: echo "{{.ROOT_DIR}}/.copy/agent-box-$(date +%Y%m%d-%H%M%S).log"
+    env:
+      # Ansible writes every task and its result there as it runs, with the time: the run can be read after the terminal
+      # is gone (a run that hung on 2027-01-01 left nothing to read)
+      ANSIBLE_LOG_PATH: "{{.LOG}}"
     cmds:
+      - mkdir -p "{{.ROOT_DIR}}/.copy" && echo "the log of this run - {{.LOG}}"
       - venv/bin/ansible-playbook -i inventory/production.yml playbooks/setup-agent-box.yml --ask-become-pass --diff {{.CLI_ARGS}}
       - venv/bin/ansible-playbook -i inventory/production.yml playbooks/verify-agent-box.yml --ask-become-pass {{.CLI_ARGS}}
 
@@ -1470,10 +1478,16 @@ tasks:
       - venv/bin/ansible-playbook -i inventory/production.yml playbooks/setup-agent-box.yml --check --diff -e ansible_become=false {{.CLI_ARGS}}
 
   deploy:agent-box:verify:
-    desc: "Read-only verification of the agent boxes on the machines of agent_hosts; fails on any difference from what deploy:agent-box sets up"
+    desc: "Read-only verification of the agent boxes on the machines of agent_hosts; fails on any difference from what deploy:agent-box sets up. Its log in .copy/agent-box-verify-<date>-<time>.log"
     dir: deploy/ansible
     deps: [deploy:install]
+    vars:
+      LOG:
+        sh: echo "{{.ROOT_DIR}}/.copy/agent-box-verify-$(date +%Y%m%d-%H%M%S).log"
+    env:
+      ANSIBLE_LOG_PATH: "{{.LOG}}"
     cmds:
+      - mkdir -p "{{.ROOT_DIR}}/.copy" && echo "the log of this run - {{.LOG}}"
       - venv/bin/ansible-playbook -i inventory/production.yml playbooks/verify-agent-box.yml --ask-become-pass {{.CLI_ARGS}}
 
   deploy:karabas-backup-copy:
