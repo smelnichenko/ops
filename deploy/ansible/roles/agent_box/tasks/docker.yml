@@ -1,0 +1,75 @@
+---
+# Rootless Docker for the box's account: the daemon a project's tests start their database containers in. UID 0 inside
+# one of its containers maps to the account outside, and the daemon with all its containers runs inside the account's
+# slice, under its limits. Its prerequisites are installed once for the host (shared.yml).
+
+- name: Read /etc/subuid and /etc/subgid
+  ansible.builtin.slurp:
+    src: "{{ item }}"
+  loop:
+    - /etc/subuid
+    - /etc/subgid
+  register: agent_box_subids
+
+- name: Fail if the account has no subordinate UID or GID range
+  ansible.builtin.assert:
+    that:
+      - (item.content | b64decode) is search('(?m)^' ~ agent_box_user ~ ':[0-9]+:[0-9]{5,}$')
+    fail_msg: >-
+      {{ item.source }} has no range of at least 10000 IDs for {{ agent_box_user }}, so its containers could map no
+      user but root. Add one with `usermod --add-subuids` and `--add-subgids`.
+    quiet: true
+  loop: "{{ agent_box_subids.results }}"
+  loop_control:
+    label: "{{ item.source }}"
+
+- name: Set the environment for the account's user services
+  ansible.builtin.set_fact:
+    agent_box_session:
+      XDG_RUNTIME_DIR: "/run/user/{{ agent_box_account.uid }}"
+      DBUS_SESSION_BUS_ADDRESS: "unix:path=/run/user/{{ agent_box_account.uid }}/bus"
+      PATH: /usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin
+
+# The systemd user manager starts when lingering is enabled, shortly after `loginctl enable-linger` returns.
+- name: Wait for the account's systemd user manager
+  ansible.builtin.wait_for:
+    path: "/run/user/{{ agent_box_account.uid }}/systemd/private"
+  when: not ansible_check_mode
+
+- name: Start the account's D-Bus session bus socket
+  ansible.builtin.systemd_service:
+    name: dbus.socket
+    scope: user
+    state: started
+    daemon_reload: true
+  become: true
+  become_user: "{{ agent_box_user }}"
+  environment: "{{ agent_box_session }}"
+  when: not ansible_check_mode
+
+# Docker's own installer for rootless mode: it checks the prerequisites, writes the user unit docker.service, starts
+# it, and creates and selects the CLI context "rootless". It runs once (`creates`); the next task keeps the unit enabled
+# and started.
+- name: Run dockerd-rootless-setuptool.sh as the account
+  ansible.builtin.command:
+    cmd: dockerd-rootless-setuptool.sh install
+    creates: "{{ agent_box_account.home }}/.config/systemd/user/docker.service"
+  become: true
+  become_user: "{{ agent_box_user }}"
+  environment: "{{ agent_box_session }}"
+
+- name: Check for the user unit docker.service
+  ansible.builtin.stat:
+    path: "{{ agent_box_account.home }}/.config/systemd/user/docker.service"
+  register: agent_box_docker_unit
+
+- name: Enable and start the user unit docker.service
+  ansible.builtin.systemd_service:
+    name: docker
+    scope: user
+    state: started
+    enabled: true
+  become: true
+  become_user: "{{ agent_box_user }}"
+  environment: "{{ agent_box_session }}"
+  when: agent_box_docker_unit.stat.exists

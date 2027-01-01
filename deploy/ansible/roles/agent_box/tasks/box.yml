@@ -1,0 +1,170 @@
+---
+# One box: the account of one agent and everything that is the account's own - its slice limits, its firewall rules, its
+# toll, its rootless Docker and its container. Run once for each box of the host (main.yml), with the box's values under
+# the names the tasks read.
+
+# The password is locked, so there is no password login. `groups: []` with `append: false` is enforced on every run: a
+# supplementary group added by hand since (sudo, docker, libvirt and kvm are root-equivalent) is removed again.
+- name: Create the account with no supplementary groups
+  ansible.builtin.user:
+    name: "{{ agent_box_user }}"
+    shell: /bin/bash
+    create_home: true
+    groups: []
+    append: false
+    password: "!"
+    update_password: on_create
+  register: agent_box_account
+
+# The limits are a drop-in for user-<UID>.slice, and check mode cannot know the UID before the account exists.
+- name: Report what check mode cannot show before the account exists
+  ansible.builtin.debug:
+    msg: >-
+      The account {{ agent_box_user }} does not exist yet. The real run goes on to set its home to mode 0700, to limit
+      its slice to MemoryMax {{ agent_box_memory_max }} and CPUQuota {{ agent_box_cores | int * 100 }}%
+      ({{ agent_box_cores }} physical cores), and to enable lingering for it.
+  when: agent_box_account.uid is not defined
+
+- name: Restrict the home directory and write the slice limits
+  when: agent_box_account.uid is defined
+  block:
+    - name: Set the home directory to mode 0700
+      ansible.builtin.file:
+        path: "{{ agent_box_account.home }}"
+        state: directory
+        owner: "{{ agent_box_account.uid }}"
+        group: "{{ agent_box_account.group }}"
+        mode: "0700"
+
+    - name: Create the drop-in directory of the account's slice
+      ansible.builtin.file:
+        path: "/etc/systemd/system/user-{{ agent_box_account.uid }}.slice.d"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    # Each account's slice gets the host's measured limit: the limits of two boxes together can exceed it.
+    - name: Write the slice limits (MemoryMax, CPUQuota)
+      ansible.builtin.template:
+        src: limits.conf.j2
+        dest: "/etc/systemd/system/user-{{ agent_box_account.uid }}.slice.d/50-agent-box.conf"
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Reload systemd
+
+# Before the account's slice is first started, so that it starts with the limits.
+- name: Flush handlers so that systemd loads the drop-in now
+  ansible.builtin.meta: flush_handlers
+
+# A drop-in plus daemon-reload does not change the cgroup of a slice that is ALREADY active: `systemctl show` then
+# reports the new limit while the cgroup keeps the old one (test VM, systemd 257: still the old value six seconds
+# after the reload). `systemctl set-property` applies to the cgroup immediately. `--runtime` keeps that out of the
+# persistent configuration: the drop-in above is the persistent setting, read when the slice next starts.
+- name: Read the limits in the cgroup of the account's slice
+  ansible.builtin.slurp:
+    src: "/sys/fs/cgroup/user.slice/user-{{ agent_box_account.uid }}.slice/{{ item }}"
+  loop:
+    - memory.max
+    - cpu.max
+  register: agent_box_live
+  failed_when: false
+  when: agent_box_account.uid is defined
+
+- name: Apply the limits to the active slice
+  vars:
+    agent_box_live_memory: "{{ agent_box_live.results[0].content | b64decode | trim }}"
+    agent_box_live_cpu: "{{ (agent_box_live.results[1].content | b64decode | trim).split() }}"
+  ansible.builtin.command:
+    argv:
+      - systemctl
+      - set-property
+      - --runtime
+      - "user-{{ agent_box_account.uid }}.slice"
+      - "MemoryMax={{ agent_box_memory_max }}"
+      - "CPUQuota={{ agent_box_cores | int * 100 }}%"
+  changed_when: true
+  when:
+    - agent_box_account.uid is defined
+    - agent_box_live.results[0].content is defined
+    - agent_box_live.results[1].content is defined
+    - >-
+      agent_box_live_memory != (agent_box_memory_max | human_to_bytes | string)
+      or agent_box_live_cpu[0] == 'max'
+      or (agent_box_live_cpu[0] | int) != (agent_box_live_cpu[1] | int) * (agent_box_cores | int)
+
+# Before lingering is enabled, so that no process of the account ever runs without the firewall rules. Check mode
+# without root cannot read the loaded nftables table; the last task of this file says so.
+- name: Set up the account's firewall rules
+  ansible.builtin.include_tasks: network.yml
+  when:
+    - agent_box_account.uid is defined
+    - agent_box_root
+
+# After the box's own firewall rules are loaded, and before its toll starts.
+- name: Take over the account of the layout before boxes, if this is it
+  ansible.builtin.include_tasks: before_boxes.yml
+  vars:
+    agent_box_before_part: account
+  when:
+    - agent_box_account.uid is defined
+    - agent_box_root
+
+# Before the container, which reaches nothing but toll and trusts toll's certificate authority.
+- name: Set up the box's toll, the proxy of its container
+  ansible.builtin.include_tasks: toll.yml
+  when:
+    - agent_box_account.uid is defined
+    - agent_box_root
+
+# Lingering starts the account's systemd user manager at boot and keeps it running without a login session: the
+# account's rootless Docker and the box's container run as its user services, inside the slice limits.
+- name: Enable lingering for the account
+  ansible.builtin.command:
+    cmd: "loginctl enable-linger {{ agent_box_user }}"
+    creates: "/var/lib/systemd/linger/{{ agent_box_user }}"
+  when: agent_box_account.uid is defined
+
+- name: Set up rootless Docker for the account
+  ansible.builtin.include_tasks: docker.yml
+  when:
+    - agent_box_account.uid is defined
+    - agent_box_root
+
+- name: Write what the container's start script reads (its agents)
+  ansible.builtin.include_tasks: agents.yml
+  when:
+    - agent_box_account.uid is defined
+    - agent_box_root
+
+- name: Pull the image and start the box's container
+  ansible.builtin.include_tasks: container.yml
+  when:
+    - agent_box_account.uid is defined
+    - agent_box_root
+
+# After the container runs from the box's own files.
+- name: Remove the container's files of the layout before boxes, if this box took over from it
+  ansible.builtin.include_tasks: before_boxes.yml
+  vars:
+    agent_box_before_part: files
+  when:
+    - agent_box_account.uid is defined
+    - agent_box_root
+
+- name: Install the agents' tools in the container
+  ansible.builtin.include_tasks: tools.yml
+  when:
+    - agent_box_account.uid is defined
+    - agent_box_root
+    - not ansible_check_mode
+
+- name: Report what check mode without root cannot show
+  ansible.builtin.debug:
+    msg: >-
+      Check mode without root cannot read the home of {{ agent_box_user }} or the loaded nftables tables: the state of
+      its firewall rules, of its rootless Docker and of its container is not shown here. `task host:verify` reads them.
+  when:
+    - agent_box_account.uid is defined
+    - not agent_box_root

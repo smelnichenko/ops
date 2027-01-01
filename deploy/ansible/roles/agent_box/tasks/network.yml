@@ -1,0 +1,78 @@
+---
+# Firewall rules for the box's account: nftables rules in the output hook, matched by the account's UID. Rootless Docker
+# sends the traffic of its containers through a user-space network stack (slirp4netns) that runs as the account, so the
+# same rules cover the account's processes, its rootless Docker and the box's container. They are loaded before
+# lingering is enabled, so nothing of the account ever runs without them.
+#
+# Each box has a table of its own (inet agent_box_<user>), in a rules file of its own, loaded by a unit of its own: its
+# rules lead the account's UID to the box's own toll, and a change to one box reloads no other box's rules.
+
+- name: Compute the rules' inputs
+  vars:
+    agent_box_account_number: "{{ agent_box_account.uid }}"
+  ansible.builtin.include_tasks: network_figures.yml
+
+- name: Create the folder of the box's rules file
+  ansible.builtin.file:
+    path: "/etc/agent-box/{{ agent_box_user }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Write the nftables rules file
+  ansible.builtin.template:
+    src: firewall.nft.j2
+    dest: "/etc/agent-box/{{ agent_box_user }}/firewall.nft"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Install the systemd unit that loads the rules at boot
+  ansible.builtin.template:
+    src: agent-box-firewall.service.j2
+    dest: "/etc/systemd/system/agent-box-firewall-{{ agent_box_user }}.service"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Enable and start the unit that loads the rules
+  ansible.builtin.systemd_service:
+    name: "agent-box-firewall-{{ agent_box_user }}.service"
+    enabled: true
+    state: started
+    daemon_reload: true
+  when: not ansible_check_mode
+
+# The rules file is not the loaded ruleset: the table may be missing (deleted by hand), loaded from an older file, or
+# lack a rule deleted by hand. The loaded table's comment carries the hash of what it was generated from, and its
+# fixed rules are looked for one by one.
+- name: Read the loaded nftables table
+  ansible.builtin.command:
+    cmd: "/usr/sbin/nft list table inet {{ agent_box_rules_table }}"
+  register: agent_box_rules_live
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Reload the rules if the loaded table is missing or stale
+  ansible.builtin.systemd_service:
+    name: "agent-box-firewall-{{ agent_box_user }}.service"
+    state: restarted
+  when:
+    - agent_box_rules_hash not in agent_box_rules_live.stdout
+      or (agent_box_rules_required | reject('in', agent_box_rules_live.stdout) | list | length > 0)
+    - not ansible_check_mode
+
+# Check mode writes neither the rules file nor the unit, so there is nothing to start: it reports what the real run
+# does. (It failed here instead, on karabas, 2026-12-25, on a host that did not have the firewall rules yet.)
+- name: Report what check mode skips for the firewall rules
+  ansible.builtin.debug:
+    msg: >-
+      The nftables table inet {{ agent_box_rules_table }} is not loaded with the current rules
+      ({{ agent_box_rules_hash }}): the real run writes the rules file, enables the unit that loads it at boot, and
+      loads it now.
+  when:
+    - agent_box_rules_hash not in agent_box_rules_live.stdout
+      or (agent_box_rules_required | reject('in', agent_box_rules_live.stdout) | list | length > 0)
+    - ansible_check_mode

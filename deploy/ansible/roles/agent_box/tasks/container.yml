@@ -1,0 +1,209 @@
+---
+# The box's container: one container in the account's rootless Docker, in which the box's agent works on every project.
+# It has one writable bind mount (the work directory), the read-only bind mounts listed in the inventory, and the socket
+# of the account's rootless Docker for the projects' test databases. UID 0 inside maps to the account outside, and all
+# capabilities are dropped. It is named agent-work in every box: each is in its own account's Docker.
+#
+# The files it is given of the host are the box's own (/var/lib/agent-box/<user>), mounted at the same paths in every
+# box, so a container sees no path that names another box.
+#
+# These tasks are equivalent to this command, run as the account:
+#   docker run -d --name agent-work --restart unless-stopped --cap-drop ALL --security-opt no-new-privileges \
+#     --cpus <physical cores> -v ~/work:/work -v /run/user/<UID>/docker.sock:/var/run/docker.sock \
+#     -e NODE_EXTRA_CA_CERTS=/var/lib/agent-box/toll.crt (and the box's container_env) \
+#     -v /var/lib/agent-box/<user>/toll.crt:/var/lib/agent-box/toll.crt:ro \
+#     -v /var/lib/agent-box/<user>/ca-bundle.crt:/etc/ssl/certs/ca-certificates.crt:ro \
+#     -v /var/lib/agent-box/<user>/start.sh:/var/lib/agent-box/start.sh:ro \
+#     -v /var/lib/agent-box/<user>/paca:/var/lib/agent-box/paca:ro \
+#     -v <each read-only mount>:<the same path>:ro <agent_box_image, pulled from Nexus by digest>
+
+- name: Check the read-only mounts
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  loop: "{{ agent_box_readonly_mounts }}"
+  register: agent_box_readonly_mounts_now
+
+- name: Fail if a read-only mount is not a directory on the host
+  ansible.builtin.assert:
+    that:
+      - item.stat.exists
+      - item.stat.isdir
+    fail_msg: >-
+      {{ item.item }} is listed in agent_box_readonly_mounts and is not a directory on {{ inventory_hostname }}.
+    quiet: true
+  loop: "{{ agent_box_readonly_mounts_now.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+
+- name: Create the work directory
+  ansible.builtin.file:
+    path: "{{ agent_box_account.home }}/work"
+    state: directory
+    owner: "{{ agent_box_account.uid }}"
+    group: "{{ agent_box_account.group }}"
+    mode: "0700"
+
+# The image was built on the host from a copy of the Dockerfile until CI built it (2026-12-28).
+- name: Remove the build context the host had before the image came from Nexus
+  ansible.builtin.file:
+    path: "{{ agent_box_account.home }}/.agent-box"
+    state: absent
+
+- name: Set the image and the socket of the account's rootless Docker
+  ansible.builtin.set_fact:
+    # by repository and digest alone: an image pulled by digest has no tag, and named with its tag as well the modules
+    # do not find it - the container's own comparison then took the image's variables for unwanted ones and recreated it
+    # on every run (the VM test, 2026-12-28)
+    agent_box_container_image: "{{ agent_box_image_repository }}@{{ agent_box_image.split('@')[1] }}"
+    agent_box_docker_host: "unix:///run/user/{{ agent_box_account.uid }}/docker.sock"
+
+# The account's Docker pulls through toll, which opens the HTTPS of internal sites: it trusts toll's certificate for
+# the registry, the way rootless Docker takes a registry's own authority (certs.d in its configuration directory).
+- name: Check for toll's certificate
+  ansible.builtin.stat:
+    path: "/var/lib/agent-box/{{ agent_box_user }}/toll.crt"
+  register: agent_box_toll_crt_now
+
+- name: Create the account's Docker configuration folders for the registry, each the account's own (~/.config is made with its rootless Docker)
+  ansible.builtin.file:
+    path: "{{ agent_box_account.home }}/{{ item }}"
+    state: directory
+    owner: "{{ agent_box_account.uid }}"
+    group: "{{ agent_box_account.group }}"
+    mode: "0755"
+  loop:
+    - .config/docker
+    - .config/docker/certs.d
+    - .config/docker/certs.d/{{ agent_box_image_registry }}
+
+- name: Trust toll's certificate for the image's registry in the account's Docker
+  ansible.builtin.copy:
+    src: "/var/lib/agent-box/{{ agent_box_user }}/toll.crt"
+    remote_src: true
+    dest: "{{ agent_box_account.home }}/.config/docker/certs.d/{{ agent_box_image_registry }}/ca.crt"
+    owner: "{{ agent_box_account.uid }}"
+    group: "{{ agent_box_account.group }}"
+    mode: "0644"
+  # in check mode on a new host toll's certificate is not written yet: the real run writes it (toll.yml) before this
+  when: not ansible_check_mode or agent_box_toll_crt_now.stat.exists
+
+- name: Check for the rootless Docker socket on the host
+  ansible.builtin.stat:
+    path: "/run/user/{{ agent_box_account.uid }}/docker.sock"
+  register: agent_box_container_needs
+
+- name: Record whether the container can be started now
+  ansible.builtin.set_fact:
+    agent_box_container_ready: "{{ agent_box_container_needs.stat.exists }}"
+
+# Before its first start the rootless Docker socket does not exist: check mode reports what the real run does, instead
+# of failing.
+- name: Report what check mode cannot show before the container was ever started
+  ansible.builtin.debug:
+    msg: >-
+      The container cannot be inspected in check mode (the account's rootless Docker is not running yet): the real run
+      pulls {{ agent_box_container_image }} as {{ agent_box_user }} and starts the container agent-work.
+  when:
+    - ansible_check_mode
+    - not agent_box_container_ready
+
+- name: Fail if the account's rootless Docker has no socket
+  ansible.builtin.assert:
+    that:
+      - agent_box_container_ready
+    fail_msg: >-
+      The account's rootless Docker has no socket at /run/user/{{ agent_box_account.uid }}/docker.sock: the image
+      cannot be pulled.
+    quiet: true
+  when: not ansible_check_mode
+
+- name: Pull the image and start the container
+  when: agent_box_container_ready
+  become: true
+  become_user: "{{ agent_box_user }}"
+  environment: "{{ agent_box_session }}"
+  block:
+    - name: Pull the image, by its digest
+      community.docker.docker_image_pull:
+        name: "{{ agent_box_container_image }}"
+        pull: not_present
+        docker_host: "{{ agent_box_docker_host }}"
+
+    - name: Start the container agent-work
+      vars:
+        agent_box_files: "/var/lib/agent-box/{{ agent_box_user }}"
+      community.docker.docker_container:
+        name: agent-work
+        image: "{{ agent_box_container_image }}"
+        state: started
+        restart_policy: unless-stopped
+        cap_drop:
+          - ALL
+        security_opts:
+          - no-new-privileges
+        cpus: "{{ agent_box_cores | int }}"
+        # No proxy settings: the account's firewall rules turn every connection to toll (network.yml), so nothing in the
+        # container has to know of it. Only the trust: toll's certificate in the bundle mounted in the place of the
+        # image's own (git, curl, Python, Go read it there), and for Node, which reads its own list otherwise - toll opens
+        # the HTTPS of the sites it holds a key for or looks into.
+        # Then the box's own variables (container_env): such as a stand-in for a key toll holds.
+        env: >-
+          {{ {'NODE_EXTRA_CA_CERTS': '/var/lib/agent-box/toll.crt'} | combine(agent_box_container_env) }}
+        # The start script (agents.yml) runs each Paca agent's bridge, under the image's tini, then idles.
+        command: [/var/lib/agent-box/start.sh]
+        volumes: >-
+          {{ [agent_box_account.home ~ '/work:/work',
+              '/run/user/' ~ agent_box_account.uid ~ '/docker.sock:/var/run/docker.sock',
+              agent_box_files ~ '/toll.crt:/var/lib/agent-box/toll.crt:ro',
+              agent_box_files ~ '/ca-bundle.crt:/etc/ssl/certs/ca-certificates.crt:ro',
+              agent_box_files ~ '/start.sh:/var/lib/agent-box/start.sh:ro',
+              agent_box_files ~ '/paca:/var/lib/agent-box/paca:ro']
+             + (agent_box_readonly_mounts | map('regex_replace', '^(.*)$', '\1:\1:ro') | list) }}
+        # A variable dropped from the settings above leaves the container too, which is then recreated: the module's
+        # default keeps every variable a container already has (karabas, 2026-12-28: the proxy settings outlived their
+        # removal until the container was recreated by hand). The image's own variables count as wanted.
+        comparisons:
+          env: strict
+        docker_host: "{{ agent_box_docker_host }}"
+      register: agent_box_container_started
+
+    # The start script reads the script and the agents' list at the container's start: a container that kept running
+    # while either changed is restarted (one just created read them already).
+    - name: Restart the container for its changed start script or agents
+      ansible.builtin.command:
+        argv: [docker, --host, "{{ agent_box_docker_host }}", restart, agent-work]
+      changed_when: true
+      when:
+        - agent_box_start_script.changed or agent_box_agents_list.changed
+        - not agent_box_container_started.changed
+
+    # A new image leaves the previous one behind. After the container runs from the current one, every other image of
+    # the box's container is removed: the ones pulled earlier from the repository, and the agent-work tags the host
+    # built itself before. Other images (the projects' test databases) are not touched.
+    - name: List the images
+      community.docker.docker_host_info:
+        images: true
+        verbose_output: true
+        docker_host: "{{ agent_box_docker_host }}"
+      register: agent_box_images
+
+    - name: Remove the agent-work tags the host built itself
+      community.docker.docker_image_remove:
+        name: "{{ item }}"
+        docker_host: "{{ agent_box_docker_host }}"
+      loop: >-
+        {{ agent_box_images.images | map(attribute='RepoTags') | select() | flatten | select('match', '^agent-work:')
+           | list }}
+
+    - name: Remove the earlier images of the box's container
+      community.docker.docker_image_remove:
+        name: "{{ item.Id }}"
+        docker_host: "{{ agent_box_docker_host }}"
+      loop: "{{ agent_box_images.images }}"
+      loop_control:
+        label: "{{ item.Id[:19] }}"
+      # kept: the pinned image, and the one the container runs (none in check mode on a host without the container)
+      when:
+        - agent_box_container_image not in (item.RepoDigests | default([], true))
+        - item.Id != ((agent_box_container_started.container | default({}, true)).Image | default(''))
+        - item.RepoDigests | default([], true) | select('match', agent_box_image_repository ~ '@') | list | length > 0
