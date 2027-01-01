@@ -1,0 +1,57 @@
+---
+# Removes the factory's agent boxes (vars/agent-box.yml) from a machine they no longer run on - karabas after the boxes
+# moved to aqua (2027-01-01): for each box its account with its home (workspace, rootless Docker and its images), its
+# lingering, subordinate IDs and slice limits, its toll, its firewall rules and their unit, its files; then what the
+# boxes shared (the user toll, toll's program, the folders). Nothing else on the machine is touched.
+#
+# Refused for a machine of agent_hosts: the boxes belong there (setup-agent-box.yml).
+#
+# Usage: task deploy:agent-box:remove HOST=<machine>
+- name: Remove the agent boxes from a machine
+  # the machine named by the task's HOST; with none, a name no host has: nothing runs
+  hosts: "{{ agent_box_remove_host | default('no-machine-named') }}"
+  become: true
+  vars_files:
+    - ../vars/agent-box.yml
+  vars:
+    agent_box_remove_users: "{{ agent_box_boxes | map(attribute='user') | list }}"
+  tasks:
+    - name: Fail for a machine the boxes belong on
+      ansible.builtin.assert:
+        that:
+          - inventory_hostname not in (groups['agent_hosts'] | default([]))
+        fail_msg: "{{ inventory_hostname }} is in agent_hosts: its boxes are set up by setup-agent-box.yml, not removed."
+        quiet: true
+
+    - name: Read the accounts
+      ansible.builtin.getent:
+        database: passwd
+
+    - name: Remove each box
+      ansible.builtin.include_tasks: tasks/agent-box-remove-box.yml
+      loop: "{{ agent_box_remove_users }}"
+      loop_control:
+        loop_var: agent_box_user
+      when: agent_box_user in ansible_facts['getent_passwd']
+
+    # What the boxes shared, once none is left: toll's user, its program and the folders.
+    - name: Remove the user toll
+      ansible.builtin.user:
+        name: toll
+        state: absent
+        remove: true
+
+    - name: Remove toll's program and the boxes' shared folders
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - /usr/local/lib/toll
+        - /etc/toll
+        - /etc/agent-box
+        - /var/lib/agent-box
+        - /var/lib/toll
+
+    - name: Reload systemd for the removed units
+      ansible.builtin.systemd_service:
+        daemon_reload: true

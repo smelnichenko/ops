@@ -1455,7 +1455,7 @@ tasks:
       - venv/bin/ansible-playbook -i inventory/production.yml playbooks/setup-pi-restore-check.yml {{.CLI_ARGS}}
 
   deploy:agent-box:
-    desc: "The factory's agent boxes on the machines of agent_hosts (aqua): each agent's account, limits, firewall rules, toll, rootless Docker and container (setup-agent-box.yml, vars/agent-box.yml, keys from .env), then the verification. sudo asks for its password: run it yourself. Its whole log, with times, in .copy/agent-box-<date>-<time>.log"
+    desc: "The factory's agent boxes on the machines of agent_hosts (aqua): each agent's account, limits, firewall rules, toll, rootless Docker and container (setup-agent-box.yml, vars/agent-box.yml, keys from .env), then the verification. sudo asks for its password once: run it yourself. Its whole log, with times, in .copy/agent-box-<date>-<time>.log"
     dir: deploy/ansible
     deps: [deploy:install]
     vars:
@@ -1467,15 +1467,30 @@ tasks:
       ANSIBLE_LOG_PATH: "{{.LOG}}"
     cmds:
       - mkdir -p "{{.ROOT_DIR}}/.copy" && echo "the log of this run - {{.LOG}}"
+      # the verification is imported by the setup: one run, one password
       - venv/bin/ansible-playbook -i inventory/production.yml playbooks/setup-agent-box.yml --ask-become-pass --diff {{.CLI_ARGS}}
-      - venv/bin/ansible-playbook -i inventory/production.yml playbooks/verify-agent-box.yml --ask-become-pass {{.CLI_ARGS}}
 
   deploy:agent-box:check:
     desc: "What deploy:agent-box would change on the machines of agent_hosts, without root and without changing anything"
     dir: deploy/ansible
     deps: [deploy:install]
     cmds:
-      - venv/bin/ansible-playbook -i inventory/production.yml playbooks/setup-agent-box.yml --check --diff -e ansible_become=false {{.CLI_ARGS}}
+      - venv/bin/ansible-playbook -i inventory/production.yml playbooks/setup-agent-box.yml --check --diff -e ansible_become=false --skip-tags verify {{.CLI_ARGS}}
+
+  deploy:agent-box:remove:
+    desc: "Removes the factory's agent boxes from a machine they no longer run on (HOST=<machine>, never one of agent_hosts): each box's account with its home, lingering, IDs, limits, toll, firewall rules and files, then what they shared (remove-agent-box.yml). It deletes the accounts' homes - their workspaces and Docker images - for good. Its log in .copy/agent-box-remove-<date>-<time>.log"
+    dir: deploy/ansible
+    deps: [deploy:install]
+    requires:
+      vars: [HOST]
+    vars:
+      LOG:
+        sh: echo "{{.ROOT_DIR}}/.copy/agent-box-remove-$(date +%Y%m%d-%H%M%S).log"
+    env:
+      ANSIBLE_LOG_PATH: "{{.LOG}}"
+    cmds:
+      - mkdir -p "{{.ROOT_DIR}}/.copy" && echo "the log of this run - {{.LOG}}"
+      - venv/bin/ansible-playbook -i inventory/production.yml playbooks/remove-agent-box.yml -e agent_box_remove_host={{.HOST}} --diff {{.CLI_ARGS}}
 
   deploy:agent-box:verify:
     desc: "Read-only verification of the agent boxes on the machines of agent_hosts; fails on any difference from what deploy:agent-box sets up. Its log in .copy/agent-box-verify-<date>-<time>.log"
