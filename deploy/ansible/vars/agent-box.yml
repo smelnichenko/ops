@@ -4,6 +4,10 @@
 # its own keys and its own container (playbooks/roles/agent_box/defaults/main.yml describes a box). The keys are given by value
 # from .env, as every secret of ops is; toll and the bridge hold them, never the agent.
 # Used by setup-agent-box.yml and verify-agent-box.yml (task deploy:agent-box).
+# Paca, the factory's board: the release of its skill installer and MCP server the boxes install (the board's own), and
+# the SHA-256 of the installer (scripts/install-paca-skills.sh at that tag; scripts/renovate-checksums.py verifies it).
+agent_box_paca_version: 0.24.0
+agent_box_paca_skills_sha256: f14844e17cf6032b5f44d13eb5165746684ed0d24409b9d75b27dc77781fe78f
 agent_box_boxes:
     # The Builder agent of the factory's board. The account karabas had before boxes: the box takes it over.
     - user: agent
@@ -42,8 +46,8 @@ agent_box_boxes:
       # the factory's board (ops plan 138): the agent's bridge, started with the container
       paca:
         server: https://paca.pmon.dev
-        version: 0.24.0
-        skills_sha256: f14844e17cf6032b5f44d13eb5165746684ed0d24409b9d75b27dc77781fe78f
+        version: "{{ agent_box_paca_version }}"
+        skills_sha256: "{{ agent_box_paca_skills_sha256 }}"
         agents:
           # Builder, of the board's project "Factory trial", working on schnappy/factory
           - id: fb7f3598-f45e-419f-b939-7898086d9631
@@ -93,8 +97,8 @@ agent_box_boxes:
         email: factory-review@noreply.git.pmon.dev
       paca:
         server: https://paca.pmon.dev
-        version: 0.24.0
-        skills_sha256: f14844e17cf6032b5f44d13eb5165746684ed0d24409b9d75b27dc77781fe78f
+        version: "{{ agent_box_paca_version }}"
+        skills_sha256: "{{ agent_box_paca_skills_sha256 }}"
         agents:
           # Reviewer, of the board's project "Factory trial", reviewing schnappy/factory
           - id: a8f8114d-459d-4ba1-b8fa-88ebee4541a0
@@ -147,8 +151,8 @@ agent_box_boxes:
         email: factory-spec@noreply.git.pmon.dev
       paca:
         server: https://paca.pmon.dev
-        version: 0.24.0
-        skills_sha256: f14844e17cf6032b5f44d13eb5165746684ed0d24409b9d75b27dc77781fe78f
+        version: "{{ agent_box_paca_version }}"
+        skills_sha256: "{{ agent_box_paca_skills_sha256 }}"
         agents:
           # Spec, of the board's project "Factory trial", writing OpenSpec changes in schnappy/factory
           - id: a01a7e1c-2d29-4dd3-93f5-0a6633a658bd
@@ -211,8 +215,8 @@ agent_box_boxes:
         email: factory-intake@noreply.git.pmon.dev
       paca:
         server: https://paca.pmon.dev
-        version: 0.24.0
-        skills_sha256: f14844e17cf6032b5f44d13eb5165746684ed0d24409b9d75b27dc77781fe78f
+        version: "{{ agent_box_paca_version }}"
+        skills_sha256: "{{ agent_box_paca_skills_sha256 }}"
         agents:
           # Intake, of the board's project "Factory trial", turning schnappy/factory's pull requests with no card
           # into cards

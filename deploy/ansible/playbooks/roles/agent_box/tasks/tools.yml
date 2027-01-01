@@ -68,7 +68,7 @@
     # agentmemory's hooks (defaults/main.yml says what they are and where they come from): the pinned files, fetched
     # into a folder of their commit and put in place only when their SHA-256 is the pinned one. Done once for a commit:
     # a marker in the folder says it is complete.
-    - name: The hooks of agentmemory, of commit {{ agent_box_agentmemory_hooks_commit[:7] }}
+    - name: The hooks of agentmemory, of commit {{ agent_box_agentmemory_hooks_version[:7] }}
       community.docker.docker_container_exec:
         <<: *in_container
         argv:

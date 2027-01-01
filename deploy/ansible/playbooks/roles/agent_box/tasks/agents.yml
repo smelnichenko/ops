@@ -64,6 +64,7 @@
     paths: "/var/lib/agent-box/{{ agent_box_user }}/paca"
     patterns: "*.token"
   register: agent_box_tokens_now
+  no_log: true  # the tokens' files
 
 - name: Remove the tokens of agents no longer listed
   ansible.builtin.file:

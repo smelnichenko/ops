@@ -101,9 +101,10 @@ agent_box_image_registry: "{{ agent_box_image.split('/')[0] }}"
 # from upstream's public repository because a box holds no key that reads ours. Once the fork changes a hook, name the
 # fork here (https://git.pmon.dev/schnappy/agentmemory/raw/commit/<commit>/plugin: toll puts the box's git key in, and
 # the box's account on the git server then needs to read that repository).
-agent_box_agentmemory_hooks_commit: 92a09b384ff33960ddc8f0c1697c953c0b20b10f
+# the hooks' version: the commit they are taken at
+agent_box_agentmemory_hooks_version: 92a09b384ff33960ddc8f0c1697c953c0b20b10f
 agent_box_agentmemory_hooks_url: >-
-  https://raw.githubusercontent.com/rohitg00/agentmemory/{{ agent_box_agentmemory_hooks_commit }}/plugin
+  https://raw.githubusercontent.com/rohitg00/agentmemory/{{ agent_box_agentmemory_hooks_version }}/plugin
 # What is downloaded, under that address and under the hooks' folder alike.
 agent_box_agentmemory_hooks_files:
   - hooks/hooks.json
@@ -124,4 +125,4 @@ agent_box_agentmemory_hooks_files:
 agent_box_agentmemory_hooks_sha256: bd6ee95b8553a7e4cc1bf0ab620f0db7b688fc92927c813acab5fba3772e9b44
 # Where they are in the container: a folder for each commit, so a new pin never changes files a running session reads.
 # files/claude-hooks.jq knows a hook of ours by the part of this path before the commit.
-agent_box_agentmemory_hooks_dir: "/work/.local/share/agent-box/agentmemory-hooks/{{ agent_box_agentmemory_hooks_commit }}"
+agent_box_agentmemory_hooks_dir: "/work/.local/share/agent-box/agentmemory-hooks/{{ agent_box_agentmemory_hooks_version }}"

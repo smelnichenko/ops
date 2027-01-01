@@ -78,6 +78,16 @@ PINS = [
     {"name": "insightface_buffalo_l", "file": "deploy/ansible/vars/nexus-models.yml", "version": "insightface_version",
      "shape": "single", "key": "insightface_buffalo_l_sha256", "arches": ["noarch"], "vendor": "insightface",
      "renovate": False, "why": "a model release masi's image pins by the same sha256 - both moved together, by hand"},
+    # the factory's agent boxes (setup-agent-box.yml)
+    {"name": "toll", "file": "deploy/ansible/playbooks/roles/agent_box/defaults/main.yml", "version": "agent_box_toll_version",
+     "shape": "single", "key": "agent_box_toll_sha256", "arches": ["noarch"], "vendor": "toll",
+     "renovate": False, "why": "our own release (schnappy/toll's v* tags publish it to Nexus): moved by hand"},
+    {"name": "paca_skills", "file": "deploy/ansible/vars/agent-box.yml", "version": "agent_box_paca_version",
+     "shape": "single", "key": "agent_box_paca_skills_sha256", "arches": ["noarch"], "vendor": "paca-skills",
+     "renovate": False, "why": "the board's own release: moved with Paca's server, by hand"},
+    {"name": "agentmemory_hooks", "file": "deploy/ansible/playbooks/roles/agent_box/defaults/main.yml", "version": "agent_box_agentmemory_hooks_version",
+     "shape": "single", "key": "agent_box_agentmemory_hooks_sha256", "arches": ["noarch"], "vendor": "agentmemory-hooks",
+     "renovate": False, "why": "a commit of upstream's plugin, the fork's hooks byte for byte: moved by hand"},
 ]
 
 # where each vendor says its hashes ({v} version, {a} arch, {p} product, {f} wheel file, {project} its project):
@@ -88,6 +98,7 @@ PINS = [
 #          and publishes no smaller signed list)
 #   each   one sha256 file per artifact
 #   index  a package index whose links carry #sha256=
+#   concat files under one address (files: their names), downloaded and hashed one after the other, in that order
 VENDORS = {
     "hashicorp": {"list": "https://releases.hashicorp.com/{p}/{v}/{p}_{v}_SHA256SUMS", "sig": "{list}.sig",
                   "name": "{p}_{v}_linux_{a}.zip", "how": "signed: HashiCorp"},
@@ -111,6 +122,14 @@ VENDORS = {
     "pytorch": {"index": "https://download.pytorch.org/whl/cpu/{project}/", "how": "TLS alone: PyTorch signs no wheel"},
     "insightface": {"artifact": "https://github.com/deepinsight/insightface/releases/download/v{v}/buffalo_l.zip",
                     "how": "TLS alone: InsightFace signs no release"},
+    "toll": {"artifact": "https://nexus.pmon.dev/repository/maven-releases/io/schnappy/toll/{v}/toll-{v}-linux-amd64.bin",
+             "how": "TLS alone: our own build, toll's CI publishes it"},
+    "paca-skills": {"artifact": "https://raw.githubusercontent.com/Paca-AI/paca/v{v}/scripts/install-paca-skills.sh",
+                    "how": "TLS alone: Paca signs no release"},
+    # the role's list (agent_box_agentmemory_hooks_files), in its order: the role hashes them the same way
+    "agentmemory-hooks": {"concat": "https://raw.githubusercontent.com/rohitg00/agentmemory/{v}/plugin/{f}",
+                          "files": ["hooks/hooks.json", "scripts/_capture.mjs", "scripts/notification.mjs", "scripts/post-tool-failure.mjs", "scripts/post-tool-use.mjs", "scripts/pre-compact.mjs", "scripts/pre-tool-use.mjs", "scripts/prompt-submit.mjs", "scripts/session-end.mjs", "scripts/session-start.mjs", "scripts/stop.mjs", "scripts/subagent-start.mjs", "scripts/subagent-stop.mjs", "scripts/task-completed.mjs"],
+                          "how": "TLS alone: a commit of upstream's plugin, its files one after the other"},
 }
 
 HASH = re.compile(r"^[0-9a-f]{64}$")
@@ -380,7 +399,22 @@ def _from_index(vd, vendor, fill, labels, fetch, keys):
     return out, None
 
 
-READERS = {"list": _from_lists, "xz": _from_xz, "artifact": _from_artifact, "each": _from_each, "index": _from_index}
+def _from_concat(vd, vendor, fill, labels, fetch, keys):
+    """Files under one address, hashed one after the other in their order - the one hash of them all."""
+    h = hashlib.sha256()
+    for name in vd["files"]:
+        path = fetch.path(fill(vd["concat"], f=name))
+        try:
+            with open(path, "rb") as f:
+                for chunk in iter(lambda: f.read(1 << 20), b""):
+                    h.update(chunk)
+        finally:
+            os.remove(path)
+    return {a: h.hexdigest() for a in labels}, None
+
+
+READERS = {"list": _from_lists, "xz": _from_xz, "artifact": _from_artifact, "each": _from_each, "index": _from_index,
+           "concat": _from_concat}
 
 
 def hashes(pin, version, labels, fetch, keys):
