@@ -25,7 +25,7 @@
   ansible.builtin.copy:
     content: |
       {% for agent in agent_box_paca.agents | default([]) %}
-      {{ agent.id }} {{ agent.workspace }} {{ agent.project | default('') }}
+      {{ agent.id }} {{ agent.workspace }}{{ (' ' ~ agent.project) if agent.project is defined else '' }}
       {% endfor %}
     dest: "/var/lib/agent-box/{{ agent_box_user }}/paca/agents.list"
     owner: root

@@ -1,0 +1,66 @@
+---
+# One agent box off a machine (remove-agent-box.yml): agent_box_user is the box's account.
+- name: The account's number
+  ansible.builtin.set_fact:
+    agent_box_uid: "{{ ansible_facts['getent_passwd'][agent_box_user][1] }}"
+
+# Lingering off first: the account's user manager stops, and with it its rootless Docker and the box's container.
+- name: Stop the account's user manager (lingering off)
+  ansible.builtin.command:
+    cmd: "loginctl disable-linger {{ agent_box_user }}"
+    removes: "/var/lib/systemd/linger/{{ agent_box_user }}"
+
+- name: End whatever of the account still runs
+  ansible.builtin.command:
+    cmd: "loginctl terminate-user {{ agent_box_user }}"
+  register: agent_box_terminate
+  changed_when: agent_box_terminate.rc == 0
+  failed_when: agent_box_terminate.rc != 0 and 'is not logged in' not in agent_box_terminate.stderr
+
+- name: Stop and disable the box's toll and the unit of its firewall rules
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    state: stopped
+    enabled: false
+  loop:
+    - "toll-{{ agent_box_user }}.service"
+    - "agent-box-firewall-{{ agent_box_user }}.service"
+  register: agent_box_unit_stop
+  failed_when: agent_box_unit_stop is failed and 'Could not find the requested service' not in (agent_box_unit_stop.msg | default(''))
+
+- name: Remove the box's firewall rules from the kernel
+  ansible.builtin.command:
+    cmd: "/usr/sbin/nft delete table inet agent_box_{{ agent_box_user }}"
+  register: agent_box_table_delete
+  changed_when: agent_box_table_delete.rc == 0
+  failed_when: agent_box_table_delete.rc != 0 and 'No such file or directory' not in agent_box_table_delete.stderr
+
+- name: Remove the account with its home (the workspace, its rootless Docker and images)
+  ansible.builtin.user:
+    name: "{{ agent_box_user }}"
+    state: absent
+    remove: true
+    force: true
+
+- name: Remove the account's subordinate IDs
+  ansible.builtin.lineinfile:
+    path: "{{ item }}"
+    regexp: "^{{ agent_box_user }}:"
+    state: absent
+  loop:
+    - /etc/subuid
+    - /etc/subgid
+
+- name: Remove the box's units, its slice's limits and its files
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - "/etc/systemd/system/toll-{{ agent_box_user }}.service"
+    - "/etc/systemd/system/agent-box-firewall-{{ agent_box_user }}.service"
+    - "/etc/systemd/system/sysinit.target.wants/agent-box-firewall-{{ agent_box_user }}.service"
+    - "/etc/systemd/system/user-{{ agent_box_uid }}.slice.d"
+    - "/etc/toll/{{ agent_box_user }}"
+    - "/etc/agent-box/{{ agent_box_user }}"
+    - "/var/lib/agent-box/{{ agent_box_user }}"
+    - "/var/lib/toll/{{ agent_box_user }}"
