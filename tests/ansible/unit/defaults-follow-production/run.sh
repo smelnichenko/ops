@@ -5,24 +5,21 @@
 # ScyllaDB (one of the scylladb/scylla versions production runs) - equal
 # production's inventory (tests/ansible/copy/prod-inventory.txt): they build the Vagrant copy's node layer and a DR
 # rebuild (task deploy:kubeadm). One moved without the other (two sources of truth) fails here, naming both - not at
-# the end of a two-hour build. A pull request (CI's, an upgrade unit's) may move one: the unit moves the default with
-# infra's chart, and production's inventory is read again after its apply - so there a default differing from production
-# passes when the pull request itself moved it from its target's (origin/<target>, the clone step's fetch) and the
-# target's still equals production (the copy proves it against infra's half). Its target not in the clone: refused.
-# A branch's push (ops' CI runs on pushes, not pull requests, since 2026-11-24) holds no target - the clone step fetches
-# one for a pull request only, and the CI's read token cannot read ops - so there a default differing from production
-# passes when it moves the default ahead of production, said: main's push judges it against production after the apply;
-# one moved back fails. Self-tested by tests/ansible/unit/branch-defaults-self. Comparing with main would fail only when main
-# already differs from production, which main's own push fails anyway. Main's push and a run without CI: equal, or fail.
+# the end of a two-hour build. An upgrade unit may move one: it moves the default with infra's chart, and production's
+# inventory is read again after its apply - so on a branch's push (ops' CI runs on pushes) a default differing from
+# production passes when it moves the default ahead of production, said: main's push judges it against production after
+# the apply; one moved back fails. Self-tested by tests/ansible/unit/branch-defaults-self. Comparing with main would
+# fail only when main already differs from production, which main's own push fails anyway. Main's push and a run
+# without CI: equal, or fail.
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 exec python3 - <<'PY_DFP'
-import os, re, subprocess, sys
+import os, re, sys
 sys.path.insert(0, "tests/ansible/unit")
 import renovate_preset
 P = "deploy/ansible/playbooks/"
-EVENT, TARGET = os.environ.get("CI_PIPELINE_EVENT"), os.environ.get("CI_COMMIT_TARGET_BRANCH")
-BRANCH = os.environ.get("CI_COMMIT_BRANCH") if EVENT == "push" and os.environ.get("CI_COMMIT_BRANCH") != "main" else None
+BRANCH = (os.environ.get("CI_COMMIT_BRANCH") if os.environ.get("CI_PIPELINE_EVENT") == "push"
+          and os.environ.get("CI_COMMIT_BRANCH") != "main" else None)
 # each default: its playbook, its play var, production's version in the inventory, and how the preset's Renovate must
 # read it - (datasource, depName) as production's own dependency is named (infra's Argo app's chart: Renovate's argocd
 # manager names a chart by its name, an OCI one by registry/path; else the registry or tag the version comes from), so the
@@ -31,13 +28,7 @@ BRANCH = os.environ.get("CI_COMMIT_BRANCH") if EVENT == "push" and os.environ.ge
 # (a branch's push passes a default differing from production), ops' main fails once production's inventory is read
 # after the apply (the data operators' charts, 2026-11-17's review)
 MAP = [
-    (P + "setup-kubeadm.yml", "cert_manager_version", r"argo-chart cert-manager cert-manager@(\S+)", ("helm", "cert-manager")),
-    (P + "setup-kubeadm.yml", "external_secrets_chart_version", r"argo-chart external-secrets external-secrets@(\S+)",
-     ("helm", "external-secrets")),
-    (P + "setup-kubeadm.yml", "metrics_server_chart_version", r"argo-chart metrics-server metrics-server@(\S+)",
-     ("helm", "metrics-server")),
     (P + "setup-kubeadm.yml", "istio_version", r"argo-chart istiod istiod@(\S+)", ("helm", "istiod")),
-    (P + "setup-istio.yml", "istio_version", r"argo-chart istiod istiod@(\S+)", ("helm", "istiod")),
     (P + "setup-kubeadm.yml", "gateway_api_version", r"crd gateway-api (\S+)",
      ("git-tags", "https://github.com/kubernetes-sigs/gateway-api")),
     (P + "setup-kubeadm.yml", "cilium_version", r"helm kube-system/cilium cilium-(\S+) .*", ("helm", "cilium")),
@@ -45,34 +36,9 @@ MAP = [
      ("docker", "rancher/local-path-provisioner")),
     (P + "setup-kubeadm.yml", "k8s_package_version", r"pkg kubeadm (\S+) .*", ("docker", "registry.k8s.io/kube-apiserver")),
     (P + "setup-kubeadm.yml", "containerd_io_version", r"pkg containerd\.io (\d+\.\d+\.\d+)-\S+ .*",
-     "the runner refuses a containerd unit - no proof path on the copy yet; upgrade-containerd.yml by hand"),
+     "no proof path on the copy for a containerd unit yet; upgrade-containerd.yml by hand"),
     (P + "setup-argocd.yml", "argocd_chart_default", r"helm argocd/argocd argo-cd-(\S+) .*", ("helm", "argo-cd")),
-    (P + "setup-woodpecker.yml", "woodpecker_chart_version", r"argo-chart woodpecker woodpecker@(\S+)",
-     ("docker", "ghcr.io/woodpecker-ci/helm/woodpecker")),
-    (P + "setup-kubeadm.yml", "cnpg_chart_version", r"argo-chart cnpg cloudnative-pg@(\S+)", ("helm", "cloudnative-pg")),
-    (P + "setup-kubeadm.yml", "plugin_barman_cloud_chart_version", r"argo-chart plugin-barman-cloud plugin-barman-cloud@(\S+)",
-     ("helm", "plugin-barman-cloud")),
-    (P + "setup-kubeadm.yml", "strimzi_chart_version", r"argo-chart strimzi strimzi-kafka-operator@(\S+)",
-     ("helm", "strimzi-kafka-operator")),
-    (P + "setup-kubeadm.yml", "scylla_operator_chart_version", r"argo-chart scylla-operator scylla-operator@(\S+)",
-     ("helm", "scylla-operator")),
-    (P + "setup-kubeadm.yml", "scylla_manager_chart_version", r"argo-chart scylla-manager scylla-manager@(\S+)",
-     ("helm", "scylla-manager")),
-    # Scylla Manager's own and its agents' images, tag@digest as infra pins them: judged against the inventory's
-    # image-digest line ("<tag> <first 7 hex>") - restated here by hand, they went unchecked (the data-operators review,
-    # 2026-11-29)
-    (P + "setup-kubeadm.yml", "scylla_manager_tag", r"image-digest scylladb/scylla-manager (\S+ \S+)",
-     "infra's scylla-manager values pin it by hand (image.tag), no Renovate annotation there either"),
-    (P + "setup-kubeadm.yml", "scylla_manager_agent_tag", r"image-digest scylladb/scylla-manager-agent (\S+ \S+)",
-     "infra's scylla-manager values pin it by hand (scylla.agentImage.tag), no Renovate annotation there either"),
-    # its backend's ScyllaDB (scylla.scyllaImage.tag in infra's scylla-manager values): the inventory names scylladb/scylla
-    # at each cluster's version with no namespace, the app's and Manager's - so one production runs (ONE_OF); which one,
-    # copy-unit.sh holds against infra's values at a unit's refs. Unchecked, it was hand-copied (the 2026-11-29 backlog)
-    (P + "setup-kubeadm.yml", "scylla_manager_scylla_tag", r"image scylladb/scylla (\S+)",
-     "infra's scylla-manager values pin it by hand (scylla.scyllaImage.tag), moved on purpose only"),
 ]
-# the defaults the inventory names beside other clusters' versions of the same image: one of production's, not the one
-ONE_OF = {"scylla_manager_scylla_tag"}
 
 
 def locate(text, key):
@@ -80,18 +46,6 @@ def locate(text, key):
     at = [(i, m.group(1).strip().strip('"')) for i, l in enumerate(text.splitlines())
           for m in [re.match(r"^    %s: (.+?)\s*(#.*)?$" % re.escape(key), l)] if m]
     return at[0] if len(at) == 1 else None
-
-
-def target_text(path):
-    """A pull request's target's file, as the clone fetched it; None off a pull request."""
-    if EVENT != "pull_request":
-        return None
-    r = subprocess.run(["git", "show", f"refs/remotes/origin/{TARGET}:{path}"], capture_output=True, text=True)
-    if not TARGET or r.returncode != 0:
-        print(f"FAIL a pull request, its target origin/{TARGET} not in this clone (the clone step's fetch_target_branch) "
-              f"- {path} not judged")
-        sys.exit(1)
-    return r.stdout
 
 
 same = lambda a, b: a is not None and b is not None and str(a).lstrip("v") == str(b).lstrip("v")
@@ -134,26 +88,18 @@ for path, key, pat, reading in MAP:
     found = locate(text, key)
     d = norm(value(found))
     live = sorted({m.group(1) for m in (re.fullmatch(pat, l) for l in have) if m}, key=order)
-    # production's version: its one - or, ONE_OF, the newest of those named (a branch moving ahead moves past every one)
-    prod = live[-1] if live and (len(live) == 1 or key in ONE_OF) else None
-    is_prod = lambda v: any(same(v, x) for x in live) if key in ONE_OF else prod is not None and same(v, prod)
-    ok = is_prod(d)
+    # production's version: its one
+    prod = live[0] if len(live) == 1 else None
+    ok = prod is not None and same(d, prod)
     why = ""
     if not ok and prod is not None and d is not None and BRANCH:
         ok = order(d) > order(prod)
         why = (f" (branch {BRANCH}'s push moves it ahead: passes here - main's push judges it against production after the "
                "apply)" if ok else f" (branch {BRANCH}'s push moves it BACK, below production: a unit only moves ahead)")
-    elif not ok and prod is not None and d is not None:
-        t = target_text(path)
-        if t is not None:
-            td = norm(value(locate(t, key)))
-            ok = is_prod(td) and not same(d, td)
-            why = (f" (this pull request does not move it: its target's is {td} too)" if same(d, td) else
-                   f" (this pull request moves it from {td}" + (", its target's - as production" if ok else "") + ")")
     fails += not ok
     name = path.split("/")[-1]
     print(f"{'PASS' if ok else 'FAIL'} {name} {key}: default {d}, production {live or 'none'}"
-          + (" (one of them)" if key in ONE_OF else "") + why)
+          + why)
     if isinstance(reading, str):
         print(f"SKIP {name} {key}: not Renovate's - {reading}")
         continue

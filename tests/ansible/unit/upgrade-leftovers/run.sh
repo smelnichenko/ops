@@ -6,7 +6,7 @@
 # undeclared one left and said, an object still shipped untouched; the wait - spec, comparison, a sync under way, an
 # object not yet synced - until Argo runs the head's version, or the time up (nothing deleted); a change moving no
 # declared app reads nothing; the copy reached as root with its admin kubeconfig through vagrant ssh, or plain ssh with
-# VAGRANT_SSH_CONFIG; production through ssh ten; and the declarations themselves well formed.
+# VAGRANT_SSH_CONFIG; and the declarations themselves well formed.
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 W=$(mktemp -d)
@@ -80,6 +80,12 @@ def check(name, got, want):
 CRDS = ["scylladbclusters.scylla.scylladb.com", "remotekubernetesclusters.scylla.scylladb.com",
         "remoteowners.scylla.scylladb.com"]
 ROLES = ["scylladb:controller:operator-remote", "scylladb:controller:aggregate-to-operator-remote"]
+# the declaration the cases run with: the app's three CRDs and two ClusterRoles
+DECLARED = os.path.join(W, "declared.json")
+json.dump({"scylla-operator": [{"release": "x", "source": "y", "why": "z", "objects":
+           [{"kind": "CustomResourceDefinition", "name": c} for c in CRDS] + [{"kind": "ClusterRole", "name": r} for r in ROLES]}]},
+          open(DECLARED, "w"))
+KUBECTL = "sudo kubectl --kubeconfig /etc/kubernetes/admin.conf"
 def res(kind, name, group, status="OutOfSync", prune=True, ns=None):
     r = {"group": group, "kind": kind, "name": name, "status": status}
     if prune:
@@ -111,21 +117,22 @@ RENDER_FAILED = application(synced=[], sync="Unknown", conditions=[{"type": "Com
                             resources=[dict(r, status="Unknown") for r in LEFT])
 RENDER_FAILED["status"]["resources"] = [dict(SHIPPED, status="Unknown", requiresPruning=True)] + RENDER_FAILED["status"]["resources"][1:]
 
-def run(case, base="base", head="head", on="ten", env=None, minutes="0.05"):
+def run(case, base="base", head="head", env=None, minutes="0.05"):
     for f in os.listdir(W):
         if f.startswith(("app.", "looks.", "inst.", "deleted", "calls", "delete.rc")):
             os.remove(os.path.join(W, f))
     for name, body in case.items():
         open(os.path.join(W, name), "w").write(body if isinstance(body, str) else json.dumps(body))
-    e = {**os.environ, "PATH": f"{W}/bin:{os.environ['PATH']}", "UPGRADE_LEFTOVERS_INFRA": I, **(env or {})}
+    e = {**os.environ, "PATH": f"{W}/bin:{os.environ['PATH']}", "UPGRADE_LEFTOVERS_INFRA": I,
+         "UPGRADE_LEFTOVERS_DECLARED": DECLARED, **(env or {})}
     e.pop("VAGRANT_SSH_CONFIG", None) if not (env or {}).get("VAGRANT_SSH_CONFIG") else None
-    r = subprocess.run(["python3", "-I", "scripts/upgrade-leftovers.py", "--on", on, "--base", base, "--head", head,
+    r = subprocess.run(["python3", "-I", "scripts/upgrade-leftovers.py", "--on", "copy", "--base", base, "--head", head,
                         "--minutes", minutes, "--poll", "0"], capture_output=True, text=True, env=e, timeout=120)
     read = lambda f: open(os.path.join(W, f)).read().splitlines() if os.path.exists(os.path.join(W, f)) else []
     return r.returncode, r.stdout + r.stderr, read("deleted"), read("calls")
 
 def deleted_names(deleted):
-    return [d.split()[3].strip("'") for d in deleted]
+    return [d.split(" delete ", 1)[1].split()[1].strip("'") for d in deleted]
 
 # ── the case it is for: every declared leftover deleted, CRDs checked empty first ─────────────────────────────
 undeclared = res("ClusterRole", "someone-elses", "rbac.authorization.k8s.io")
@@ -133,22 +140,20 @@ rc, out, deleted, calls = run({"app.scylla-operator.json": application(resources
 check("the declared leftovers Argo marks as needing pruning deleted - the three CRDs, then the two ClusterRoles",
       (rc, deleted_names(deleted)), (0, CRDS + ROLES))
 check("  each by its group-qualified type, waited for, a missing one no failure",
-      deleted[0], "kubectl delete customresourcedefinition.apiextensions.k8s.io " + CRDS[0]
+      deleted[0], KUBECTL + " delete customresourcedefinition.apiextensions.k8s.io " + CRDS[0]
       + " --ignore-not-found --wait=true --timeout=120s")
 check("  a ClusterRole's colon-bearing name passed as one word",
-      deleted[3], "kubectl delete clusterrole.rbac.authorization.k8s.io " + ROLES[0]
+      deleted[3], KUBECTL + " delete clusterrole.rbac.authorization.k8s.io " + ROLES[0]
       + " --ignore-not-found --wait=true --timeout=120s")
 check("  every CRD's kind read empty, everywhere, before the first delete",
       [c.split(" | ")[1] for c in calls if "--all-namespaces" in c],
-      [f"kubectl get {c} --all-namespaces -o name" for c in CRDS])
+      [f"{KUBECTL} get {c} --all-namespaces -o name" for c in CRDS])
 reads = [i for i, c in enumerate(calls) if "--all-namespaces" in c]
 deletes = [i for i, c in enumerate(calls) if " delete " in c]
 check("  the reads all came before any delete", bool(reads and deletes) and max(reads) < min(deletes), True)
 check("  an undeclared leftover left and said, the object still shipped untouched",
       ("ClusterRole/someone-elses needs pruning but is not declared - left" in out,
        any("someone-elses" in d or "Deployment" in d for d in deleted)), (True, False))
-check("  production reached through ssh ten, no prompt",
-      calls[0].split(" | ")[0], "ssh -o BatchMode=yes -o ConnectTimeout=15 ten")
 
 # ── a CRD with objects: refused, nothing of the app's deleted ────────────────────────────────────────────────
 rc, out, deleted, _ = run({"app.scylla-operator.json": application(),
@@ -209,8 +214,8 @@ HOOK = {"group": "batch", "kind": "Job", "name": "pre-upgrade", "hook": True, "r
 rc, _, deleted, _ = run({"app.scylla-operator.json": application(resources=LEFT + [HOOK])})
 check("a hook (no sync status, marked requiresPruning): no wait on it, never deleted", (rc, deleted_names(deleted)),
       (0, CRDS + ROLES))
-rc, out, deleted, calls = run({"app.scylla-operator.json": RENDER_FAILED}, on="copy", minutes="0.001")
-check("the copy, an app with an error condition: hard-refreshed once (the repo-server's cached failed render), "
+rc, out, deleted, calls = run({"app.scylla-operator.json": RENDER_FAILED}, minutes="0.001")
+check("an app with an error condition: hard-refreshed once (the repo-server's cached failed render), "
       "nothing deleted", (rc, deleted, [c.split(" | ")[1].split(" -n argocd ")[1] for c in calls if "refresh=hard" in c]),
       (1, [], ["annotate applications.argoproj.io scylla-operator argocd.argoproj.io/refresh=hard --overwrite"]))
 
@@ -256,10 +261,10 @@ json.dump({"scylla-operator": [{"release": "x", "source": "y", "why": "z", "obje
 ROLE = res("Role", "leader-election", "rbac.authorization.k8s.io", ns="scylla-operator")
 rc, _, deleted, _ = run({"app.scylla-operator.json": application(resources=[ROLE])}, env={"UPGRADE_LEFTOVERS_DECLARED": roles})
 check("a namespaced declared object: deleted in its namespace",
-      (rc, deleted), (0, ["kubectl delete role.rbac.authorization.k8s.io leader-election --ignore-not-found --wait=true "
-                          "--timeout=120s -n scylla-operator"]))
+      (rc, deleted), (0, [KUBECTL + " delete role.rbac.authorization.k8s.io leader-election --ignore-not-found "
+                          "--wait=true --timeout=120s -n scylla-operator"]))
 two = os.path.join(W, "declared-two.json")
-json.dump({"scylla-operator": json.load(open("scripts/upgrade-leftovers.json"))["scylla-operator"],
+json.dump({"scylla-operator": json.load(open(DECLARED))["scylla-operator"],
            "other": [{"release": "x", "source": "y", "why": "z", "objects": [{"kind": "ClusterRole", "name": "other-role"}]}]},
           open(two, "w"))
 OTHER = {"metadata": {"name": "other"}, "spec": {"sources": [{"repoURL": "https://charts.example", "chart": "other",
@@ -279,7 +284,7 @@ def fake_sleep(sec):
     sleeps.append(sec)
     clock[0] += sec
 reads = [0]
-def fake_kubectl(on, *args):
+def fake_kubectl(*args):
     reads[0] += 1
     if reads[0] > 1000:  # no sleep, or no deadline: the loop would spin for ever - a failure, not a hang
         raise RuntimeError("runaway")
@@ -287,13 +292,13 @@ def fake_kubectl(on, *args):
 m.kubectl = fake_kubectl
 m.say = lambda text: None
 try:
-    rc = m.wait_and_clear("ten", {"scylla-operator": ["v1.23.0"]}, {"scylla-operator": []}, 30, 20,
+    rc = m.wait_and_clear({"scylla-operator": ["v1.23.0"]}, {"scylla-operator": []}, 30, 20,
                           now=lambda: clock[0], sleep=fake_sleep)
 except RuntimeError as e:
     rc = str(e)
 check("the wait: a look every poll seconds, the time up at minutes x 60 s - not before, not much after",
       (rc, set(sleeps), 1800 <= clock[0] - 1000 < 1820), (1, {20}, True))
-d = m.parser().parse_args(["--on", "ten", "--base", "a", "--head", "b"])
+d = m.parser().parse_args(["--on", "copy", "--base", "a", "--head", "b"])
 check("  by default 30 minutes, a look every 20 s", (d.minutes, d.poll), (30, 20))
 
 # ── what the change moves ────────────────────────────────────────────────────────────────────────────────────
@@ -307,16 +312,14 @@ check("a change not read (no such revision): failed, said, nothing read from the
       (rc, calls, "the change's apps not read" in out), (1, [], True))
 
 # ── the copy ─────────────────────────────────────────────────────────────────────────────────────────────────
-rc, _, deleted, calls = run({"app.scylla-operator.json": application()}, on="copy")
-check("the copy: every app asked to refresh first (the change was just pushed), then the reads - through vagrant ssh "
-      "to its node, as root with the admin kubeconfig",
+rc, _, deleted, calls = run({"app.scylla-operator.json": application()})
+check("every app asked to refresh first (the change was just pushed), then the reads - through vagrant ssh to the "
+      "copy's node, as root with the admin kubeconfig",
       (rc, calls[:2]), (0, ["vagrant ssh kubeadm -c | sudo kubectl --kubeconfig /etc/kubernetes/admin.conf -n argocd "
                             "annotate applications.argoproj.io --all argocd.argoproj.io/refresh=normal --overwrite",
                             "vagrant ssh kubeadm -c | sudo kubectl --kubeconfig /etc/kubernetes/admin.conf "
                             "-n argocd get application scylla-operator -o json"]))
-check("  production asked to refresh nothing - the reads and the deletes alone",
-      [c for c in run({"app.scylla-operator.json": application()})[3] if "annotate" in c], [])
-rc, _, _, calls = run({"app.scylla-operator.json": application()}, on="copy", env={"VAGRANT_SSH_CONFIG": f"{W}/ssh.cfg"})
+rc, _, _, calls = run({"app.scylla-operator.json": application()}, env={"VAGRANT_SSH_CONFIG": f"{W}/ssh.cfg"})
 check("  with VAGRANT_SSH_CONFIG: plain ssh with it", calls[0].split(" | ")[0], f"ssh -F {W}/ssh.cfg kubeadm")
 
 # ── the declarations ─────────────────────────────────────────────────────────────────────────────────────────
@@ -325,9 +328,6 @@ shape = [(app, sorted(e), all(sorted(o) in (["kind", "name"], ["kind", "name", "
          for app, entries in data.items() for e in entries]
 check("each declaration names its release, its source and why, and each object its kind and name",
       [s for s in shape if s[1] != ["objects", "release", "source", "why"] or not s[2]], [])
-check("  scylla-operator's: the three CRDs and two ClusterRoles v1.23.0 dropped",
-      sorted((o["kind"], o["name"]) for e in data["scylla-operator"] for o in e["objects"]),
-      sorted([("CustomResourceDefinition", c) for c in CRDS] + [("ClusterRole", r) for r in ROLES]))
 print("upgrade-leftovers: " + ("ALL-PASS" if fails == 0 else f"{fails} FAILED"))
 raise SystemExit(1 if fails else 0)
 PYCHECK

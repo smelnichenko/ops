@@ -1,11 +1,10 @@
 #!/bin/bash
 # scripts/promote.sh and its two tasks (operator 2026-11-20: no mode variable - promote:check prints the plan, promote:run
-# writes it; CONFIRM refused by both). Against a throwaway infra (a bare origin, a checkout, a second checkout that pushes
-# as CD does): the plan read from the remote's newest test tags, nothing committed by a check; a run rewrites only the
-# services named (none: every one), the quotes kept, committed and pushed; a name it does not know, a dirty checkout -
-# refused with nothing written; a production line it cannot rewrite (a bare tag) - nothing committed. The tasks: preconditions run
-# as go-task runs them (sh -c, a {{.NAME}} rendered to its value or empty), commands against a recording
-# script.
+# writes it). Against a throwaway infra (a bare origin, a checkout, a second checkout that pushes as CD does): the plan
+# read from the remote's newest test tags, nothing committed by a check; a run rewrites only the services named (none:
+# every one), the quotes kept, committed and pushed; a name it does not know, a dirty checkout - refused with nothing
+# written; a production line it cannot rewrite (a bare tag) - nothing committed. The tasks: their commands as go-task
+# renders them (a {{.NAME}} to its value or empty), against a recording script.
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 W=$(mktemp -d)
@@ -83,26 +82,21 @@ open(os.path.join(TB, "scripts", "promote.sh"), "w").write('#!/bin/sh\necho "pro
 os.chmod(os.path.join(TB, "scripts", "promote.sh"), 0o755)
 def ran(name, given):
     t = tasks[name]
-    if not all(subprocess.run(["sh", "-c", render(p["sh"], given)], cwd=TB).returncode == 0 for p in t.get("preconditions", [])):
-        return "refused"
     rec = os.path.join(TB, "rec")
     if os.path.exists(rec):
         os.remove(rec)
     for c in t["cmds"]:
         subprocess.run(["sh", "-c", render(c if isinstance(c, str) else c.get("cmd", ""), given)], cwd=TB, env={**os.environ, "REC": rec})
     return open(rec).read().strip() if os.path.exists(rec) else "nothing"
-print([k for k in tasks if k == "promote:prod" or k.startswith("promote:prod:")],
-      [(k, tasks[k].get("prompt"), tasks[k].get("deps"), tasks[k].get("vars")) for k in ("promote:check", "promote:run")])
-print(ran("promote:check", {}), ran("promote:check", {"SERVICES": "monitor masi"}),
-      [v for v in ("1", "0", "yes", "true") if ran("promote:check", {"CONFIRM": v}) != "refused"], sep="|")
-print(ran("promote:run", {}), ran("promote:run", {"SERVICES": "all"}), ran("promote:run", {"SERVICES": "monitor masi"}),
-      [v for v in ("1", "0", "yes", "true") if ran("promote:run", {"CONFIRM": v, "SERVICES": "monitor"}) != "refused"], sep="|")
+print([(k, tasks[k].get("prompt"), tasks[k].get("deps"), tasks[k].get("vars")) for k in ("promote:check", "promote:run")])
+print(ran("promote:check", {}), ran("promote:check", {"SERVICES": "monitor masi"}), sep="|")
+print(ran("promote:run", {}), ran("promote:run", {"SERVICES": "all"}), ran("promote:run", {"SERVICES": "monitor masi"}), sep="|")
 PYCHECK
 )
-check "task promote:prod gone; promote:check and promote:run: no prompt, dependency or variable of their own" \
-  "$(sed -n 1p <<< "$got")" "[] [('promote:check', None, None, None), ('promote:run', None, None, None)]"
-check "promote:check: the plan - every service (none named) or the services named; CONFIRM at any value refused" \
-  "$(sed -n 2p <<< "$got")" "promote.sh|promote.sh monitor masi|[]"
-check "promote:run: --run - every service (none named), all, or the services named; CONFIRM at any value refused" \
-  "$(sed -n 3p <<< "$got")" "promote.sh --run|promote.sh --run all|promote.sh --run monitor masi|[]"
+check "promote:check and promote:run: no prompt, dependency or variable of their own" \
+  "$(sed -n 1p <<< "$got")" "[('promote:check', None, None, None), ('promote:run', None, None, None)]"
+check "promote:check: the plan - every service (none named) or the services named" \
+  "$(sed -n 2p <<< "$got")" "promote.sh|promote.sh monitor masi"
+check "promote:run: --run - every service (none named), all, or the services named" \
+  "$(sed -n 3p <<< "$got")" "promote.sh --run|promote.sh --run all|promote.sh --run monitor masi"
 if [ "$fails" = 0 ]; then echo "promote: ALL-PASS"; else echo "promote: $fails FAILED"; exit 1; fi

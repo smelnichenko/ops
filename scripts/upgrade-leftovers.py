@@ -2,10 +2,9 @@
 """The objects a chart release dropped, deleted where Argo CD leaves them behind.
 
 Argo CD prunes nothing here (prune is off everywhere): an object a chart stops shipping stays on the cluster, tracked
-by its app as needing pruning, and the app stays OutOfSync, so the settle checks after a change never pass. The first
-case: scylla-operator v1.23.0 dropped three CRDs and two ClusterRoles, and the data-operators unit stayed red on the
-copy (2026-11-26). Which objects may go is declared per app in scripts/upgrade-leftovers.json, each entry with the
-release that dropped them and where that is said.
+by its app as needing pruning, and the app stays OutOfSync, so the settle checks after a change never pass. Which
+objects may go is declared per app in scripts/upgrade-leftovers.json, each entry with the release that dropped them
+and where that is said.
 
 For each declared app whose Application file the change moves (git diff <base>...<head> in infra's
 clusters/production/argocd/apps): wait until Argo runs it on the head's chart versions - its spec's targetRevisions
@@ -17,12 +16,11 @@ for that app. A CustomResourceDefinition goes only while no object of its kind e
 delete them too): one that has any refuses the app, and nothing of the app's is deleted. A declaration may name only
 controller wiring (CRDs, RBAC, service accounts, webhooks, config maps, services) - never a workload or anything
 holding data. An object Argo still ships is not touched; one that needs pruning but is not declared is left and said
-- the settle check still fails on it, and names it. On the copy every app is asked to refresh first (the change was
-just pushed), and an app showing an error condition is hard-refreshed once (the repo-server serves a cached failed
-render for an hour).
+- the settle check still fails on it, and names it. Every app is asked to refresh first (the change was just pushed),
+and an app showing an error condition is hard-refreshed once (the repo-server serves a cached failed render for an
+hour).
 
-Usage: scripts/upgrade-leftovers.py --on ten|copy --base <rev> --head <rev> [--minutes N] [--poll S]
-  ten   production, through ssh (BatchMode)
+Usage: scripts/upgrade-leftovers.py --on copy --base <rev> --head <rev> [--minutes N] [--poll S]
   copy  the Vagrant copy's node (kubeadm) as root with the admin kubeconfig, through vagrant ssh (plain ssh with
         VAGRANT_SSH_CONFIG)
   The revisions are infra's (the checkout beside ops, or UPGRADE_LEFTOVERS_INFRA).
@@ -102,12 +100,10 @@ def moved_apps(infra, base, head, declared):
     return moved
 
 
-def kubectl(on, *args):
-    """One kubectl command on the cluster: (rc, its output)."""
+def kubectl(*args):
+    """One kubectl command on the copy's node: (rc, its output)."""
     words = " ".join(shlex.quote(a) for a in args)
-    if on == "ten":
-        argv = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=15", "ten", f"kubectl {words}"]
-    elif os.environ.get("VAGRANT_SSH_CONFIG"):
+    if os.environ.get("VAGRANT_SSH_CONFIG"):
         argv = ["ssh", "-F", os.environ["VAGRANT_SSH_CONFIG"], "kubeadm", f"{COPY_KUBECTL} {words}"]
     else:
         argv = ["vagrant", "ssh", "kubeadm", "-c", f"{COPY_KUBECTL} {words}"]
@@ -118,8 +114,8 @@ def kubectl(on, *args):
     return r.returncode, r.stdout.replace("\r", "")
 
 
-def read_app(on, name):
-    rc, out = kubectl(on, "-n", "argocd", "get", "application", name, "-o", "json")
+def read_app(name):
+    rc, out = kubectl("-n", "argocd", "get", "application", name, "-o", "json")
     if rc != 0:
         return None
     try:
@@ -180,9 +176,9 @@ def describe(obj):
     return f"{obj.get('kind')}/{obj.get('name')}" + (f" in {obj['namespace']}" if obj.get("namespace") else "")
 
 
-def instances(on, crd):
+def instances(crd):
     """The objects of a CRD's kind, anywhere - None when not read."""
-    rc, out = kubectl(on, "get", crd, "--all-namespaces", "-o", "name")
+    rc, out = kubectl("get", crd, "--all-namespaces", "-o", "name")
     return out.split() if rc == 0 else None
 
 
@@ -191,12 +187,12 @@ def resource_type(obj):
     return obj["kind"].lower() + (f".{group}" if group else "")
 
 
-def kinds_empty(on, name, doomed):
+def kinds_empty(name, doomed):
     """Every doomed CRD's kind has no object anywhere - else said, and False (nothing of the app's deleted)."""
     for r in doomed:
         if r.get("kind") != CRD:
             continue
-        found = instances(on, r["name"])
+        found = instances(r["name"])
         if found is None:
             say(f"{name}: the objects of {r['name']} not read - nothing of {name}'s deleted")
             return False
@@ -207,7 +203,7 @@ def kinds_empty(on, name, doomed):
     return True
 
 
-def clear(on, name, app, objects):
+def clear(name, app, objects):
     """Delete the app's declared leftovers - each CRD's kind checked empty first, all before any delete. True when done."""
     declared = {key(o) for o in objects}
     pruning = [r for r in (app.get("status") or {}).get("resources") or [] if leftover(r)]
@@ -215,13 +211,13 @@ def clear(on, name, app, objects):
     for r in pruning:
         if key(r) not in declared:
             say(f"{name}: {describe(r)} needs pruning but is not declared - left (scripts/upgrade-leftovers.json)")
-    if not kinds_empty(on, name, doomed):
+    if not kinds_empty(name, doomed):
         return False
     for r in doomed:
         args = ["delete", resource_type(r), r["name"], "--ignore-not-found", "--wait=true", "--timeout=120s"]
         if r.get("namespace"):
             args += ["-n", r["namespace"]]
-        if kubectl(on, *args)[0] != 0:
+        if kubectl(*args)[0] != 0:
             say(f"{name}: deleting {describe(r)} failed")
             return False
         say(f"{name}: deleted {describe(r)}")
@@ -230,38 +226,38 @@ def clear(on, name, app, objects):
     return True
 
 
-def refresh(on, names, how):
-    """Argo asked to compare again now (the copy: the change was just pushed; hard: past the repo-server's cache, which
-    serves a failed render for an hour). Best effort - the wait judges what Argo shows."""
+def refresh(names, how):
+    """Argo asked to compare again now (the change was just pushed; hard: past the repo-server's cache, which serves a
+    failed render for an hour). Best effort - the wait judges what Argo shows."""
     if names:
-        kubectl(on, "-n", "argocd", "annotate", "applications.argoproj.io", *names, f"{REFRESH}={how}", "--overwrite")
+        kubectl("-n", "argocd", "annotate", "applications.argoproj.io", *names, f"{REFRESH}={how}", "--overwrite")
 
 
-def note_wait(on, name, why, state):
-    """A new reason to wait said; on the copy an error condition hard-refreshed, once an app."""
+def note_wait(name, why, state):
+    """A new reason to wait said; an error condition hard-refreshed, once an app."""
     if why == state["said"].get(name):
         return
     say(f"{name}: waiting - {why}")
     state["said"][name] = why
-    if on == "copy" and why.split(":")[0].endswith("Error") and name not in state["hard"]:
+    if why.split(":")[0].endswith("Error") and name not in state["hard"]:
         state["hard"].add(name)
-        refresh(on, [name], "hard")
+        refresh([name], "hard")
 
 
-def one_round(on, pending, declared, state):
+def one_round(pending, declared, state):
     """One look at each pending app: one ready on two looks in a row cleared and dropped (a look between a compare and
     its sync is no settle), a new reason to wait said. {app: why it waits}, or None on a failure."""
     why = {}
     for name, want in sorted(pending.items()):
-        app = read_app(on, name)
+        app = read_app(name)
         why[name] = waiting_for(app, want)
         if why[name] is not None:
             state["ready"].discard(name)
-            note_wait(on, name, why[name], state)
+            note_wait(name, why[name], state)
         elif name not in state["ready"]:
             state["ready"].add(name)
             why[name] = "ready at one look - looked at again before anything is deleted"
-        elif clear(on, name, app, declared[name]):
+        elif clear(name, app, declared[name]):
             del pending[name]
         else:
             return None
@@ -280,14 +276,13 @@ def load(path):
     return declared
 
 
-def wait_and_clear(on, pending, declared, minutes, poll, now=time.monotonic, sleep=time.sleep):
+def wait_and_clear(pending, declared, minutes, poll, now=time.monotonic, sleep=time.sleep):
     """Look every poll seconds until each pending app is cleared (0), a clear fails or minutes are up (1)."""
-    if on == "copy":
-        refresh(on, ["--all"], "normal")
+    refresh(["--all"], "normal")
     state = {"ready": set(), "said": {}, "hard": set()}
     deadline = now() + minutes * 60
     while True:
-        why = one_round(on, pending, declared, state)
+        why = one_round(pending, declared, state)
         if why is None:
             return 1
         if not pending:
@@ -301,7 +296,7 @@ def wait_and_clear(on, pending, declared, minutes, poll, now=time.monotonic, sle
 
 def parser():
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    p.add_argument("--on", choices=("ten", "copy"), required=True)
+    p.add_argument("--on", choices=("copy",), required=True)  # the cluster it acts on, said on the command line
     p.add_argument("--base", required=True)
     p.add_argument("--head", required=True)
     p.add_argument("--minutes", type=float, default=30)
@@ -326,7 +321,7 @@ def main():
     if not pending:
         say("no declared app moved by the change")
         return 0
-    return wait_and_clear(a.on, pending, declared, a.minutes, a.poll)
+    return wait_and_clear(pending, declared, a.minutes, a.poll)
 
 if __name__ == "__main__":
     sys.exit(main())

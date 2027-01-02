@@ -43,12 +43,6 @@
     group: "{{ agent_box_account.group }}"
     mode: "0700"
 
-# The image was built on the host from a copy of the Dockerfile until CI built it (2026-12-28).
-- name: Remove the build context the host had before the image came from Nexus
-  ansible.builtin.file:
-    path: "{{ agent_box_account.home }}/.agent-box"
-    state: absent
-
 - name: Set the image and the socket of the account's rootless Docker
   ansible.builtin.set_fact:
     # by repository and digest alone: an image pulled by digest has no tag, and named with its tag as well the modules
@@ -186,14 +180,6 @@
         verbose_output: true
         docker_host: "{{ agent_box_docker_host }}"
       register: agent_box_images
-
-    - name: Remove the agent-work tags the host built itself
-      community.docker.docker_image_remove:
-        name: "{{ item }}"
-        docker_host: "{{ agent_box_docker_host }}"
-      loop: >-
-        {{ agent_box_images.images | map(attribute='RepoTags') | select() | flatten | select('match', '^agent-work:')
-           | list }}
 
     - name: Remove the earlier images of the box's container
       community.docker.docker_image_remove:

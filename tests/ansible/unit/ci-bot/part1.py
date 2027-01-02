@@ -1,27 +1,30 @@
 # A part of ci-bot's cases: run by drive.py (exec'd in its globals - its fakes, fixtures and helpers), one part a
 # harness (ci-bot, -2, -3, -4), so the suite runs the four side by side - in one, its ~45 playbook runs in a row were
 # the unit step's critical path (930 s of its 961 in CI, pipeline 1260). Each part resets the fakes it reads.
-# ── setup-ci-bot.yml: first run, from production's state today ───────────────────────────────────────────────────
+# ── setup-ci-bot.yml: a run, from production's state ─────────────────────────────────────────────────────────────
 reset()
+first_ids = {t["name"]: t["id"] for t in fixture()["teams"].values()}
 rc, out = run()
 s, v = fstate(), kv()
-toks = bot_tokens(s)
-check("first run: passes", (rc, tail(out) if rc else ""), (0, ""))
-check("first run: the bot is no admin (no must-change, may log in) - its teams' scope exactly: ci code+packages write "
-      "on infra alone, ci-clone code read on admin chat chess masi, no repository made, each holding the bot alone",
-      scope_view(s), WANT_SCOPE)
-check("first run: four tokens on the bot, each its scope alone (infra write:repository, registry write:package, "
-      "clone read:repository, pull read:package), named ci-<use>-<UTC time>",
-      (kinds(toks), all(re.match(r"^ci-(infra|registry|clone|pull)-\d{8}T\d{6}$", t["name"]) for t in toks)),
-      (WANT_KINDS, True))
-check("first run: minted as the bot (basic auth), never as the admin",
+held, toks = bot_tokens(s)[:K], bot_tokens(s)[K:]
+check("a run: passes", (rc, tail(out) if rc else ""), (0, ""))
+check("a run: the bot is no admin (no must-change, may log in) - its teams' scope exactly: ci code+packages write "
+      "on infra alone, ci-clone code read on admin chat chess masi, no repository made, each holding the bot alone; the "
+      "same teams, none made again",
+      (scope_view(s), {t["name"]: t["id"] for t in s["state"]["teams"].values()}), (WANT_SCOPE, first_ids))
+check("a run: four new tokens on the bot, each its scope alone (infra write:repository, registry write:package, "
+      "clone read:repository, pull read:package), named ci-<use>-<UTC time>; the four Vault and the cluster held kept",
+      ([t["sha1"] for t in held], kinds(toks),
+       all(re.match(r"^ci-(infra|registry|clone|pull)-\d{8}T\d{6}$", t["name"]) for t in toks)),
+      ([HELD[kind] for kind, _ in WANT_KINDS], WANT_KINDS, True))
+check("a run: minted as the bot (basic auth), never as the admin",
       sorted({str(e["auth"]) for e in s["log"] if e["method"] == "POST" and e["path"].endswith("/tokens")}),
       [str(["basic", BOT])])
-check("first run: Vault holds the bot's tokens and name, every other property kept as it was, one write with the "
+check("a run: Vault holds the new tokens and the bot's name, every other property kept as it was, one write with the "
       "version read (cas 3); the run says the versions (v3 -> v4) - v3 is what a rollback goes back to",
       (dv(v), [w["cas"] for w in v["writes"]], "Vault versions v3 -> v4" in flat(out)),
       ({"data": vault_expect(toks), "version": 4}, [3], True))
-check("first run: the registry token proven on the registry itself - a bearer from /v2/token, an upload to "
+check("a run: the registry token proven on the registry itself - a bearer from /v2/token, an upload to "
       "schnappy/masi started and cancelled, none left open",
       ([(e["method"], re.sub(r"[0-9a-f]{16}$", "<uuid>", e["path"])) for e in s["log"] if e["path"].startswith("/v2/")],
        s["state"].get("uploads")),
@@ -29,18 +32,14 @@ check("first run: the registry token proven on the registry itself - a bearer fr
         ("DELETE", "/v2/schnappy/masi/blobs/uploads/<uuid>"),
         ("GET", "/v2/token"), ("POST", "/v2/schnappy/masi/blobs/uploads/"), ("GET", "/v2/schnappy/masi/tags/list"),
         ("GET", "/v2/schnappy/masi/manifests/9f8e7d6")], []))
-check("first run: the pull token proven pull-only - a bearer from /v2/token, its push (an upload) refused, a manifest of "
+check("a run: the pull token proven pull-only - a bearer from /v2/token, its push (an upload) refused, a manifest of "
       "schnappy/masi read",
       [(e["method"], e["path"].split("/")[-1] or e["path"].split("/")[-2], str(e["auth"])) for e in s["log"]
        if e["path"].startswith("/v2/") and e["auth"] and e["auth"][0] == "token"][-4:],
       [("GET", "token", str(["token", BOT])), ("POST", "uploads", str(["token", BOT])),
        ("GET", "list", str(["token", BOT])), ("GET", "9f8e7d6", str(["token", BOT]))])
-check("first run: the admin's tokens untouched (retired only on --tags retire)",
-      sorted(t["name"] for t in s["state"]["tokens"].values() if t["user"] == "forgejo_admin"),
-      ["argocd-readonly", "woodpecker-clone", "woodpecker-infra"])
-check("first run: what the bot can do, as Forgejo computes it from its teams: push on infra alone, admin nowhere",
+check("a run: what the bot can do, as Forgejo computes it from its teams: push on infra alone, admin nowhere",
       bot_rights(s["state"]), (["infra"], []))
-first_ids = {t["name"]: t["id"] for t in s["state"]["teams"].values()}
 
 # ── reruns: the same account and teams; new tokens; none deleted that the cluster may still hold ─────────────────
 time.sleep(1.1)  # a new second: the next run's token names
@@ -49,19 +48,21 @@ s2, v2 = fstate(), kv()
 toks2 = bot_tokens(s2)
 check("rerun: passes, the account and the teams as they were (same teams, not made again)",
       (rc, scope_view(s2), {t["name"]: t["id"] for t in s2["state"]["teams"].values()}), (0, WANT_SCOPE, first_ids))
-check("rerun: the run-1 tokens kept, three new ones, Vault on the new ones, every other property still kept",
-      ([t["id"] for t in toks2[:K]], kinds(toks2[K:]), dv(v2)["data"]),
-      ([t["id"] for t in toks], WANT_KINDS, vault_expect(toks2[K:])))
+check("rerun: the tokens the cluster holds and the first run's (Vault held them) kept, four new ones, Vault on the new "
+      "ones, every other property still kept",
+      ([t["id"] for t in toks2[:2 * K]], kinds(toks2[2 * K:]), dv(v2)["data"]),
+      ([t["id"] for t in held + toks], WANT_KINDS, vault_expect(toks2[2 * K:])))
 time.sleep(1.1)
 rc, out = run()
 s3, v3 = fstate(), kv()
 toks3 = bot_tokens(s3)
-check("a third run within 3 h: run 1's tokens kept too - Vault no longer holds them, but External Secrets may not "
-      "have synced since (the cluster's Secret may still hand them to CI); account and teams unchanged",
-      (rc, [t["id"] for t in toks3[:2 * K]], kinds(toks3[2 * K:]), len(toks3), scope_view(s3),
-       dv(v3)["data"] == vault_expect(toks3[2 * K:])),
-      (0, [t["id"] for t in toks2], WANT_KINDS, 3 * K, WANT_SCOPE, True))
-# hours later: runs 1 and 2's tokens over 3 h old and not in Vault - deleted; run 3's over 3 h old but in Vault - kept;
+check("a third run within 3 h: the first run's tokens kept too - Vault no longer holds them, but External Secrets may "
+      "not have synced since (the cluster's Secret may still hand them to CI); account and teams unchanged",
+      (rc, [t["id"] for t in toks3[:3 * K]], kinds(toks3[3 * K:]), len(toks3), scope_view(s3),
+       dv(v3)["data"] == vault_expect(toks3[3 * K:])),
+      (0, [t["id"] for t in toks2], WANT_KINDS, 4 * K, WANT_SCOPE, True))
+# hours later, the cluster on Vault's tokens: every earlier token over 3 h old and not in Vault - deleted; the third
+# run's over 3 h old but in Vault - kept;
 # one 2 h 30 min old, not in Vault - kept (30 min short of the limit: a slow run - CI on 4 busy CPUs - must not age it past
 # 3 h before the playbook reads its clock; 2 h 59 min failed ops main 2026-10-27, pipeline 887)
 st = copy.deepcopy(s3["state"])
@@ -73,33 +74,37 @@ young = {"id": st["seq"], "user": BOT, "name": "ci-infra-" + stamp(2.5), "sha1":
          "scopes": ["write:repository"]}
 young["token_last_eight"] = young["sha1"][-8:]
 st["tokens"][str(young["id"])] = young
+last = {t["name"].split("-")[1]: t["sha1"] for t in toks3[3 * K:]}
 reset(st, {"schnappy/woodpecker-ci": dv(v3)})
+ten(secret={k + "_token": last.get(n, "") for k, n in (("infra_repo", "infra"), ("registry", "registry"),
+                                                        ("clone", "clone"))},
+    pull={ns: last.get("pull", "") for ns in PULL_NS})
 rc, out = run()
 s10 = fstate()
 aged = {t["id"]: t["name"] for t in st["tokens"].values() if t["user"] == BOT}
-check("a run over 3 h later: the tokens over 3 h old Vault does not hold deleted (runs 1 and 2); those Vault held "
-      "kept however old (run 3), one under 3 h old kept; three new; the deleted ones named in the run's summary",
+check("a run over 3 h later: the tokens over 3 h old neither Vault nor the cluster holds deleted (every earlier one); "
+      "those Vault held kept however old (the third run's), one under 3 h old kept; four new; the deleted ones named in "
+      "the run's summary",
       (rc, sorted(t["id"] for t in bot_tokens(s10))[:K + 1], len(bot_tokens(s10)),
-       all(aged[i] in flat(out) for i in [t["id"] for t in toks3[:2 * K]]) and "bot tokens deleted:" in flat(out)),
-      (0, sorted([t["id"] for t in toks3[2 * K:]] + [young["id"]]), 2 * K + 1, True))
+       all(aged[i] in flat(out) for i in [t["id"] for t in toks3[:3 * K]]) and "bot tokens deleted:" in flat(out)),
+      (0, sorted([t["id"] for t in toks3[3 * K:]] + [young["id"]]), 2 * K + 1, True))
 check("  ... ten read for it, read only: the ExternalSecrets' Ready, woodpecker-ci-secrets and every namespace's "
       "pull secret (get alone)",
       sorted(set(kubectl_calls())), sorted(READ_ON_TEN))
-by_id = {t["id"]: t for t in toks3}
-# held still (External Secrets not synced since): run 1's infra token in woodpecker-ci-secrets, run 2's registry token
-# in woodpecker's forgejo-registry, run 1's pull token in schnappy-production's
+# held still (External Secrets not synced since): the first run's infra token in woodpecker-ci-secrets, the second
+# run's registry token in woodpecker's forgejo-registry, the first run's pull token in schnappy-production's
 # (padded: a broken playbook that minted fewer reaches the check below as a failure, not as an IndexError)
-pad = toks3 + [{"id": -1, "sha1": "none", "name": "none"}] * (3 * K)
-held_infra, held_reg, held_pull = pad[0], pad[K + 1], pad[3]
+pad = toks3 + [{"id": -1, "sha1": "none", "name": "none"}] * (4 * K)
+held_infra, held_reg, held_pull = pad[K], pad[2 * K + 1], pad[K + 3]
 reset(copy.deepcopy(st), {"schnappy/woodpecker-ci": dv(v3)})
 ten(secret={"infra_repo_token": held_infra["sha1"]},
     pull={"woodpecker": held_reg["sha1"], "schnappy-production": held_pull["sha1"]})
 rc, out = run()
-check("a run over 3 h later with the cluster still holding three old tokens (run 1's infra token in "
-      "woodpecker-ci-secrets, run 2's registry token in woodpecker's forgejo-registry, run 1's pull token in "
-      "schnappy-production's): those three kept, the others deleted",
+check("a run over 3 h later with the cluster still holding three old tokens (the first run's infra token in "
+      "woodpecker-ci-secrets, the second run's registry token in woodpecker's forgejo-registry, the first run's pull "
+      "token in schnappy-production's): those three kept, the others deleted",
       (rc, sorted(t["id"] for t in bot_tokens(fstate()))[:K + 4], len(bot_tokens(fstate()))),
-      (0, sorted([held_infra["id"], held_reg["id"], held_pull["id"], young["id"]] + [t["id"] for t in toks3[2 * K:]]),
+      (0, sorted([held_infra["id"], held_reg["id"], held_pull["id"], young["id"]] + [t["id"] for t in toks3[3 * K:]]),
        2 * K + 4))
 for label, k8s, said in (
         ("ten not read (kubectl refused)", {"down": True}, "ten not read"),

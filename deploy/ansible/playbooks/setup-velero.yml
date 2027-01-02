@@ -1,447 +1,12 @@
 ---
-# Setup Velero + Backup MinIO for k8s cluster backups - the install from before Argo CD owned Velero (infra's velero
-# app; the backup store is the Pis'). Where that Application exists the first play ends at once: its pinned chart and
-# in-cluster MinIO would roll Velero back under Argo and bring back a retired store. The second play, the offsite git
-# mirror of the Forgejo organisation's repositories to the Pis (a daily timer on ten), runs either way.
-#
-# Prerequisites:
-#   - kubeadm cluster running (setup-kubeadm.yml)
-#   - /mnt/backups mounted (backup partition)
+# The offsite git mirror: every repository of the schnappy organisation mirrored from Forgejo and pushed to the Pis
+# daily (offsite-backup.timer on ten), an extra copy of the code that KEEPS what it held: nothing Forgejo deletes or
+# rewrites is deleted from it (pushed without deletions, every ref update logged and never expired, no gc there) - a
+# repository wiped or rolled back in Forgejo fails the run by name instead of wiping its backup.
 #
 # Usage:
 #   ansible-playbook -i inventory/production.yml playbooks/setup-velero.yml
 #
-- name: Setup Velero + Backup MinIO
-  hosts: target
-  become: true
-  gather_facts: false
-
-  vars:
-    velero_namespace: velero
-    velero_chart_version: "11.4.0"
-    velero_backup_path: "/mnt/backups/minio"
-    velero_minio_storage_size: "100Gi"
-    minio_image: "quay.io/minio/minio:RELEASE.2025-09-07T16-13-09Z"
-
-  tasks:
-    - name: Does Argo CD own Velero (its Application)
-      ansible.builtin.command: >-
-        kubectl --kubeconfig /etc/kubernetes/admin.conf -n argocd get application velero --ignore-not-found -o name
-      register: _velero_by_argo
-      changed_when: false
-      check_mode: false
-
-    - name: Argo CD owns Velero - nothing here to install
-      when: _velero_by_argo.stdout | length > 0
-      block:
-        - name: Skipped
-          ansible.builtin.debug:
-            msg: "VELERO IS ARGO CD'S (infra's velero app): its install and the in-cluster MinIO skipped"
-        - name: End this play
-          ansible.builtin.meta: end_play
-
-    # ================================================================
-    # Phase 1: Create namespace and backup directory
-    # ================================================================
-
-    - name: Create velero namespace
-      kubernetes.core.k8s:
-        kubeconfig: /etc/kubernetes/admin.conf
-        state: present
-        definition:
-          apiVersion: v1
-          kind: Namespace
-          metadata:
-            name: "{{ velero_namespace }}"
-            labels:
-              pod-security.kubernetes.io/enforce: privileged
-              pod-security.kubernetes.io/audit: privileged
-              pod-security.kubernetes.io/warn: privileged
-
-    - name: Create backup directory on host
-      ansible.builtin.file:
-        path: "{{ velero_backup_path }}"
-        state: directory
-        owner: "1000"
-        group: "1000"
-        mode: '0755'
-
-    # ================================================================
-    # Phase 2: Deploy Backup MinIO (HostPath for predictable location)
-    # ================================================================
-
-    - name: Deploy backup MinIO PersistentVolume
-      kubernetes.core.k8s:
-        kubeconfig: /etc/kubernetes/admin.conf
-        state: present
-        definition:
-          apiVersion: v1
-          kind: PersistentVolume
-          metadata:
-            name: minio-backup-pv
-            labels:
-              app: minio-backup
-          spec:
-            capacity:
-              storage: "{{ velero_minio_storage_size }}"
-            accessModes:
-              - ReadWriteOnce
-            storageClassName: manual
-            hostPath:
-              path: "{{ velero_backup_path }}"
-              type: DirectoryOrCreate
-            persistentVolumeReclaimPolicy: Retain
-
-    - name: Deploy backup MinIO PersistentVolumeClaim
-      kubernetes.core.k8s:
-        kubeconfig: /etc/kubernetes/admin.conf
-        state: present
-        definition:
-          apiVersion: v1
-          kind: PersistentVolumeClaim
-          metadata:
-            name: minio-backup-pvc
-            namespace: "{{ velero_namespace }}"
-          spec:
-            accessModes:
-              - ReadWriteOnce
-            storageClassName: manual
-            resources:
-              requests:
-                storage: "{{ velero_minio_storage_size }}"
-            selector:
-              matchLabels:
-                app: minio-backup
-
-    # minio-backup-secret managed by ExternalSecret (Vault)
-    - name: Deploy backup MinIO Deployment
-      kubernetes.core.k8s:
-        kubeconfig: /etc/kubernetes/admin.conf
-        state: present
-        definition:
-          apiVersion: apps/v1
-          kind: Deployment
-          metadata:
-            name: minio-backup
-            namespace: "{{ velero_namespace }}"
-            labels:
-              app: minio-backup
-          spec:
-            replicas: 1
-            strategy:
-              type: Recreate
-            selector:
-              matchLabels:
-                app: minio-backup
-            template:
-              metadata:
-                labels:
-                  app: minio-backup
-              spec:
-                securityContext:
-                  runAsNonRoot: true
-                  runAsUser: 1000
-                  runAsGroup: 1000
-                  fsGroup: 1000
-                  fsGroupChangePolicy: OnRootMismatch
-                  seccompProfile:
-                    type: RuntimeDefault
-                containers:
-                  - name: minio
-                    image: "{{ minio_image }}"
-                    command: ["minio", "server", "/data", "--console-address", ":9001"]
-                    envFrom:
-                      - secretRef:
-                          name: minio-backup-secret
-                    ports:
-                      - containerPort: 9000
-                        name: api
-                      - containerPort: 9001
-                        name: console
-                    securityContext:
-                      allowPrivilegeEscalation: false
-                      capabilities:
-                        drop:
-                          - ALL
-                    resources:
-                      requests:
-                        cpu: 50m
-                        memory: 256Mi
-                      limits:
-                        cpu: 500m
-                        memory: 1Gi
-                    volumeMounts:
-                      - name: data
-                        mountPath: /data
-                    livenessProbe:
-                      httpGet:
-                        path: /minio/health/live
-                        port: 9000
-                      initialDelaySeconds: 10
-                      periodSeconds: 30
-                    readinessProbe:
-                      httpGet:
-                        path: /minio/health/ready
-                        port: 9000
-                      initialDelaySeconds: 5
-                      periodSeconds: 10
-                volumes:
-                  - name: data
-                    persistentVolumeClaim:
-                      claimName: minio-backup-pvc
-
-    - name: Deploy backup MinIO Service
-      kubernetes.core.k8s:
-        kubeconfig: /etc/kubernetes/admin.conf
-        state: present
-        definition:
-          apiVersion: v1
-          kind: Service
-          metadata:
-            name: minio-backup
-            namespace: "{{ velero_namespace }}"
-          spec:
-            selector:
-              app: minio-backup
-            ports:
-              - name: api
-                port: 9000
-                targetPort: 9000
-              - name: console
-                port: 9001
-                targetPort: 9001
-
-    - name: Wait for backup MinIO to be ready
-      kubernetes.core.k8s_info:
-        kubeconfig: /etc/kubernetes/admin.conf
-        api_version: apps/v1
-        kind: Deployment
-        name: minio-backup
-        namespace: "{{ velero_namespace }}"
-      register: minio_backup_deploy
-      retries: 24
-      delay: 5
-      until:
-        - minio_backup_deploy.resources | length > 0
-        - minio_backup_deploy.resources[0].status.readyReplicas | default(0) == minio_backup_deploy.resources[0].spec.replicas
-        - minio_backup_deploy.resources[0].status.updatedReplicas | default(0) == minio_backup_deploy.resources[0].spec.replicas
-
-    - name: Create velero bucket in MinIO
-      vars:
-        # AWS's own CLI, as platform's s3gw bucket Job: MinIO withdrew its mc images on 2026-09-24 (quay.io 401,
-        # docker.io gone)
-        s3_image: "amazon/aws-cli:2.37.1@sha256:b0dd5a4d216a1786863541a201baa7b7b4c5032bec9c6e72c38d01cafd7e8db8"
-        minio_url: "http://minio-backup.{{ velero_namespace }}.svc:9000"
-        # the server's own keys, from its Secret into the pod's environment - never on a command line (templated in,
-        # they were on kubectl's on ten; as mc's arguments, on the node's /proc)
-        s3_cmd: >-
-          set -e; s3() { aws --endpoint-url {{ minio_url }} s3api "$@"; };
-          if s3 head-bucket --bucket velero > /dev/null 2>&1; then echo "BUCKET EXISTS";
-          else s3 create-bucket --bucket velero > /dev/null; echo "BUCKET CREATED"; fi
-        pod_overrides:
-          spec:
-            securityContext:
-              runAsNonRoot: true
-              runAsUser: 1000
-              seccompProfile:
-                type: RuntimeDefault
-            containers:
-              - name: minio-setup
-                image: "{{ s3_image }}"
-                command: ["sh", "-c", "{{ s3_cmd }}"]
-                env:
-                  - name: AWS_ACCESS_KEY_ID
-                    valueFrom: {secretKeyRef: {name: minio-backup-secret, key: MINIO_ROOT_USER}}
-                  - name: AWS_SECRET_ACCESS_KEY
-                    valueFrom: {secretKeyRef: {name: minio-backup-secret, key: MINIO_ROOT_PASSWORD}}
-                  - name: AWS_DEFAULT_REGION
-                    value: us-east-1
-                  - name: HOME  # the CLI's cache, writable as uid 1000
-                    value: /tmp
-                securityContext:
-                  allowPrivilegeEscalation: false
-                  capabilities:
-                    drop: ["ALL"]
-      # its result judged: a failure (the image, the store, the keys) fails the step - `|| true` hid every one
-      ansible.builtin.shell: |
-        set -o pipefail
-        kubectl run minio-setup --rm -i \
-          --restart=Never \
-          -n {{ velero_namespace }} \
-          --image={{ s3_image }} \
-          --overrides='{{ pod_overrides | to_json }}' 2>&1
-      args:
-        executable: /bin/bash
-      register: _bucket
-      changed_when: "'BUCKET CREATED' in _bucket.stdout"
-
-    # ================================================================
-    # Phase 3: Deploy Velero
-    # ================================================================
-
-    - name: Add vmware-tanzu Helm repo
-      check_mode: false  # the node's chart index only: a preview then installs against a current one
-      kubernetes.core.helm_repository:
-        name: vmware-tanzu
-        repo_url: https://vmware-tanzu.github.io/helm-charts
-      environment:
-        KUBECONFIG: /etc/kubernetes/admin.conf
-
-    # velero-credentials managed by ExternalSecret (Vault)
-    - name: Wait for Velero credentials secret
-      kubernetes.core.k8s_info:
-        kubeconfig: /etc/kubernetes/admin.conf
-        api_version: v1
-        kind: Secret
-        name: velero-credentials
-        namespace: "{{ velero_namespace }}"
-      register: velero_secret
-      retries: 12
-      delay: 10
-      until: velero_secret.resources | length > 0
-      no_log: true
-
-    - name: Install Velero CRDs
-      ansible.builtin.shell: |
-        kubectl apply --server-side -f https://raw.githubusercontent.com/vmware-tanzu/helm-charts/main/charts/velero/crds/backups.yaml \
-          -f https://raw.githubusercontent.com/vmware-tanzu/helm-charts/main/charts/velero/crds/backupstoragelocations.yaml \
-          -f https://raw.githubusercontent.com/vmware-tanzu/helm-charts/main/charts/velero/crds/deletebackuprequests.yaml \
-          -f https://raw.githubusercontent.com/vmware-tanzu/helm-charts/main/charts/velero/crds/downloadrequests.yaml \
-          -f https://raw.githubusercontent.com/vmware-tanzu/helm-charts/main/charts/velero/crds/podvolumebackups.yaml \
-          -f https://raw.githubusercontent.com/vmware-tanzu/helm-charts/main/charts/velero/crds/podvolumerestores.yaml \
-          -f https://raw.githubusercontent.com/vmware-tanzu/helm-charts/main/charts/velero/crds/restores.yaml \
-          -f https://raw.githubusercontent.com/vmware-tanzu/helm-charts/main/charts/velero/crds/schedules.yaml \
-          -f https://raw.githubusercontent.com/vmware-tanzu/helm-charts/main/charts/velero/crds/serverstatusrequests.yaml \
-          -f https://raw.githubusercontent.com/vmware-tanzu/helm-charts/main/charts/velero/crds/volumesnapshotlocations.yaml \
-          -f https://raw.githubusercontent.com/vmware-tanzu/helm-charts/main/charts/velero/crds/datadownloads.yaml \
-          -f https://raw.githubusercontent.com/vmware-tanzu/helm-charts/main/charts/velero/crds/datauploads.yaml \
-          -f https://raw.githubusercontent.com/vmware-tanzu/helm-charts/main/charts/velero/crds/backuprepositories.yaml
-      changed_when: false
-
-    - name: Deploy Velero via Helm
-      kubernetes.core.helm:
-        kubeconfig: /etc/kubernetes/admin.conf
-        name: velero
-        chart_ref: vmware-tanzu/velero
-        chart_version: "{{ velero_chart_version }}"
-        release_namespace: "{{ velero_namespace }}"
-        skip_crds: true
-        disable_hook: true
-        values:
-          initContainers:
-            - name: velero-plugin-for-aws
-              image: velero/velero-plugin-for-aws:v1.11.1
-              volumeMounts:
-                - name: plugins
-                  mountPath: /target
-          credentials:
-            useSecret: true
-            existingSecret: velero-credentials
-          configuration:
-            backupStorageLocation:
-              - name: default
-                provider: aws
-                bucket: velero
-                config:
-                  region: us-east-1
-                  s3ForcePathStyle: "true"
-                  s3Url: "http://minio-backup.{{ velero_namespace }}.svc:9000"
-            volumeSnapshotLocation: []
-            defaultVolumesToFsBackup: true
-            features: ""
-          deployNodeAgent: true
-          snapshotsEnabled: false
-          schedules:
-            schnappy-daily:
-              disabled: false
-              schedule: "0 2 * * *"
-              useOwnerReferencesInBackup: false
-              template:
-                ttl: 168h
-                includedNamespaces:
-                  - schnappy
-                defaultVolumesToFsBackup: true
-            full-weekly:
-              disabled: false
-              schedule: "0 3 * * 0"
-              useOwnerReferencesInBackup: false
-              template:
-                ttl: 720h
-                includedNamespaces:
-                  - "*"
-                defaultVolumesToFsBackup: true
-          resources:
-            requests:
-              cpu: 100m
-              memory: 128Mi
-            limits:
-              cpu: 1000m
-              memory: 512Mi
-      environment:
-        KUBECONFIG: /etc/kubernetes/admin.conf
-
-    - name: Wait for Velero deployment to be ready
-      kubernetes.core.k8s_info:
-        kubeconfig: /etc/kubernetes/admin.conf
-        api_version: apps/v1
-        kind: Deployment
-        name: velero
-        namespace: "{{ velero_namespace }}"
-      register: velero_deploy
-      retries: 24
-      delay: 5
-      until:
-        - velero_deploy.resources | length > 0
-        - velero_deploy.resources[0].status.readyReplicas | default(0) == velero_deploy.resources[0].spec.replicas
-        - velero_deploy.resources[0].status.updatedReplicas | default(0) == velero_deploy.resources[0].spec.replicas
-
-    # ================================================================
-    # Phase 4: Network policies
-    # ================================================================
-
-    # Argo CD-managed via infra repo
-    - name: Apply velero-default-deny NetworkPolicy
-      kubernetes.core.k8s:
-        kubeconfig: /etc/kubernetes/admin.conf
-        state: present
-        definition:
-          apiVersion: networking.k8s.io/v1
-          kind: NetworkPolicy
-          metadata:
-            name: velero-default-deny
-            namespace: "{{ velero_namespace }}"
-          spec:
-            podSelector: {}
-            policyTypes:
-              - Ingress
-
-    - name: Apply velero-to-minio NetworkPolicy
-      kubernetes.core.k8s:
-        kubeconfig: /etc/kubernetes/admin.conf
-        state: present
-        definition:
-          apiVersion: networking.k8s.io/v1
-          kind: NetworkPolicy
-          metadata:
-            name: velero-to-minio
-            namespace: "{{ velero_namespace }}"
-          spec:
-            podSelector:
-              matchLabels:
-                app: minio-backup
-            policyTypes:
-              - Ingress
-            ingress:
-              - from:
-                  - podSelector: {}
-                ports:
-                  - protocol: TCP
-                    port: 9000
-
-# Every repository of the schnappy organisation mirrored from Forgejo and pushed to the Pis daily (offsite-backup.timer),
-# an extra copy of the code that KEEPS what it held: nothing Forgejo deletes or rewrites is deleted from it (pushed
-# without deletions, every ref update logged and never expired, no gc there) - a repository wiped or rolled back in
-# Forgejo fails the run by name instead of wiping its backup
 - name: Offsite git mirror to the Pis
   hosts: target
   become: true
@@ -476,7 +41,7 @@
     # each repository pushed to a bare one of its own on the Pi at the VIP; the run's last-success beside them
     git_mirror_pi_dir: /mnt/backups/git-mirror
     # the only thing the mirror's key may run on a Pi (its forced command): check, init, refs, git-receive-pack,
-    # last-success, keep-unmarked - their arguments checked, each bounded, the volume's mount checked at each
+    # last-success - their arguments checked, each bounded, the volume's mount checked at each
     git_mirror_gate: /usr/local/bin/git-mirror-gate
     # the address the Pis see the push come from (the mirror's key is accepted from it alone)
     git_mirror_from: "{{ ansible_host }}"
@@ -487,12 +52,6 @@
     # the key the sync pushes with: the mirror's own (made where none, in its directory - not its user's own key, which
     # logs in to a Pi with a shell), authorized on both Pis - the VIP's either - for the gate alone, from ten alone
     _git_mirror_key: "{{ offsite_backup_ssh_key | default(git_mirror_dir ~ '/id_ed25519') }}"
-    # the old mirror's key - ten's own login key for its user (sm@ten, ~/.ssh/id_ed25519), hand-added to pi1 once with
-    # no restriction: a shell and sudo there from ten. Its last login 2026-11-15 04:04 (pi1's sshd), the old script's
-    # last run; the mirror pushes with its own restricted key since. Retired: removed from each Pi, exactly this key -
-    # never one read from ten at the run (a key copied there - the controller's - would have locked Ansible out)
-    git_mirror_retired_keys:
-      - ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIB9EAL7urRI7nrWQ/9u6qNumPsn2zb0konaHUmbpoSE2
     # the sync's result for Prometheus (node_exporter's textfile collector, setup-host-hardening.yml): its last good
     # run's time and how many repositories it mirrored - OffsiteGitMirrorMissing fires when none is recent,
     # OffsiteGitMirrorShrank when it mirrors fewer than it did (the old job failed every night unnoticed from 2026-07,
@@ -562,8 +121,6 @@
       #   refs <name>            how many refs it holds (0: none, or no repository)
       #   git-receive-pack '<dir>/<name>.git'   a push into one the mirror made
       #   last-success <time>    the run's time (YYYYMMDDTHHMMSSZ) written whole
-      #   keep-unmarked          a repository the mirror did not make kept under <name>.pre-mirror-<time>.git - never
-      #                          pushed over
       set -uo pipefail
       dir=${GIT_MIRROR_GATE_DIR:-{{ git_mirror_pi_dir }}}
       {% raw %}
@@ -588,7 +145,7 @@
           if [ ! -e "$r" ]; then
             g init -q --bare "$r" && g -C "$r" config mirror.made-by offsite-git-mirror || { say "${a[1]}: not made"; exit 4; }
           fi
-          marked "$r" || { say "${a[1]}.git was not made by this mirror - left as it is (keep-unmarked keeps it aside)"; exit 5; }
+          marked "$r" || { say "${a[1]}.git was not made by this mirror - left as it is"; exit 5; }
           for kv in core.logAllRefUpdates=always gc.reflogExpire=never gc.reflogExpireUnreachable=never gc.pruneExpire=never \
                     gc.auto=0 receive.autogc=false receive.denyDeletes=true receive.denyNonFastForwards=false; do
             g -C "$r" config "${kv%%=*}" "${kv#*=}" || { say "${a[1]}: $kv not set"; exit 4; }
@@ -614,18 +171,6 @@
           mounted
           timeout 60 sh -c 'printf "%s\n" "$1" > "$2/last-success.new" && mv -f "$2/last-success.new" "$2/last-success"' \
             - "${a[1]}" "$dir" || { say "last-success not written"; exit 4; } ;;
-        keep-unmarked)
-          [ "${#a[@]}" -eq 1 ] || { say "keep-unmarked takes nothing"; exit 2; }
-          mounted
-          now=$(date -u +%Y%m%dT%H%M%SZ)
-          for r in "$dir"/*.git; do
-            [ -d "$r" ] || continue
-            case "$r" in *.pre-mirror-*.git) continue ;; esac
-            marked "$r" && continue
-            k=${r%.git}.pre-mirror-$now.git
-            timeout 60 mv "$r" "$k" || { say "$r not kept aside"; exit 4; }
-            echo "kept $(basename "$r") as $(basename "$k")"
-          done ;;
         *)
           say "refused: ${SSH_ORIGINAL_COMMAND:-(no command)}"
           exit 2 ;;
@@ -900,55 +445,6 @@
         - not ansible_check_mode
         - git_mirror_user not in (_git_mirror_members.json | map(attribute='login') | list)
 
-    # the admin's own git-mirror-* tokens - this play minted the mirror's token on the admin before (2026-10) - revoked:
-    # no admin's token made for automation is left live. Page by page, ten of 50, the last one not full
-    - name: The admin's tokens, page by page
-      loop: "{{ range(1, 11) | list }}"
-      ansible.builtin.uri:
-        follow_redirects: none
-        url: "{{ _git_mirror_forgejo }}/users/{{ forgejo_admin_user }}/tokens?limit=50&page={{ item }}"
-        url_username: "{{ forgejo_admin_user }}"
-        url_password: "{{ forgejo_admin_password }}"
-        force_basic_auth: true
-        status_code: 200
-      register: _git_mirror_admin_tokens
-      changed_when: false
-      no_log: true
-      when:
-        - git_mirror_enabled | default(true) | bool
-        - not _git_mirror_token_works | bool
-        - not ansible_check_mode
-
-    - name: Every one of the admin's tokens read (the last page not full)
-      ansible.builtin.assert:
-        that: (_git_mirror_admin_tokens.results | last).json | length < 50
-        fail_msg: "REFUSED: the admin has more than 500 tokens - not all read; delete the stale ones by hand"
-        quiet: true
-      when:
-        - git_mirror_enabled | default(true) | bool
-        - not _git_mirror_token_works | bool
-        - not ansible_check_mode
-
-    - name: The admin's mirror tokens of before revoked
-      ansible.builtin.uri:
-        follow_redirects: none
-        url: "{{ _git_mirror_forgejo }}/users/{{ forgejo_admin_user }}/tokens/{{ item.id }}"
-        method: DELETE
-        url_username: "{{ forgejo_admin_user }}"
-        url_password: "{{ forgejo_admin_password }}"
-        force_basic_auth: true
-        status_code: [204, 404]  # gone already (deleted meanwhile) is what it wants
-      loop: >-
-        {{ _git_mirror_admin_tokens.results | default([]) | map(attribute='json', default=[]) | flatten
-           | selectattr('name', 'match', '^git-mirror-') | list }}
-      loop_control:
-        label: "{{ item.name }}"
-      no_log: true
-      when:
-        - git_mirror_enabled | default(true) | bool
-        - not _git_mirror_token_works | bool
-        - not ansible_check_mode
-
     - name: A new token for the mirror - its reads alone
       ansible.builtin.uri:
         follow_redirects: none
@@ -1143,17 +639,6 @@
         - git_mirror_enabled | default(true) | bool
         - _git_mirror_pubkey.stdout is defined
 
-    # the old mirror's key, retired: removed from each Pi for the mirror's user (exactly that key - the user's others stay)
-    - name: The old mirror's key - ten's own, no restriction - removed from each Pi
-      ansible.posix.authorized_key:
-        user: "{{ _git_mirror_owner }}"
-        key: "{{ item.1 }}"
-        state: absent
-      delegate_to: "{{ item.0 }}"
-      loop: "{{ groups['pis'] | product(git_mirror_retired_keys) | list }}"
-      become: true
-      when: git_mirror_enabled | default(true) | bool
-
     # the push goes to the VIP - pi1's or pi2's address, as keepalived has it: both Pis' own host keys (read from them
     # over Ansible's checked connections) known under one alias, and checked - never "no" (a host answering at the VIP
     # got the code)
@@ -1252,19 +737,6 @@
       register: _git_mirror_own_keys
       changed_when: false
       failed_when: _git_mirror_own_keys.rc != 255 or 'Permission denied (publickey' not in _git_mirror_own_keys.stderr
-      when:
-        - git_mirror_enabled | default(true) | bool
-        - not ansible_check_mode
-
-    # a repository on the volume the mirror did not make (the old mirror's monitor.git, of forgejo_admin/monitor) is
-    # kept aside under its own name, never pushed over - the mirror makes its own
-    - name: A repository on the volume the mirror did not make, kept aside
-      ansible.builtin.command:
-        argv: "{{ ['ssh'] + (_git_mirror_ssh_opts | split) + [_git_mirror_pi, 'keep-unmarked'] }}"
-      become: true
-      become_user: "{{ _git_mirror_owner }}"
-      register: _git_mirror_kept
-      changed_when: _git_mirror_kept.stdout | length > 0
       when:
         - git_mirror_enabled | default(true) | bool
         - not ansible_check_mode
@@ -1373,17 +845,9 @@
             if [ ! -f "$d/HEAD" ]; then
               git "${helper[@]}" clone -q --mirror "$url" "$d" 2>&1 | logger -t git-mirror || { failed+=" $r(clone)"; continue; }
             fi
-            # its origin the organisation's, bare (a mirror made before pointed elsewhere, a password in its URL)
+            # its origin the organisation's URL as the play has it now, no credential in it (a clone keeps the one it
+            # was made with)
             git -C "$d" remote set-url origin "$url" || { failed+=" $r(origin)"; continue; }
-            # the old mirror's own settings gone (monitor.git's on ten): an ssh with no host-key check, a remote of the Pi
-            # (the repository's own config alone: one in git's user or system config is no mirror's, and its unset here
-            # failed every run)
-            if git -C "$d" config --local --get core.sshCommand > /dev/null; then
-              git -C "$d" config --unset-all core.sshCommand || { failed+=" $r(its old ssh setting)"; continue; }
-            fi
-            if git -C "$d" config --local --get-regexp '^remote\.pi\.' > /dev/null; then
-              git -C "$d" remote remove pi || { failed+=" $r(its old remote)"; continue; }
-            fi
             # a failed fetch pushes nothing: the stale copy would land as if it were today's
             git "${helper[@]}" -C "$d" fetch -q --prune origin 2>&1 | logger -t git-mirror || { failed+=" $r(fetch)"; continue; }
             here=$(git -C "$d" for-each-ref --format=x | wc -l)
@@ -1493,7 +957,4 @@
       ansible.builtin.debug:
         msg: >-
           Every repository of {{ git_mirror_org }} mirrored in {{ git_mirror_dir }}, pushed daily at 4 AM
-          (offsite-backup.timer) to {{ _git_mirror_pi }}:{{ git_mirror_pi_dir }}{{ _kept_said }}
-      vars:
-        _kept_said: >-
-          {{ ' - kept aside: ' ~ (_git_mirror_kept.stdout_lines | join('; ')) if (_git_mirror_kept.stdout_lines | default([])) else '' }}
+          (offsite-backup.timer) to {{ _git_mirror_pi }}:{{ git_mirror_pi_dir }}

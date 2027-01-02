@@ -57,8 +57,6 @@
     url: {{ agent_box_factory_memory_url | to_json }}
     agent: {{ (p.name ~ '-' ~ r.role) | to_json }}
   role: {{ lookup('ansible.builtin.template', playbook_dir ~ '/roles/factory_project/templates/role-' ~ r.role ~ '.md.j2', template_vars={'p': p}) | to_json }}
-  # Hindsight, the memory before agentmemory: emptied, so that its MCP server is taken out of Claude Code
-  hindsight: {}
 {% set ns.i = ns.i + 1 -%}
 {%- endfor %}
 {%- endfor %}

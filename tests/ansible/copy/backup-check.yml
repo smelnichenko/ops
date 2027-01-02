@@ -1,12 +1,9 @@
 ---
 # Velero still backs up: one backup made from production's own daily schedule (namespace schnappy-production, its
 # template as it stands), into the Vagrant backup store, must end Completed with no errors and something backed up, and
-# its pod volume backups must be exactly what the schedule decides:
-#   - pods left out (excludedResources: pods - production since 2026-11-13): none at all, the whole namespace's
-#     manifests backed up - Velero reads no volume (a pod replaced while the daily run read its emptyDirs failed it -
-#     VeleroDailyBackupMissing);
-#   - pods backed up: a Completed one for every emptyDir of the selected pods running (Valkey's - the data volumes are
-#     local-path hostPath PVs, which Velero's file-system backup skips), a pod gone by the end not counted.
+# with no pod volume backup at all: the schedule leaves pods out (excludedResources: pods), the whole namespace's
+# manifests backed up - Velero reads no volume (a pod replaced while the daily run read its emptyDirs failed it -
+# VeleroDailyBackupMissing).
 # The backup is deleted afterwards (its data too). Postgres, Kafka and ScyllaDB are proven by data-check.yml; the
 # file-system path (node-agent, kopia, the Pi store) by restore-check.yml's own backup.
 #
@@ -20,10 +17,8 @@
   gather_facts: false
   vars:
     kubeconfig: /etc/kubernetes/admin.conf
+    # the weekly is checked too (-e schedule=velero-full-weekly): cluster-wide, its manifests
     schedule: velero-schnappy-daily
-    # where the schedule copies volumes: one workload's pods, not its 79 volumes (8-13 min, one at a time); where it
-    # leaves pods out, nothing is copied - the whole namespace backed up (manifests, a minute)
-    backup_selector: { app.kubernetes.io/component: valkey }
     # every resource fully qualified: `backup` alone is CNPG's Backup (postgresql.cnpg.io) - the first run of this
     # check polled CNPG for Velero's backup for 10 minutes (2026-10-03)
     kubectl: "kubectl --kubeconfig {{ kubeconfig }} -n velero"
@@ -39,65 +34,10 @@
       delay: 15
       until: _bsl.stdout == 'Available'
 
-    - name: The backup storage location (where the kopia repository lives)
-      ansible.builtin.command: "{{ kubectl }} get backupstoragelocations.velero.io default -o json"
-      register: _bsl_json
-      changed_when: false
-
     - name: The schedule's backup template
       ansible.builtin.command: "{{ kubectl }} get schedules.velero.io {{ schedule }} -o json"
       register: _schedule
       changed_when: false
-
-    - name: Whether the schedule leaves pods out - then no volume is read at all
-      ansible.builtin.set_fact:
-        _pods_out: >-
-          {{ 'pods' in ((_schedule.stdout | from_json).spec.template.excludedResources | default([]))
-             or 'pods' in ((_schedule.stdout | from_json).spec.template.excludedNamespaceScopedResources | default([])) }}
-
-    # the weekly is checked too (-e schedule=velero-full-weekly): cluster-wide, it is checked only with pods left out (its
-    # manifests, minutes) - one that backs up pods would read every pod's volumes (production's took ~70 min) and its
-    # namespaces are "*", no list to select from: said, and nothing more checked (a copy of a production whose weekly
-    # backs up pods - before 2026-11-14 - has no weekly check)
-    - name: A cluster-wide schedule that backs up pods - not checked here, said
-      ansible.builtin.debug:
-        msg: "schedule {{ schedule }} covers every namespace and backs up pods: its volumes are every pod's - not checked on the copy"
-      when: _wide_with_pods | bool
-      vars: &wide
-        _wide_with_pods: "{{ not (_pods_out | bool) and '*' in (_schedule.stdout | from_json).spec.template.includedNamespaces }}"
-
-    - name: End here for it
-      ansible.builtin.meta: end_play
-      when: _wide_with_pods | bool
-      vars: *wide
-
-    # pods backed up: every emptyDir of the selected pods running now must get a volume backup - "Completed" with fewer
-    # volume backups than that passed; a pod gone by the end is not counted
-    - name: The volumes the backup must hold - the emptyDirs of the pods running now
-      ansible.builtin.shell:
-        executable: /bin/bash
-        cmd: |
-          set -euo pipefail
-          for ns in {{ (_schedule.stdout | from_json).spec.template.includedNamespaces | join(' ') }}; do
-            kubectl --kubeconfig {{ kubeconfig }} -n "$ns" get pods --field-selector=status.phase=Running -o json \
-              -l '{{ backup_selector.items() | map('join', '=') | join(',') }}'
-          done | python3 -c '
-          import json, sys
-          dec = json.JSONDecoder(); text = sys.stdin.read().strip(); i = 0; out = {"expected": []}
-          while i < len(text):
-              doc, i = dec.raw_decode(text, i)
-              while i < len(text) and text[i].isspace():
-                  i += 1
-              for p in doc["items"]:
-                  m = p["metadata"]
-                  excluded = set(filter(None, m.get("annotations", {}).get("backup.velero.io/backup-volumes-excludes", "").split(",")))
-                  out["expected"] += [
-                      {"uid": m["uid"], "pod": m["namespace"] + "/" + m["name"], "volume": v["name"]}
-                      for v in p["spec"].get("volumes", []) if "emptyDir" in v and v["name"] not in excluded]
-          print(json.dumps(out))'
-      register: _expected_volumes
-      changed_when: false
-      when: not _pods_out | bool
 
     - name: Start a backup from it
       kubernetes.core.k8s:
@@ -109,16 +49,12 @@
             name: "{{ backup }}"
             namespace: velero
             labels: { upgrade-test: backup-check }
-          spec: "{{ (_schedule.stdout | from_json).spec.template | combine({'ttl': '1h'})
-                   | combine({} if _pods_out | bool else {'labelSelector': {'matchLabels': backup_selector}}) }}"
+          spec: "{{ (_schedule.stdout | from_json).spec.template | combine({'ttl': '1h'}) }}"
       vars:
         backup: "upgrade-check-{{ lookup('pipe', 'date +%s') }}"
       register: _created
 
-    # Up to 30 minutes, as long as production's own daily backup takes (20-29 min, 2026-09-30..10-03). The Vagrant
-    # copy's takes 8-11 and grew with every run: each check added 79 snapshots to the kopia repository and deleted them,
-    # faster than Velero's hourly quick maintenance compacts the index ("too many index blobs" - a repository open then
-    # takes 30 s). A 10-minute bound failed the Cilium 1.20 step on a backup that completed in 11.
+    # up to 30 minutes (the namespace's manifests take a minute)
     - name: It ends Completed
       ansible.builtin.command: >-
         {{ kubectl }} get backups.velero.io {{ _created.result.metadata.name }}
@@ -130,107 +66,27 @@
       until: _phase.stdout.split('/')[0] in ['Completed', 'PartiallyFailed', 'Failed', 'FailedValidation']
       failed_when: _phase.stdout.split('/')[0] != 'Completed' or _phase.stdout.split('/')[1] not in ['', '0']
 
-    - name: Every expected volume backed up and Completed - none at all where pods are left out - and something backed up
+    - name: No volume backed up - pods are left out - and something backed up
       ansible.builtin.shell:
         executable: /bin/bash
         cmd: |
           set -euo pipefail
-          # files, not environment variables: 79 volume backups' JSON is over the kernel's limit for one variable
           d=$(mktemp -d); trap 'rm -rf "$d"' EXIT
           {{ kubectl }} get podvolumebackups.velero.io -l velero.io/backup-name={{ _created.result.metadata.name }} -o json > "$d/pvbs"
           {{ kubectl }} get backups.velero.io {{ _created.result.metadata.name }} -o jsonpath='{.status.progress.itemsBackedUp}' > "$d/items"
-          kubectl --kubeconfig {{ kubeconfig }} get pods -A -o jsonpath='{.items[*].metadata.uid}' > "$d/uids"
           python3 - "$d" <<'PY'
-          import json, os, sys
+          import json, sys
           d = sys.argv[1]
-          expected = json.loads(os.environ["EXPECTED"]).get("expected", [])
-          pods_out = os.environ["PODS_OUT"] == "True"
           items = int(open(d + "/items").read().strip() or 0)
-          alive = set(open(d + "/uids").read().split())
-          pvbs = json.load(open(d + "/pvbs"))["items"]
-          done = {(b["spec"]["pod"]["namespace"] + "/" + b["spec"]["pod"]["name"], b["spec"]["volume"])
-                  for b in pvbs if b.get("status", {}).get("phase") == "Completed"}
-          bad = [b["spec"]["volume"] + " " + b.get("status", {}).get("phase", "?") for b in pvbs
-                 if b.get("status", {}).get("phase") != "Completed"]
-          missing = [e["pod"] + ":" + e["volume"] for e in expected if e["uid"] in alive and (e["pod"], e["volume"]) not in done]
-          # pods left out: any volume backup at all is one the schedule did not ask for
-          read = [b["spec"]["pod"]["namespace"] + "/" + b["spec"]["pod"]["name"] + ":" + b["spec"]["volume"] for b in pvbs] if pods_out else []
-          print("%d items backed up, pods %s, %d volume backups, %d expected, missing %s, not completed %s, read though "
-                "pods are left out %s" % (items, "left out" if pods_out else "backed up", len(pvbs), len(expected),
-                                          missing or "-", bad or "-", read or "-"))
-          # nothing backed up (no item), or pods backed up and no emptyDir among them, proves nothing either way
-          sys.exit(1 if missing or bad or read or items == 0 or not (pods_out or expected) else 0)
+          # pods are left out: any volume backup at all is one the schedule did not ask for
+          read = [b["spec"]["pod"]["namespace"] + "/" + b["spec"]["pod"]["name"] + ":" + b["spec"]["volume"]
+                  for b in json.load(open(d + "/pvbs"))["items"]]
+          print("%d items backed up, volumes read though pods are left out %s" % (items, read or "-"))
+          # nothing backed up (no item) proves nothing
+          sys.exit(1 if read or items == 0 else 0)
           PY
-      environment:
-        EXPECTED: "{{ _expected_volumes.stdout | default('{}') }}"
-        PODS_OUT: "{{ _pods_out }}"
       register: _pvb
       changed_when: false
-
-    # Vagrant only, as this whole file. Kopia closes an index epoch after 24 h at the earliest: production backs up
-    # once a day, so its index stays small, while this check backs up volumes at every run - in the Vagrant copy's
-    # runs the repository reached 4237 index blobs and each backup took ~25 s longer than the one before (2026-10-03).
-    # An hourly epoch (kopia's floor with its 20-minute refresh) lets Velero's hourly quick maintenance compact it. Set
-    # once, after the backup that created the repository, with the kopia release Velero 1.18 builds on - only when this
-    # backup copied a volume: with pods left out no repository of this namespace need exist.
-    - name: The test repository closes its index epochs hourly
-      when: ((_expected_volumes.stdout | default('{}') | from_json).expected | default([])) | length > 0
-      ansible.builtin.shell:
-        executable: /bin/bash
-        cmd: |
-          set -euo pipefail
-          K="{{ kubectl }}"
-          $K delete job kopia-epoch-hourly --ignore-not-found --wait=true > /dev/null
-          cat <<EOF | $K apply -f - > /dev/null
-          apiVersion: batch/v1
-          kind: Job
-          metadata: { name: kopia-epoch-hourly }
-          spec:
-            backoffLimit: 0
-            template:
-              spec:
-                restartPolicy: Never
-                containers:
-                  - name: kopia
-                    image: kopia/kopia:0.16.0
-                    env:
-                      - { name: KOPIA_PASSWORD, valueFrom: { secretKeyRef: { name: velero-repo-credentials, key: repository-password } } }
-                      - { name: CLOUD, valueFrom: { secretKeyRef: { name: velero-credentials, key: cloud } } }
-                    command: [/bin/sh, -ec]
-                    args:
-                      - |
-                        export AWS_ACCESS_KEY_ID=\$(echo "\$CLOUD" | sed -n 's/^aws_access_key_id *= *//p')
-                        export AWS_SECRET_ACCESS_KEY=\$(echo "\$CLOUD" | sed -n 's/^aws_secret_access_key *= *//p')
-                        kopia repository connect s3 --bucket={{ _bsl_spec.objectStorage.bucket }} \
-                          --prefix={{ _bsl_spec.objectStorage.prefix | default('', true) | regex_replace('([^/])$', '\\1/') }}kopia/{{ namespace_backed_up }}/ \
-                          --endpoint={{ _bsl_spec.config.s3Url | regex_replace('^https?://', '') }} \
-                          {{ '--disable-tls' if _bsl_spec.config.s3Url.startswith('http://') else '' }} \
-                          --config-file=/tmp/kopia.config --cache-directory=/tmp/kopia-cache
-                        if kopia repository status --config-file=/tmp/kopia.config | grep 'minimum 1h0m0s' > /dev/null; then
-                          echo "EPOCH ALREADY HOURLY"
-                        else
-                          kopia repository set-parameters --epoch-min-duration=1h --config-file=/tmp/kopia.config
-                          echo "EPOCH SET HOURLY"
-                        fi
-                        kopia repository status --config-file=/tmp/kopia.config | grep -i -E '^Epoch|advance on'
-          EOF
-          $K wait job/kopia-epoch-hourly --for=condition=Complete --timeout=300s > /dev/null & ok=$!
-          $K wait job/kopia-epoch-hourly --for=condition=Failed --timeout=300s > /dev/null & failed=$!
-          wait -n -p ended "$ok" "$failed" || true
-          # the other wait, if it still runs - a job this shell has running (jobs -r): one that ended, the one wait -n
-          # reaped or one bash collected meanwhile, is no process of it any more (its PID free for another)
-          for p in $(jobs -rp); do kill "$p" 2> /dev/null || true; done
-          $K logs job/kopia-epoch-hourly --tail=20
-          succeeded=$($K get job kopia-epoch-hourly -o jsonpath='{.status.succeeded}')
-          # gone again: the version inventory lists every Job's image
-          $K delete job kopia-epoch-hourly --wait=true > /dev/null
-          [ "$succeeded" = 1 ]
-      vars:
-        _bsl_spec: "{{ (_bsl_json.stdout | from_json).spec }}"
-        namespace_backed_up: "{{ (_schedule.stdout | from_json).spec.template.includedNamespaces[0] }}"
-      register: _epoch
-      changed_when: "'EPOCH SET HOURLY' in _epoch.stdout"
-      failed_when: _epoch.rc != 0 or 'minimum 1h0m0s' not in _epoch.stdout
 
     - name: Delete the test backup (and its data in the store)
       kubernetes.core.k8s:

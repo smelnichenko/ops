@@ -1,7 +1,7 @@
 #!/bin/bash
 # scripts/version-inventory.sh lists the binaries outside the packages that run instead of theirs - a runc in
-# /usr/local/bin (the Vagrant copy ran nerdctl-full's 1.2.4 beside production's Debian runc) shows as its own line,
-# which the inventory diff then refuses. kubectl, helm, dpkg-query and systemctl stubbed: the node part only.
+# /usr/local/bin (first on containerd's PATH) shows as its own line, which the inventory diff then refuses. kubectl,
+# helm, dpkg-query and systemctl stubbed: the node part only.
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 W=$(mktemp -d)

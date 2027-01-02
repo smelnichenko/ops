@@ -102,15 +102,6 @@
     - agent_box_account.uid is defined
     - agent_box_root
 
-# After the box's own firewall rules are loaded, and before its toll starts.
-- name: Take over the account of the layout before boxes, if this is it
-  ansible.builtin.include_tasks: before_boxes.yml
-  vars:
-    agent_box_before_part: account
-  when:
-    - agent_box_account.uid is defined
-    - agent_box_root
-
 # Before the container, which reaches nothing but toll and trusts toll's certificate authority.
 - name: Set up the box's toll, the proxy of its container
   ansible.builtin.include_tasks: toll.yml
@@ -140,15 +131,6 @@
 
 - name: Pull the image and start the box's container
   ansible.builtin.include_tasks: container.yml
-  when:
-    - agent_box_account.uid is defined
-    - agent_box_root
-
-# After the container runs from the box's own files.
-- name: Remove the container's files of the layout before boxes, if this box took over from it
-  ansible.builtin.include_tasks: before_boxes.yml
-  vars:
-    agent_box_before_part: files
   when:
     - agent_box_account.uid is defined
     - agent_box_root

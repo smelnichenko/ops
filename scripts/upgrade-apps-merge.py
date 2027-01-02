@@ -9,25 +9,18 @@ Each round, every app repo, each open PR of the bot's (from the repo's own branc
   red                           reported RED - fixed on its branch by hand (this never merges one)
   pending or no CI yet          waited for
 Held, never merged:
-  - while the upgrade run (scripts/upgrade-cycle.sh) is past its copy proof and its own merge has not landed: an app
-    merge makes CD push infra's main, and that push landing with the run's merge lost a proven unit (2026-11-19, 409
-    "cannot lock ref") - read from the run's own log (.copy/upgrade-cycle-*.log: no END yet, its review started, no
-    MERGED after it)
   - masi: while main's own build runs - each merge is a deploy that cuts its long runs, and a burst of them made
-    sources stale (2026-11-09). The next goes the moment the build before it has ended: no time is waited (the 30
-    minutes this was until 2026-12-25 were a guess - the builds take 9 to 54)
+    sources stale (2026-11-09). The next goes the moment the build before it has ended: no time is waited
 The run ends when nothing is pending (red and conflicted ones listed: mine to fix) - or after one round with --once.
 
 Usage: scripts/upgrade-apps-merge.py [--once] [--every SECONDS]   (default 180)
 Env:   RENOVATE_TOKEN (the bot's - it merges as the bot); UPGRADE_FORGEJO_URL (default https://git.pmon.dev/api/v1);
-       APPS_MERGE_REPOS (space-separated, default the 13 app repos); APPS_MERGE_RUN_LOGS (glob, default
-       <ops>/.copy/upgrade-cycle-*.log); APPS_MERGE_SERIAL (default masi); APPS_MERGE_RESTACK (the restack, for the harness)
+       APPS_MERGE_REPOS (space-separated, default the 13 app repos); APPS_MERGE_SERIAL (default masi);
+       APPS_MERGE_RESTACK (the restack, for the harness)
 Exit:  0 nothing pending; 1 Forgejo not read; 2 usage
 """
-import glob
 import json
 import os
-import re
 import subprocess
 import sys
 import time
@@ -40,7 +33,6 @@ OWNER = "schnappy"
 BOT = "renovate-bot"
 REPOS = os.environ.get("APPS_MERGE_REPOS", "admin ansible-lint chat chess ci-tools hyperfoil masi monitor radar "
                                            "radio-scheduler site sonar-scanner target-scorer").split()
-RUN_LOGS = os.environ.get("APPS_MERGE_RUN_LOGS", os.path.join(OPS, ".copy", "upgrade-cycle-*.log"))
 SERIAL = os.environ.get("APPS_MERGE_SERIAL", "masi").split()
 RESTACK = os.environ.get("APPS_MERGE_RESTACK", os.path.join(OPS, "scripts", "renovate-restack.py"))
 
@@ -76,20 +68,6 @@ def main_builds(repo, merged_here):
     sha = call("GET", f"/repos/{OWNER}/{repo}/branches/main")["commit"]["id"]
     state = ci_state(repo, sha)
     return state == "pending" or (merged_here and state == "none")
-
-
-def run_holds():
-    """The upgrade run between its review and its merge: its log (the newest) with no END line, its review started and
-    no MERGED line after it."""
-    logs = sorted(glob.glob(RUN_LOGS), key=os.path.getmtime)
-    if not logs:
-        return False
-    with open(logs[-1], errors="replace") as f:
-        text = f.read()
-    if re.search(r"^\S+ \S+ END rc=\d+$", text, re.M):
-        return False
-    review = text.rfind("RUN claude -p")
-    return review >= 0 and not re.search(r"^MERGED ", text[review:], re.M)
 
 
 def open_prs(repo):
@@ -130,9 +108,6 @@ def handle(repo, p, last_merge):
     if not pr.get("mergeable"):
         return unstick(repo, p["number"], tag)
     if repo in SERIAL and main_builds(repo, repo in last_merge):
-        return True
-    if run_holds():
-        say(f"held - the upgrade run is between its review and its merge: {tag}")
         return True
     try:
         call("POST", f"/repos/{OWNER}/{repo}/pulls/{p['number']}/merge",

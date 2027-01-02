@@ -14,7 +14,6 @@ trap 'gpgconf --homedir "$W/gnupg" --kill all 2> /dev/null; rm -rf "$W"' EXIT
 command -v gpg > /dev/null || { echo "renovate-checksums: gpg missing - 1 FAILED"; exit 1; }
 W=$W PYTHONDONTWRITEBYTECODE=1 "$PY" -I - <<'PYRC'
 import fnmatch, hashlib, importlib.util, json, lzma, os, re, shutil, subprocess, sys, urllib.parse
-import yaml
 sys.path.insert(0, "tests/ansible/unit")
 from plays import files  # noqa: E402
 W = os.environ["W"]
@@ -452,7 +451,7 @@ check("the preset: one post-upgrade task, the script's --changed, once a branch,
 allowed = json.load(open("renovate/allowed-commands.json"))
 launcher = open("scripts/upgrade-renovate.sh").read()
 check("the allowed commands: this one matched by exactly one (the app repos' gradle-wrapper checksum has its own, tested in "
-      "upgrade-renovate), nothing chained to it allowed by any; task upgrade:run's Renovate (scripts/upgrade-renovate.sh) "
+      "upgrade-renovate), nothing chained to it allowed by any; task upgrade:renovate's Renovate (scripts/upgrade-renovate.sh) "
       "reads them from renovate/allowed-commands.json",
       (sum(bool(re.match(rx, CMD)) for rx in allowed), any(re.match(rx, CMD + "; rm -rf /") for rx in allowed),
        'RENOVATE_ALLOWED_COMMANDS=$(cat "$ops/renovate/allowed-commands.json")' in launcher),
@@ -463,14 +462,10 @@ check("each pin Renovate moves is annotated where its version is; each it does n
       ({n: a for n, a in annotated.items() if PIN[n].get("renovate", True) != a},
        [p["name"] for p in rc.PINS if p.get("renovate", True) is False and not p.get("why")]), ({}, []))
 
-# ci-build-hashes.sh: a pull request's moved pins against its target as the clone step fetched it (fetch_target_branch: a
-# step's own git holds no credentials - its fetch failed every pull request, 2026-11-16); a push's against the branch's
-# last push pipeline; a push after a pull request's pipeline (Woodpecker's previous pipeline on main then - the commit
-# before the push not known, and not in the clone: every main push after one failed) - every pin when the push touched a
-# pin's file, the checker or the keys (or its files not given), else nothing read; every pin when the keys change
-clone = yaml.safe_load(open(".woodpecker/ci.yaml"))["clone"]
-check("ops CI's clone fetches a pull request's target branch (the pins' base, with the clone's credentials)",
-      [c.get("settings", {}).get("fetch_target_branch") for c in clone], [True])
+# ci-build-hashes.sh: a push's moved pins against the branch's last push pipeline; that pipeline's commit not the push's
+# ancestor (history rewritten, or past the clone's depth - the commit before the push not known, and not in the clone) -
+# every pin when the push touched a pin's file, the checker or the keys (or its files not given), else nothing read;
+# every pin when the keys change
 fresh_repo()
 os.makedirs(os.path.join(R, "scripts"))
 shutil.copyfile("scripts/ci-build-hashes.sh", os.path.join(R, "scripts/ci-build-hashes.sh"))
@@ -482,12 +477,10 @@ prev = sh("rev-parse", "HEAD").strip()
 sh("remote", "add", "origin", os.path.join(W, "no-such-remote.git"))  # a fetch fails, as a step's own does in CI
 bump("vault")
 sh("commit", "-qam", "vault, its old pins")
-NOT_HERE = "8d7527c2" + "0" * 32  # a pull request's commit: Woodpecker's previous one on main, in no clone of main
-def ci(prev_sha="", prev_event="push", event="push", target="", files=None):
+NOT_HERE = "8d7527c2" + "0" * 32  # a commit in no clone of the branch
+def ci(prev_sha="", files=None):
     env = {k: v for k, v in os.environ.items() if k != "CI_PIPELINE_FILES"}
-    env.update(CI_PIPELINE_EVENT=event, CI_PREV_COMMIT_SHA=prev_sha, CI_PREV_PIPELINE_EVENT=prev_event, GIT_TERMINAL_PROMPT="0")
-    if target:
-        env["CI_COMMIT_TARGET_BRANCH"] = target
+    env.update(CI_PREV_COMMIT_SHA=prev_sha, CI_PREV_PIPELINE_EVENT="push", GIT_TERMINAL_PROMPT="0")
     if files is not None:
         env["CI_PIPELINE_FILES"] = json.dumps(files)
     r = subprocess.run(["bash", os.path.join(R, "scripts/ci-build-hashes.sh"), "--mirror", M], capture_output=True,
@@ -496,27 +489,18 @@ def ci(prev_sha="", prev_event="push", event="push", target="", files=None):
 code, out = ci(prev)
 check("ci-build-hashes.sh on a push after a push: the pin it moved checked (STALE: vault - a bump without its hashes), "
       "the others not read; exit 1", (code, "STALE: vault" in out, "forgejo" in out), (1, True, False))
-code, out = ci(event="pull_request", target="main")
-check("  a pull request, its target not in the clone (the clone step did not fetch it): refused - never a fetch of its own",
-      (code, "origin/main is not in this clone" in out), (1, True))
-sh("update-ref", "refs/remotes/origin/main", prev)
-code, out = ci(event="pull_request", target="main")
-check("  a pull request: against its target as the clone fetched it (origin/main) - the pin it moved checked, the others "
-      "not read", (code, "STALE: vault" in out, "forgejo" in out), (1, True, False))
-code, out = ci(NOT_HERE, prev_event="pull_request", files=["docs/x.md", PIN["vault"]["file"]])
-check("  a push after a pull request's pipeline (the commit before it not known), a pin's file among its files: every pin "
-      "checked", (code, "every pin checked" in out, "forgejo" in out), (1, True, True))
-code, out = ci(NOT_HERE, prev_event="pull_request", files=["renovate/keys/keys.json"])
+code, out = ci(NOT_HERE, files=["docs/x.md", PIN["vault"]["file"]])
+check("  a push whose last push pipeline is not its ancestor (history rewritten, or past the clone's depth - the commit "
+      "before it not known), a pin's file among its files: every pin checked",
+      (code, "every pin checked" in out, "forgejo" in out), (1, True, True))
+code, out = ci(NOT_HERE, files=["renovate/keys/keys.json"])
 check("    a key among them: every pin checked", (code, "every pin checked" in out), (1, True))
-code, out = ci(NOT_HERE, prev_event="pull_request", files=["docs/x.md", "scripts/upgrade-cycle.sh"])
+code, out = ci(NOT_HERE, files=["docs/x.md", "scripts/upgrade-verify.sh"])
 check("    no pin's file, checker or key among them: nothing read, it passes", (code, "nothing read" in out, "forgejo" in out),
       (0, True, False))
-code, out = ci(NOT_HERE, prev_event="pull_request")
+code, out = ci(NOT_HERE)
 check("    its files not given (Woodpecker leaves them out past its limit): every pin checked", (code, "every pin checked" in out),
       (1, True))
-code, out = ci("0" * 40, files=["docs/x.md"])
-check("  a push whose last push pipeline is not its ancestor (history rewritten, or past the clone's depth): judged by its "
-      "files as after a pull request's", (code, "nothing read" in out), (0, True))
 open(os.path.join(R, "renovate/keys/keys.json"), "a").write("\n")
 sh("commit", "-qam", "the keys touched")
 code, out = ci(prev)

@@ -323,7 +323,7 @@ tf_hits = [n for n, t in tf.items() for c in (t or {}).get("cmds") or []
            if TF_SECRET.search(str(c.get("cmd", "") if isinstance(c, dict) else c))]
 check("no Taskfile command hands ansible-playbook a secret on its command line; the form read: -e X_PASSWORD=$X named, "
       "a non-secret -e not", (tf_hits, bool(TF_SECRET.search('x -e "DB_PASSWORD=$P"')),
-                              bool(TF_SECRET.search("x -e external_secrets_by_helm_override=false"))), ([], True, False))
+                              bool(TF_SECRET.search("x -e vault_prefix=schnappy-test"))), ([], True, False))
 bad, used = [], set()
 for f in files("deploy/ansible", "tests/ansible/copy"):
     for t, scope in judged(load(f)):

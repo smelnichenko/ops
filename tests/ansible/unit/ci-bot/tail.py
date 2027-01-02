@@ -1,7 +1,6 @@
 # ci-bot's closing checks, run after each part by drive.py (exec'd in its globals)
 # ── nothing fenced run ────────────────────────────────────────────────────────────────────────────────────────────
-# (a secret on a command line: the static secrets-off-argv harness reads these playbooks; a /proc watcher here took a
-# CPU of the suite's for the whole run - operator 2026-11-28: none that costs the build time)
+# (a secret on a command line: the static secrets-off-argv harness reads these playbooks)
 fence = open(os.path.join(W, "fence.log")).read().splitlines() if os.path.exists(os.path.join(W, "fence.log")) else []
 check("no curl/forgejo/vault/ssh/kubectl run; the password's $( ) and backticks never run",
       (fence, os.path.exists(os.path.join(W, "ran")) or os.path.exists(os.path.join(W, "ran2"))), ([], False))

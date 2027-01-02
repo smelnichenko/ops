@@ -1,28 +1,25 @@
 ---
 # Fail closed before a run would take the node or the cluster backwards. Until a playbook's pins follow an upgrade
-# (each production upgrade moves its default in the same change), a re-run must refuse rather than downgrade:
-# after the containerd.io step a full setup-kubeadm run would put Debian's containerd 1.7 back under every pod.
+# (each production upgrade moves its default in the same change), a re-run must refuse rather than downgrade.
 # Each check applies only when the tasks it guards are about to run - an upgrade passes --tags
 # and -e for its own component. Included first by setup-kubeadm.yml, with tags: always.
 #
 # Uses: containerd_io_version, k8s_package_version, cilium_version (no skipped minor either), local_path_provisioner_version,
-#       gateway_api_version, external_secrets_chart_version, external_secrets_by_helm.
+#       gateway_api_version.
 - name: No downgrade - the installed packages
   ansible.builtin.package_facts:
     manager: apt
 
-- name: No downgrade - containerd.io is not replaced by Debian's containerd, nor by an older containerd.io
+- name: No downgrade - containerd.io is not replaced by an older one
   ansible.builtin.assert:
     that: >-
       'containerd.io' not in ansible_facts.packages
-      or (containerd_io_version | default('') | length > 0
-          and (ansible_facts.packages['containerd.io'][0].version | regex_replace('-.*$', ''))
-              is version(containerd_io_version, '<='))
+      or (ansible_facts.packages['containerd.io'][0].version | regex_replace('-.*$', ''))
+         is version(containerd_io_version, '<=')
     fail_msg: >-
       REFUSED: this node runs containerd.io {{ ansible_facts.packages['containerd.io'][0].version
-      | default('') }}; a full run of this playbook would install {{ ('containerd.io ' ~ containerd_io_version)
-      if containerd_io_version | default('') | length > 0 else "Debian's containerd" }} over it - set
-      containerd_io_version to it (or newer)
+      | default('') }}; a full run of this playbook would install containerd.io {{ containerd_io_version }} over it -
+      set containerd_io_version to it (or newer)
     quiet: true
   when: "'all' in ansible_run_tags"
 
@@ -55,7 +52,7 @@
 # the last hyphen: a pre-release has a hyphen of its own - cilium-1.21.0-pre.5 read as "pre.5" failed every run after
 # it. Compared as semver, which a chart version is: a pre-release below its release (1.21.0-pre.5 < 1.21.0-rc.0 <
 # 1.21.0) - compared loosely, 1.21.0 was a downgrade from its own pre-release and the pre-release none from 1.21.0
-- name: No downgrade - Cilium, and External Secrets where this playbook installs it
+- name: No downgrade - Cilium
   vars:
     _chart: >-
       {{ (_no_downgrade_helm.stdout | default('[]') | from_json)
@@ -73,10 +70,6 @@
       want: "{{ cilium_version }}"
       var: cilium_version
       runs: "{{ 'all' in ansible_run_tags or 'cilium' in ansible_run_tags }}"
-    - release: external-secrets
-      want: "{{ external_secrets_chart_version }}"
-      var: external_secrets_chart_version
-      runs: "{{ 'all' in ansible_run_tags and external_secrets_by_helm | bool }}"
   loop_control:
     label: "{{ item.release }}"
   when: _no_downgrade_cluster.stat.exists and item.runs | bool

@@ -1,8 +1,7 @@
 # argocd-reader's closing checks, run after each part: run by drive.py (exec'd in its globals - its fakes, fixtures and helpers), one part a
 # harness (argocd-reader, -2, -3, -4), so the suite runs the four side by side - one was ~70 playbook runs in a row,
 # the unit step's whole critical path (~15 min of its 15 in CI, 2026-11-28). Each part resets the fakes it reads.
-# (a secret on a command line: the static secrets-off-argv harness reads these playbooks; a /proc watcher here took a
-# CPU of the suite's for the whole run - operator 2026-11-28: none that costs the build time)
+# (a secret on a command line: the static secrets-off-argv harness reads these playbooks)
 fence = open(os.path.join(W, "fence.log")).read().splitlines() if os.path.exists(os.path.join(W, "fence.log")) else []
 check("nothing fenced run; the admin password's $( ) and backticks never run",
       (fence, os.path.exists(os.path.join(W, "ran")) or os.path.exists(os.path.join(W, "ran2"))), ([], False))
@@ -10,9 +9,7 @@ check("nothing fenced run; the admin password's $( ) and backticks never run",
 ALLOWED = {"The ExternalSecrets of argocd - their Ready": {"get"},
            "What argocd's Secrets hold - their last eight characters": {"get"},
            "Argo CD's credentials for the Forgejo host - their usernames": {"get"},
-           "The Applications reading Forgejo - their comparison errors": {"get"},
-           "The repositories Argo CD reads, from infra's main as fetched now": set(),
-           "The last-applied annotation taken off forgejo-repo-creds": {"annotate"}}
+           "The repositories Argo CD reads, from infra's main as fetched now": set()}
 cmds = []
 for play in yaml.safe_load(open(PB)):
     stack = list(play.get("tasks") or [])
@@ -28,8 +25,7 @@ for play in yaml.safe_load(open(PB)):
                 ok = x.get("name") in ALLOWED and set(verbs) == ALLOWED[x.get("name")] and \
                     not re.search(r"(^|[\s|;(])(curl|wget|vault|forgejo|ssh)(\s|$)", text)
                 cmds.append((play.get("hosts"), x.get("name"), ok))
-check("no play runs a command of its own but ten's reads (kubectl get alone), the derivation and retire's annotation "
-      "removal",
+check("no play runs a command of its own but ten's reads (kubectl get alone) and the derivation",
       ([c for c in cmds if not c[2]], sorted({c[1] for c in cmds}) == sorted(ALLOWED)), ([], True))
 
 for p in procs:

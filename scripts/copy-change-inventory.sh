@@ -10,8 +10,7 @@
 #   - the checks after it (the copy now, against the copy right after the change settled): exactly the same - what a
 #     check left behind (a Job, a pod, an image) fails, as it does after a build.
 # Each comparison must have run: inventory-diff.sh's verdict line read, or the run fails (a crash is no "no difference").
-# Given what the change was to move (a sixth argument, the unit's Renovate tables: "<package> <from> <to>" a line,
-# scripts/upgrade-units.py moves): every production line naming a package at its old version must name it at the new one
+# Given what the change was to move (a sixth argument: "<package> <from> <to>" a line): every production line naming a package at its old version must name it at the new one
 # on the copy after the change - "moved nothing" passed a unit whose new version never reached the copy (the
 # observability review, 2026-11-25: nothing required grafana/grafana 13.3.2 running). A line the allow-list lets the
 # copy lack (a Job's image) is not required; a package production names only at another version runs nowhere at the
@@ -88,7 +87,7 @@ for a in (x.strip() for x in allowed):
     if a and not a.startswith("#"):
         a = a[2:] if a.startswith("? ") else a
         (anyver.add(a[:-2]) if a.endswith(" *") else exact.add(a))
-# a move: "<package> <from> <to>", a digest's marked "<package> <from7> <to7> digest" (upgrade-units.py moves)
+# a move: "<package> <from> <to>", a digest's marked "<package> <from7> <to7> digest"
 for pkg, old, new, kind in (m.split() + [""] * (4 - len(m.split())) for m in moves if len(m.split()) in (3, 4)):
     at = re.compile(r"(?<![\d.])" + re.escape(old) + r"(?![\d.])")
     # an image's digest line left out with its image line

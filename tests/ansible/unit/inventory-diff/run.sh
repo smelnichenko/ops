@@ -29,11 +29,7 @@ case_ "another line more fails" 1 "$base
 image docker.io/library/redis 8.4.0" "" "+image docker.io/library/redis 8.4.0"
 case_ "the CRD bundle's version line is not a CRD: a new one fails" 1 "$(sed 's/v1.2.1/v1.5.1/' <<< "$base")"
 case_ "an allowed-missing line there but different fails" 1 "$(sed 's/8.2.3/8.4.0/' <<< "$base")" "image docker.io/library/redis 8.2.3"
-case_ "the copy's image-build tools are ignored" 0 "$base
-binary /usr/local/bin/nerdctl 2.0.3
-binary /usr/local/bin/buildkitd 3637d1b"
 case_ "a runc outside the packages fails (it runs instead of the package's)" 1 "$base
-binary /usr/local/bin/nerdctl 2.0.3
 binary /usr/local/bin/runc 1.2.4" "" "+binary /usr/local/bin/runc 1.2.4"
 # an image's digest line goes with its image line: allowed with it (exactly or by name), compared like any line
 dg='image-digest docker.io/library/redis 8.2.3 b4bbd2e'
@@ -77,12 +73,12 @@ if [ -z "$stale" ]; then echo "PASS every allowed-missing line is one production
 else echo "FAIL allowed-missing lines production does not have: $stale"; fails=$((fails + 1)); fi
 # a Job's image either side may have ('? '): by name when its tag is a version - a unit moves it and an exact tag left here
 # fails the next run's diff (curl 8.10.1 and 8.12.1 against 8.23.0, the wave-patches review of 2026-11-28); a floating
-# tag (busybox stable-musl) as it is
+# tag as it is
 vpinned=$(grep -E '^\? image \S+ v?[0-9]+(\.[0-9]+)+\S*$' "$U/vagrant-allowed-missing.txt" || true)
 if [ -z "$vpinned" ]; then echo "PASS the '? ' Job images by name where their tags are versions"
 else echo "FAIL '? ' Job images at a version (the next unit moving one fails the copy's diff): $vpinned"; fails=$((fails + 1)); fi
-# the left-outs production upgrades on its own (Woodpecker, kagent, SonarQube, Nexus) by name, never a restated version
-pinned=$(grep -E '^(image docker.io/woodpeckerci/|argo-chart (woodpecker|kagent)|image sonarqube|pi pi[12] nexus )' \
+# the left-outs production upgrades on its own (Woodpecker, SonarQube, Nexus) by name, never a restated version
+pinned=$(grep -E '^(image docker.io/woodpeckerci/|argo-chart woodpecker |image sonarqube|pi pi[12] nexus )' \
   "$U/vagrant-allowed-missing.txt" | grep -v ' \*$' || true)
 if [ -z "$pinned" ]; then echo "PASS the left-out components allowed by name"
 else echo "FAIL left-outs at a version (a production bump fails the build): $pinned"; fails=$((fails + 1)); fi

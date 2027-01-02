@@ -226,8 +226,7 @@ A box with `agentmemory` (`{url, agent}`) gets, in Claude Code's own files in th
 
 The container holds no key for it: the server's host is one of the box's `toll_internal_sites`, and toll puts the
 box's key (`toll_keys`) into the requests of the MCP server and of the hooks alike. With `agentmemory` left out or its
-`url` emptied, a run takes the MCP server and the hooks out again; `hindsight`, the memory before it, is kept for that
-alone.
+`url` emptied, a run takes the MCP server and the hooks out again.
 
 ## A new host
 
@@ -252,26 +251,6 @@ A machine taken out of `agent_hosts` keeps its boxes until `task deploy:agent-bo
 the accounts with their homes, their tolls, firewall tables, units, slice drop-ins, lingering and subuid/subgid lines,
 toll's user and program. The removal refuses a machine still in `agent_hosts`.
 
-## A host from before boxes
-
-Until 2026-12-29 a host had one account, with one toll (`toll.service`, `/etc/toll/{settings.yaml,rules.yaml,keys}`,
-`/var/lib/toll/state`), one table of firewall rules (`inet agent_box`, `agent-box-firewall.service`,
-`/etc/agent-box/firewall.nft`) and the container's files directly in `/var/lib/agent-box`. `task deploy:agent-box` takes
-such a host to boxes (`tasks/before_boxes.yml`), in this order:
-
-1. That toll is stopped and removed, before any box is set up: its ports may be the ones a box's toll is given. Until
-   the box's toll runs, the account's connections are refused, not let out.
-2. The box whose account that layout was for (its firewall rules name the account's UID) gets its own table of
-   firewall rules. Only when that is loaded are the old table and its unit removed: the account is never without
-   firewall rules.
-3. The old toll's state becomes the state of the box's toll, which so keeps its certificate authority, its log and
-   its cache. The box's toll starts.
-4. The container is recreated from the box's own files (the same paths inside it, the same `~/work`), which ends
-   whatever runs in it: a host is taken to boxes between sessions. Then the old files of the container are removed.
-
-A run that stopped halfway goes on where it stopped. If no box has that account, its table and its files are left as
-they are, and `task deploy:agent-box:verify` reports them.
-
 ## What the verification reads
 
 `task deploy:agent-box:verify` does not trust the role's own files alone. For each box it reads the account's groups
@@ -280,7 +259,6 @@ cgroup files (`memory.max`, `cpu.max` of the account's slice), plus the drop-in 
 the account's rootless Docker it reads what is visible to another user: that one `dockerd` runs as the account, in the
 account's slice. For the container it reads its init process: no capabilities, `NoNewPrivs` set, in the account's slice,
 and its `cpu.max`. The container's mounts cannot be read by another user; the integration test checks them from inside.
-Last it reads that nothing is left of the layout before boxes: neither its two units nor its table.
 
 The loaded nftables ruleset can only be listed as root. Those reads go through `sudo -n`, like the read of an
 account's sudo rights; they change nothing. The behaviour of the rules is tested in the VM, as each box's account and
@@ -344,15 +322,14 @@ roles/agent_box/tasks/     figures.yml (preconditions, the boxes' validity, comp
                            network_figures.yml (firewall rules), toll.yml (the box's toll), docker.yml (rootless
                            Docker), agents.yml (start script, Paca's agents), container.yml (image and container),
                            tools.yml (the agents' settings in the work directory: Paca, the memory)
-                           before_boxes.yml (takes a host that had one account to boxes)
-                           verify.yml: verify_box.yml for each box, then nothing left of the layout before boxes
+                           pause.yml (the factory's pause: the script and its sudo rule)
+                           verify.yml: verify_box.yml for each box, then the pause's script and rule
 roles/agent_box/files/     claude-hooks.jq (the memory's hooks in Claude Code's user settings)
 roles/agent_box/templates/ limits.conf.j2 (slice drop-in), firewall.nft.j2 (nftables rules),
                            agent-box-firewall.service.j2, toll.service.j2, toll-settings.yaml.j2, toll-rules.yaml.j2,
                            start.sh.j2 (the container's command)
 tests/agent-box/vagrant/   the integration test: run.sh runs the plays against a VM over ssh, with the two boxes of
-                           boxes.yml, then the removal; then it sets a second VM up with the role as it was before
-                           boxes (from schnappy/agent-box's history, before-boxes.yml) and takes it to boxes.
+                           boxes.yml, then the removal.
                            machine-docker.sh installs Docker on the VM as a real host has it; key-server.py answers
                            with the key a toll put in
 ```

@@ -1,10 +1,9 @@
 #!/bin/bash
-# setup-argocd.yml: Argo CD's Helm install carries no secret, so it is not no_log - its preview (--check --diff, steps
-# 31/33/34) and a failure's message are seen. The Keycloak client secret Argo CD's OIDC config names ($<secret>:<key>)
-# is in a Secret of its own, written before the install by one no_log task, labelled app.kubernetes.io/part-of=argocd
-# (Argo CD resolves references only in Secrets so labelled), its key the one referenced. After the install single
-# sign-on is verified as the server reads it - argocd-cm's OIDC config naming that Secret and key, the Secret holding a
-# value: production's earlier shape named a key in argocd-secret, which the install drops (step 31 moves it there).
+# setup-argocd.yml: Argo CD's Helm install carries no secret, so it is not no_log - its preview (--check --diff) and a
+# failure's message are seen. The Keycloak client secret Argo CD's OIDC config names ($<secret>:<key>) is in a Secret
+# of its own, written before the install by one no_log task, labelled app.kubernetes.io/part-of=argocd (Argo CD
+# resolves references only in Secrets so labelled), its key the one referenced. After the install single sign-on is
+# verified as the server reads it - argocd-cm's OIDC config naming that Secret and key, the Secret holding a value.
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 PY=python3
@@ -69,49 +68,38 @@ if sso:
         sec = {"resources": [{"data": {"clientSecret": base64.b64encode(value).decode()},
                               "metadata": {"labels": {"app.kubernetes.io/part-of": label}}}] if there else []}
         return condition(a["that"], **{cm_reg: cm, sec_reg: sec})
-    check("as this run writes it: configured; production's old reference (argocd-secret), the Secret gone or empty, "
-          "unlabelled: not",
-          [sso_ok("$argocd-oidc-keycloak:clientSecret"), sso_ok("$argocd-secret:oidc.keycloak.clientSecret"),
+    check("as this run writes it: configured; a reference to another Secret, the Secret gone or empty, unlabelled: not",
+          [sso_ok("$argocd-oidc-keycloak:clientSecret"), sso_ok("$another-secret:clientSecret"),
            sso_ok("$argocd-oidc-keycloak:clientSecret", there=False), sso_ok("$argocd-oidc-keycloak:clientSecret", b""),
            sso_ok("$argocd-oidc-keycloak:clientSecret", label="")], [True, False, False, False, False])
     check("checked only with Keycloak on, not in a preview (which wrote no Secret)",
           [condition(sso[0].get("when", True), keycloak_enabled=k, ansible_check_mode=c)
            for k, c in ((True, False), (False, False), (True, True))], [True, False, False])
 # before the Secret is written and the install runs: the client secret this run writes is set, and is the one Argo CD
-# signs in with now while argocd-secret holds it (production's earlier shape) - empty or another, single sign-on broke,
-# found only after the Helm upgrade had switched to it
+# signs in with now where argocd-oidc-keycloak holds one - empty or another (a stale secret in ops/.env), single
+# sign-on broke, found only after the Helm upgrade had switched to it
 pre = [t for t in tasks if "ansible.builtin.assert" in t and "argocd_keycloak_client_secret" in str(t["ansible.builtin.assert"])]
-now = next((t for t in tasks if (t.get("kubernetes.core.k8s_info") or {}).get("name") == "argocd-secret"), None)
-check("the client secret checked before its Secret is written and before the install, argocd-secret read before",
-      len(pre) == 1 and now is not None and bool(writes) and tasks.index(now) < tasks.index(pre[0]) < tasks.index(writes[0])
-      < tasks.index(helm), True)
-check("argocd-secret's read no_log (it holds the secrets)", (now or {}).get("no_log"), True)
-# and argocd-oidc-keycloak, where step 31 moved it: at steps 33 and 34 argocd-secret holds none - a stale secret in
-# ops/.env passed the check and overwrote the one in use
 oidc_now = next((t for t in tasks[:tasks.index(helm)] if (t.get("kubernetes.core.k8s_info") or {}).get("name")
                  == "argocd-oidc-keycloak"), None)
-check("argocd-oidc-keycloak read before the check, no_log",
-      (oidc_now is not None and pre != [] and tasks.index(oidc_now) < tasks.index(pre[0]), (oidc_now or {}).get("no_log")),
-      (True, True))
-if pre and now:
-    def pre_ok(configured, in_use=None, there=True, oidc=None):
-        sec = {"resources": [{"data": dict({"admin.password": "eA=="}, **({} if in_use is None else
-                                           {"oidc.keycloak.clientSecret": base64.b64encode(in_use).decode()}))}]}
-        osec = {"resources": [] if oidc is None else [{"data": {"clientSecret": base64.b64encode(oidc).decode()}}]}
+check("the client secret checked before its Secret is written and before the install, argocd-oidc-keycloak read before "
+      "the check, no_log (it holds the secret)",
+      (len(pre) == 1 and oidc_now is not None and bool(writes)
+       and tasks.index(oidc_now) < tasks.index(pre[0]) < tasks.index(writes[0]) < tasks.index(helm),
+       (oidc_now or {}).get("no_log")), (True, True))
+if pre and oidc_now:
+    def pre_ok(configured, in_use=None):
+        sec = {"resources": [] if in_use is None else [{"data": {"clientSecret": base64.b64encode(in_use).decode()}}]}
         return condition(pre[0]["ansible.builtin.assert"]["that"], argocd_keycloak_client_secret=configured,
-                         **{now["register"]: sec if there else {"resources": []},
-                            (oidc_now or {}).get("register", "_none"): osec})
-    check("argocd-oidc-keycloak holding the one this run writes: on; another: refused",
-          [pre_ok("s3cret", oidc=b"s3cret"), pre_ok("stale", oidc=b"s3cret")], [True, False])
-    check("set and the one in use: on; set, none in use (moved already, or a new install): on; empty, or another than "
-          "the one in use: refused",
-          [pre_ok("s3cret", b"s3cret"), pre_ok("s3cret"), pre_ok("s3cret", there=False), pre_ok(""),
-           pre_ok("other", b"s3cret")], [True, True, True, False, False])
+                         **{oidc_now["register"]: sec})
+    check("set and the one in use: on; set, none in use (a new install): on; empty, or another than the one in use: "
+          "refused",
+          [pre_ok("s3cret", b"s3cret"), pre_ok("s3cret"), pre_ok(""), pre_ok("stale", b"s3cret")],
+          [True, True, False, False])
     check("checked with Keycloak on, in a preview too (a read: the preview refuses what the run would)",
           [condition(pre[0].get("when", True), keycloak_enabled=k, ansible_check_mode=c)
            for k, c in ((True, False), (True, True), (False, False))], [True, True, False])
-# the Vagrant copy runs them: step 31 and 33 rehearsed with the checks production's run makes - its value as Ansible
-# gives it to every host setup-argocd runs on (a host var or a child group's turned it off unseen)
+# the Vagrant copy runs them, the checks production's run makes - its value as Ansible gives it to every host
+# setup-argocd runs on (a host var or a child group's turned it off unseen)
 from ansible.inventory.manager import InventoryManager  # noqa: E402
 from ansible.parsing.dataloader import DataLoader  # noqa: E402
 from ansible.vars.manager import VariableManager  # noqa: E402
@@ -188,7 +176,7 @@ if taken and len(probes) == 2:
     check("the answers said (status, error), the secret not", ("_sso_answers" in str(taken["ansible.builtin.assert"]
                                                                .get("fail_msg")), summary is not None and
                                                                summary.get("no_log") is not True), (True, True))
-check("no probe after the install any more", [n for n in names[tasks.index(helm):] if "Keycloak takes" in str(n)], [])
+check("every Keycloak probe before the install", [n for n in names[tasks.index(helm):] if "Keycloak takes" in str(n)], [])
 print("argocd-oidc-secret: " + ("ALL-PASS" if not fails else f"{fails} FAILED"))
 sys.exit(1 if fails else 0)
 PYCHECK

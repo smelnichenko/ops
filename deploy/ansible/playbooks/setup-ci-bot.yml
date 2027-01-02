@@ -1,7 +1,6 @@
 ---
-# Woodpecker CI's own Forgejo account, so no pipeline holds Forgejo's admin: Kaniko pushed images with the admin's
-# password (Vault forgejo/admin_password) and every CD pipeline pushed image tags to infra with a token of the admin's
-# (setup-woodpecker minted it: read/write on every repository Forgejo has).
+# Woodpecker CI's own Forgejo account, so no pipeline holds Forgejo's admin: Kaniko pushes images and every CD pipeline
+# pushes image tags to infra with the bot's tokens, each scoped to its use.
 #
 #   user    woodpecker-ci - no admin; a random password, set anew each run and kept nowhere (the tokens are what CI
 #           holds). Made through Forgejo's API: the password in a request's body, never on a command line
@@ -31,25 +30,15 @@
 #           /etc/vault-unseal/root-token (never on a command line), `vault kv rollback -version=<read>
 #           secret/schnappy/woodpecker-ci` (a new version with the old data), then force External Secrets:
 #           kubectl annotate externalsecret woodpecker-ci-secrets-es -n woodpecker force-sync=$(date +%s) --overwrite
-#           The admin's tokens the old version holds work only until --tags retire deleted them; a bot token it holds
-#           only until a later run more than 3 h after that token's mint (Vault no longer holding it, the cluster
-#           neither once External Secrets synced)
+#           A bot token the old version holds works only until a later run more than 3 h after that token's mint
+#           (Vault no longer holding it, the cluster neither once External Secrets synced)
 #
-# On the Pi holding the VIP: Forgejo on its loopback, Vault too (seed-vault-secrets.yml's way). No preview: a run
-# rotates the bot's password and its tokens. After a Vault restore, run it again (a restored woodpecker-ci may hold
-# tokens it has deleted since).
-#
-# Retiring the admin's tokens CI used (once CI runs on the bot's, proven): --tags retire deletes the admin's tokens
-# CI held - those .env names (WOODPECKER_INFRA_REPO_TOKEN, WOODPECKER_CLONE_TOKEN) and those any version in
-# woodpecker-ci's history holds as infra_repo_token or clone_token, matched by their last eight characters as Forgejo
-# lists them. Refused unless Vault's woodpecker-ci holds the bot (registry_user and its three tokens) and none .env
-# names (at once - ten not read), AND, read on ten (kubectl, read only), the ExternalSecret woodpecker-ci-secrets-es
-# is Ready and the Secret woodpecker-ci-secrets hands CI the infra_repo_token and clone_token Vault holds, AND none to
-# delete is one Vault holds now. ten is the inventory's host `target` (a host, not a group).
+# On the Pi holding the VIP: Forgejo on its loopback, Vault too (seed-vault-secrets.yml's way); ten is the inventory's
+# host `target` (a host, not a group). No preview: a run rotates the bot's password and its tokens. After a Vault
+# restore, run it again (a restored woodpecker-ci may hold tokens it has deleted since).
 #
 # Usage:
 #   task deploy:ci-bot                          # the bot, its teams, new tokens in Vault
-#   task deploy:ci-bot:retire-admin-tokens      # afterwards: the admin's CI tokens deleted
 - name: Woodpecker CI's Forgejo account, its teams and its tokens in Vault
   hosts: pis
   become: true
@@ -58,7 +47,7 @@
   # deletes) would still run
   any_errors_fatal: true
 
-  # the plays after ten's read take the same (a play's vars are its own)
+  # the plays after this one take the same (a play's vars are its own)
   vars: &ci_bot_vars
     vault_prefix: schnappy
     vault_addr: "https://127.0.0.1:8200"
@@ -104,13 +93,11 @@
   tasks:
     - name: Only the Pi holding the VIP goes on
       ansible.builtin.import_tasks: tasks/vip-holder-only.yml
-      tags: [always]
 
     - name: No preview - a run rotates the bot's password and its tokens
       ansible.builtin.fail:
         msg: setup-ci-bot has no check mode
       when: ansible_check_mode
-      tags: [always]
 
     - name: The admin's credentials, and a bot that is not the admin
       ansible.builtin.assert:
@@ -122,20 +109,17 @@
           needs forgejo_admin_password (FORGEJO_ADMIN_PASSWORD in .env - the task loads it), a bot named otherwise than
           the admin ({{ ci_bot_user }}) and a vault_prefix
         quiet: true
-      tags: [always]
 
     - name: Read Vault root token
       ansible.builtin.slurp:
         src: "{{ vault_root_token_file }}"
       register: _ci_vault_token_raw
       no_log: true  # the root token, base64 - printed at -v
-      tags: [always]
 
     - name: Set token fact
       ansible.builtin.set_fact:
         _ci_vault_token: "{{ _ci_vault_token_raw.content | b64decode | trim }}"
       no_log: true
-      tags: [always]
 
     # ── the account ────────────────────────────────────────────────────
     - name: The bot's account, if Forgejo has one
@@ -818,100 +802,12 @@
       when: (item.name | regex_replace('^.*-', '')) < _ci_keep_since
       no_log: true  # each item a token's last eight characters
 
-    # ── retiring the admin's CI tokens (--tags retire) ─────────────────
-    # here what CI held (.env, Vault's history) and what Vault hands it now; on ten the cluster read (the next play);
-    # the deletes in the last play, only past both
-    - name: Vault's woodpecker-ci secret, as CI gets it
-      community.hashi_vault.vault_kv2_get:
-        url: "{{ vault_addr }}"
-        token: "{{ _ci_vault_token }}"
-        ca_cert: "{{ vault_ca_cert }}"
-        path: "{{ vault_prefix }}/woodpecker-ci"
-      register: _ci_vault_now
-      no_log: true
-      tags: [never, retire]
-
-    - name: Vault's woodpecker-ci versions
-      community.hashi_vault.vault_read:
-        url: "{{ vault_addr }}"
-        token: "{{ _ci_vault_token }}"
-        ca_cert: "{{ vault_ca_cert }}"
-        path: "secret/metadata/{{ vault_prefix }}/woodpecker-ci"
-      register: _ci_vault_meta
-      tags: [never, retire]
-
-    - name: Every older version Vault still has (not deleted, not destroyed)
-      community.hashi_vault.vault_kv2_get:
-        url: "{{ vault_addr }}"
-        token: "{{ _ci_vault_token }}"
-        ca_cert: "{{ vault_ca_cert }}"
-        path: "{{ vault_prefix }}/woodpecker-ci"
-        version: "{{ item }}"
-      loop: >-
-        {{ _ci_vault_meta.data.data.versions | dict2items | rejectattr('value.destroyed')
-           | selectattr('value.deletion_time', 'equalto', '') | map(attribute='key') | map('int')
-           | reject('equalto', _ci_vault_now.metadata.version | int) | list }}
-      register: _ci_vault_history
-      no_log: true
-      tags: [never, retire]
-
-    - name: The admin's CI tokens - as .env names them, as Vault's history holds them - and what Vault hands CI now
-      ansible.builtin.set_fact:
-        _ci_vault_last_eight: >-
-          {{ _ci_vault_now.secret.values() | map('string') | select('match', '^.{8,}$')
-             | map('regex_replace', '^.*(.{8})$', '\1') | list }}
-        _ci_env_last_eight: >-
-          {{ [lookup('env', 'WOODPECKER_INFRA_REPO_TOKEN'), lookup('env', 'WOODPECKER_CLONE_TOKEN')]
-             | map('trim') | select('match', '^.{8,}$') | map('regex_replace', '^.*(.{8})$', '\1') | list }}
-        _ci_history_last_eight: >-
-          {{ _ci_vault_history.results | map(attribute='secret') | map('dict2items') | flatten
-             | selectattr('key', 'in', ['infra_repo_token', 'clone_token']) | map(attribute='value') | map('string')
-             | select('match', '^.{8,}$') | map('regex_replace', '^.*(.{8})$', '\1') | unique | list }}
-        # registry_user the bot's, and each of its three tokens there
-        _ci_vault_bot: >-
-          {{ (_ci_vault_now.secret.registry_user | default('')) == ci_bot_user
-             and (ci_bot_tokens | map(attribute='property')
-                  | difference(_ci_vault_now.secret | dict2items | rejectattr('value', 'equalto', '')
-                               | map(attribute='key') | list) | length == 0) }}
-      no_log: true  # parts of tokens
-      tags: [never, retire]
-
-    # the bot's own tokens of past runs are in the history too: only the admin's tokens are matched (the last play)
-    - name: What to retire - .env's and the history's
-      ansible.builtin.set_fact:
-        _ci_retire_last_eight: "{{ (_ci_env_last_eight + _ci_history_last_eight) | unique | list }}"
-      no_log: true  # parts of tokens
-      tags: [never, retire]
-
-    - name: Vault hands CI the bot's tokens, none of the admin's
-      ansible.builtin.assert:
-        that:
-          - _ci_vault_bot | bool
-          - _ci_env_last_eight | intersect(_ci_vault_last_eight) | length == 0
-        fail_msg: >-
-          REFUSED: Vault's {{ vault_prefix }}/woodpecker-ci
-          {{ 'does not hold the bot (registry_user ' ~ ci_bot_user ~ ' and its three tokens) - run task deploy:ci-bot first'
-             if not (_ci_vault_bot | default(false) | bool) else 'still holds a token of the admin .env names' }}
-          - nothing deleted
-        quiet: true
-      tags: [never, retire]
-
-    - name: Something to retire
-      ansible.builtin.assert:
-        that: _ci_retire_last_eight | length > 0
-        fail_msg: >-
-          nothing to retire: neither .env (WOODPECKER_INFRA_REPO_TOKEN, WOODPECKER_CLONE_TOKEN) nor an older version in
-          Vault's woodpecker-ci history names a token CI held
-        quiet: true
-      tags: [never, retire]
-
-# What the cluster hands CI, read on ten - kubectl get alone - for setup's deletes (a token a Secret still holds is
-# kept) and retire's checks. Never fails the run: what it could not read, the next plays say and delete nothing.
+# What the cluster hands CI, read on ten - kubectl get alone - for the deletes (a token a Secret still holds is kept).
+# Never fails the run: what it could not read, the next play says and deletes nothing.
 - name: What the cluster hands CI, read on ten (read only)
   hosts: target
   become: true
   gather_facts: false
-  tags: [always]
   vars: *ci_bot_vars  # the first play's
   tasks:
     # woodpecker-ci-secrets-es, and every namespace's forgejo-registry-es (the pull secrets - new environments' too):
@@ -923,7 +819,7 @@
                -o, 'jsonpath={.metadata.namespace}/{.metadata.name}={.status.conditions[?(@.type=="Ready")].status}']
       register: _ci_es_ci
       changed_when: false
-      failed_when: false  # said by the next plays
+      failed_when: false  # said by the next play
       check_mode: false  # a read
 
     - name: Every pull secret's ExternalSecret's Ready
@@ -933,7 +829,7 @@
                -o, 'jsonpath={range .items[*]}{.metadata.namespace}/{.metadata.name}={.status.conditions[?(@.type=="Ready")].status}{"\n"}{end}']
       register: _ci_es_pull
       changed_when: false
-      failed_when: false  # said by the next plays
+      failed_when: false  # said by the next play
       check_mode: false  # a read
 
     # the last eight characters of each - what Forgejo lists of a token - never the token: woodpecker-ci-secrets'
@@ -959,7 +855,7 @@
         executable: /bin/bash
       register: _ci_cluster_tokens
       changed_when: false
-      failed_when: false  # said by the next plays
+      failed_when: false  # said by the next play
       check_mode: false  # a read
       no_log: true  # parts of tokens
 
@@ -1042,102 +938,3 @@
           The cluster's woodpecker-ci-secrets takes them at External Secrets' next refresh (1 h) - at once: kubectl
           annotate externalsecret woodpecker-ci-secrets-es -n woodpecker force-sync=$(date +%s) --overwrite.
           registry_user/registry_token come from there only where infra's ExternalSecret maps them from woodpecker-ci.
-
-
-- name: Retiring the admin's CI tokens - deleted
-  hosts: pis
-  become: true
-  gather_facts: false
-  tags: [never, retire]
-  vars: *ci_bot_vars  # the first play's
-  tasks:
-    - name: The other Pis end here (the one holding the VIP read Vault)
-      ansible.builtin.meta: end_host
-      when: inventory_hostname != (pi_vip_holder | default(''))
-
-    - name: The cluster read on ten
-      ansible.builtin.assert:
-        that: hostvars['target']._ci_cluster_read | default(false) | bool
-        fail_msg: "REFUSED: the cluster not read on ten - what CI holds is not known; nothing deleted"
-        quiet: true
-
-    - name: External Secrets synced woodpecker-ci-secrets (Ready)
-      ansible.builtin.assert:
-        that: (hostvars['target']._ci_cluster_ready | default({})).get('woodpecker/woodpecker-ci-secrets-es') == 'True'
-        fail_msg: >-
-          REFUSED: ExternalSecret woodpecker/woodpecker-ci-secrets-es is not Ready
-          ({{ (hostvars['target']._ci_cluster_ready | default({})).get('woodpecker/woodpecker-ci-secrets-es', '?') }})
-          - what CI
-          holds is not known; nothing deleted
-        quiet: true
-
-    - name: The cluster's Secret hands CI what Vault holds
-      ansible.builtin.assert:
-        that: >-
-          [hostvars['target']._ci_cluster_secret.infra_repo_token | default(''),
-           hostvars['target']._ci_cluster_secret.clone_token | default('')]
-          == [(_ci_vault_now.secret.infra_repo_token | default(''))[-8:],
-              (_ci_vault_now.secret.clone_token | default(''))[-8:]]
-        fail_msg: >-
-          REFUSED: the cluster's woodpecker-ci-secrets does not hand CI what Vault holds (infra_repo_token,
-          clone_token) - External Secrets has not synced since; force it (kubectl annotate externalsecret
-          woodpecker-ci-secrets-es -n woodpecker force-sync=$(date +%s) --overwrite) and rerun; nothing deleted
-        quiet: true
-
-    # page by page (Forgejo pages its answers, 50 at most)
-    - name: The admin's tokens, page by page
-      ansible.builtin.uri:
-        follow_redirects: none
-        url: "{{ forgejo_api }}/users/{{ forgejo_admin_user }}/tokens?limit=50&page={{ item }}"
-        url_username: "{{ forgejo_admin_user }}"
-        url_password: "{{ forgejo_admin_password }}"
-        force_basic_auth: true
-        status_code: 200
-      loop: "{{ range(1, 11) | list }}"
-      register: _ci_admin_tokens
-      no_log: true  # names, ids and each token's last eight characters
-
-    - name: Every one of the admin's tokens read (the last page not full)
-      ansible.builtin.assert:
-        that: (_ci_admin_tokens.results | last).json | length < 50
-        fail_msg: "REFUSED: {{ forgejo_admin_user }} has over 500 tokens - not all read"
-        quiet: true
-
-    - name: The admin's tokens CI held
-      ansible.builtin.set_fact:
-        _ci_retire: >-
-          {{ _ci_admin_tokens.results | map(attribute='json') | flatten
-             | selectattr('token_last_eight', 'in', _ci_retire_last_eight) | list }}
-      no_log: true  # each a token's last eight characters
-
-    # one Vault still hands CI (in the history and Vault's now - .env not naming it): deleting it would stop CI
-    - name: None of them is one Vault hands CI now
-      ansible.builtin.assert:
-        that: _ci_retire | map(attribute='token_last_eight') | intersect(_ci_vault_last_eight) | length == 0
-        fail_msg: >-
-          REFUSED: Vault's woodpecker-ci still holds a token of the admin
-          ({{ _ci_retire | selectattr('token_last_eight', 'in', _ci_vault_last_eight) | map(attribute='name') | join(', ') }})
-          - nothing deleted
-        quiet: true
-
-    - name: The admin's CI tokens deleted
-      ansible.builtin.uri:
-        follow_redirects: none
-        url: "{{ forgejo_api }}/users/{{ forgejo_admin_user }}/tokens/{{ item.id }}"
-        method: DELETE
-        url_username: "{{ forgejo_admin_user }}"
-        url_password: "{{ forgejo_admin_password }}"
-        force_basic_auth: true
-        status_code: [204, 404]  # gone already is what it wants
-      loop: "{{ _ci_retire }}"
-      loop_control:
-        label: "{{ item.name }}"
-      register: _ci_retired
-      changed_when: true
-      no_log: true  # each item a token's last eight characters
-
-    - name: The admin's CI tokens retired
-      ansible.builtin.debug:
-        msg: >-
-          deleted: {{ _ci_retired.results | default([]) | map(attribute='item.name') | join(', ') or 'none (gone already)' }}
-          - remove WOODPECKER_INFRA_REPO_TOKEN and WOODPECKER_CLONE_TOKEN from .env

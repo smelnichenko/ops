@@ -1,9 +1,9 @@
 #!/bin/bash
 # Forgejo's config on the Pis (setup-pi-services.yml): no sign-up, no git over SSH and no keys file for the Pis' sshd -
 # DISABLE_SSH alone left Forgejo writing it (a key added, the admin's resync) and its doctor's default checks failing on
-# it missing (Forgejo 15's source, 2026-11-15) - the keys file removed; a narrow run (deploy:pi-services -- --tags
-# forgejo-config) reaching every fact the config names; Forgejo's restart pending by content until it ran (a restart
-# that failed or was refused left the old process, a re-run notifying nothing), its record written only after it.
+# it missing (Forgejo 15's source, 2026-11-15); a narrow run (deploy:pi-services -- --tags forgejo-config) reaching
+# every fact the config names; Forgejo's restart pending by content until it ran (a restart that failed or was refused
+# left the old process, a re-run notifying nothing), its record written only after it.
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 PY=python3
@@ -50,11 +50,6 @@ check("one config written; no sign-up ([service]), no git over SSH and no keys o
       (1, "true", "true", "false", "false"))
 check("none of them anywhere else (a [service] or [server] section given twice: the later one's word)",
       sorted(s for s in ini.sections() if s in ("service", "server")), ["server", "service"])
-keys = by.get("Forgejo's SSH keys file gone") or {}
-check("Forgejo's keys file for the Pis' sshd removed, on each Pi (no host limit), in the narrow run",
-      ((keys.get("ansible.builtin.file") or {}).get("path"), (keys.get("ansible.builtin.file") or {}).get("state"),
-       tagged(keys), "when" in keys, "delegate_to" in keys or "run_once" in keys),
-      ("/var/lib/forgejo/.ssh/authorized_keys", "absent", True, False, False))
 
 # ── the narrow run: the facts the config names, back through every task setting one ──────────────────────
 NAME = re.compile(r"\b([A-Za-z_][A-Za-z0-9_]*)\b")

@@ -6,13 +6,11 @@
 #     ApplicationSets clone, what a pull-request generator lists; another org's on the host, an unresolved one refused;
 #   - the reader no admin, its teams scoped exactly (code read on what is cloned, code and pull requests read on what the PR
 #     generator lists), holding it alone, read back as the reader (pushes nothing); a kill switch never undone;
-#   - its read:repository token proven, written to Vault argocd/forgejo-readonly (token, username, what ten held for
-#     retire) with every other property kept, with the version read; a failure deletes it again unless the Vault write
-#     itself failed or Vault holds it; older tokens deleted only when Vault and ten do not hold them and over 3 h old;
-#   - --tags retire deletes the admin's Argo CD tokens only once ten (read only) hands Argo CD the reader with Vault's
-#     token, and none it would delete Vault or ten still hold;
+#   - its read:repository token proven, written to Vault argocd/forgejo-readonly (token, username) with every other
+#     property kept, with the version read; a failure deletes it again unless the Vault write itself failed or Vault
+#     holds it; older tokens deleted only when Vault and ten (read only) do not hold them and over 3 h old;
 #   - curl, forgejo, vault, ssh, kubectl, argocd fenced (a secret on a command line: secrets-off-argv's, read statically);
-#   - seed-vault-secrets.yml's own argocd/forgejo-readonly tasks: Vault's kept over .env's old admin token.
+#   - setup-argocd's repo-creds Secret given the reader's credentials from Vault where it lacks them (a rebuild).
 # Needs hvac (the hashi_vault modules): the CI image has it; where it is missing this says SKIPPED.
 set -u
 # its cases in four parts, a harness each (argocd-reader-2, -3 and -4 run this with ARGOCD_READER_PART): ~70 playbook

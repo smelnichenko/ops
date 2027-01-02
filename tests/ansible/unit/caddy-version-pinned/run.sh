@@ -1,14 +1,13 @@
 #!/bin/bash
-# setup-caddy.yml runs the Caddy pinned, Caddy's own release (operator 2026-11-16: the official package - the xcaddy
-# build existed for a Porkbun plugin nothing has used since 2026-06-21). Its version Renovate reads from Cloudsmith's own
-# index. A restart pending when Caddy's files (Caddyfile, the wildcard pair, its unit) are not the ones it last loaded
-# (a content stamp), the pin is not installed, or the process running is not the pinned /usr/bin/caddy (its running
-# image read) - never a handler's note a cut-short run forgets. A Caddyfile the running Caddy refuses never written.
-# One Pi at a time, the VIP's holder last (tasks/caddy-turn.yml): the package on that Pi alone - Cloudsmith's source
-# there for the install alone, removed even when it fails - held, its config validated by that binary, restarted under
-# the Pi restart lock (refused while this Pi serves and the other does not), serving again checked, its files recorded.
-# The old xcaddy build removed once the pinned binary runs; the Verify play reads the running process's version. The
-# playbook's own scripts run against stubs; its Jinja rendered.
+# setup-caddy.yml runs the Caddy pinned, Caddy's own release (the official package). Its version Renovate reads from
+# Cloudsmith's own index. A restart pending when Caddy's files (Caddyfile, the wildcard pair, its unit) are not the ones
+# it last loaded (a content stamp), the pin is not installed, or the process running is not the pinned /usr/bin/caddy
+# (its running image read) - never a handler's note a cut-short run forgets. A Caddyfile the running Caddy refuses never
+# written. One Pi at a time, the VIP's holder last (tasks/caddy-turn.yml): the package on that Pi alone - Cloudsmith's
+# source there for the install alone, removed even when it fails - held, its config validated by that binary, restarted
+# under the Pi restart lock (refused while this Pi serves and the other does not), serving again checked, its files
+# recorded. The Verify play reads the running process's version. The playbook's own scripts run against stubs; its Jinja
+# rendered.
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 PY=python3
@@ -42,8 +41,8 @@ bare = lambda e: "{{" + (re.fullmatch(r"\s*\{\{(.*)\}\}\s*", e, re.S).group(1) i
 
 install_text = "\n".join(l for l in (open(PB + "tasks/caddy-turn.yml").read() + open(PB + "tasks/caddy-install.yml").read() + text)
                          .splitlines() if not l.lstrip().startswith("#"))
-check("no xcaddy build, no Go, no Porkbun module, no restart handler or notify left",
-      [w for w in ("xcaddy build", "go install", "caddy-dns/porkbun", "golang", "notify: Restart Caddy") if w in install_text]
+check("no restart handler, no notify of one",
+      [w for w in ("notify: Restart Caddy",) if w in install_text]
       + [h.get("name") for h in setup.get("handlers", []) if h.get("name") == "Restart Caddy"], [])
 import json
 rules = [r for r in json.load(open("renovate/upgrade-cycle.json"))["packageRules"] if r.get("matchPackageNames") == ["caddy"]]
@@ -99,7 +98,7 @@ check("the cluster's reads run in a preview too (its token wait and the copies a
 cf = T("Write Caddyfile")["ansible.builtin.copy"]
 val = lambda out: " ".join(render(cf["validate"], _caddy_running={"stdout": out}).split())
 check("the Caddyfile validated on write by the Caddy running (its own image); none running - nothing to break",
-      (val("/usr/local/bin/caddy v2.10.0 4242"), val("none none"), sorted(T("Write Caddyfile").get("environment", {}))),
+      (val("/usr/bin/caddy v2.10.0 4242"), val("none none"), sorted(T("Write Caddyfile").get("environment", {}))),
       ("/proc/4242/exe validate --adapter caddyfile --config %s", "true validate --adapter caddyfile --config %s",
        ["XDG_CONFIG_HOME", "XDG_DATA_HOME"]))
 en = T("Enable Caddy").get("ansible.builtin.systemd_service") or {}
@@ -108,7 +107,7 @@ check("Caddy enabled here, started by its turn (a fresh Pi: the package installe
 ORDER = ["Caddy's files against the ones it last loaded", "Its restart pending - other files, the pin not installed, or not the pinned /usr/bin/caddy running",
          "Any Pi pending", "The Pi holding the VIP - its Caddy the last", "Both Pis in the play before any turn - the holder's needs the other serving",
          "The Pi without the VIP first", "Both Pis still in the play before the holder's turn", "The VIP's holder last",
-         "Nothing pending - its files recorded current", "The Caddy running now - the pinned /usr/bin/caddy", "The xcaddy-built Caddy and xcaddy removed"]
+         "Nothing pending - its files recorded current"]
 idx = [I(n) for n in ORDER]
 check("the turns all there in their order, after every file Caddy runs is written", None not in idx and idx == sorted(idx)
       and idx[0] > max(I("Write Caddyfile"), I("Create Caddy systemd service"), I("Install wildcard key on the Pi")), True)
@@ -124,8 +123,8 @@ P = lambda install, stamp_, out: render(pend, caddy_version="2.10.2", _caddy_ins
                                         **({"_restart_pending": {"stdout_lines": [stamp_, "h"]}} if stamp_ else {}))
 check("pending: the pin to install, other files than loaded, not the pinned /usr/bin/caddy running - or no stamp read (a preview)",
       [P(False, "current", "/usr/bin/caddy v2.10.2 1"), P(True, "current", "/usr/bin/caddy v2.10.2 1"), P(False, "pending", "/usr/bin/caddy v2.10.2 1"),
-       P(False, "current", "/usr/local/bin/caddy v2.10.2 1"), P(False, "current", "/usr/bin/caddy v2.10.0 1"), P(False, "current", "none none"),
-       P(False, None, "/usr/bin/caddy v2.10.2 1")], [False, True, True, True, True, True, True])
+       P(False, "current", "/usr/bin/caddy v2.10.0 1"), P(False, "current", "none none"),
+       P(False, None, "/usr/bin/caddy v2.10.2 1")], [False, True, True, True, True, True])
 anyp = T(ORDER[2])["ansible.builtin.set_fact"]["_caddy_any_pending"].strip()
 hv = lambda a, b: {"pi1": ({"_caddy_pending": a} if a is not None else {}), "pi2": ({"_caddy_pending": b} if b is not None else {})}
 check("any pending: either Pi's in the play", [render(anyp, ansible_play_hosts=[h for h, v in (("pi1", x), ("pi2", y)) if v is not None], hostvars=hv(x, y))
@@ -207,9 +206,6 @@ check("  the restart (Caddy itself: any HTTP answer, a 502 too - Forgejo down mu
       "never answering again - fails",
       [restart("200", "000", "200"), restart("502", "502", "502"), restart("000", "000", "200"), restart("200", "200", "000")],
       [(1, "", True), (0, "restart caddy", False), (0, "restart caddy", False), (1, "restart caddy", False)])
-now, rm = T(ORDER[9]), T(ORDER[10])
-check("the old xcaddy build removed only after the pinned /usr/bin/caddy is read running",
-      ("/usr/bin/caddy v" in now.get("failed_when", ""), rm.get("loop")), (True, ["/usr/local/bin/caddy", "/usr/local/bin/xcaddy"]))
 pinned = verify.get("This Pi's Caddy the pinned version", {})
 check("the Verify play: the running process's own image (/proc/<pid>/exe) at the pin, never judged in a preview",
       ('"/proc/$pid/exe" version' in (pinned.get("ansible.builtin.shell") or ""), pinned.get("failed_when"), pinned.get("when")),

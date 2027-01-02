@@ -1,7 +1,7 @@
 #!/bin/bash
 # No task of deploy/ansible names a fixed path in a world-writable directory (/tmp, /var/tmp): the hosts' playbooks run
 # as root, and a file or directory planted there under a known name was applied as cluster-admin (setup-caddy's RBAC
-# manifest: kubectl apply -f a directory applies every file in it), installed (smartctl_exporter, nerdctl, Nexus,
+# manifest: kubectl apply -f a directory applies every file in it), installed (smartctl_exporter, Nexus,
 # Vault, PyTorch wheels), compared (Gluster's entry lists) or written credentials into (Patroni's pgpass). A private
 # directory instead (ansible.builtin.tempfile, mktemp -d) or stdin. Every task's action read as Ansible reads it,
 # play keywords and loops included; a fixture shows the walk finds each form.

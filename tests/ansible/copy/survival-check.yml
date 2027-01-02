@@ -4,19 +4,16 @@
 # formats for good: their database, blocks and parts.
 #
 #   -e mode=seed    once, on a green copy (the build's Argo stage): a ClickHouse MergeTree table of known rows, merged
-#                   into one part in the format of the version running; a Grafana dashboard of known content, the
-#                   UIDs of every dashboard then and the database Grafana runs on; a Tempo trace of a known ID; the time
-#                   of the seed and how many `up` series Mimir holds for it. The UIDs, the database, the time and the
-#                   count go to .copy/survival.json.
+#                   into one part in the format of the version running; a Grafana dashboard of known content and the
+#                   UIDs of every dashboard then; a Tempo trace of a known ID; the time of the seed and how many `up`
+#                   series Mimir holds for it. The UIDs, the time and the count go to .copy/survival.json.
 #   -e mode=verify  after a change: the rows (count and md5 computed here), ClickHouse's compatibility setting
 #                   (-e clickhouse_compat; empty = not set) and its users (-e clickhouse_users) as the platform ref
-#                   under test sets them (scripts/copy-checks.sh reads its clickhouse-users.xml), every dashboard UID of the seed and
-#                   the seeded dashboard's content - or, Grafana moved to another database since the seed (SQLite to its
-#                   CNPG cluster: a fresh database), the seeded dashboard gone and every other UID there again
-#                   (provisioned: nothing made in the UI lost) - every Grafana datasource healthy (a plugin Grafana 13 failed to
-#                   load broke the Mimir one), the trace by its ID, a fresh span counted in Mimir's span metrics
-#                   (Tempo's metrics generator), Mimir's `up` series at the seed's time - as many as then - and,
-#                   from 4 h after the seed, a stored block covering that time in the store-gateway's list (before
+#                   under test sets them (scripts/copy-checks.sh reads its clickhouse-users.xml), every dashboard UID of
+#                   the seed and the seeded dashboard's content, every Grafana datasource healthy (a plugin Grafana 13
+#                   failed to load broke the Mimir one), the trace by its ID, a fresh span counted in Mimir's span
+#                   metrics (Tempo's metrics generator), Mimir's `up` series at the seed's time - as many as then -
+#                   and, from 4 h after the seed, a stored block covering that time in the store-gateway's list (before
 #                   that the ingester answers the query from its own data: tasks/mimir-blocks.yml).
 #
 # Why: the one-way upgrades were green on "new data arrives" alone (the metrics check counts ClickHouse rows of the last two
@@ -42,11 +39,9 @@
     span_id: 5eedc0de5eedc0de
     clickhouse_compat: ""
     # what the pin holds, beyond the session's setting: the MergeTree format settings whose defaults moved after the
-    # pinned version, at the pinned version's values - measured with the real images (2026-10-06, the retired
-    # tests/clickhouse-pin: 25.8 pinned to 24.8, 26.8 pinned to 25.8). Each one the server has must hold that value.
+    # pinned version, at the pinned version's values - measured with the real images (2026-10-06: 26.8 pinned to 25.8).
+    # Each one the server has must hold that value.
     clickhouse_format_pins:
-      "24.8":
-        write_marks_for_substreams_in_compact_parts: "0"
       "25.8":
         serialization_info_version: basic
         string_serialization_version: single_stream
@@ -70,13 +65,6 @@
     - name: The seed's record (verify)
       ansible.builtin.set_fact:
         _seed: "{{ lookup('ansible.builtin.file', survival_file) | from_json }}"
-      when: mode == 'verify'
-
-    - name: The seed's record names Grafana's database (one seeded before it was recorded is not guessed - seed again)
-      ansible.builtin.assert:
-        that: _seed.grafana_db is defined
-        fail_msg: "{{ survival_file }} has no grafana_db: seeded by an older survival check - build the copy again"
-        quiet: true
       when: mode == 'verify'
 
     # ── ClickHouse ────────────────────────────────────────────────────
@@ -161,7 +149,7 @@
       changed_when: true
       when: mode == 'seed'
 
-    - name: Grafana - every dashboard UID, the canary's content, the database Grafana runs on
+    - name: Grafana - every dashboard UID, the canary's content
       ansible.builtin.shell:
         executable: /bin/bash
         cmd: |
@@ -187,23 +175,15 @@
           if code == "404": print("-")
           elif code == "200": print(json.loads("\n".join(body))["dashboard"]["panels"][0]["options"]["content"])
           else: sys.exit(f"the canary: HTTP {code}")'
-          # the database: GF_DATABASE_TYPE as the chart sets it for CNPG (postgres); unset is Grafana's own default
-          {{ kubectl }} exec deploy/schnappy-grafana -c grafana -- sh -c 'echo "${GF_DATABASE_TYPE:-sqlite3}"'
-      vars:
-        # moved to another database since the seed (stage 2 of Grafana's move to CNPG: a fresh database, deliberately):
-        # the canary was made in the old one only - gone here, or Grafana still reads the old one; every other dashboard
-        # of the seed there again, provisioned - a dashboard made in the UI would be lost with the old database
-        _grafana_moved: "{{ mode == 'verify' and _grafana.stdout_lines[2] != _seed.grafana_db }}"
       register: _grafana
       changed_when: false
       retries: 10
       delay: 10
-      until: _grafana.rc == 0 and _grafana.stdout_lines | length == 3
+      until: _grafana.rc == 0 and _grafana.stdout_lines | length == 2
       failed_when: >-
-        _grafana.rc != 0 or _grafana.stdout_lines | length != 3
-        or _grafana.stdout_lines[1] != ('-' if _grafana_moved else dashboard_text)
-        or (mode == 'verify' and (_seed.grafana_uids | difference(_grafana.stdout_lines[0] | from_json)
-                                  | difference([dashboard_uid] if _grafana_moved else [])) | length > 0)
+        _grafana.rc != 0 or _grafana.stdout_lines | length != 2
+        or _grafana.stdout_lines[1] != dashboard_text
+        or (mode == 'verify' and (_seed.grafana_uids | difference(_grafana.stdout_lines[0] | from_json)) | length > 0)
 
     # Grafana 13 moved how plugins and datasources load: each datasource answers its own health check - the
     # ClickHouse plugin (installed at start), Mimir, Tempo
@@ -334,8 +314,7 @@
     - name: The seed's record
       ansible.builtin.copy:
         content: >-
-          {{ {'grafana_uids': _grafana.stdout_lines[0] | from_json, 'grafana_db': _grafana.stdout_lines[2],
-              'mimir_at': _mimir_at | int,
+          {{ {'grafana_uids': _grafana.stdout_lines[0] | from_json, 'mimir_at': _mimir_at | int,
               'mimir_up': _mimir.stdout | int} | to_nice_json }}
         dest: "{{ survival_file }}"
         mode: '0644'
@@ -348,7 +327,5 @@
         msg: >-
           SURVIVAL OK: ClickHouse {{ _ch.stdout_lines[1].split()[-1] }} {{ rows }} rows md5 {{ expected_md5 }},
           {{ _ch.stdout_lines[1].split()[0] }}; Grafana {{ (_grafana.stdout_lines[0] | from_json) | length }}
-          dashboards on {{ _grafana.stdout_lines[2] }}, {{ ('moved from ' ~ _seed.grafana_db ~ ': the canary gone with it,
-          every other dashboard there again') if mode == 'verify' and _grafana.stdout_lines[2] != _seed.grafana_db
-          else 'the canary intact' }}; Tempo trace {{ trace_id }}; Mimir {{ _mimir.stdout }} `up` series at the seed,
+          dashboards, the canary intact; Tempo trace {{ trace_id }}; Mimir {{ _mimir.stdout }} `up` series at the seed,
           {{ _mimir_block.stdout | default('blocks not checked at the seed') }}

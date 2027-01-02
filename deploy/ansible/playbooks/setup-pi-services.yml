@@ -557,14 +557,6 @@
       diff: false  # the database password and Forgejo's secrets - a --check --diff preview would print them
       notify: Restart Forgejo
 
-    # no git over SSH (DISABLE_SSH): the keys Forgejo wrote for the Pis' sshd go - pi1's held ten's key, pi2's none
-    # (written on the Pi that took the request); left, sshd would still let that key in as the forgejo user
-    - name: Forgejo's SSH keys file gone
-      tags: [forgejo-config]
-      ansible.builtin.file:
-        path: /var/lib/forgejo/.ssh/authorized_keys
-        state: absent
-
     - name: Install Forgejo systemd service
       ansible.builtin.copy:
         dest: /etc/systemd/system/forgejo.service

@@ -58,7 +58,7 @@ for i in 1 2 3 4; do
 done
 run "$W/prod" "$W/build" "$W/changed"; rc=$?
 check "fewer than four inventories: usage (exit 2)" "$rc" 2
-# the unit's moves (a sixth argument, upgrade-units.py moves): every production line of a package at its old version on
+# the unit's moves (a sixth argument): every production line of a package at its old version on
 # the copy at the new one after the change - "moved nothing" passed a unit whose version never reached the copy (the
 # observability review, 2026-11-25)
 # the moves' names: the harness's own (the real file's read below)

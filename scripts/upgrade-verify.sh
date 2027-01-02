@@ -11,17 +11,15 @@
 #           0, no critical alert firing either - one look before an apply (settle 0), two in a row when it waits for
 #           Argo (settle > 0: a look between a compare and its sync is no settle)
 #   hold    then for UPGRADE_VERIFY_HOLD minutes, every UPGRADE_VERIFY_POLL seconds: still so, and no critical alert firing
-#           (Watchdog aside, and the cycle's own UpgradeCycle page: an open one-way failure is the runner's to refuse on,
-#           never every later apply's verify - each failed and paged again, a cascade) - one thing wrong for
-#           UPGRADE_VERIFY_STREAK looks in a row (an app's rollout by CD within the hour is not the apply failing); at its
-#           end no Job made during it failed for good (a CronJob's run on a moved image: a failed Job is no running pod,
-#           and KubeJobFailed is a warning - no look sees it)
+#           (Watchdog aside) - one thing wrong for UPGRADE_VERIFY_STREAK looks in a row (an app's rollout by CD within
+#           the hour is not the apply failing); at its end no Job made during it failed for good (a CronJob's run on a
+#           moved image: a failed Job is no running pod, and KubeJobFailed is a warning - no look sees it)
 # Usage: scripts/upgrade-verify.sh            exit 0 settled and quiet, 1 what is not (said)
 # Env:   UPGRADE_VERIFY_SETTLE (30), UPGRADE_VERIFY_HOLD (0 - no hold unless asked: the owner, 2026-12-25), UPGRADE_VERIFY_POLL (60), UPGRADE_VERIFY_STREAK (10),
 #        UPGRADE_VERIFY_HOST (ten), UPGRADE_VERIFY_REVISIONS ("infra=<sha> platform=<sha>": the merge's commits on main),
 #        UPGRADE_VERIFY_REPOS (the directory holding the infra and platform checkouts - default ops' parent),
 #        UPGRADE_VERIFY_JOBS_FROM (a UTC time, "YYYY-MM-DDTHH:MM:SSZ": the Jobs judged at the hold's end are those made
-#        since it when it is before the hold - the apply's start: the runner's own syncs run the hooks before it)
+#        since it when it is before the hold - the apply's start: the apply's own syncs run the hooks before it)
 set -uo pipefail
 export LC_ALL=C
 host=${UPGRADE_VERIFY_HOST:-ten}
@@ -135,7 +133,7 @@ for p in pods["items"]:
 if os.environ["CRIT"]:
     for al in alerts or []:
         name = (al.get("labels") or {}).get("alertname")
-        if name not in ("Watchdog", "UpgradeCycle") and (al.get("labels") or {}).get("namespace") not in preview:
+        if name != "Watchdog" and (al.get("labels") or {}).get("namespace") not in preview:
             bad.append(f"critical alert {name}")
 print("\n".join(bad))
 sys.exit(1 if bad else 0)
@@ -167,7 +165,7 @@ while :; do
     clean=0
     if [ "$(up)" -ge "$end" ]; then echo "NOT SETTLED after $settle min:"; echo "$out"; exit 1; fi
     # still waiting: what this look found, on one line - the console's progress (the operator 2026-11-22: an hour with
-    # no line read as a hang); its time first, so never read as a complaint (the runner's test_only skips such lines)
+    # no line read as a hang); its time first, so never read as a complaint
     echo "$(date '+%T') not settled yet: ${out//$'\n'/; }"
   fi
   sleep "$poll"
@@ -175,7 +173,7 @@ done
 [ "$hold" -gt 0 ] || { echo "SETTLED AND QUIET ($need look$([ "$need" = 1 ] || echo "s in a row"))"; exit 0; }
 echo "SETTLED at $(date '+%T') - the hold: $hold min"
 hold_from=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-# the Jobs to judge at its end: made since the apply's start when it is given (the runner's syncs after the merge run the
+# the Jobs to judge at its end: made since the apply's start when it is given (the apply's syncs after the merge run the
 # apps' hooks - k6's smoke run among them - before this hold), else since the hold's
 jobs_from=$hold_from
 [ -z "${UPGRADE_VERIFY_JOBS_FROM:-}" ] || [[ ! $UPGRADE_VERIFY_JOBS_FROM < $hold_from ]] || jobs_from=$UPGRADE_VERIFY_JOBS_FROM
@@ -207,7 +205,7 @@ done
 # the Jobs made during the hold (a CronJob's run: etcd's snapshot, the restore checks' age, a backup and its prune): one
 # that failed for good (its Failed condition, no success) is the hold's failure - the first runs of an image a unit moved
 # (rclone in production's backup Jobs); a preview's aside; not read, not quiet.
-# And k6's smoke run (the apps' PostSync hook, run by a sync during the hold - the runner's after a unit moving a hook's
+# And k6's smoke run (the apps' PostSync hook, run by a sync during the hold - the apply's after a unit moving a hook's
 # image, or CD's): k6 exits 0 when its push to Mimir fails, and K6SmokeMetricsMissing stays quiet after any earlier push
 # that day - so each one that succeeded needs a sample of its run behind it, k6_checks_rate{source="k6"} in its namespace
 # no older than its start (read from Mimir through the API server)

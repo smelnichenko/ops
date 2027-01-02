@@ -9,7 +9,7 @@
 # the organisation has (the admin's count) and pushes to none. The push key is the mirror's own, authorized on both
 # Pis for the gate alone, from ten alone
 # - the gate (the key's forced command) the only thing it runs there: check, init, refs, git-receive-pack, last-success,
-# keep-unmarked, each checked and bounded.
+# each checked and bounded.
 #
 # The daily sync runs here for real: real git against a local stand-in for Forgejo (bare repositories under $W/forgejo,
 # its API from a curl stub reading them), an ssh stub that runs the rendered gate as sshd would (the asked command in
@@ -183,20 +183,6 @@ check("the team holds the reader alone - anyone else in it refused, nothing chan
 cap = by_name["Every team read (one page, not full)"]["ansible.builtin.assert"]["that"]
 check("the teams read on one page: 49 pass, 50 refused (not all read)",
       [condition(cap, _git_mirror_teams={"json": [{}] * n}) for n in (49, 50)], [True, False])
-atok = by_name["The admin's mirror tokens of before revoked"]
-admin_tokens = [{"id": 1, "name": "git-mirror-20261001T000000"}, {"id": 2, "name": "argocd-root"},
-                {"id": 3, "name": "woodpecker-infra"}, {"id": 4, "name": "git-mirror-20261002T000000"},
-                {"id": 5, "name": "my-git-mirror-x"}]
-pages = {"results": [{"json": admin_tokens[:3]}, {"json": admin_tokens[3:]}, {"json": []}]}
-check("the admin's mirror tokens of before (git-mirror-*) revoked, from every page - Argo CD's, Woodpecker's, a name "
-      "merely holding it kept; 404 (gone already) is done",
-      ([x["id"] for x in render(atok["loop"], _git_mirror_admin_tokens=pages)],
-       atok["ansible.builtin.uri"]["method"], 404 in atok["ansible.builtin.uri"]["status_code"], atok.get("no_log")),
-      ([1, 4], "DELETE", True, True))
-afull = by_name["Every one of the admin's tokens read (the last page not full)"]["ansible.builtin.assert"]["that"]
-check("  the admin's tokens read to a page not full - more refused",
-      [condition(afull, _git_mirror_admin_tokens=r) for r in (pages, {"results": [{"json": [{"id": 0, "name": "x"}] * 50}] * 10})],
-      [True, False])
 
 # ── the token: minted by the reader, proven from its own file, then put in place ──
 post = [t for t in tasks if (t.get("ansible.builtin.uri") or {}).get("method") == "POST"
@@ -328,10 +314,6 @@ check("the push proven through each Pi's own address at deploy (not only the VIP
        [condition(pchk["failed_when"], _git_mirror_pi_check={"rc": rc, "stdout": o}) for rc, o in ((0, "OK"), (0, ""), (3, "OK"))]),
       ("{{ groups['pis'] }}", "ssh", ["sm@192.168.11.6", "check"], "/var/lib/git-mirror/id_ed25519", True, True, True,
        [False, True, True]))
-kept = by_name["A repository on the volume the mirror did not make, kept aside"]
-check("a repository the mirror did not make kept aside at deploy, through the VIP's holder, before the sync",
-      (list(render(kept["ansible.builtin.command"]["argv"], **v))[-2:],
-       names.index(kept["name"]) < names.index("The mirror run now")), (["sm@10.0.0.5", "keep-unmarked"], True))
 td = by_name["The node_exporter textfile directory"]["ansible.builtin.file"]
 mf = by_name["The mirror's metrics file, the mirror user's"]["ansible.builtin.file"]
 check("the textfile directory root's 0755 (as setup-host-hardening's); the metrics file the mirror user's 0644 - its "
@@ -438,25 +420,12 @@ check("the copy check's systemd probe (measured on systemd 257: gaps 1.2 2.2 4.3
 pw = [t.get("name") for t in tasks if "_git_mirror_password" in json.dumps({k: x for k, x in t.items() if k != "name"})
       and "ansible.builtin.set_fact" not in t and "block" not in t and not t.get("no_log")]
 check("every task carrying the reader's password is no_log", pw, [])
-# the old mirror's key - ten's own login key for its user, hand-added to pi1 with no restriction - retired: exactly the
-# pinned key removed from each Pi for the mirror's user, the user's other keys kept (never exclusive), never a key read
-# from ten at the run (one copied there - the controller's - would lock Ansible out); then ten's own keys refused on
-# each Pi, a host key that does not check never taken for the refusal
-old_rm = by_name["The old mirror's key - ten's own, no restriction - removed from each Pi"]
-ak = old_rm["ansible.posix.authorized_key"]
-retired = play["vars"]["git_mirror_retired_keys"]
-pairs = render(str(old_rm["loop"]), groups={"pis": ["pi1", "pi2"]}, git_mirror_retired_keys=retired)
-check("the old mirror's key removed from each Pi: the pinned key alone (type and key, no comment), state absent, the "
-      "mirror's user, never exclusive, as root, every Pi each retired key; nothing read from ten for it",
-      ([str(x).split() for x in retired], ak["state"], R(ak["user"]), ak.get("exclusive", False), old_rm.get("become"),
-       [list(x) for x in pairs], render(ak["key"], item=["pi1", retired[0]]), old_rm["delegate_to"],
-       [n for n in names if "Ten's own login key" in str(n) or "home on ten" in str(n)]),
-      ([["ssh-ed25519", "AAAAC3NzaC1lZDI1NTE5AAAAIB9EAL7urRI7nrWQ/9u6qNumPsn2zb0konaHUmbpoSE2"]], "absent", "sm", False,
-       True, [["pi1", retired[0]], ["pi2", retired[0]]], retired[0], "{{ item.0 }}", []))
+# ten reaches a Pi by the mirror's key and its gate alone: its user's own keys refused on each Pi, a host key that does
+# not check never taken for the refusal
 probe = by_name["Ten's own keys let the mirror's user in on no Pi"]
 pa = R(" ".join(probe["ansible.builtin.command"]["argv"]), item="pi1", hostvars={"pi1": {"ansible_host": "192.168.11.4"}})
 fw = probe["failed_when"]
-check("then ten's own keys refused on each Pi: ssh's defaults (no config, no identity named), no shared connection, "
+check("ten's own keys refused on each Pi: ssh's defaults (no config, no identity named), no shared connection, "
       "the VIP's known hosts checked strictly; only 'Permission denied (publickey)' passes - a login, a host key that "
       "does not check, no answer fail; after the push's check, never in a preview",
       (pa.startswith("ssh -F /dev/null ") and "IdentitiesOnly" not in pa and " -i " not in pa, "ControlPath=none" in pa,
@@ -508,8 +477,8 @@ check("gate refuses what is not its own: a bad name, a bad branch, a path outsid
       [2] * 13)
 check("gate: every verb refuses on an unmounted volume (3), nothing made",
       ([gate_run(c, MOUNTED="no")[0] for c in ("check", "init new main", "refs ops", f"git-receive-pack '{pi}/ops.git'",
-                                               "last-success 20261115T040000Z", "keep-unmarked")], os.path.exists(os.path.join(pi, "new.git"))),
-      ([3] * 6, False))
+                                               "last-success 20261115T040000Z")], os.path.exists(os.path.join(pi, "new.git"))),
+      ([3] * 5, False))
 check("gate check and refs: OK; a repository's ref count (0 for none)",
       (gate_run("check"), gate_run("refs ops"), gate_run("refs none")), ((0, "OK"), (0, "0"), (0, "0")))
 os.chmod(pi, 0o555)
@@ -518,11 +487,6 @@ os.chmod(pi, 0o755)
 check("gate check: an unwritable volume refused (3)", unwritable, 3 if os.geteuid() != 0 else unwritable)
 check("gate last-success: written whole", (gate_run("last-success 20261115T040000Z")[0],
                                            open(os.path.join(pi, "last-success")).read()), (0, "20261115T040000Z\n"))
-kept_out = gate_run("keep-unmarked")
-check("gate keep-unmarked: a repository it did not make kept aside under its name (never pushed over), its own left",
-      (kept_out[0], kept_out[1].startswith("kept theirs.git as theirs.pre-mirror-"), os.path.isdir(r_ops),
-       os.path.exists(os.path.join(pi, "theirs.git")), gate_run("keep-unmarked")[1]),
-      (0, True, True, False, ""))
 check("gate: each step bounded (timeout around git, mountpoint, receive-pack and the last-success write)",
       ("timeout --kill-after=10 120 git" in gate, "timeout 60 mountpoint" in gate, "exec timeout --kill-after=30 " in gate and " git-receive-pack" in gate,
        "timeout 60 sh -c" in gate), (True, True, True, True))
@@ -641,7 +605,7 @@ check("an empty repository (no commit yet): its backup made, HEAD set, counted -
        [l for l in open(prom).read().splitlines() if l.startswith("offsite_git_mirror_repositories")]),
       (0, True, "refs/heads/main", ["offsite_git_mirror_repositories 3"]))
 check("  two good runs: still one sample of each metric", len([l for l in open(prom).read().splitlines() if l and not l.startswith("#")]), 2)
-# a repository on the volume the mirror did not make (the old mirror's monitor.git): never pushed over
+# a repository on the volume the mirror did not make: never pushed over
 upstream("monitor")
 git("init", "-q", "--bare", os.path.join(pi, "monitor.git"))
 before = sorted(os.listdir(os.path.join(pi, "monitor.git")))
@@ -649,11 +613,7 @@ rc, out = run()
 check("a repository on the volume it did not make: never written (the gate refuses it), named; the others done; failed",
       (rc, "monitor(its repository on the Pi)" in out, sorted(os.listdir(os.path.join(pi, "monitor.git"))) == before,
        refs(os.path.join(pi, "monitor.git"))), (1, True, True, {}))
-gate_run("keep-unmarked")
-rc, out = run()
-check("  kept aside (keep-unmarked, the play's at deploy): the mirror makes its own, the old one beside it; 0",
-      (rc, cfg(os.path.join(pi, "monitor.git"), "mirror.made-by"), any(x.startswith("monitor.pre-mirror-") for x in os.listdir(pi))),
-      (0, "offsite-git-mirror", True))
+shutil.rmtree(os.path.join(pi, "monitor.git"))
 # the volume lost mid-run: nothing written after it, the unit failed, no last-success - at its first check, halfway, at
 # its last (a clean run's own count)
 shutil.rmtree(os.path.join(pi, "fresh.git"), ignore_errors=True)

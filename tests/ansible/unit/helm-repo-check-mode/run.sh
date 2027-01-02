@@ -29,8 +29,8 @@ for path in sorted(glob.glob("deploy/ansible/playbooks/**/*.yml", recursive=True
         if ("kubernetes.core.helm" in t or "helm" in t) and t.get("check_mode") is False:
             installs.append(f"{path}: {t.get('name')}")
 fails = 0
-print(("PASS" if found >= 12 else "FAIL") + f" {found} Helm repository tasks found (at least 12)")
-fails += found < 12
+print(("PASS" if found >= 2 else "FAIL") + f" {found} Helm repository tasks found (at least 2)")
+fails += found < 2
 for b in bad:
     print(f"FAIL runs not in check mode: {b}")
 fails += len(bad)

@@ -30,10 +30,9 @@ BOT, ORG, VIP = "woodpecker-ci", "schnappy", "192.168.11.5"
 # an admin password a shell would run (quotes, $( ), backticks, a colon): no shell ever sees it
 ADMIN_PW = "adm'\"$(touch " + W + "/ran)`touch " + W + "/ran2`\\:pw"
 VAULT_TOKEN = "hvs.TEST" + secrets.token_hex(12)
-ADMIN_INFRA, ADMIN_CLONE, READONLY = (secrets.token_hex(20) for _ in range(3))
 fails = 0
 procs = []
-# the fakes and the watch end with this, however it ends (timeout(1)'s TERM included)
+# the fakes end with this, however it ends (timeout(1)'s TERM included)
 atexit.register(lambda: [p.kill() for p in procs])
 signal.signal(signal.SIGTERM, lambda *_: sys.exit(124))
 
@@ -89,7 +88,7 @@ os.chmod(PYW, 0o755)
 if not os.access(os.path.join(os.path.dirname(AP), "python3"), os.X_OK):
     with open(PYW, "w") as f:
         f.write(f'#!/bin/sh\nPATH="{PI}:{FENCE}:$PATH" exec python3 "$@"\n')
-# ten: kubectl answering the two reads the retire play makes from k8s.json (kubectl-stub.py), anything else refused
+# ten: kubectl answering the reads the playbook makes there from k8s.json (kubectl-stub.py), anything else refused
 TEN = os.path.join(W, "ten")
 os.mkdir(TEN)
 K8S = os.path.join(W, "k8s.json")
@@ -143,7 +142,20 @@ def tail(out):
     return "\n".join(x for x in out.splitlines() if "REFUSED" in x or "fatal" in x or "msg" in x)[-600:]
 
 
-def fixture():
+WANT_SCOPE = ({"is_admin": False, "must_change_password": False, "prohibit_login": False, "active": True},
+              {"ci": ("write", {"repo.code": "write", "repo.packages": "write"}, False, False, ["infra"], [BOT]),
+               "ci-clone": ("read", {"repo.code": "read"}, False, False, ["admin", "chat", "chess", "masi"], [BOT])})
+WANT_KINDS = [("infra", ["write:repository"]), ("registry", ["write:package"]), ("clone", ["read:repository"]),
+              ("pull", ["read:package"])]
+K = len(WANT_KINDS)  # tokens a run mints
+# the bot's tokens Vault and the cluster hold when a case starts (a run long past), by their use
+HELD = {kind: secrets.token_hex(20) for kind, _ in WANT_KINDS}
+HELD_STAMP = "20261027T101500"
+
+
+def fixture(bot=True):
+    """Forgejo as production has it: the bot with its two teams and the four tokens Vault and the cluster hold.
+    bot=False: a Forgejo with no bot yet (a first install)."""
     users = {
         "forgejo_admin": {"id": 1, "login": "forgejo_admin", "email": "admin@pmon.dev", "password": ADMIN_PW,
                           "is_admin": True, "prohibit_login": False, "active": True, "must_change_password": False},
@@ -158,34 +170,42 @@ def fixture():
               "units_map": {u: "read" for u in every}, "includes_all_repositories": True,
               "can_create_org_repo": False, "members": ["sm"], "repos": []},
     }
-    tok = lambda i, name, sha1, scopes: (str(i), {"id": i, "user": "forgejo_admin", "name": name, "sha1": sha1,  # noqa
-                                                  "token_last_eight": sha1[-8:], "scopes": scopes})
-    tokens = dict([tok(10, "woodpecker-infra", ADMIN_INFRA, ["read:repository", "write:repository"]),
-                   tok(11, "woodpecker-clone", ADMIN_CLONE, ["read:repository"]),
-                   tok(12, "argocd-readonly", READONLY, ["read:repository"])])
+    tokens = {}
+    if bot:
+        users[BOT] = {"id": 3, "login": BOT, "email": "woodpecker-ci@pmon.dev", "password": secrets.token_hex(20),
+                      "is_admin": False, "prohibit_login": False, "active": True, "must_change_password": False}
+        for i, (name, (permission, units, _, _, repos, members)) in enumerate(WANT_SCOPE[1].items()):
+            teams[str(5 + i)] = {"id": 5 + i, "name": name, "description": "", "permission": permission,
+                                 "units_map": dict(units), "includes_all_repositories": False,
+                                 "can_create_org_repo": False, "members": list(members), "repos": list(repos)}
+        for i, (kind, scopes) in enumerate(WANT_KINDS):
+            tokens[str(10 + i)] = {"id": 10 + i, "user": BOT, "name": f"ci-{kind}-{HELD_STAMP}", "sha1": HELD[kind],
+                                   "token_last_eight": HELD[kind][-8:], "scopes": list(scopes)}
     repos = {r: {"private": True} for r in ("infra", "admin", "chat", "chess", "masi", "monitor", "platform", "site")}
     repos["handbook"] = {"private": False}
     return {"seq": 100, "org": ORG, "users": users, "teams": teams, "tokens": tokens, "repos": repos,
             "images": {"masi": ["9f8e7d6", "latest"]}}
 
 
-VAULT_REST = {"renovate_token": "renovate-xyz", "sonar_token": "sonar-abc", "nexus_url": f"http://{VIP}:8081",
-              "custom_extra": "keep-me"}
-VAULT_FIXTURE = {"schnappy/woodpecker-ci": {"data": dict(VAULT_REST, infra_repo_token=ADMIN_INFRA,
-                                                         clone_token=ADMIN_CLONE), "version": 3}}
+VAULT_REST = {"sonar_token": "sonar-abc", "nexus_url": f"http://{VIP}:8081", "custom_extra": "keep-me"}
+VAULT_FIXTURE = {"schnappy/woodpecker-ci": {"data": dict(VAULT_REST, infra_repo_token=HELD["infra"],
+                                                         registry_token=HELD["registry"], clone_token=HELD["clone"],
+                                                         pull_token=HELD["pull"], registry_user=BOT), "version": 3}}
 
 
 PULL_NS = ["woodpecker", "schnappy-production", "schnappy-test", "schnappy-infra"]
+# what External Secrets last wrote on ten: woodpecker-ci-secrets' three tokens, each namespace's pull secret
+HELD_SECRET = {"infra_repo_token": HELD["infra"], "registry_token": HELD["registry"], "clone_token": HELD["clone"]}
+HELD_PULL = {ns: HELD["pull"] for ns in PULL_NS}
 
 
-def ten(down=False, ready=None, secret=None, pull=None):
+def ten(down=False, ready=None, secret=HELD_SECRET, pull=HELD_PULL):
     """ten's view: every ExternalSecret's Ready (True unless given, as "<ns>/<name>"), woodpecker-ci-secrets' keys,
-    each namespace's forgejo-registry password (a string: woodpecker's); down - kubectl refused."""
-    pull = {"woodpecker": pull} if isinstance(pull, str) else (pull or {})
+    each namespace's forgejo-registry password (Vault's tokens unless given); down - kubectl refused."""
     json.dump({"down": down,
                "ready": {"woodpecker/woodpecker-ci-secrets-es": "True",
                          **{f"{ns}/forgejo-registry-es": "True" for ns in PULL_NS}, **(ready or {})},
-               "secret": secret or {}, "pull": {ns: pull.get(ns, "") for ns in PULL_NS}}, open(K8S, "w"))
+               "secret": secret, "pull": {ns: pull.get(ns, "") for ns in PULL_NS}}, open(K8S, "w"))
 
 
 # what ten is asked (kubectl-stub.py's log: verb, kind, namespace - "*" every one): get alone
@@ -244,14 +264,6 @@ def bot_rights(st):
     return sorted(push), sorted(admin)
 
 
-WANT_SCOPE = ({"is_admin": False, "must_change_password": False, "prohibit_login": False, "active": True},
-              {"ci": ("write", {"repo.code": "write", "repo.packages": "write"}, False, False, ["infra"], [BOT]),
-               "ci-clone": ("read", {"repo.code": "read"}, False, False, ["admin", "chat", "chess", "masi"], [BOT])})
-WANT_KINDS = [("infra", ["write:repository"]), ("registry", ["write:package"]), ("clone", ["read:repository"]),
-              ("pull", ["read:package"])]
-K = len(WANT_KINDS)  # tokens a run mints
-
-
 def kinds(toks):
     return [(t["name"].split("-")[1], t["scopes"]) for t in toks]
 
@@ -264,7 +276,7 @@ def vault_expect(toks, rest=VAULT_REST):
 
 
 def dv(state):
-    """Vault's woodpecker-ci entry, its data and version (its history aside)."""
+    """Vault's woodpecker-ci entry, its data and version."""
     e = state["kv"].get("schnappy/woodpecker-ci", {})
     return {"data": e.get("data"), "version": e.get("version")}
 
@@ -279,17 +291,6 @@ def mints(s):
 
 def flat(out):
     return " ".join(out.split())
-
-def three_runs():
-    """production's first run, a rerun and a third run, made again for a part that reads the state they leave (part 2
-    and 3): each checked, the fakes' state and Vault's after the third returned."""
-    reset()
-    for n in ("first", "second", "third"):
-        if n != "first":
-            time.sleep(1.1)  # a new second: the next run's token names
-        rc, out = run()
-        check(f"setup: the {n} run passes", (rc, tail(out) if rc else ""), (0, ""))
-    return fstate(), kv()
 
 
 for _part in PARTS + ["tail"]:

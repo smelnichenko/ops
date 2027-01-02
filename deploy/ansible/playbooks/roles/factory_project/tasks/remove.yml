@@ -85,14 +85,11 @@
     label: "{{ item.item.forgejo_user }}"
   changed_when: true
 
-# the keys this mechanism wrote (every line starting with FACTORY_<NAME>_), or the ones the entry names (the trial's,
-# set up by hand before it)
+# the keys this mechanism wrote: every line starting with FACTORY_<NAME>_
 - name: "The project's keys removed from .env"
   ansible.builtin.lineinfile:
     path: "{{ factory_env_file }}"
-    regexp: >-
-      {{ '^(' ~ (factory_project.env_names | map('regex_escape') | join('|')) ~ ')='
-      if factory_project.env_names is defined else '^' ~ factory_project_key_prefix ~ '_' }}
+    regexp: "{{ '^' ~ factory_project_key_prefix ~ '_' }}"
     state: absent
   no_log: true
 

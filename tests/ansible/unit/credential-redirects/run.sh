@@ -34,8 +34,8 @@ for f in files():
 check("every uri task sending a credential follows no redirect", len(follows), 0)
 for x in follows[:200]:
     print("    " + x)
-# the lint sees them: Forgejo's admin (setup-velero's mirror tokens), Keycloak's admin API, Nexus's
-check("the tasks found: more than 80, the mirror's token listing among them", found > 80, True)
+# the lint sees them: Forgejo's admin (setup-velero's reader and its team), Keycloak's admin API, Nexus's
+check("the tasks found: more than 80", found > 80, True)
 # its predicate on cases: each credential form seen, a plain GET not
 check("the credential forms: basic auth, url_password, an Authorization header, a token header; none on a plain GET",
       [sends_credential(x) for x in ({"force_basic_auth": True, "user": "u", "password": "p"}, {"url_password": "p"},

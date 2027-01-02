@@ -7,16 +7,9 @@
   ansible.builtin.include_tasks: shared.yml
   when: agent_box_root
 
-# Before any box: the ports of that toll may be the ones a box's toll is given.
-- name: Stop the toll of the layout before boxes
-  ansible.builtin.include_tasks: before_boxes.yml
-  vars:
-    agent_box_before_part: toll
-  when: agent_box_root
-
 # One box after the other, each from its account to its container. The tasks read the box's values under the names set
-# here; set here, they come before a variable of the same name left in the inventory from the layout before boxes,
-# which would give every box the same keys.
+# here; set here, they come before a variable of the same name in the inventory, which would give every box the same
+# keys.
 - name: Set up each box
   ansible.builtin.include_tasks: box.yml
   loop: "{{ agent_box_boxes }}"
@@ -34,7 +27,6 @@
     agent_box_paca: "{{ agent_box_box.paca | default({}) }}"
     agent_box_agentmemory: "{{ agent_box_box.agentmemory | default({}) }}"
     agent_box_role: "{{ agent_box_box.role | default('') }}"
-    agent_box_hindsight: "{{ agent_box_box.hindsight | default({}) }}"
 
 # The factory's pause: the script and the sudo rule for the operator's user, after the boxes (the script names them).
 - name: Set up the factory's pause

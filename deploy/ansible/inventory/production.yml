@@ -45,8 +45,6 @@ all:
   hosts:
     target:
       ansible_host: "{{ lookup('env', 'TARGET_HOST') | default('192.168.11.2', true) }}"
-      # Argo CD owns Istio, cert-manager, metrics-server, the Prometheus stack and the data operators on ten
-      platform_by_argo_override: true
       # the volumes' disk (plan 132, setup-volumes.yml): ten's second NVMe, once /mnt/storage
       volumes_disk: /dev/nvme0n1
       ansible_user: "{{ lookup('env', 'TARGET_USER') | default('sm', true) }}"

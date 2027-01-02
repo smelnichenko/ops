@@ -34,13 +34,9 @@
     argocd_chart_default: "10.20.13"
     argocd_chart_version: "{{ argocd_version | default(argocd_chart_default) }}"
     # Empty: the chart's own Argo CD version. An image newer than the one its chart ships is pinned per chart version
-    # (chart 9.5.11 ships v3.3.9, the 3.3 line is at v3.3.15; 10.2.2 ships v3.4.6, the 3.4 line at v3.4.10): a later
-    # chart never runs it, where a plain override, made the default when the upgrade reaches production, would put it
-    # under the later charts too. v3.3.15, v3.4.10 and v3.5.4 (2026-10-06) fixed four critical advisories (the
-    # repo-server running commands and reading files, hooks past an AppProject) and the login's rate limit.
-    argocd_image_pins:
-      "9.5.11": v3.3.15
-      "10.2.2": v3.4.10
+    # ("<chart version>": <image tag>): a later chart never runs it, where a plain override, made the default when the
+    # upgrade reaches production, would put it under the later charts too.
+    argocd_image_pins: {}
     argocd_image_tag: "{{ argocd_image_tag_override | default(argocd_image_pins[argocd_chart_version] | default('')) }}"
     argocd_chart_repo: "https://argoproj.github.io/argo-helm"
     forgejo_host: "{{ argocd_forgejo_host | default(forgejo_domain | default('git.pmon.dev')) }}"
@@ -95,23 +91,11 @@
           - set argocd_version (and argocd_image_tag_override) to what runs first
         quiet: true
 
-    # single sign-on kept across the switch, judged before anything is written (the namespace, Forgejo's token and the
+    # single sign-on kept across the install, judged before anything is written (the namespace, Forgejo's token and the
     # repo credentials among it - judged after them, they were made and rotated, then single sign-on refused): the
     # client secret this run writes is set (an unset KEYCLOAK_ARGOCD_CLIENT_SECRET gives none), and is the one Argo CD
-    # signs in with now while argocd-secret holds it (production's earlier shape: $argocd-secret:oidc.keycloak.
-    # clientSecret, step 31 moves it) - empty or another, the Helm upgrade had switched single sign-on to it before the
-    # check after it found out
-    - name: The client secret Argo CD signs in with now
-      kubernetes.core.k8s_info:
-        kubeconfig: /etc/kubernetes/admin.conf
-        kind: Secret
-        name: argocd-secret
-        namespace: "{{ argocd_namespace }}"
-      register: _argocd_secret_now
-      no_log: true
-      when: keycloak_enabled | bool
-
-    # where step 31 moved it: at steps 33 and 34 argocd-secret holds none, this one the secret in use
+    # signs in with now, where its Secret argocd-oidc-keycloak holds one (a first install: none) - empty or another (a
+    # stale one in ops/.env), the Helm upgrade had switched single sign-on to it before the check after it found out
     - name: The client secret Argo CD's own Secret holds now
       kubernetes.core.k8s_info:
         kubeconfig: /etc/kubernetes/admin.conf
@@ -127,15 +111,12 @@
         that:
           - argocd_keycloak_client_secret | default('') | length > 0
           - >-
-            ((_argocd_secret_now.resources | default([]) | first | default({})).data | default({}))
-            .get('oidc.keycloak.clientSecret', '') in ['', argocd_keycloak_client_secret | b64encode]
-          - >-
             ((_argocd_oidc_now.resources | default([]) | first | default({})).data | default({}))
             .get('clientSecret', '') in ['', argocd_keycloak_client_secret | b64encode]
         fail_msg: >-
           REFUSED: Argo CD's Keycloak client secret (argocd_keycloak_client_secret, KEYCLOAK_ARGOCD_CLIENT_SECRET in
-          ops/.env) is empty, or not the one Argo CD signs in with now (argocd-secret's oidc.keycloak.clientSecret, or
-          argocd-oidc-keycloak's clientSecret) - nothing written; single sign-on would break
+          ops/.env) is empty, or not the one Argo CD signs in with now (argocd-oidc-keycloak's clientSecret) - nothing
+          written; single sign-on would break
         quiet: true
       when: keycloak_enabled | bool
 
@@ -804,8 +785,7 @@
       register: argocd_pods
 
     # single sign-on as the server reads it: argocd-cm's OIDC config names the Secret and key this run wrote, and that
-    # Secret holds a value, labelled for Argo CD to resolve - production's earlier shape named a key in argocd-secret,
-    # which this install drops (Helm's three-way merge): verified after every install, step 31's on production too
+    # Secret holds a value, labelled for Argo CD to resolve: verified after every install
     - name: Argo CD's OIDC config, as the server reads it
       kubernetes.core.k8s_info:
         kubeconfig: /etc/kubernetes/admin.conf

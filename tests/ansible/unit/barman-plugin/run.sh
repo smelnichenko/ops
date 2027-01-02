@@ -8,12 +8,6 @@
 #   unset or empty - in the ObjectStore it names); a cluster archiving otherwise refused; the side cluster recovers
 #   through the plugin from that ObjectStore and archive, in the same namespace, and archives nowhere (no plugins entry,
 #   no backup section: it would write into production's archive).
-# - the DR drill: the test Postgres (setup-test-postgres.yml) archives through the plugin into
-#   tasks/test-postgres-objectstore.yml's ObjectStore only when asked (test_postgres_backups - test-dr.yml asks; the
-#   other tests need no plugin), the store <cluster>-objectstore with no serverName of its own, its credentials the
-#   Secret beside it; test-dr.yml's Backup is the plugin's and each recovery reads that store and archive, the store
-#   applied again first (the namespace was gone).
-# - setup-kubeadm.yml installs the plugin beside the CNPG operator where it installs the operator.
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 PY=python3
@@ -24,7 +18,7 @@ import yaml
 sys.path.insert(0, "tests/ansible/unit")
 from ansible.parsing.dataloader import DataLoader  # noqa: E402
 from ansible.template import Templar  # noqa: E402
-from templar import as_loaded, condition, render  # noqa: E402
+from templar import as_loaded, condition  # noqa: E402
 fails = 0
 def check(name, got, want):
     global fails
@@ -98,71 +92,6 @@ names = [t.get("name", "") for t in rt]
 check("restore-check: the archive read and refused before the fresh backup is taken",
       names.index(what["name"]) < names.index("The cluster archives to an object store through the Barman Cloud plugin")
       < names.index("A fresh base backup"), True)
-
-# ── the DR drill's test Postgres and its store ──────────────────────────────────────────────────────────────────
-os_tasks = yaml.safe_load(open("tests/ansible/tasks/test-postgres-objectstore.yml"))
-secret = tpl(task(os_tasks, "The test Postgres' backup store credentials Secret")["kubernetes.core.k8s"]["definition"], ns="t")
-store = tpl(task(os_tasks, "The test Postgres' Barman Cloud ObjectStore")["kubernetes.core.k8s"]["definition"], ns="t")
-stp = yaml.safe_load(open("tests/ansible/tasks/setup-test-postgres.yml"))
-ct = task(stp, "Ephemeral CNPG Cluster")
-def test_cluster(**v):
-    return tpl(ct["kubernetes.core.k8s"]["definition"], ns="t", test_pg_image="img", **ct.get("vars", {}), **v)
-cl = test_cluster(test_postgres_backups=True)
-creds = store["spec"]["configuration"]["s3Credentials"]
-check("the test store: an ObjectStore <cluster>-objectstore in the Cluster's namespace, no serverName of its own (the plugin's rule)",
-      (store["apiVersion"], store["kind"], store["metadata"], "serverName" in store["spec"], "serverName" in store["spec"]["configuration"]),
-      ("barmancloud.cnpg.io/v1", "ObjectStore", {"name": cl["metadata"]["name"] + "-objectstore", "namespace": cl["metadata"]["namespace"]},
-       False, False))
-check("the test store: its credentials the Secret beside it, each key there; the test versitygw's postgres-backups bucket",
-      ({c["name"] for c in creds.values()}, all(c["key"] in secret["stringData"] for c in creds.values()),
-       store["spec"]["configuration"]["destinationPath"], store["spec"]["configuration"]["endpointURL"]),
-      ({secret["metadata"]["name"]}, True, "s3://postgres-backups/", "http://versitygw-test.velero.svc:9000"))
-check("the test Postgres with backups: archives through the plugin into that store, under its own name; no in-tree backup section",
-      (cl["spec"]["plugins"], "backup" in cl["spec"]),
-      ([{"name": BARMAN, "isWALArchiver": True, "parameters": {"barmanObjectName": store["metadata"]["name"], "serverName": "schnappy-postgres"}}], False))
-check("the test Postgres without backups (the other tests: no store made there): no plugins entry",
-      (test_cluster()["spec"]["plugins"], test_cluster(test_postgres_backups=False)["spec"]["plugins"]), ([], []))
-inc = task(stp, "The Barman Cloud plugin's store for the test Postgres")
-stp_names = [t.get("name", "") for t in stp]
-check("the test Postgres: its store made first, only when backups are asked for",
-      (inc["ansible.builtin.include_tasks"], condition(inc.get("when", True), test_postgres_backups=True), condition(inc.get("when", True)),
-       stp_names.index(inc["name"]) < stp_names.index(ct["name"])),
-      ("test-postgres-objectstore.yml", True, False, True))
-dr = yaml.safe_load(open("tests/ansible/test-dr.yml"))
-drt = [t for p in dr if "tasks" in p for t in p["tasks"]]
-setup = task(drt, "Stand up in-cluster test postgres")
-check("test-dr: its test Postgres with backups", (setup["ansible.builtin.import_tasks"], setup.get("vars")),
-      ("tasks/setup-test-postgres.yml", {"test_postgres_backups": True}))
-check("test-dr: the drill's Backup is the Barman Cloud plugin's",
-      task(drt, "DR: Trigger CNPG barman backup")["kubernetes.core.k8s"]["definition"]["spec"],
-      {"method": "plugin", "pluginConfiguration": {"name": BARMAN}, "cluster": {"name": cl["metadata"]["name"]}})
-for suite in ("DR", "OFFSITE"):
-    rec = task(drt, f"{suite}: Recover Postgres via CNPG bootstrap.recovery")
-    spec = rec["kubernetes.core.k8s"]["definition"]["spec"]
-    ext = {e["name"]: e for e in spec["externalClusters"]}[spec["bootstrap"]["recovery"]["source"]]
-    i = [t.get("name") for t in drt].index(rec["name"])
-    check(f"test-dr {suite}: the recovery reads the test Postgres' archive through the plugin from its store, archiving nowhere",
-          (ext, "plugins" in spec, "backup" in spec),
-          ({"name": "backup-source", "plugin": {"name": BARMAN, "parameters": {
-              "barmanObjectName": store["metadata"]["name"], "serverName": cl["spec"]["plugins"][0]["parameters"]["serverName"]}}}, False, False))
-    check(f"test-dr {suite}: the store applied again right before it (the namespace was gone)",
-          drt[i - 1].get("ansible.builtin.include_tasks"), "tasks/test-postgres-objectstore.yml")
-
-# ── setup-kubeadm.yml: the plugin beside the operator ───────────────────────────────────────────────────────────
-kp = yaml.safe_load(open("deploy/ansible/playbooks/setup-kubeadm.yml"))[0]
-kt = kp["tasks"]
-op = task(kt, "Install CNPG operator")
-pl = task(kt, "Install the Barman Cloud plugin for CNPG")
-h = pl["kubernetes.core.helm"]
-check("setup-kubeadm: the Barman Cloud plugin installed right after the operator, in its namespace, wherever the operator is",
-      (kt.index(pl) == kt.index(op) + 1, h["chart_ref"], h["chart_version"], h["release_namespace"] == op["kubernetes.core.helm"]["release_namespace"],
-       pl.get("when") == op.get("when")),
-      (True, "cnpg/plugin-barman-cloud", "{{ plugin_barman_cloud_chart_version }}", True, True))
-src = open("deploy/ansible/playbooks/setup-kubeadm.yml").read().splitlines()
-ann = [src[i - 1].strip() for i, line in enumerate(src) if line.strip().startswith("plugin_barman_cloud_chart_version:")]
-check("setup-kubeadm: the plugin's version a play var Renovate moves (its chart in the operator's repository)",
-      (ann, render("{{ v is version('0.0.0', '>') }}", v=str(kp["vars"]["plugin_barman_cloud_chart_version"]))),
-      (["# renovate: datasource=helm depName=plugin-barman-cloud registryUrl=https://cloudnative-pg.github.io/charts"], True))
 print(f"barman-plugin: {'ALL-PASS' if fails == 0 else str(fails) + ' FAILED'}")
 sys.exit(1 if fails else 0)
 PY_BARMAN_PLUGIN

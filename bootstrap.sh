@@ -1,10 +1,6 @@
 #!/bin/bash
 # External Secrets' login to the Pi Vault (vault-eso): Vault's Kubernetes auth written for the kube context's cluster,
-# the login proven, the old reviewer token deleted - see setup_vault_eso below.
-#
-# Its other components (cert-manager, porkbun-webhook, local-path, External Secrets, Istio with the Gateway API CRDs,
-# Velero, cluster-config) were installed here before setup-kubeadm.yml and Argo CD owned them; their pins went stale
-# (`all` after the upgrade steps took each back), so they are gone.
+# the login proven - see setup_vault_eso below.
 #
 # Prerequisites: kubectl on the cluster Vault serves; ssh to the Pi Vault; vault on PATH.
 #
@@ -62,7 +58,7 @@ setup_vault_eso() {
   [[ $K8S_CA =~ ^[A-Za-z0-9+/]+=*$ ]] || { err "The cluster's CA (certificate-authority-data) is not base64"; return 1; }
   # the ExternalSecret that proves External Secrets' login on the new config - one Ready now, picked before anything
   # is written. None Ready (a rebuilt cluster, DR step 5: Vault's config names the old cluster's CA): nothing logs in
-  # to lose - switched all the same, proven by one of them, nothing put back
+  # to lose - switched all the same, proven by one of them
   local es was picked
   picked=$(eso_proof_target) || return 1
   read -r es was <<< "$picked"
@@ -123,8 +119,7 @@ EOF
   fi
 
   # External Secrets' account may review tokens: Vault (no reviewer token of its own) reviews the short-lived token ESO
-  # logs in with by that same token - a non-expiring token of this account, kept in Vault's config, was anyone's who
-  # read it to use as External Secrets
+  # logs in with by that same token
   if ! kubectl apply -f - <<EOF
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
@@ -146,9 +141,10 @@ EOF
 
   # Vault's Kubernetes auth on the Pi: the script on ssh's stdin, the root token read there (on no command line - any
   # local user reads those in /proc), Vault verified against its CA (its certificate names 127.0.0.1); no
-  # token_reviewer_jwt - each client's own token reviews itself. The config before printed first - kept here, to put
-  # back if External Secrets' login on the new one is not proven (a read failing otherwise than "none" writes
-  # nothing); the role before the config, so a failure leaves the config as it was. A failure fails the step
+  # token_reviewer_jwt - each client's own token reviews itself. The config before printed first - kept here, said
+  # with how to put it back by hand if External Secrets' login on the new one is not proven (a read failing otherwise
+  # than "none" writes nothing); the role before the config, so a failure leaves the config as it was. A failure fails
+  # the step
   if ! ssh "sm@${VAULT_PI}" "sudo bash -s" > "$work/config-before.json" <<REMOTE; then
 set -euo pipefail
 umask 077
@@ -176,29 +172,20 @@ REMOTE
     return 1
   fi
   if [[ -n $es ]]; then
-    eso_switch_proven "$es" "$was" "$work/config-before.json" "$VAULT_PI" "$K8S_CA" || return 1
+    eso_switch_proven "$es" "$work/config-before.json" "$VAULT_PI" || return 1
   fi
   log "ESO → Pi Vault configured"
 }
 
 # The ExternalSecret proving External Secrets' login on Vault's new config, printed with whether it was Ready: one of
 # the store Ready before the switch ("<ns/name> ready"), else the first ("<ns/name> none-ready"); nothing printed on a
-# fresh cluster (no ExternalSecret, no old reviewer token). A read that fails is an error, never "none"
+# fresh cluster (no ExternalSecret). A read that fails is an error, never "none"
 eso_proof_target() {
   local store=vault-backend  # infra's clusters/production/cluster-config/cluster-secret-store.yaml
-  local list es token
+  local list es
   list=$(kubectl get externalsecret -A -o jsonpath="{range .items[?(@.spec.secretStoreRef.name==\"$store\")]}{.metadata.namespace}/{.metadata.name} {.status.conditions[?(@.type==\"Ready\")].status}{'\n'}{end}") \
     || { err "The ExternalSecrets of $store not listed - nothing switched"; return 1; }
-  if [[ -z $list ]]; then
-    token=$(kubectl -n external-secrets get secret vault-token-reviewer --ignore-not-found -o name) \
-      || { err "The old reviewer token's Secret not read - nothing switched"; return 1; }
-    if [[ -n $token ]]; then
-      err "no ExternalSecret on $store to prove External Secrets' login with - nothing switched, the old reviewer" \
-        "token kept"
-      return 1
-    fi
-    return 0
-  fi
+  [[ -n $list ]] || return 0
   es=$(awk '$2 == "True" {print $1; exit}' <<< "$list")
   if [[ -n $es ]]; then
     printf '%s ready\n' "$es"
@@ -207,52 +194,19 @@ eso_proof_target() {
   fi
 }
 
-# External Secrets' login on Vault's config as just written, proven before the old reviewer token goes: the
-# ExternalSecret picked before the switch refreshed (External Secrets keeps no Vault token between syncs - each logs
-# in), then production's old reviewer token deleted - a non-expiring token of External Secrets' own account (it reads
-# and updates every Secret), kept in Vault's config until the write. Not proven: Vault's config as it was read before
-# the write put back with that token, and the login on it proven again - unless none was Ready before and the config
-# before named another cluster's CA (a rebuilt cluster, DR: nothing logged in on it, its cluster gone - nothing to put
-# back). None Ready on this same cluster (its CA the config's: a long Vault or ESO outage) is put back as any
+# External Secrets' login on Vault's config as just written, proven: the ExternalSecret picked before the switch
+# refreshed (External Secrets keeps no Vault token between syncs - each logs in). Not proven: the step fails, Vault's
+# config left as written - the one read before the write said with how to put it back by hand
 eso_switch_proven() {
-  local es=$1 was=$2 before=$3 pi=$4 ca=$5 gone
+  local es=$1 before=$2 pi=$3
   if eso_refreshed "$es"; then
     log "External Secrets logged in on the new config ($es refreshed)"
-    gone=$(kubectl -n external-secrets delete secret vault-token-reviewer --ignore-not-found) \
-      || { err "the old reviewer token (external-secrets/vault-token-reviewer) not deleted"; return 1; }
-    [[ -z $gone ]] || log "the old reviewer token (external-secrets/vault-token-reviewer) deleted"
     return 0
   fi
-  err "External Secrets' login on the new config NOT proven - nothing deleted; kubectl -n ${es%/*}" \
+  err "External Secrets' login on the new config NOT proven - Vault's config left as written; kubectl -n ${es%/*}" \
     "describe externalsecret ${es#*/}"
-  if [[ $was != ready ]] && ! eso_same_cluster "$before" "$ca"; then
-    if python3 -c 'import json, sys; sys.exit(1 if json.load(open(sys.argv[1])).get("data") else 0)' "$before" 2> /dev/null
-    then
-      err "nothing put back: no ExternalSecret logged in before, and no config there before (a fresh Vault)"
-    else
-      # its cluster gone (a rebuilt one's CA now) - said with how to put it back by hand, if it was this one's after all
-      err "nothing put back: no ExternalSecret logged in on the config before either, and it named another cluster's" \
-        "CA (a rebuilt cluster's)"
-      eso_say_before "$before" "$pi"
-    fi
-    return 1
-  fi
-  eso_put_back "$before" "$pi" || { eso_say_before "$before" "$pi"; return 1; }
-  if eso_refreshed "$es"; then
-    log "External Secrets logs in on the config put back ($es refreshed)"
-  else
-    err "External Secrets' login NOT even on the config put back - kubectl -n ${es%/*} describe externalsecret ${es#*/}"
-  fi
+  eso_say_before "$before" "$pi"
   return 1
-}
-
-# Vault's config before the write named this cluster's CA (the kubeconfig's, base64): the same cluster, not a rebuilt
-# one - a read that fails, no config, another CA: not the same
-eso_same_cluster() {  # eso_same_cluster <config before (vault read -format=json)> <the cluster's CA, base64>
-  python3 -c 'import base64, json, sys
-d = json.load(open(sys.argv[1])).get("data") or {}
-sys.exit(0 if (d.get("kubernetes_ca_cert") or "").strip() == base64.b64decode(sys.argv[2]).decode().strip() else 1)' \
-    "$1" "$2" 2> /dev/null
 }
 
 # One refresh of the ExternalSecret asked for and waited for (ESO_PROOF_SECONDS): its syncedResourceVersion (the
@@ -285,52 +239,22 @@ eso_refreshed() {
   done
 }
 
-# Vault's config as read before the write, said with how to put it back by hand - when this step could not, or does
-# not know whether it wrote: its file is this run's, removed as the step ends. None of it secret: Vault reads back no
-# reviewer token (token_reviewer_jwt_set alone)
+# Vault's config as read before the write, said with how to put it back by hand - when External Secrets' login on the
+# new one is not proven, or this step does not know whether it wrote: its file is this run's, removed as the step ends.
+# None of it secret: Vault reads back the cluster's address, its CA and settings, never a token. None there before (a
+# fresh Vault): said so
 eso_say_before() {
   local before=$1 pi=$2
   [[ -s $before ]] || return 0
-  err "Vault's config before this run (auth/kubernetes/config on $pi) - to put back by hand: its data below," \
-    "token_reviewer_jwt the token of external-secrets/vault-token-reviewer in place of token_reviewer_jwt_set, then" \
+  if python3 -c 'import json, sys; sys.exit(1 if json.load(open(sys.argv[1])).get("data") else 0)' "$before" 2> /dev/null
+  then
+    err "no config there before this run (auth/kubernetes/config on $pi: a fresh Vault) - nothing to put back"
+    return 0
+  fi
+  err "Vault's config before this run (auth/kubernetes/config on $pi) - to put back by hand: its data below, then" \
     "as root on $pi: vault write auth/kubernetes/config - (that JSON on its stdin - never in a file on the Pi)"
   python3 -c 'import json, sys; print(json.dumps(json.load(open(sys.argv[1])).get("data") or {}, indent=1))' \
     "$before" >&2 || cat "$before" >&2
-}
-
-# Vault's config put back as it was read before the write, the old reviewer token (the kept Secret's) with it - both
-# on ssh's stdin, on no command line
-eso_put_back() {
-  local before=$1 pi=$2 jwt payload
-  if ! jwt=$(kubectl -n external-secrets get secret vault-token-reviewer -o jsonpath='{.data.token}' | base64 -d) \
-      || [[ ! $jwt =~ ^[A-Za-z0-9._-]+$ ]]; then
-    err "Vault's config NOT put back: no old reviewer token to put back (external-secrets/vault-token-reviewer)"
-    return 1
-  fi
-  if ! payload=$(python3 -c 'import base64, json, sys
-d = json.load(open(sys.argv[1])).get("data") or {}
-if not d:
-    sys.exit(1)
-d.pop("token_reviewer_jwt_set", None)
-d["token_reviewer_jwt"] = sys.stdin.read().strip()
-print(base64.b64encode(json.dumps(d).encode()).decode())' "$before" <<< "$jwt"); then
-    err "Vault's config NOT put back: none was read before the write"
-    return 1
-  fi
-  if ! ssh "sm@${pi}" "sudo bash -s" <<REMOTE; then
-set -euo pipefail
-export VAULT_ADDR=https://127.0.0.1:8200 VAULT_CACERT=/etc/vault.d/tls/ca-cert.pem
-VAULT_TOKEN=\$(cat /etc/vault-unseal/root-token)
-export VAULT_TOKEN
-# the config - the old reviewer token in it - on vault's stdin: never a file on the Pi
-base64 -d <<'B64' | vault write auth/kubernetes/config - > /dev/null
-${payload}
-B64
-REMOTE
-    err "Vault's config NOT put back: the write on the Pi failed (above)"
-    return 1
-  fi
-  log "Vault's config put back as it was before the write, its reviewer token with it"
 }
 
 # --- Main ---

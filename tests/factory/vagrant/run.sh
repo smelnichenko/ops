@@ -3,9 +3,8 @@
 # throw-away VM with a Forgejo and a Paca of its own (compose.yml): a test project is put onto the factory - every object
 # on both made, its keys written into a .env of the test's -, a second run changes nothing, each manual change is
 # corrected, a key missing from .env is issued again, check mode on a new project changes nothing, a second project is
-# set up beside it, and both, marked absent, are taken off by the same run, nothing of them left on either. The board
-# has, before the first run, a project of its own whose agent holds the handle builder, as the trial's did. The boxes are agent-box's test
-# (tests/agent-box, task test:agent-box); here the plays run with --tags factory. On success the VM is destroyed; on
+# set up beside it, and both, marked absent, are taken off by the same run, nothing of them left on either. The boxes
+# are agent-box's test (tests/agent-box, task test:agent-box); here the plays run with --tags factory. On success the VM is destroyed; on
 # failure it is kept for inspection (`vagrant destroy -f` in this directory removes it).
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -75,11 +74,6 @@ jar="$ctl/paca.jar"
 curl -sS -c "$jar" -o /dev/null -H 'Content-Type: application/json' -X POST "$paca/api/v1/auth/login" \
   -d '{"username":"admin","password":"factory-test-admin"}' || die "signing in to the test's Paca"
 pc() { curl -sS -b "$jar" -H 'Content-Type: application/json' "$@"; }
-# A board project set up by hand before the mechanism, as the trial was: its agent holds the handle builder, which
-# Paca keeps unique across the board.
-old=$(pc -X POST "$paca/api/v1/projects" -d '{"name":"old-trial","task_id_prefix":"OLD"}' | jget "d['data']['id']") || die "the old project"
-pc -o /dev/null -X POST "$paca/api/v1/projects/$old/agents/" -d '{"name":"Builder","handle":"builder","agent_type":"acp","acp_provider":"claude-code"}' \
-  || die "the old project's agent"
 
 # The plays, from this machine: the board and the git server over HTTP at the VM's address; the plugin reaches
 # git.test, and Forgejo reaches the board at the API's name. The project is the test's; .env is the test's.
@@ -220,22 +214,18 @@ two || die "the second run with two projects"
 grep -q "changed=0 " "$out" || die "the second run with two projects changed something"
 
 say "the project marked absent: the same run takes it off - nothing of it left on either, its repository archived"
-# and a second entry marked absent, set up before the mechanism as the trial was: a key of its own name in .env
-printf 'LEGACY_KEY=gone\n' >>"$env"
 python3 -I - "$ctl/vars.json" <<'PY'
 import json, sys
 p = sys.argv[1]; v = json.load(open(p))
 demo = v['factory_projects'][0]
 demo.update({'state': 'absent', 'archive_repository': True})
-v['factory_projects'] = [demo, {'name': 'demo2', 'state': 'absent', 'repository': 'schnappy/demo2', 'board': 'demo2'},
-                         {'name': 'legacy', 'state': 'absent', 'repository': 'schnappy/demo', 'board': 'old-trial',
-                          'env_names': ['LEGACY_KEY'], 'boxes': ['old-agent']}]
+v['factory_projects'] = [demo, {'name': 'demo2', 'state': 'absent', 'repository': 'schnappy/demo2', 'board': 'demo2'}]
 json.dump(v, open(p + '.absent', 'w'))
 PY
 takeoff() { ANSIBLE_CONFIG="$ops/deploy/ansible/ansible.cfg" ANSIBLE_FORCE_COLOR=0 "$ops/deploy/ansible/venv/bin/ansible-playbook" -i localhost, \
   -e "@$ctl/vars.json.absent" "$ops/deploy/ansible/playbooks/setup-factory.yml" --tags factory >"$out" 2>&1; }
 takeoff || die "the run that takes the project off"
-board "projects?page_size=100" | jget "[p['name'] for p in d['data']['items']]" | grep -q -E "'(demo|demo2|old-trial)'" \
+board "projects?page_size=100" | jget "[p['name'] for p in d['data']['items']]" | grep -q -E "'(demo|demo2)'" \
   && die "a board project is left"
 grep -q '^FACTORY_DEMO2_' "$env" && die ".env keeps the second project's keys"
 [ "$(api "$forgejo/api/v1/repos/schnappy/demo2/collaborators" | jget "[c['login'] for c in d]")" = "[]" ] || die "an account's right on demo2 is left"
@@ -243,7 +233,6 @@ grep -q '^FACTORY_DEMO2_' "$env" && die ".env keeps the second project's keys"
 api "$forgejo/api/v1/repos/schnappy/demo/hooks" | jget "[h['config']['url'] for h in d]" | grep -q webhooks && die "Paca's webhook is left"
 [ "$(api "$forgejo/api/v1/repos/schnappy/demo/collaborators" | jget "[c['login'] for c in d]")" = "[]" ] || die "an account's right is left"
 grep -q '^FACTORY_DEMO_' "$env" && die ".env keeps the project's keys"
-grep -q '^LEGACY_KEY=' "$env" && die ".env keeps the key the absent entry names"
 [ "$(envval OTHER)" = keep ] || die "the run changed another line of .env"
 [ "$(api "$forgejo/api/v1/repos/schnappy/demo" | jget "(d['full_name'], d['archived'])")" = "('schnappy/demo', True)" ] \
   || die "the repository is not there, archived"

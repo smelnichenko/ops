@@ -1,11 +1,10 @@
 #!/bin/bash
 # No playbook ignores an error it never looks at: a task with failed_when: false (or ignore_errors) must register its
-# result and use it after (a probe: rc read by a later when/assert). 2026-11-18 found four that did not - the seed's
-# retired-path delete (a Forbidden or a sealed Vault passed), backup-vault-keys' lock-down (a failed chmod left the unseal
-# keys readable), create-environment's KV mount, host hardening's module unloads. Then those fixes, as Ansible
-# evaluates them (tests/ansible/unit/templar.py): an unload refused for a builtin is no failure, one in use is; the
-# root token and the unseal keys locked down when the fetch brought them, both required (2026-11-27: Vault 2.x needs the
-# token for a rekey or a new root token).
+# result and use it after (a probe: rc read by a later when/assert). 2026-11-18 found tasks that did not -
+# backup-vault-keys' lock-down (a failed chmod left the unseal keys readable), host hardening's module unloads. Then
+# those fixes, as Ansible evaluates them (tests/ansible/unit/templar.py): an unload refused for a builtin is no failure,
+# one in use is; the root token and the unseal keys locked down when the fetch brought them, both required (2026-11-27:
+# Vault 2.x needs the token for a rekey or a new root token).
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 PY=$(command -v python3)
@@ -71,7 +70,7 @@ check("I02 the bluetooth leaves unloaded before its core, those holding it after
       all(m in unloads[0]["loop"] for m in ("bnep", "rfcomm", "hidp", "hci_uart", "btusb")), True)
 
 # I03: backup-vault-keys' lock-down - what the fetch brought 0600 (no failure excused); the unseal keys and the root
-# token both required after the fetch (the root token no longer optional, the operator's choice of 2026-11-27)
+# token both required after the fetch
 bk = "deploy/ansible/playbooks/backup-vault-keys.yml"
 lds = [t for t in tasks(bk) if str(t.get("name", "")).startswith("Lock down the local backup")]
 check("I03 the lock-down excuses no failure (its directory, its files)", [("failed_when" in t, "ignore_errors" in t) for t in lds], [(False, False)] * 2)
@@ -86,12 +85,6 @@ check("I03 after the fetch both there - on; no unseal keys, or no root token - f
       (condition(ak, _backup_files=res(True, True), ansible_check_mode=False), condition(ak, _backup_files=res(False, False), ansible_check_mode=False),
        condition(ak, _backup_files=res(True, False), ansible_check_mode=False), condition(ak, _backup_files=res(False, False), ansible_check_mode=True)),
       (True, False, False, True))
-
-# I04: the seed's retired-path delete and create-environment's KV mount excuse nothing
-for path, prefix in (("deploy/ansible/playbooks/seed-vault-secrets.yml", "Delete retired vault path"),
-                     ("deploy/ansible/playbooks/create-environment.yml", "Ensure KV secrets engine is mounted")):
-    t = task(path, prefix)
-    check("I04 %s excuses no failure" % prefix, ("failed_when" in t, "ignore_errors" in t), (False, False))
 
 print("ignored-errors: " + ("ALL-PASS" if not fails else "%d FAILED" % fails))
 sys.exit(1 if fails else 0)

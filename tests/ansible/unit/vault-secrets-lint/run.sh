@@ -144,9 +144,9 @@ check("a secret in a k8s definition: named",
       len(problems("f", {"name": "k", "kubernetes.core.k8s": {"definition": {"data": {"x": "{{ a_password }}"}}}})), 1)
 check("a password set as a fact: named", len(problems("f", {"name": "f", "ansible.builtin.set_fact": {
     "p": "{{ lookup('password', '/dev/null') }}"}})), 1)
-check("uri's url_password (no_log in its own spec), a chart's version: not named",
-      problems("f", uri(url_password="{{ admin_password }}")) + problems("f", {"name": "v", "kubernetes.core.helm": {
-          "chart_version": "{{ external_secrets_chart_version }}"}}), [])
+check("uri's url_password (no_log in its own spec), where a secret is kept (its directory): not named",
+      problems("f", uri(url_password="{{ admin_password }}")) + problems("f", {"name": "v", "ansible.builtin.lineinfile": {
+          "path": "/x", "line": "auth_file = {{ auth_secret_dir }}/userlist.txt"}}), [])
 check("a secret a module logs or a --diff prints: named - debug's msg, lineinfile's line, vault_write's data, a copy "
       "without diff: false, a gossip key or unseal keys by name",
       [len(problems("f", {"name": n, **t})) for n, t in (

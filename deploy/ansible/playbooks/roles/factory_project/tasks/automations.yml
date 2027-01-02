@@ -1,6 +1,6 @@
 ---
-# The board's five automations for the project (files/automations.json: the trial's, 2026-12-28 to 2027-01-01, with
-# the project's members, its Done status, its repository and card prefix put in). Each is compared by its name with
+# The board's five automations for the project (files/automations.json, with the project's members, its Done status,
+# its repository and card prefix put in). Each is compared by its name with
 # what is on the board - its description, its nodes and their settings, its edges, active -, and made again whole
 # when it differs; one the board has and the file does not is left as it is.
 - name: "The automations wanted for {{ factory_project.board }}"

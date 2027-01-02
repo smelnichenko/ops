@@ -1,14 +1,10 @@
 ---
-# Setup Woodpecker CI with Kubernetes backend alongside Forgejo
+# Woodpecker CI's side of Forgejo: its namespace, its OAuth application in Forgejo (made where Forgejo has none) with
+# that application's Secret, then the server and the agent waited for.
 #
 # Prerequisites:
 #   - kubeadm cluster running (setup-kubeadm.yml)
 #   - Forgejo running (setup-pi-services.yml)
-#   - cert-manager installed
-#   - DNS: ci.pmon.dev -> 192.168.11.2
-#
-# The agent secret is a generatable Vault secret (seed-vault-secrets.yml, path
-# woodpecker/agent-secret) consumed through ESO; nothing here generates one.
 #
 # Usage:
 #   ansible-playbook -i inventory/production.yml playbooks/setup-woodpecker.yml \
@@ -22,18 +18,10 @@
   vars:
     woodpecker_namespace: "{{ woodpecker_ns | default('woodpecker') }}"
     woodpecker_host: "{{ woodpecker_domain | default('ci.pmon.dev') }}"
-    woodpecker_chart: "oci://ghcr.io/woodpecker-ci/helm/woodpecker"
-    # production's chart (infra's woodpecker app; defaults-follow-production), annotated so the upgrade cycle's Renovate
-    # moves it with infra's (renovate/manual-woodpecker) - inside default('...') it stood at 3.7.3 after 3.7.7 went live
-    # renovate: datasource=docker depName=ghcr.io/woodpecker-ci/helm/woodpecker
-    woodpecker_chart_version: "4.0.0"
     woodpecker_admin: "{{ forgejo_admin_user | default('forgejo_admin') }}"
-    woodpecker_tls_issuer: "{{ woodpecker_cluster_issuer | default('letsencrypt-dns') }}"
-    forgejo_namespace: "{{ forgejo_ns | default('forgejo') }}"
     forgejo_host: "{{ forgejo_domain | default('git.pmon.dev') }}"
     forgejo_admin_user: "{{ forgejo_admin | default('forgejo_admin') }}"
     # forgejo_admin_password comes from inventory.
-    monitor_namespace: "{{ monitor_ns | default('schnappy') }}"
 
   tasks:
     # ================================================================
@@ -112,12 +100,12 @@
       when: existing_oauth_app is not none and (woodpecker_oauth_client_secret | length == 0)
 
     # ================================================================
-    # Phase 2: Secrets
+    # Phase 2: The OAuth application's Secret
     # ================================================================
 
-    - name: "PHASE 2: Create secrets"
+    - name: "PHASE 2: Create the OAuth application's Secret"
       ansible.builtin.debug:
-        msg: "Creating Woodpecker secrets"
+        msg: "Creating Woodpecker's Forgejo OAuth secret"
 
     - name: Create Woodpecker Forgejo OAuth secret
       kubernetes.core.k8s:
@@ -135,138 +123,13 @@
       when: woodpecker_oauth_client_secret | length > 0
       no_log: true
 
-    # No Forgejo token minted here, no admin password handed on: CI's Forgejo credentials (infra_repo_token,
-    # registry_user, registry_token, clone_token) are the woodpecker-ci account's - setup-ci-bot.yml makes it and
-    # writes them to Vault {{ vault_prefix }}/woodpecker-ci, External Secrets puts them in woodpecker-ci-secrets.
-    # This minted a token on the admin (read/write on every repository) and defaulted registry_token to the admin's
-    # password.
-
-    - name: Fetch SonarQube token from schnappy namespace secret
-      no_log: true  # its result is a token
-      kubernetes.core.k8s_info:
-        kubeconfig: /etc/kubernetes/admin.conf
-        kind: Secret
-        name: schnappy-sonarqube
-        namespace: schnappy
-      register: sonar_token_lookup
-      failed_when: false
-
-    - name: Resolve SonarQube token (explicit override → cluster secret → empty)
-      ansible.builtin.set_fact:
-        _resolved_sonar_token: >-
-          {{ woodpecker_sonar_token
-             | default(
-                 (sonar_token_lookup.resources[0].data.SONARQUBE_TOKEN | b64decode)
-                 if (sonar_token_lookup.resources | default([]) | length > 0
-                     and (sonar_token_lookup.resources[0].data.SONARQUBE_TOKEN | default('')) != '')
-                 else '') }}
-      no_log: true
-
-    # legacy - External Secrets owns woodpecker-ci-secrets (infra cluster-config) and puts its keys back; never the
-    # Forgejo credentials (setup-ci-bot.yml's, from Vault)
-    - name: Create CI pipeline secrets (SonarQube, Nexus)
-      kubernetes.core.k8s:
-        kubeconfig: /etc/kubernetes/admin.conf
-        definition:
-          apiVersion: v1
-          kind: Secret
-          metadata:
-            name: woodpecker-ci-secrets
-            namespace: "{{ woodpecker_namespace }}"
-          type: Opaque
-          stringData:
-            sonar_token: "{{ _resolved_sonar_token }}"
-            sonar_host_url: "{{ woodpecker_sonar_host_url | default('https://sonar.pmon.dev') }}"
-            nexus_url: https://nexus.pmon.dev
-            nexus_npm_registry: https://nexus.pmon.dev/repository/npm-public/
-      no_log: true
-
     # ================================================================
-    # Phase 3: Deploy Woodpecker (unified chart)
+    # Phase 3: The server and the agent up
     # ================================================================
 
-    - name: "PHASE 3: Deploy Woodpecker"
+    - name: "PHASE 3: Woodpecker up"
       ansible.builtin.debug:
-        msg: "Deploying Woodpecker via unified Helm chart"
-
-    - name: Check if Woodpecker is already deployed (ArgoCD-managed)
-      ansible.builtin.shell: |
-        set -o pipefail
-        kubectl get pods -n {{ woodpecker_namespace }} -l app.kubernetes.io/name=server --no-headers 2>/dev/null | grep -c Running || echo "0"
-      args:
-        executable: /bin/bash
-      register: woodpecker_existing_pods
-      changed_when: false
-
-    - name: Skip Helm install — Woodpecker already deployed (ArgoCD manages it)
-      ansible.builtin.debug:
-        msg: "Woodpecker pods already running ({{ woodpecker_existing_pods.stdout | trim }} server pods). Skipping Helm install — ArgoCD manages deployment."
-      when: (woodpecker_existing_pods.stdout | trim | int) > 0 and not (woodpecker_helm_install | default(false))
-
-    - name: Deploy Woodpecker
-      kubernetes.core.helm:
-        kubeconfig: /etc/kubernetes/admin.conf
-        name: woodpecker
-        chart_ref: "{{ woodpecker_chart }}"
-        chart_version: "{{ woodpecker_chart_version }}"
-        release_namespace: "{{ woodpecker_namespace }}"
-        values:
-          server:
-            env:
-              WOODPECKER_HOST: "https://{{ woodpecker_host }}"
-              WOODPECKER_FORGEJO: "true"
-              WOODPECKER_FORGEJO_URL: "{{ forgejo_scheme | default('https') }}://{{ forgejo_host }}"
-              WOODPECKER_ADMIN: "{{ woodpecker_admin }}"
-              WOODPECKER_OPEN: "true"
-              WOODPECKER_LOG_LEVEL: "warn"
-              WOODPECKER_PIPELINE_CANCEL_RUNNING: "false"
-            extraSecretNamesForEnvFrom:
-              - woodpecker-forgejo-secret
-            ingress:
-              enabled: true
-              hosts:
-                - host: "{{ woodpecker_host }}"
-                  paths:
-                    - path: /
-                      backend:
-                        serviceName: woodpecker-server
-                        servicePort: 80
-              tls:
-                - secretName: woodpecker-tls
-                  hosts:
-                    - "{{ woodpecker_host }}"
-              annotations:
-                cert-manager.io/cluster-issuer: "{{ woodpecker_tls_issuer }}"
-            resources:
-              requests:
-                cpu: 100m
-                memory: 128Mi
-              limits:
-                cpu: 500m
-                memory: 256Mi
-            persistentVolume:
-              enabled: true
-              size: 1Gi
-              storageClass: local-path
-          agent:
-            env:
-              WOODPECKER_SERVER: "woodpecker-server:9000"
-              WOODPECKER_BACKEND: "kubernetes"
-              WOODPECKER_BACKEND_K8S_NAMESPACE: "{{ woodpecker_namespace }}"
-              WOODPECKER_BACKEND_K8S_ALLOW_NATIVE_SECRETS: "true"
-              WOODPECKER_BACKEND_K8S_STORAGE_CLASS: "local-path"
-              WOODPECKER_BACKEND_K8S_VOLUME_SIZE: "2Gi"
-              WOODPECKER_BACKEND_K8S_HOST_PATH_VOLUMES: "/var/lib/nvd-cache"  # off /mnt/storage, which plan 132 takes for the volumes
-              WOODPECKER_MAX_WORKFLOWS: "1"
-              WOODPECKER_LOG_LEVEL: "warn"
-            resources:
-              requests:
-                cpu: 100m
-                memory: 128Mi
-              limits:
-                cpu: 500m
-                memory: 256Mi
-      when: woodpecker_helm_install | default(false)
+        msg: "Waiting for the Woodpecker server and agent"
 
     - name: Wait for Woodpecker server to be ready
       kubernetes.core.k8s_info:
@@ -297,262 +160,10 @@
         - woodpecker_agent_sts.resources[0].status.updatedReplicas | default(0) == woodpecker_agent_sts.resources[0].spec.replicas
 
     # ================================================================
-    # Phase 7: Network Policies
+    # Phase 4: Verify
     # ================================================================
 
-    - name: "PHASE 6: Network policies (managed by ArgoCD via infra repo)"
-      ansible.builtin.debug:
-        msg: "Network policies are in clusters/production/woodpecker/networkpolicies.yaml — managed by ArgoCD"
-
-    - name: Apply Woodpecker default-deny NetworkPolicy (legacy — kept for Vagrant tests only)
-      kubernetes.core.k8s:
-        kubeconfig: /etc/kubernetes/admin.conf
-        definition:
-          # Default deny all ingress and egress
-          apiVersion: networking.k8s.io/v1
-          kind: NetworkPolicy
-          metadata:
-            name: woodpecker-default-deny
-            namespace: "{{ woodpecker_namespace }}"
-          spec:
-            podSelector: {}
-            policyTypes:
-              - Ingress
-              - Egress
-            egress:
-              # Allow DNS for all pods
-              - ports:
-                  - protocol: UDP
-                    port: 53
-                  - protocol: TCP
-                    port: 53
-
-    - name: Apply Woodpecker server NetworkPolicy (ingress from Istio gateway + agent)
-      kubernetes.core.k8s:
-        kubeconfig: /etc/kubernetes/admin.conf
-        definition:
-          apiVersion: networking.k8s.io/v1
-          kind: NetworkPolicy
-          metadata:
-            name: woodpecker-server
-            namespace: "{{ woodpecker_namespace }}"
-          spec:
-            podSelector:
-              matchLabels:
-                app.kubernetes.io/name: server
-            policyTypes:
-              - Ingress
-              - Egress
-            ingress:
-              # From Istio gateway
-              - from:
-                  - namespaceSelector:
-                      matchLabels:
-                        kubernetes.io/metadata.name: "{{ monitor_namespace }}"
-                    podSelector:
-                      matchLabels:
-                        istio.io/gateway-name: schnappy-gateway
-                ports:
-                  - protocol: TCP
-                    port: 8000
-              # From agent (gRPC)
-              - from:
-                  - podSelector:
-                      matchLabels:
-                        app.kubernetes.io/name: agent
-                ports:
-                  - protocol: TCP
-                    port: 9000
-              # From Prometheus (metrics scraping)
-              - from:
-                  - namespaceSelector:
-                      matchLabels:
-                        kubernetes.io/metadata.name: schnappy
-                ports:
-                  - protocol: TCP
-                    port: 8000
-            egress:
-              # To Forgejo (webhooks, API — direct service access)
-              - to:
-                  - namespaceSelector:
-                      matchLabels:
-                        kubernetes.io/metadata.name: "{{ forgejo_namespace }}"
-                ports:
-                  - protocol: TCP
-                    port: 3000
-              # HTTPS egress (OAuth via Istio gateway — git.pmon.dev resolves to gateway ClusterIP via CoreDNS)
-              - ports:
-                  - protocol: TCP
-                    port: 443
-              # DNS
-              - ports:
-                  - protocol: UDP
-                    port: 53
-                  - protocol: TCP
-                    port: 53
-
-    - name: Apply Woodpecker agent NetworkPolicy (egress to server + k8s API)
-      kubernetes.core.k8s:
-        kubeconfig: /etc/kubernetes/admin.conf
-        definition:
-          apiVersion: networking.k8s.io/v1
-          kind: NetworkPolicy
-          metadata:
-            name: woodpecker-agent
-            namespace: "{{ woodpecker_namespace }}"
-          spec:
-            podSelector:
-              matchLabels:
-                app.kubernetes.io/name: agent
-            policyTypes:
-              - Egress
-            egress:
-              # To server (gRPC)
-              - to:
-                  - podSelector:
-                      matchLabels:
-                        app.kubernetes.io/name: server
-                ports:
-                  - protocol: TCP
-                    port: 9000
-              # To Kubernetes API (pod creation)
-              - ports:
-                  - protocol: TCP
-                    port: 443
-                  - protocol: TCP
-                    port: 6443
-              # DNS
-              - ports:
-                  - protocol: UDP
-                    port: 53
-                  - protocol: TCP
-                    port: 53
-
-    - name: Apply Woodpecker pipeline NetworkPolicy (egress to services they need)
-      kubernetes.core.k8s:
-        kubeconfig: /etc/kubernetes/admin.conf
-        definition:
-          apiVersion: networking.k8s.io/v1
-          kind: NetworkPolicy
-          metadata:
-            name: woodpecker-pipeline
-            namespace: "{{ woodpecker_namespace }}"
-          spec:
-            podSelector:
-              matchExpressions:
-                - key: app.kubernetes.io/name
-                  operator: NotIn
-                  values: [server, agent]
-            policyTypes:
-              - Ingress
-              - Egress
-            ingress:
-              # Allow inter-pod communication (service containers <-> step pods)
-              - from:
-                  - podSelector: {}
-            egress:
-              # To Istio gateway (schnappy namespace)
-              - to:
-                  - namespaceSelector:
-                      matchLabels:
-                        kubernetes.io/metadata.name: "{{ monitor_namespace }}"
-                    podSelector:
-                      matchLabels:
-                        istio.io/gateway-name: schnappy-gateway
-                ports:
-                  - protocol: TCP
-                    port: 443
-                  - protocol: TCP
-                    port: 80
-              # To k8s API (kube-system namespace)
-              - to:
-                  - namespaceSelector:
-                      matchLabels:
-                        kubernetes.io/metadata.name: kube-system
-                ports:
-                  - protocol: TCP
-                    port: 443
-                  - protocol: TCP
-                    port: 6443
-              # To Kubernetes API (node IP + ClusterIP, belt-and-suspenders)
-              - to:
-                  - ipBlock:
-                      cidr: "{{ target_host | default('192.168.11.2') }}/32"
-                ports:
-                  - protocol: TCP
-                    port: 6443
-              - to:
-                  - ipBlock:
-                      cidr: 10.43.0.1/32
-                ports:
-                  - protocol: TCP
-                    port: 443
-              # To SonarQube (schnappy namespace)
-              - to:
-                  - namespaceSelector:
-                      matchLabels:
-                        kubernetes.io/metadata.name: "{{ monitor_namespace }}"
-                    podSelector:
-                      matchLabels:
-                        app.kubernetes.io/component: sonarqube
-                ports:
-                  - protocol: TCP
-                    port: 9000
-              # To Forgejo registry
-              - to:
-                  - namespaceSelector:
-                      matchLabels:
-                        kubernetes.io/metadata.name: "{{ forgejo_namespace }}"
-                ports:
-                  - protocol: TCP
-                    port: 3000
-              # To apt-cacher-ng (schnappy namespace)
-              - to:
-                  - namespaceSelector:
-                      matchLabels:
-                        kubernetes.io/metadata.name: "{{ monitor_namespace }}"
-                    podSelector:
-                      matchLabels:
-                        app.kubernetes.io/component: apt-cache
-                ports:
-                  - protocol: TCP
-                    port: 3142
-              # To Nexus on Pi (caching proxy for Maven, npm, PyPI, Docker): over HTTPS by the addresses above, and
-              # nothing else, as infra's own policy of this name allows
-              - to:
-                  - ipBlock:
-                      cidr: "{{ keepalived_vip }}/32"
-                ports:
-                  - protocol: TCP
-                    port: 443
-              # External HTTPS (Maven Central, npm, Docker Hub for the image builds)
-              - to:
-                  - ipBlock:
-                      cidr: 0.0.0.0/0
-                      except:
-                        - 10.0.0.0/8
-                        - 172.16.0.0/12
-                        - 192.168.0.0/16
-                ports:
-                  - protocol: TCP
-                    port: 443
-                  - protocol: TCP
-                    port: 80
-              # Inter-pod (service containers)
-              - to:
-                  - podSelector: {}
-              # DNS
-              - ports:
-                  - protocol: UDP
-                    port: 53
-                  - protocol: TCP
-                    port: 53
-
-    # ================================================================
-    # Phase 8: Verify
-    # ================================================================
-
-    - name: "PHASE 7: Verify deployment"
+    - name: "PHASE 4: Verify deployment"
       ansible.builtin.debug:
         msg: "Verifying Woodpecker deployment"
 
@@ -577,7 +188,7 @@
     - name: Display Woodpecker status
       ansible.builtin.debug:
         msg: |
-          Woodpecker CI deployed successfully!
+          Woodpecker CI is up.
 
           URL: https://{{ woodpecker_host }}/
           Admin: {{ woodpecker_admin }} (via Forgejo OAuth)

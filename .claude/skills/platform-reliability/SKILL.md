@@ -67,8 +67,8 @@ state, or double-active?*
 - Fix playbooks properly, never one-off hacks on hosts; prod `.env` lives on localhost, never on
   the cluster host.
 - Backup/restore is only real when drilled: restore paths (CNPG barman + bootstrap.recovery, etcd
-  snapshots) get exercised (`task dr:drill`) and verified by metric+alert, not by the existence
-  of backup files.
+  snapshots) get exercised (the Vagrant copy's restore checks, the Pis' daily restore check) and
+  verified by metric+alert, not by the existence of backup files.
 
 ## 5. Review workflow
 

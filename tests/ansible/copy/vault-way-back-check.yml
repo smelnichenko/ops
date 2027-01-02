@@ -6,8 +6,7 @@
 # force-synced; the newest export's name for the restore's confirmation); restore-vault.yml (that export into vault/,
 # the pin's binary back); `verify` (the pin unsealed on both Pis, one active, the first secret there with its value, the
 # second gone; External Secrets reading the restored Vault through the VIP - its store Ready, an ExternalSecret
-# force-synced after the restore); `cleanup` always (both secrets' paths deleted). The marker's name is the task's, one per run. Only when this passes
-# may the vault store's `missing` clear (scripts/upgrade-stores.json - the one-way rule: the way back rehearsed first).
+# force-synced after the restore); `cleanup` always (both secrets' paths deleted). The marker's name is the task's, one per run.
 #
 # Usage: ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/copy/vault-way-back-check.yml
 #          -e @vars/vault.yml -e phase=before|after|verify|cleanup -e marker=<name> [-e vault_to=<version>]

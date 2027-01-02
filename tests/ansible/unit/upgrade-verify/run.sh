@@ -259,10 +259,10 @@ check("  a run still going (no success yet): not judged, Mimir never asked",
       (rc, os.path.exists(os.path.join(W, "mimir-q"))), (0, False))
 rc, out = run(OK_APPS, OK_PODS, hold="2", jobs=[K6], mimir="not json")
 check("  Mimir not read: not quiet, said", (rc, out.strip().splitlines()[-1]), (1, "NOT QUIET: the Jobs made during the hold not read - none judged"))
-# the runner's own sync runs k6's hook before the hold: from the apply's start (UPGRADE_VERIFY_JOBS_FROM) its run judged
+# the apply's own sync runs k6's hook before the hold: from the apply's start (UPGRADE_VERIFY_JOBS_FROM) its run judged
 OLD_K6 = job("schnappy-production", "schnappy-production-k6-smoke", created="2000-01-01T00:00:00Z", failed=0, succeeded=1, gave_up=False)
 rc, out = run(OK_APPS, OK_PODS, hold="2", jobs=[OLD_K6], jobs_from="1999-12-31T00:00:00Z")
-check("a k6 run made after the apply's start, before the hold (the runner's own sync): judged - no sample, not quiet",
+check("a k6 run made after the apply's start, before the hold (the apply's own sync): judged - no sample, not quiet",
       (rc, "pushed no metric" in out), (1, True))
 rc, out = run(OK_APPS, OK_PODS, hold="2", jobs=[OLD_K6], jobs_from="2099-12-31T00:00:00Z")
 check("  an apply's start after the hold's (never earlier than it): the hold's start kept - that run not judged",
@@ -301,7 +301,7 @@ rc, out = run(OK_APPS, OK_PODS, hold="0", settle="15", bad_app_looks=(1,))
 check("  clean, then not, then clean twice: the count starts again - three clean looks of four, settled on the last two",
       (rc, out.strip().splitlines()[-1], int(open(os.path.join(W, "looks")).read())), (0, "SETTLED AND QUIET (2 looks in a row)", 4))
 # the console's progress (operator 2026-11-22: a silent hour read as a hang): each look not settled said as it came, on one
-# line, its time first (the runner's test_only skips such lines - never a complaint)
+# line, its time first (never a complaint)
 check("  the look not settled said as it came: one line, its time first, what it found",
       [bool(re.fullmatch(r"\d\d:\d\d:\d\d not settled yet: app x Synced Progressing Succeeded", l)) for l in out.strip().splitlines()[:-1]], [True])
 rc, out = run(OK_APPS, OK_PODS, hold="0", settle="15", bad_app_looks=(0, 1), bad_apps=[app("x", health="Progressing"), app("y", sync="OutOfSync")])
@@ -311,10 +311,6 @@ rc, out = run(OK_APPS + [app("pr-42-monitor", health="Degraded", labels={"previe
 check("a preview environment's app broken (a pull request's): no part of production - settled", rc, 0)
 rc, out = run(OK_APPS, OK_PODS, alerts=[{"labels": {"alertname": "Watchdog", "severity": "critical"}}], alert_after=0, streak="1")
 check("Watchdog firing (it always does), one look in a row enough: still quiet", (rc, "critical alert" in out), (0, False))
-rc, out = run(OK_APPS, OK_PODS, alerts=[{"labels": {"alertname": "UpgradeCycle", "kind": "one-way-failed", "severity": "critical"}}],
-              alert_after=0, streak="1")
-check("the cycle's own UpgradeCycle page (an earlier unit's one-way failure), one look enough: not this apply's - still quiet",
-      (rc, "critical alert" in out), (0, False))
 PREVIEW = app("pr-42-monitor", health="Degraded", labels={"preview-env": "true"}, namespace="schnappy-pr-42")
 rc, out = run(OK_APPS + [PREVIEW], OK_PODS + [pod("schnappy-pr-42", "monitor-0", ready=(False,))],
               alerts=[{"labels": {"alertname": "PodCrashLooping", "severity": "critical", "namespace": "schnappy-pr-42"}}],

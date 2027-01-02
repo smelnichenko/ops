@@ -5,15 +5,13 @@
 #   - the bot is no admin (one made admin by hand is made a user again), its two teams scoped exactly (code write on
 #     infra alone + packages write; code read on what pipelines clone; nothing else, no repository made), holding the
 #     bot alone - a team of that name with anyone else in it, or the bot in a team of anyone's, refused untouched;
-#   - three tokens on the bot (minted as the bot), each its scope alone, proven, written to Vault with every other
+#   - four tokens on the bot (minted as the bot), each its scope alone, proven, written to Vault with every other
 #     property kept (read, merged, written with the version read); a rerun keeps the account and teams, mints anew and
-#     keeps the ones Vault held, deleting older; a failure after a mint deletes the new ones, Vault unchanged; a sealed
-#     Vault refuses before any mint; no preview;
-#   - --tags retire deletes the admin's tokens .env names as CI's, only once Vault hands CI none of them;
-#   - no secret on any command line over every run: every process's /proc/<pid>/cmdline read all the while
-#     (secrets-off-argv's, read statically), curl, forgejo, vault, ssh, kubectl fenced;
-#   - seed-vault-secrets.yml's own woodpecker-ci tasks: Vault's CI bot properties kept over .env's old admin tokens,
-#     a first install takes them from .env (the Vagrant copy's placeholders), a sealed Vault refuses.
+#     keeps the ones Vault and the cluster held, deleting older; a failure after a mint deletes the new ones, Vault
+#     unchanged; a sealed Vault refuses before any mint; no preview;
+#   - no secret on any command line (secrets-off-argv's, read statically), curl, forgejo, vault, ssh, kubectl fenced;
+#   - seed-vault-secrets.yml's own woodpecker-ci tasks: Vault's CI bot properties kept over .env's, a first install
+#     takes them from .env (the Vagrant copy's placeholders), a sealed Vault refuses.
 # Needs hvac (the hashi_vault modules): the CI image has it; where it is missing this says SKIPPED.
 set -u
 # its cases in four parts, a harness each (ci-bot-2, -3 and -4 run this with CI_BOT_PART): ~45 playbook runs in a

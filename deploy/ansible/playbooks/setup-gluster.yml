@@ -94,7 +94,7 @@
         creates: "{{ gluster_arbiter_brick }}"
       when: inventory_hostname == 'target'
 
-# ─── Probe peers and create/migrate forgejo-repos volume ──────────────────
+# ─── Probe peers and create the forgejo-repos volume ──────────────────────
 - name: Create GlusterFS forgejo-repos volume (replica 3 arbiter 1)
   hosts: pi1
   become: true
@@ -225,14 +225,6 @@
           {{ ten_ip }}:{{ gluster_arbiter_brick }} \
           force 2>&1
       when: brick_count.stdout | trim | int == 0
-      changed_when: true
-
-    - name: Migrate replica-2 → replica-3-arbiter (production migration)
-      ansible.builtin.shell: |
-        gluster volume add-brick forgejo-repos replica 3 arbiter 1 \
-          {{ ten_ip }}:{{ gluster_arbiter_brick }} \
-          force 2>&1
-      when: brick_count.stdout | trim | int == 2
       changed_when: true
 
     # each set only when it differs: a set sends every client a new volfile - Forgejo's mounts on a live cluster
@@ -505,85 +497,7 @@
           {{ heal_info.stdout }}
           ============================================
 
-# ─── Remove old monolithic backups volume if present ───────────────────────
-- name: Remove old backups volume
-  hosts: pi1,pi2
-  become: true
-  gather_facts: false
-
-  tasks:
-    # Only what the old volumes mount, by exact mountpoint and source. This matched "$mnt.*glusterfs" in `mount`, which
-    # /mnt/backups/git-mirror (backup-git-mirror, live) matches for /mnt/backups: every run deleted the git-mirror line
-    # from fstab (and `umount /mnt/backups || true` failed unseen), the mount play below put it back - a run failing in
-    # between left the Pi without it (production pi1 matches, 2026-10-04).
-    - name: Unmount old GlusterFS backup mounts
-      ansible.builtin.shell: |
-        set -euo pipefail
-        old=':/(backups|backup-scylla|backup-postgres|backup-velero)$'
-        for mnt in /mnt/backups /mnt/backups/scylla /mnt/backups/postgres /mnt/backups/velero; do
-          if src=$(findmnt -rn -t fuse.glusterfs -o SOURCE --mountpoint "$mnt") && grep -qE "$old" <<< "$src"; then
-            umount "$mnt"
-            echo "unmounted $mnt"
-          fi
-        done
-        entries='^[^[:space:]]+:/(backups|backup-scylla|backup-postgres|backup-velero)[[:space:]]'
-        if grep -qE "$entries" /etc/fstab; then
-          sed -i -E "\,$entries,d" /etc/fstab
-          echo "fstab: the old volumes' entries removed"
-        fi
-      args:
-        executable: /bin/bash
-      register: unmount_old
-      changed_when: unmount_old.stdout | length > 0
-
-    # Empty stub directories left behind after the old monolithic
-    # backups volume was retired. Only remove if truly empty — never
-    # rmdir something that still has content.
-    - name: Remove empty leftover mountpoint dirs
-      ansible.builtin.shell: |
-        removed=""
-        for d in /mnt/backups/scylla /mnt/backups/postgres /mnt/backups/velero; do
-          if [ -d "$d" ] && [ -z "$(ls -A "$d" 2>/dev/null)" ] && ! mountpoint -q "$d"; then
-            rmdir "$d" && removed="$removed $d"
-          fi
-        done
-        [ -n "$removed" ] && echo "removed:$removed" || echo "noop"
-      register: rmdir_leftovers
-      changed_when: "'removed:' in rmdir_leftovers.stdout"
-
-    # (two old copies of the backups on the Pis' own disks - /var/lib/gluster/backups-brick, the brick of the volume
-    # "backups" of 2026-04-10, on both Pis, and /mnt/backups/offsite, ten's rsync target of 2026-03-05 that brick was
-    # seeded from, on pi1 - were removed on 2026-12-25 by hand, on the owner's word: an exception to "no change on the
-    # Pis by hand", for this cleanup only. No task removes them any more - the one written for it, ops #207, is out)
-
-    # (the old volumes' symlinks under /var/lib/minio/data, 0682f66's migration, are gone from both Pis - read
-    # 2026-10-08; their cleanup looked inside the backup-minio mount before any answer check, held by a hung client)
-
-- name: Stop old backups volume
-  hosts: pi1
-  become: true
-  gather_facts: false
-
-  tasks:
-    - name: Stop and delete old backup volumes
-      ansible.builtin.shell: |
-        set -euo pipefail
-        volumes=$(gluster volume list)
-        for vol in backups backup-scylla backup-postgres backup-velero; do
-          if grep -qx "$vol" <<< "$volumes"; then
-            if [ "$(gluster volume info "$vol" | awk '/^Status:/ {print $2}')" = Started ]; then
-              gluster volume stop "$vol" force --mode=script
-            fi
-            gluster volume delete "$vol" --mode=script
-            echo "deleted $vol"
-          fi
-        done
-      args:
-        executable: /bin/bash
-      register: delete_old
-      changed_when: "'deleted' in delete_old.stdout"
-
-# ─── Backup GlusterFS volumes (scylla, postgres, velero) ───────────────────
+# ─── Backup GlusterFS volumes (store, git mirror, Nexus, Forgejo's data) ───
 - name: Create backup GlusterFS volumes
   hosts: pi1
   become: true
@@ -801,21 +715,6 @@
           gid: "{{ (_mirror_user_ids.results | first).stdout_lines[1] }}"
       register: _owner
       changed_when: _owner.stdout | length > 0
-
-    - name: Migrate existing replica-2 → replica-3-arbiter
-      ansible.builtin.shell: |
-        set -eu
-        gluster volume add-brick {{ item.item.name }} replica 3 arbiter 1 \
-          {{ ten_ip }}:{{ item.item.arbiter_brick }} \
-          force
-        gluster volume set {{ item.item.name }} auth.allow {{ pi1_ip }},{{ pi2_ip }},{{ ten_ip }},127.0.0.1
-        echo "migrated"
-      register: vol_migrate
-      when: item.stdout | trim | int == 2
-      changed_when: "'migrated' in vol_migrate.stdout | default('')"
-      loop: "{{ backup_brick_count.results }}"
-      loop_control:
-        label: "{{ item.item.name }}"
 
     # Idempotent start: gluster's 'start' refuses if already running.
     # Check status first so reruns don't error and stopped volumes recover.

@@ -52,14 +52,11 @@
 #     agent              the agent's name: what the hooks send as the session's agent (AGENT_ID), and in the memory's
 #                        rules (Claude Code's user-level CLAUDE.md, written with the server) the agentId each memory it
 #                        saves carries; required with url
-#   hindsight            Hindsight, the memory before agentmemory: its MCP server for Claude Code, over HTTP
-#                        ({url: https://<host>/mcp/<bank id>/}). Left out or with an empty url: none, and one set up
-#                        before is removed - which is all it is still for: the memory's rules are agentmemory's.
 #
 # The tasks of a box (tasks/box.yml and what it includes) read the box's values under the names below, which
 # tasks/main.yml and tasks/verify.yml set for each box in turn: agent_box_user, agent_box_toll_transparent_port,
 # agent_box_toll_names_port, agent_box_toll_internal_sites, agent_box_toll_keys, agent_box_container_env,
-# agent_box_git_identity, agent_box_paca, agent_box_agentmemory, agent_box_hindsight.
+# agent_box_git_identity, agent_box_paca, agent_box_agentmemory.
 
 # Host directories bind-mounted read-only into the container of every box, each at the same path. Set per host in the
 # inventory; none by default.

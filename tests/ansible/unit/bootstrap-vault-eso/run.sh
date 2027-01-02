@@ -1,18 +1,16 @@
 #!/bin/bash
 # bootstrap.sh vault-eso against stubs - kubectl (the cluster: its CA), ssh (the Pi: `sudo cat` of Vault's CA, and the
 # remote script run here with its root files moved) and vault (its arguments, its environment and the files it reads
-# recorded): the cluster trusts the CA read from the Pi now (a "cached" one in world-writable /tmp was any local user's
-# to plant); no reviewer token - Vault reviews External Secrets' short-lived token with that token itself (its account
-# bound to system:auth-delegator), so no non-expiring token of that account is made, read or kept in Vault's config
-# (one was: anyone reading it was External Secrets, every secret it may read); Vault verified against its CA, not
-# skipped; a failure on the Pi fails the step (it warned and went on). Only on the cluster that Vault serves: a kube
+# recorded): the cluster trusts the CA read from the Pi now; no reviewer token - Vault reviews External Secrets'
+# short-lived token with that token itself (its account bound to system:auth-delegator), so no non-expiring token of
+# that account is made, read or kept in Vault's config; Vault verified against its CA, not skipped; a failure on the
+# Pi fails the step. Only on the cluster that Vault serves: a kube
 # context on another refuses before any write. Then External Secrets' login on that config proven - one ExternalSecret,
-# Ready before the switch (picked before any write), refreshed after it, Ready - before production's old reviewer token
-# (a non-expiring token of External Secrets' own account, one that reads every Secret) is deleted. Not proven: Vault's
-# config as it was put back - read before the write, its reviewer token from the kept Secret - and External Secrets'
-# login on it proven again. None Ready before (a rebuilt cluster, DR step 5: Vault's config names the old cluster's CA,
-# every ExternalSecret fails): nothing logs in to lose - switched all the same, proven by any ExternalSecret, nothing
-# put back (the old config did not work either). Every read checked: a failed one is never "nothing there".
+# Ready before the switch (picked before any write), refreshed after it, Ready. Not proven: the step fails, Vault's
+# config left as written, the one read before the write said with how to put it back by hand. None Ready before (a
+# rebuilt cluster, DR step 5: Vault's config names the old cluster's CA, every ExternalSecret fails): nothing logs in
+# to lose - switched all the same, proven by any ExternalSecret. Every read checked: a failed one is never "nothing
+# there".
 # tests/ansible/copy/isolate-cluster.yml writes the same configuration to the Vagrant Vault.
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
@@ -21,7 +19,6 @@ trap 'rm -rf "$W"' EXIT
 mkdir -p "$W/bin" "$W/infra/clusters/production" "$W/pi/etc/vault-unseal" "$W/pi/etc/vault.d/tls"
 echo "THE-ROOT-TOKEN" > "$W/pi/etc/vault-unseal/root-token"
 echo "THE PI'S VAULT CA" > "$W/pi/etc/vault.d/tls/ca-cert.pem"
-JWT="eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJlc28ifQ.c2lnbmF0dXJl"
 cat > "$W/bin/kubectl" <<STUB
 #!/bin/bash
 echo "kubectl \$*" >> "$W/kubectl-calls"
@@ -48,13 +45,10 @@ case "\$*" in
   "-n "*" get externalsecret "*' -o jsonpath={.status.syncedResourceVersion}|{.status.conditions[?(@.type=="Ready")].status}')
     n=\$(( \$(cat "$W/es-reads" 2> /dev/null || echo 0) + 1 )); echo \$n > "$W/es-reads"
     [ "\${ES_READ_FAILS_AT:-0}" != "\$n" ] || { echo "error: the server is currently unable to handle the request" >&2; exit 1; }
-    # after the rollback (Vault's config written back), the login works again unless ROLLBACK_LOGIN=no
     # "<syncedResourceVersion>|<Ready>": the version changes once a reconcile saw the force-sync annotation (Inflight:
     # one already running refreshes with the version from before the annotation). NEVER_SYNCED: a rebuilt cluster's -
     # ESO sets the version on a successful sync alone, none before the switch: "|False"
-    if [ -e "$W/rolled-back" ] && [ -e "$W/annotated-again" ]; then
-      [ "\${ROLLBACK_LOGIN:-yes}" = yes ] && echo "1-ccc|True" || echo "1-aaa|False"
-    elif [ ! -e "$W/annotated" ] && [ -n "\${NEVER_SYNCED:-}" ]; then echo "|False"
+    if [ ! -e "$W/annotated" ] && [ -n "\${NEVER_SYNCED:-}" ]; then echo "|False"
     elif [ ! -e "$W/annotated" ] || [ "\${ES_READY:-True}" = Stale ]; then echo "1-aaa|True"
     elif [ "\${ES_READY:-True}" = True ]; then echo "1-bbb|True"
     elif [ "\${ES_READY:-True}" = Inflight ]; then echo "1-aaa|True"
@@ -63,18 +57,10 @@ case "\$*" in
     else echo "1-aaa|False"; fi ;;
   "-n "*" get externalsecret "*" -o jsonpath="*) echo "unexpected read: \$*" >&2; exit 1 ;;
   "-n "*" annotate externalsecret "*" force-sync="*" --overwrite")
-    [ ! -e "$W/annotated" ] || touch "$W/annotated-again"; touch "$W/annotated"; echo "\$2/\$5" >> "$W/annotated-es" ;;
-  "-n external-secrets get secret vault-token-reviewer --ignore-not-found -o name")
-    [ -z "\${TOKEN_READ_FAILS:-}" ] || { echo "error: etcdserver: request timed out" >&2; exit 1; }
-    [ -n "\${NO_TOKEN_SECRET:-}" ] || echo "secret/vault-token-reviewer" ;;
-  "-n external-secrets delete secret vault-token-reviewer --ignore-not-found")
-    [ -z "\${DELETE_FAILS:-}" ] || { echo "error: the server is currently unable to handle the request" >&2; exit 1; }
-    [ -n "\${NO_TOKEN_SECRET:-}" ] || echo 'secret "vault-token-reviewer" deleted' ;;
+    touch "$W/annotated"; echo "\$2/\$5" >> "$W/annotated-es" ;;
   *certificate-authority-data*) if [ -n "\${CA_RAW:-}" ]; then printf '%s' "\$CA_RAW"
     else printf '%s' "\$(printf 'THE CLUSTER CA' | base64 -w0)"; fi ;;
   *cluster.server*) printf '%s' "\${SERVER:-https://192.168.11.2:6443}" ;;
-  *"get secret vault-token-reviewer"*) [ -z "\${NO_TOKEN_SECRET:-}" ] || exit 1
-    printf '%s' "\$(printf '%s' "\${JWT_RAW:-$JWT}" | base64 -w0)" ;;
 esac
 exit 0
 STUB
@@ -96,14 +82,11 @@ cat > "$W/bin/vault" <<STUB
 #!/bin/bash
 echo "vault \$*" >> "$W/vault-argv"
 env | grep '^VAULT_' >> "$W/vault-env"
-for a; do case "\$a" in *=@*) echo "\${a%%=@*} \$(cat "\${a#*=@}")" >> "$W/vault-files" ;;
-  @*) cat "\${a#@}" >> "$W/vault-json"; echo >> "$W/vault-json"; touch "$W/rolled-back" ;;
-  -) cat >> "$W/vault-json"; echo >> "$W/vault-json"; touch "$W/rolled-back"; echo "stdin" >> "$W/vault-stdin" ;; esac; done
+for a; do case "\$a" in *=@*) echo "\${a%%=@*} \$(cat "\${a#*=@}")" >> "$W/vault-files" ;; esac; done
 if [ "\$*" = "read -format=json auth/kubernetes/config" ]; then
   case "\${OLD_CONFIG:-there}" in
-    # OLD_CA: the CA the config before names (default another cluster's: a rebuilt one's, DR)
-    there) echo '{"data": {"kubernetes_host": "https://192.168.11.2:6443", "kubernetes_ca_cert": "'"\${OLD_CA:-OLD CA}"'",'
-      echo '  "disable_local_ca_jwt": false, "issuer": "", "pem_keys": [], "token_reviewer_jwt_set": true}}' ;;
+    there) echo '{"data": {"kubernetes_host": "https://192.168.11.2:6443", "kubernetes_ca_cert": "THE CLUSTER CA",'
+      echo '  "disable_local_ca_jwt": true, "issuer": "", "pem_keys": [], "token_reviewer_jwt_set": false}}' ;;
     none) echo "No value found at auth/kubernetes/config" >&2; exit 2 ;;
     error) echo "Error reading auth/kubernetes/config: 403 permission denied" >&2; exit 2 ;;
   esac
@@ -121,11 +104,11 @@ check() {  # check <name> <got> <want>
   echo "FAIL $1: got '$2', want '$3'"; fails=$((fails + 1))
 }
 # the config before said (its marker, its host, the hand command)
-# how to put it back: the JSON (the reviewer token in it) on vault's stdin (-), never a file written on the Pi
+# how to put it back: the JSON on vault's stdin (-), never a file written on the Pi
 said_before() { echo "$(grep -c "Vault's config before this run" <<< "$out") $(grep -c '"kubernetes_host": "https://192.168.11.2:6443"' <<< "$out") $(grep -c 'vault write auth/kubernetes/config - ' <<< "$out")$(grep -c 'config @' <<< "$out")"; }
 run() {  # run <env...>: bootstrap.sh vault-eso, its exit in $rc; its temp files under $W/tmp
-  rm -rf "$W"/{kubectl-calls,applied,applies,argocd-ns,annotated,annotated-again,annotated-es,es-reads,rolled-back,ssh-argv} \
-    "$W"/{vault-argv,vault-env,vault-files,vault-json,tmp} "$W"/pwned-*
+  rm -rf "$W"/{kubectl-calls,applied,applies,argocd-ns,annotated,annotated-es,es-reads,ssh-argv} \
+    "$W"/{vault-argv,vault-env,vault-files,tmp} "$W"/pwned-*
   mkdir "$W/tmp"
   out=$(env "$@" PATH="$W/bin:$PATH" INFRA_DIR="$W/infra" VAULT_PI="${RUN_VAULT_PI-pi.test}" TMPDIR="$W/tmp" ESO_PROOF_SECONDS=1 ESO_SETTLE_SECONDS=0 \
     bash bootstrap.sh vault-eso 2>&1); rc=$?
@@ -136,12 +119,11 @@ check "nothing of it kept in /tmp (the CA a cache any local user plants)" \
 [ "$fails" = 0 ] || { echo "bootstrap-vault-eso: $fails FAILED (not run: it would write /tmp)"; exit 1; }
 run
 check "the step passes" "$rc" 0
-check "... proven: no config before said (nothing to put back)" "$(said_before)" "0 0 00"
+check "... proven: the config before not said" "$(said_before)" "0 0 00"
 check "the cluster trusts the CA read from the Pi now (External Secrets', the sweeper's in argocd)" \
   "$(grep -c "ca.crt: $(base64 -w0 < "$W/pi/etc/vault.d/tls/ca-cert.pem")" "$W/applied")" 2
 check "no non-expiring token of External Secrets' account made, none read" \
-  "$(grep -c 'kubernetes.io/service-account-token' "$W/applied") $(grep 'get secret' "$W/kubectl-calls" | grep -vc ' -o name$')" \
-  "0 0"
+  "$(grep -c 'kubernetes.io/service-account-token' "$W/applied") $(grep -c 'get secret' "$W/kubectl-calls")" "0 0"
 check "its account may review tokens (system:auth-delegator) - Vault reviews its token with that token" \
   "$(sed -n '/kind: ClusterRoleBinding/,/^---$/p' "$W/applied" | tr -d ' ' | grep -cE '^name:(system:auth-delegator|external-secrets)$|^namespace:external-secrets$')" 3
 check "Vault's config: no reviewer token, the client's own used (disable_local_ca_jwt), the cluster's CA from a file" \
@@ -153,42 +135,19 @@ check "Vault verified against its CA by every call, never skipped" \
   "0 $(wc -l < "$W/vault-argv")"
 check "the role written" "$(grep -c 'auth/kubernetes/role/eso-role' "$W/vault-argv")" 1
 check "its work directory gone when it ends" "$(ls -A "$W/tmp" | wc -l)" 0
-# the switch: External Secrets' login on the new config proven, then the old reviewer token deleted - in that order
-order() { grep -nE 'annotate externalsecret|delete secret vault-token-reviewer' "$W/kubectl-calls" | cut -d' ' -f2-4 | tr '\n' ','; }
-check "after Vault's write: one ExternalSecret refreshed now (force-sync), then the old reviewer token deleted, said" \
-  "$(order) $(grep -c 'old reviewer token .*deleted' <<< "$out")" \
-  "-n cert-manager annotate,-n external-secrets delete, 1"
-check "the new config written after the old one read (to put back)" \
+# the switch: External Secrets' login on the new config proven - one ExternalSecret refreshed after Vault's write
+check "after Vault's write: one ExternalSecret refreshed now (force-sync), its login said" \
+  "$(grep -c 'annotate externalsecret' "$W/kubectl-calls") $(cat "$W/annotated-es" 2> /dev/null) \
+$(grep -c 'logged in on the new config' <<< "$out")" "1 cert-manager/porkbun-secret-es 1"
+check "the new config written after the one before read (to say, were the login not proven)" \
   "$(grep -nE '^vault (read -format=json|write) auth/kubernetes/config' "$W/vault-argv" | cut -d' ' -f2 | tr '\n' ,)" "read,write,"
 run ES_READY=False
-check "External Secrets not logging in on the new config: the step fails, said so, the old token kept" \
-  "$rc $(grep -c 'delete secret' "$W/kubectl-calls") $(grep -c 'NOT proven' <<< "$out")" "1 0 1"
-check "... Vault's config put back as it was read - its reviewer token (the kept Secret's) with it - the login on it proven again" "$(python3 -c '
-import json, sys
-d = json.loads(open(sys.argv[1]).read())
-print(d.get("kubernetes_ca_cert"), d.get("token_reviewer_jwt") == sys.argv[2], "token_reviewer_jwt_set" in d,
-      d.get("disable_local_ca_jwt"))' "$W/vault-json" "$JWT" 2> /dev/null) $(grep -c 'put back as it was' <<< "$out") \
-$(grep -c 'logs in on the config put back' <<< "$out")" "OLD CA True False False 1 1"
-check "... the reviewer token on no command line (the Pi's script on ssh's stdin)" \
-  "$(grep -c "$JWT" "$W/ssh-argv" "$W/vault-argv" | awk -F: '{s += $2} END {print s}')" 0
-run ES_READY=False ROLLBACK_LOGIN=no
-check "... the login failing on the config put back too: the step fails, said so" \
-  "$rc $(grep -c 'NOT even on the config put back' <<< "$out")" "1 1"
-run ES_READY=False NO_TOKEN_SECRET=1 ES_NONE=
-check "... no reviewer token to put back: nothing written back, said, the step fails" \
-  "$rc $(test -e "$W/vault-json" && echo written || echo none) $(grep -c 'NOT put back' <<< "$out")" "1 none 1"
-# what this step could not put back, said with how to by hand: the config before (none of it secret - Vault reads back
-# no reviewer token) - its file was this run's, removed as the step ended
-check "... and the config before said, with how to put it back by hand" "$(said_before)" "1 1 10"
-# the token Secret holding no JWT (a line break, a quote - it goes into the script run as root on the Pi): nothing put
-# back, said
-run ES_READY=False JWT_RAW="eyJ.x'; touch $W/pwned-by-jwt; '"
-check "... the kept token no JWT: nothing written back, nothing of it run, said, the step fails" \
-  "$rc $(test -e "$W/vault-json" && echo written || echo none) $(ls "$W"/pwned-* 2> /dev/null | wc -l) \
-$(grep -c 'NOT put back' <<< "$out")" "1 none 0 1"
-run ES_READY=False OLD_CONFIG=none
-check "... no config there before (a fresh Vault): nothing to put back, said, the step fails" \
-  "$rc $(test -e "$W/vault-json" && echo written || echo none) $(grep -c 'NOT put back' <<< "$out")" "1 none 1"
+check "External Secrets not logging in on the new config: the step fails, said so" \
+  "$rc $(grep -c 'NOT proven' <<< "$out")" "1 1"
+# what this step leaves as written, said with how to put it back by hand: the config before (none of it secret - Vault
+# reads back no token) - its file was this run's, removed as the step ended
+check "... Vault's config left as written (no second write), the config before said with how to put it back by hand" \
+  "$(grep -c '^vault write auth/kubernetes/config' "$W/vault-argv") $(said_before)" "1 1 1 10"
 run OLD_CONFIG=error
 check "the config before not read (an error, not 'none'): the step fails before any write" \
   "$rc $(cat "$W/vault-argv" 2> /dev/null | grep -c '^vault write')" "1 0"
@@ -198,54 +157,35 @@ check "the first ExternalSecret not Ready before the switch: the next Ready one 
   "$rc $(cat "$W/annotated-es" 2> /dev/null)" "0 argocd/x"
 # none Ready before the switch - a rebuilt cluster (DR step 5): none ever synced (no version at all - ESO writes it on
 # a successful sync alone): switched all the same, proven by one of them synced since and Ready
-run ES_FIRST=False ES_SECOND=False NO_TOKEN_SECRET=1 NEVER_SYNCED=1
+run ES_FIRST=False ES_SECOND=False NEVER_SYNCED=1
 check "none Ready, none ever synced (a rebuilt cluster): switched, proven by one of them synced since and Ready; passes" \
   "$rc $(cat "$W/ssh-argv" 2> /dev/null | grep -c 'bash -s') $(grep -c '^vault write auth/kubernetes/config' "$W/vault-argv") \
 $(cat "$W/annotated-es" 2> /dev/null | head -1)" "0 1 1 cert-manager/porkbun-secret-es"
-run ES_FIRST=False ES_SECOND=False NO_TOKEN_SECRET=1 NEVER_SYNCED=1 ES_READY=False
-check "none Ready, none synced, not proven after: the step fails, said - nothing put back, no old token said kept" \
-  "$rc $(test -e "$W/vault-json" && echo put-back || echo none) $(grep -c 'NOT proven' <<< "$out") \
-$(grep -c 'reviewer token kept' <<< "$out")" "1 none 1 0"
-# none Ready on this same cluster (a long Vault or ESO outage, not a rebuild: the config before names this cluster's
-# CA), not proven after: its config before put back - read as a rebuild (none Ready), it was left as written
-run ES_FIRST=False ES_SECOND=False ES_READY=False OLD_CA="THE CLUSTER CA"
-check "none Ready on this cluster (its CA the config's before - an outage), not proven: the config before put back" \
-  "$rc $(test -e "$W/vault-json" && echo put-back || echo none) $(grep -c 'put back as it was' <<< "$out")" "1 put-back 1"
-# the put-back's config - the old reviewer token in it - on vault's stdin, never a file on the Pi
-run ES_READY=False
-check "the config put back on vault's stdin (write ... -), no file of it on the Pi" \
-  "$(grep -c '^vault write auth/kubernetes/config -$' "$W/vault-argv") $(grep -c 'auth/kubernetes/config @' "$W/vault-argv")" "1 0"
-# none Ready and no config there before (a fresh Vault): said so - not "another cluster's CA"
+run ES_FIRST=False ES_SECOND=False NEVER_SYNCED=1 ES_READY=False
+check "none Ready, none synced, not proven after: the step fails, said - the config before said, Vault's left as written" \
+  "$rc $(grep -c 'NOT proven' <<< "$out") $(grep -c '^vault write auth/kubernetes/config' "$W/vault-argv") $(said_before)" \
+  "1 1 1 1 1 10"
+# none Ready and no config there before (a fresh Vault): said so - none to put back
 run ES_FIRST=False ES_SECOND=False ES_READY=False OLD_CONFIG=none
-check "none Ready, no config before, not proven: said there was none - not another cluster's CA; nothing put back" \
-  "$rc $(grep -c 'no config there before' <<< "$out") $(grep -c "another cluster's CA" <<< "$out") \
-$(test -e "$W/vault-json" && echo put-back || echo none)" "1 1 0 none"
-# none Ready, another cluster's CA (DR), not proven: the config before said with how to put it back by hand
-run ES_FIRST=False ES_SECOND=False ES_READY=False
-check "none Ready on a rebuilt cluster, not proven: nothing put back, the config before said" \
-  "$rc $(test -e "$W/vault-json" && echo put-back || echo none) $(said_before)" "1 none 1 1 10"
+check "none Ready, no config before (a fresh Vault), not proven: the step fails, said there was none - none to put back" \
+  "$rc $(grep -c 'no config there before' <<< "$out") $(said_before)" "1 1 0 0 00"
 run ES_LIST_FAILS=1
-check "the ExternalSecrets not listed (an error, not 'none'): the step fails before any write, the token kept" \
-  "$rc $(cat "$W/ssh-argv" 2> /dev/null | grep -c 'bash -s') $(grep -c 'delete secret' "$W/kubectl-calls")" "1 0 0"
-run ES_LIST_FAILS=1 NO_TOKEN_SECRET=1
-check "... and no old token either: still an error, never a fresh cluster - nothing written" \
+check "the ExternalSecrets not listed (an error, not 'none'): the step fails before any write - never a fresh cluster" \
   "$rc $(cat "$W/ssh-argv" 2> /dev/null | grep -c 'bash -s') $(grep -c 'fresh cluster' <<< "$out")" "1 0 0"
 run ES_READ_FAILS_AT=1
-check "its refresh time before not read: the step fails, never 'refreshed' - the old token kept" \
-  "$rc $(grep -c 'delete secret' "$W/kubectl-calls")" "1 0"
+check "its synced version before not read: the step fails, never 'refreshed'" \
+  "$rc $(grep -c 'logged in on the new config' <<< "$out")" "1 0"
 run ES_READY=Stale
-check "not refreshed (Ready from before, its refresh time unchanged): the step fails, the old token kept" \
-  "$rc $(grep -c 'delete secret' "$W/kubectl-calls")" "1 0"
+check "not refreshed (Ready from before, its synced version unchanged): the step fails" \
+  "$rc $(grep -c 'logged in on the new config' <<< "$out")" "1 0"
 run ES_READY=Moved
-check "refreshed but not Ready: the step fails, the old token kept" "$rc $(grep -c 'delete secret' "$W/kubectl-calls")" "1 0"
+check "refreshed but not Ready: the step fails" "$rc $(grep -c 'logged in on the new config' <<< "$out")" "1 0"
 run ES_READY=Inflight
-check "a sync already running at the write refreshing (a new time, the version before the annotation): no proof, fails" "$rc $(grep -c 'delete secret' "$W/kubectl-calls")" "1 0"
-run ES_NONE=1 NO_TOKEN_SECRET=1
-check "no ExternalSecret yet (a fresh cluster), no old token: passes, said" \
-  "$rc $(grep -c 'delete secret' "$W/kubectl-calls") $(grep -c 'no ExternalSecret' <<< "$out")" "0 0 1"
+check "a sync already running at the write refreshing (the version before the annotation): no proof, fails" \
+  "$rc $(grep -c 'logged in on the new config' <<< "$out")" "1 0"
 run ES_NONE=1
-check "no ExternalSecret to prove the login with, the old token there: fails, the token kept" \
-  "$rc $(grep -c 'delete secret' "$W/kubectl-calls")" "1 0"
+check "no ExternalSecret yet (a fresh cluster): passes, said - Vault's config written" \
+  "$rc $(grep -c 'no ExternalSecret' <<< "$out") $(grep -c '^vault write auth/kubernetes/config' "$W/vault-argv")" "0 1 1"
 # only on the cluster Vault serves: a kube context left on another wrote that one into production's Vault
 run SERVER=https://10.9.9.9:6443
 check "a kube context on another cluster: refused before any write - nothing applied, nothing sent to the Pi" \
@@ -284,20 +224,11 @@ check "the cluster's apply failing: the step fails, said so, nothing sent to the
 run SERVER="https://192.168.11.2:6443' ; touch $W/pwned-by-server ; '"
 check "a server that is not a plain https URL: the step fails, nothing sent to the Pi, nothing run" \
   "$rc $(cat "$W/ssh-argv" 2> /dev/null | grep -c 'bash -s') $(ls "$W"/pwned-* 2> /dev/null | wc -l)" "1 0 0"
-# every read checked, never "nothing there": the old token's Secret not read (no ExternalSecret to prove with) - nothing
-# switched; the old token not deleted after the proof - said, the step fails
-run ES_NONE=1 TOKEN_READ_FAILS=1
-check "the old reviewer token's Secret not read: the step fails, said - nothing sent to the Pi" \
-  "$rc $(grep -c "old reviewer token's Secret not read" <<< "$out") $(cat "$W/ssh-argv" 2> /dev/null | grep -c 'bash -s')" \
-  "1 1 0"
-run DELETE_FAILS=1
-check "the old reviewer token not deleted after the proof: the step fails, said" \
-  "$rc $(grep -c 'old reviewer token (external-secrets/vault-token-reviewer) not deleted' <<< "$out")" "1 1"
 run VAULT_FAIL=1
 check "a failure on the Pi: the step fails, said so" "$rc $(grep -c "Kubernetes auth on the Pi failed" <<< "$out")" "1 1"
 check "... the config before said, with how to put it back by hand (the write's fate unknown here)" "$(said_before)" "1 1 10"
 # the role written before the config: its write refused, the config never written - left as it was (the step ends
-# before its proof and its put-back)
+# before its proof)
 run ROLE_FAIL=1
 check "the role's write refused: the step fails, said so - the config never written" \
   "$rc $(grep -c "Kubernetes auth on the Pi failed" <<< "$out") $(grep -c '^vault write auth/kubernetes/role/' "$W/vault-argv") \
@@ -308,8 +239,8 @@ iso=tests/ansible/copy/isolate-cluster.yml
 check "isolate-cluster.yml writes Vault's Kubernetes auth with bootstrap.sh's keys" \
   "$(sed -n '/vault write auth\/kubernetes\/config/,/> \/dev\/null/p' "$iso" | keys)" \
   "$(sed -n '/^vault write auth\/kubernetes\/config/,/> \/dev\/null/p' bootstrap.sh | keys)"
-check "isolate-cluster.yml: no non-expiring token Secret, none read; External Secrets' account bound to system:auth-delegator" \
-  "$(grep -c 'service-account-token\|get secret vault-token-reviewer' "$iso") $(python3 -c '
+check "isolate-cluster.yml: no non-expiring token Secret; External Secrets' account bound to system:auth-delegator" \
+  "$(grep -c 'service-account-token' "$iso") $(python3 -c '
 import sys, yaml
 crbs = [t["kubernetes.core.k8s"]["definition"] for p in yaml.safe_load(open(sys.argv[1])) for t in p.get("tasks") or []
         if (t.get("kubernetes.core.k8s") or {}).get("definition", {}).get("kind") == "ClusterRoleBinding"]

@@ -141,8 +141,7 @@ PY_ARP
 )" "pi1,pi2 True True"
 # the Vault-admin plays (the root token on both Pis): on the Pis, the VIP's Pi alone going on before anything but
 # its input's checks
-for book in seed-vault-secrets create-environment delete-environment destroy-environment setup-keycloak-clients \
-    setup-vault-cleanup-policy backup-vault-keys; do
+for book in seed-vault-secrets delete-environment setup-keycloak-clients setup-vault-cleanup-policy backup-vault-keys; do
   r=$(python3 - "$ROOT/deploy/ansible/playbooks/$book.yml" <<'PYCHK'
 import sys, yaml
 p = yaml.safe_load(open(sys.argv[1]))[0]

@@ -202,9 +202,9 @@ tasks:
       - venv/bin/pip install -q -r requirements.txt
 
   # bootstrap's vault-eso alone: Vault's Kubernetes auth written for the kube context's cluster (refused unless it is
-  # the one the Pi Vault serves), External Secrets' login on it proven, then the old reviewer token deleted
+  # the one the Pi Vault serves), External Secrets' login on it proven
   deploy:vault-eso:
-    desc: "PRODUCTION: External Secrets' login to the Pi Vault - written, proven (else put back), the old token deleted"
+    desc: "PRODUCTION: External Secrets' login to the Pi Vault - written, proven"
     prompt: "Switch External Secrets' login to PRODUCTION's Pi Vault (every ExternalSecret logs in anew)?"
     cmds:
       - ./bootstrap.sh vault-eso
@@ -293,23 +293,15 @@ tasks:
     cmds:
       - venv/bin/ansible-playbook -i inventory/production.yml playbooks/setup-patroni.yml {{.CLI_ARGS}}
 
-  # test -> production image tags (scripts/promote.sh): two tasks, no mode variable (operator 2026-11-20) - promote:check
-  # prints the plan, promote:run commits and pushes it. CONFIRM, the old task's switch, is refused by both, never ignored
-  # (ignored on promote:check, CONFIRM=1 would look like a promotion that never happened). SERVICES="monitor masi" limits
-  # either; without it, every service (operator: no SERVICES=all form)
+  # test -> production image tags (scripts/promote.sh): promote:check prints the plan, promote:run commits and pushes it.
+  # SERVICES="monitor masi" limits either; without it, every service
   promote:check:
     desc: "Show which services' test image differs from production's. Read-only. SERVICES=\"monitor masi\" limits the list (default: all)."
-    preconditions:
-      - sh: '[ -z "{{.CONFIRM}}" ]'
-        msg: "REFUSED: CONFIRM is gone. promote:check only shows; promote:run writes."
     cmds:
       - cmd: scripts/promote.sh {{.SERVICES}}
 
   promote:run:
     desc: "PRODUCTION. Copy each differing test image tag to production and push infra; Argo deploys it. SERVICES=\"monitor masi\" limits it (default: all)."
-    preconditions:
-      - sh: '[ -z "{{.CONFIRM}}" ]'
-        msg: "REFUSED: CONFIRM is gone. promote:run writes; promote:check only shows."
     cmds:
       - cmd: scripts/promote.sh --run {{.SERVICES}}
 
@@ -331,11 +323,8 @@ tasks:
       - venv/bin/ansible-playbook -i inventory/production.yml playbooks/seed-vault-secrets.yml -e vault_prefix=schnappy-test {{.CLI_ARGS}}
 
   # ============== VAGRANT DEPLOY HELPERS (internal) ==============
-  # Shared deploy chain used by every k8s-cluster Vagrant test. Assumes
-  # VMs are already up (pi1 + pi2 + kubeadm); brings up the Pi data plane
-  # (consul → pi-services → patroni → vault-pi) and then the kubeadm
-  # cluster. Each test:FOO just re-uses this and adds its own assertion
-  # playbook on top — same two-phase shape as test:dual-pi-clean.
+  # The Pis' data plane on running VMs (consul, pi-services, patroni, PgBouncer, vault-pi): the copy's base
+  # (_copy:base) and test:nexus build on it.
   _vagrant:pi-stack:
     internal: true
     deps: [deploy:install]
@@ -367,15 +356,6 @@ tasks:
       - cmd: scripts/copy-lock.sh
       - cmd: cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml playbooks/setup-pgbouncer.yml
       - cmd: cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml playbooks/setup-pi-services.yml {{.PI_ARGS}}
-
-  _vagrant:k8s-stack:
-    internal: true
-    deps: [_vagrant:pi-stack]
-    cmds:
-      # the copy's VMs used: one run at a time (scripts/copy-lock.sh - a nested task shares its caller's lock)
-      - cmd: scripts/copy-lock.sh
-      - cmd: cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml playbooks/setup-kubeadm.yml -e @vars/vault.yml -e @vars/vault-vagrant.yml
-      - cmd: cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml playbooks/setup-host-hardening.yml
 
   # ============== THE VAGRANT COPY OF PRODUCTION ==============
   # Production as it runs now: the Pis and the node at production's versions (read from production), Argo CD on
@@ -422,7 +402,7 @@ tasks:
       # cold boot that restarts the services on them
       - cmd: cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/copy/pi-apt-versions.yml -e @../../tests/ansible/copy/pi-versions.yml
       # as on ten: Argo CD owns Istio, cert-manager, metrics-server, the Prometheus stack and the data operators
-      - cmd: cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml playbooks/setup-kubeadm.yml -e @vars/vault.yml -e @vars/vault-vagrant.yml -e platform_by_argo_override=true
+      - cmd: cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml playbooks/setup-kubeadm.yml -e @vars/vault.yml -e @vars/vault-vagrant.yml
       - cmd: cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml playbooks/setup-host-hardening.yml
       # the base this build made, complete: only it is ever saved as a base
       - cmd: scripts/copy-snapshot.sh based
@@ -573,9 +553,8 @@ tasks:
       # the Applications' names recorded: a change's waits want exactly these (unless it adds or removes apps). The
       # deciding settle's quiet (120 s, 2 polls 5 s apart): a fresh boot's pods restart while what they need comes up
       - cmd: cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/copy/argo-settled.yml -e expect_mirror=true -e record_apps=true -e restart_stage=build-$(date +%Y%m%d%H%M%S) {{.COPY_SETTLE}}
-      # production's deploy:velero on the copy's ten: Argo CD owns Velero (its play does nothing), the offsite git mirror
-      # installed - its reader, its key on both Pis, its first sync at deploy - after the settle: before Argo was there,
-      # the Velero play would have installed Velero and MinIO itself
+      # production's deploy:velero on the copy's ten: the offsite git mirror installed - its reader, its key on both
+      # Pis, its first sync at deploy
       - cmd: cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml playbooks/setup-velero.yml
       # data every change must keep (verified by test:copy:check)
       - cmd: cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/copy/data-check.yml -e mode=seed
@@ -629,7 +608,7 @@ tasks:
       - cmd: scripts/copy-refs.sh set '{{.INFRA_REF}}' '{{.PLATFORM_REF}}'
       - cmd: env -i HOME="$HOME" PATH="$PATH" scripts/vagrant-gitops-mirror.py --infra-ref {{.INFRA_REF}} --platform-ref {{.PLATFORM_REF}}
       # what a chart the change moves stopped shipping, deleted once Argo runs the new version - declared objects only
-      # (scripts/upgrade-leftovers.json; prune is off, so they would keep the app OutOfSync), as the cycle does in production
+      # (scripts/upgrade-leftovers.json; prune is off, so they would keep the app OutOfSync)
       - cmd: scripts/upgrade-leftovers.py --on copy --base main --head {{.INFRA_REF}}
       # Argo on the pushed commits, every app green and every pod ready; the apps the build recorded - or, for a change
       # that adds or removes apps, recorded anew (their names printed)
@@ -708,11 +687,8 @@ tasks:
     cmds:
       - cmd: scripts/package-cleanup.py {{if eq .APPLY "true"}}--apply{{end}}
 
-  # the app repos' Renovate by hand (operator 2026-11-16 - monitor's and masi's weekly Woodpecker cron gone with its
-  # token; every app repo and the CI tool images since 2026-11-21, the list in scripts/upgrade-renovate.sh). Two
-  # tasks and no mode variable, as the upgrade cycle's (operator 2026-11-20): upgrade:apps:check reads,
-  # upgrade:apps:run writes - LOOKUP given to it is refused, never ignored (ignored, it would write); no prompt, the
-  # refusal its guard (operator 2026-11-20: the LOOKUP refusal suffices)
+  # the app repos' Renovate by hand: every app repo and the CI tool images, the list in scripts/upgrade-renovate.sh.
+  # upgrade:apps:check reads, upgrade:apps:run writes
   upgrade:apps:check:
     desc: "Show what Renovate would update in the app repos and the CI tool images (the list in scripts/upgrade-renovate.sh). Read-only."
     cmds:
@@ -720,16 +696,12 @@ tasks:
 
   upgrade:apps:run:
     desc: "Renovate opens dependency PRs in the app repos. Patch updates merge on green CI; a service's CD then deploys it to the test environment."
-    preconditions:
-      - sh: '[ -z "{{.LOOKUP}}" ]'
-        msg: "REFUSED: LOOKUP is gone. upgrade:apps:check only reads; upgrade:apps:run writes."
     cmds:
       - cmd: scripts/upgrade-renovate.sh --apps
 
-  # the app repos' Renovate PRs driven to merged by the bot (the operator's decisions of 2026-11-20 and 2026-11-23: no
-  # PR left open for the operator, nothing left behind): green ones merged, behind ones updated onto main, conflicted ones
-  # re-made on main (scripts/renovate-restack.py), red ones reported - fixed on their branches; never between the upgrade
-  # run's review and its merge, masi's merges one build at a time. Until nothing is pending (one round: the script's --once)
+  # the app repos' Renovate PRs driven to merged by the bot, none left open, nothing left behind: green ones merged,
+  # behind ones updated onto main, conflicted ones re-made on main (scripts/renovate-restack.py), red ones reported -
+  # fixed on their branches; masi's merges one build at a time. Until nothing is pending (one round: the script's --once)
   upgrade:apps:merge:
     desc: "Merge the app repos' green Renovate PRs as the bot - round after round until none is pending (red ones listed, to fix on their branches)."
     cmds:
@@ -786,7 +758,7 @@ tasks:
       - cmd: docker run --rm --user "$(id -u):$(id -g)" --entrypoint renovate '{{.IMAGE}}' --version
       - cmd: docker run --rm --user "$(id -u):$(id -g)" -v "$PWD/renovate:/presets:ro" --entrypoint renovate-config-validator '{{.IMAGE}}' /presets/upgrade-cycle.json /presets/apps.json
       # the image doing its job: the three repos read, their dependencies looked up - the validator alone reads no repo
-      # and no registry (inside the runner, which holds its lock: the image smoke alone runs beside it, memory-capped)
+      # and no registry
       - cmd: UPGRADE_RENOVATE_IMAGE='{{.IMAGE}}' scripts/upgrade-renovate.sh --lookup
 
   # test:copy:check's lanes, side by side (go-task runs a task's deps together); each lane in its own order. A lane is
@@ -806,7 +778,7 @@ tasks:
       # Postgres recovered from a fresh backup and its WAL (a marker written after it must come back) into a side
       # cluster, and a Velero file-system backup of a test namespace restored with its volume's data
       - cmd: cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/copy/restore-check.yml
-      # a Velero backup from production's daily schedule into the Pi backup store, its volumes as the schedule decides
+      # a Velero backup from production's daily schedule into the Pi backup store: its manifests, no pod volume
       - cmd: cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/copy/backup-check.yml
       # and from the weekly one (cluster-wide, its manifests): its template proven before its Sunday run
       - cmd: cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/copy/backup-check.yml -e schedule=velero-full-weekly
@@ -882,18 +854,18 @@ tasks:
       # the offsite git mirror: a sync, the backup equal to Forgejo and restorable, again with the VIP on the other Pi,
       # its result on node_exporter and in Prometheus (OffsiteGitMirrorMissing not firing)
       - cmd: cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/copy/offsite-mirror-check.yml
-      # Forgejo and the Pis' keys: bad states planted (Forgejo's keys file and the old mirror's key on each Pi, a restart
-      # left pending on one, an orphaned package blob), production's own runs on them - the config's narrow run, the
-      # doctor's preview and its removal at the count planted, deploy:velero - then what they left checked: no sign-up,
-      # no git over SSH, no keys file, the pending restart made, the old key gone, the blob removed. Production's runs as
-      # test:copy:playbook runs one: behind the Vagrant guard, production's secrets (ops/.env) never reaching them
+      # Forgejo: bad states planted (a restart left pending on one Pi, an orphaned package blob), production's own runs
+      # on them - the config's narrow run, the doctor's preview and its removal at the count planted, deploy:velero again
+      # (the mirror's token kept) - then what they left checked: no sign-up, no git over SSH, the pending restart made,
+      # the blob removed. Production's runs as test:copy:playbook runs one: behind the Vagrant guard, production's
+      # secrets (ops/.env) never reaching them
       - cmd: cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/copy/forgejo-plant.yml
       - cmd: env -i HOME="$HOME" PATH="$PATH" bash -c 'cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/vagrant-only-play.yml playbooks/setup-pi-services.yml --tags forgejo-config'
       - cmd: env -i HOME="$HOME" PATH="$PATH" bash -c 'cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/vagrant-only-play.yml playbooks/forgejo-doctor.yml --check'
       - cmd: env -i HOME="$HOME" PATH="$PATH" bash -c 'cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/vagrant-only-play.yml playbooks/forgejo-doctor.yml -e forgejo_orphans_expected=1'
       - cmd: env -i HOME="$HOME" PATH="$PATH" bash -c 'cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/vagrant-only-play.yml playbooks/setup-velero.yml'
       # then side by side, the slowest lane and not the sum (in a row the checks were 23.6 minutes, measured
-      # 2026-12-25; the owner: the proof's time is the checks'): the data's backups and restores on the cluster, the
+      # 2026-12-25; the proof's time is the checks'): the data's backups and restores on the cluster, the
       # light checks, the Pis' own - each lane in its order
       - task: _copy:check:lanes
       # the inventory last, after every check (a check's leftovers show): production's, minus the documented left-outs;
@@ -909,257 +881,6 @@ tasks:
           else
             scripts/inventory-diff.sh tests/ansible/copy/prod-inventory.txt .copy/vagrant-inventory.txt {{.ALLOWED_MISSING}}
           fi
-
-  test:eso:
-    desc: Test ESO ↔ Pi Vault secret sync (ClusterSecretStore + ExternalSecret)
-    deps: [deploy:install]
-    cmds:
-      # the copy's VMs destroyed here: never beside a copy run (scripts/copy-lock.sh) - its base snapshot goes with them, the next run builds
-      - cmd: scripts/copy-lock.sh
-      # from nothing: every VM destroyed, and proven gone, before the build
-      - cmd: vagrant destroy -f
-      - cmd: |
-          set -euo pipefail
-          left=$(vagrant status --machine-readable | awk -F, '$3 == "state" && $4 != "not_created" {print $2 "=" $4}')
-          [ -z "$left" ] || { echo "VMs not destroyed: $left"; exit 1; }
-      - cmd: vagrant up
-      - defer: vagrant halt
-      - task: _vagrant:k8s-stack
-      - cmd: cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/test-eso.yml
-
-  test:gateway:
-    desc: Test Istio Gateway + HTTPRoute routing (hostname/path/header/404)
-    deps: [deploy:install]
-    cmds:
-      # the copy's VMs destroyed here: never beside a copy run (scripts/copy-lock.sh) - its base snapshot goes with them, the next run builds
-      - cmd: scripts/copy-lock.sh
-      # from nothing: every VM destroyed, and proven gone, before the build
-      - cmd: vagrant destroy -f
-      - cmd: |
-          set -euo pipefail
-          left=$(vagrant status --machine-readable | awk -F, '$3 == "state" && $4 != "not_created" {print $2 "=" $4}')
-          [ -z "$left" ] || { echo "VMs not destroyed: $left"; exit 1; }
-      - cmd: vagrant up
-      - defer: vagrant halt
-      - task: _vagrant:k8s-stack
-      - cmd: cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/test-gateway.yml
-
-  test:logs:
-    desc: Test ClickHouse + Fluent-bit log pipeline in Vagrant (replaced test:elk)
-    deps: [deploy:install]
-    cmds:
-      # the copy's VMs destroyed here: never beside a copy run (scripts/copy-lock.sh) - its base snapshot goes with them, the next run builds
-      - cmd: scripts/copy-lock.sh
-      # from nothing: every VM destroyed, and proven gone, before the build
-      - cmd: vagrant destroy -f
-      - cmd: |
-          set -euo pipefail
-          left=$(vagrant status --machine-readable | awk -F, '$3 == "state" && $4 != "not_created" {print $2 "=" $4}')
-          [ -z "$left" ] || { echo "VMs not destroyed: $left"; exit 1; }
-      - cmd: vagrant up
-      - defer: vagrant halt
-      - task: _vagrant:k8s-stack
-      - cmd: cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/test-logs.yml -e @vars/vault.yml -e @vars/vault-vagrant.yml
-
-  test:realtime:
-    desc: Test Centrifugo + Kafka + Valkey realtime chart in Vagrant
-    deps: [deploy:install]
-    cmds:
-      # the copy's VMs destroyed here: never beside a copy run (scripts/copy-lock.sh) - its base snapshot goes with them, the next run builds
-      - cmd: scripts/copy-lock.sh
-      # from nothing: every VM destroyed, and proven gone, before the build
-      - cmd: vagrant destroy -f
-      - cmd: |
-          set -euo pipefail
-          left=$(vagrant status --machine-readable | awk -F, '$3 == "state" && $4 != "not_created" {print $2 "=" $4}')
-          [ -z "$left" ] || { echo "VMs not destroyed: $left"; exit 1; }
-      - cmd: vagrant up
-      - defer: vagrant halt
-      - task: _vagrant:k8s-stack
-      - cmd: cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/test-realtime.yml -e @vars/vault.yml -e @vars/vault-vagrant.yml
-
-  test:keycloak:
-    desc: Test Keycloak SSO in Vagrant
-    deps: [deploy:install]
-    cmds:
-      # the copy's VMs destroyed here: never beside a copy run (scripts/copy-lock.sh) - its base snapshot goes with them, the next run builds
-      - cmd: scripts/copy-lock.sh
-      # from nothing: every VM destroyed, and proven gone, before the build
-      - cmd: vagrant destroy -f
-      - cmd: |
-          set -euo pipefail
-          left=$(vagrant status --machine-readable | awk -F, '$3 == "state" && $4 != "not_created" {print $2 "=" $4}')
-          [ -z "$left" ] || { echo "VMs not destroyed: $left"; exit 1; }
-      - cmd: vagrant up
-      - defer: vagrant halt
-      - task: _vagrant:k8s-stack
-      - cmd: cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/test-keycloak.yml -e @vars/vault.yml -e @vars/vault-vagrant.yml
-
-  test:hyperfoil-reports:
-    desc: Test Hyperfoil report persistence + Nginx serving in Vagrant
-    deps: [deploy:install]
-    cmds:
-      # the copy's VMs destroyed here: never beside a copy run (scripts/copy-lock.sh) - its base snapshot goes with them, the next run builds
-      - cmd: scripts/copy-lock.sh
-      # from nothing: every VM destroyed, and proven gone, before the build
-      - cmd: vagrant destroy -f
-      - cmd: |
-          set -euo pipefail
-          left=$(vagrant status --machine-readable | awk -F, '$3 == "state" && $4 != "not_created" {print $2 "=" $4}')
-          [ -z "$left" ] || { echo "VMs not destroyed: $left"; exit 1; }
-      - cmd: vagrant up
-      - defer: vagrant halt
-      - task: _vagrant:k8s-stack
-      - cmd: cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/test-hyperfoil-reports.yml -e @vars/vault.yml -e @vars/vault-vagrant.yml
-
-  test:grafana:
-    desc: Test Grafana + Prometheus in Vagrant
-    deps: [deploy:install]
-    cmds:
-      # the copy's VMs destroyed here: never beside a copy run (scripts/copy-lock.sh) - its base snapshot goes with them, the next run builds
-      - cmd: scripts/copy-lock.sh
-      # from nothing: every VM destroyed, and proven gone, before the build
-      - cmd: vagrant destroy -f
-      - cmd: |
-          set -euo pipefail
-          left=$(vagrant status --machine-readable | awk -F, '$3 == "state" && $4 != "not_created" {print $2 "=" $4}')
-          [ -z "$left" ] || { echo "VMs not destroyed: $left"; exit 1; }
-      - cmd: vagrant up
-      - defer: vagrant halt
-      - task: _vagrant:k8s-stack
-      - cmd: cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/test-grafana.yml -e @vars/vault.yml -e @vars/vault-vagrant.yml
-
-  test:multi-env:
-    desc: Test multi-environment (test + prod) isolation in Vagrant — full stack with ArgoCD
-    deps: [deploy:install]
-    cmds:
-      # the copy's VMs destroyed here: never beside a copy run (scripts/copy-lock.sh) - its base snapshot goes with them, the next run builds
-      - cmd: scripts/copy-lock.sh
-      # from nothing: every VM destroyed, and proven gone, before the build
-      - cmd: vagrant destroy -f
-      - cmd: |
-          set -euo pipefail
-          left=$(vagrant status --machine-readable | awk -F, '$3 == "state" && $4 != "not_created" {print $2 "=" $4}')
-          [ -z "$left" ] || { echo "VMs not destroyed: $left"; exit 1; }
-      - cmd: vagrant up
-      - defer: vagrant halt
-      - task: _vagrant:k8s-stack
-      - cmd: ssh -o StrictHostKeyChecking=no -i .vagrant/machines/kubeadm/libvirt/private_key vagrant@192.168.56.10 'for i in $(seq 1 30); do curl -sf http://192.168.56.50:3000/ > /dev/null && echo "Forgejo reachable" && exit 0; echo "Waiting for Forgejo ($i/30)..."; sleep 5; done; echo "FAIL"; exit 1'
-      # as test:copy:argo builds the copy: infra and platform mirrored to the Vagrant Forgejo, then Argo CD's Forgejo
-      # account (its token in the Vagrant Vault, from which setup-argocd gives the repo-creds their credentials), judged
-      # by the copy's committed list (no PR-env generator there) - setup-argocd on a fresh cluster needs both
-      - cmd: env -i HOME="$HOME" PATH="$PATH" scripts/vagrant-gitops-mirror.py
-      - cmd: cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml playbooks/setup-argocd-reader.yml -e reader_repos_file=../../../tests/ansible/copy/vagrant-argocd-reader-repos.yml
-      - cmd: cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml playbooks/setup-argocd.yml -e @vars/vault-vagrant.yml
-      - cmd: cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/test-multi-env.yml -e @vars/vault.yml -e @vars/vault-vagrant.yml
-
-  test:kafka-scylla:
-    desc: Test Kafka + ScyllaDB infrastructure in Vagrant
-    deps: [deploy:install]
-    cmds:
-      # the copy's VMs destroyed here: never beside a copy run (scripts/copy-lock.sh) - its base snapshot goes with them, the next run builds
-      - cmd: scripts/copy-lock.sh
-      # from nothing: every VM destroyed, and proven gone, before the build
-      - cmd: vagrant destroy -f
-      - cmd: |
-          set -euo pipefail
-          left=$(vagrant status --machine-readable | awk -F, '$3 == "state" && $4 != "not_created" {print $2 "=" $4}')
-          [ -z "$left" ] || { echo "VMs not destroyed: $left"; exit 1; }
-      - cmd: vagrant up
-      - defer: vagrant halt
-      - task: _vagrant:k8s-stack
-      - cmd: cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/test-kafka-scylla.yml -e @vars/vault.yml -e @vars/vault-vagrant.yml
-
-  test:cnpg-stats:
-    desc: Rehearse statement statistics and exporter metrics on production's Postgres Cluster in Vagrant (the switchover's write gap, on and off)
-    deps: [deploy:install]
-    cmds:
-      # the copy's VMs destroyed here: never beside a copy run (scripts/copy-lock.sh) - its base snapshot goes with them, the next run builds
-      - cmd: scripts/copy-lock.sh
-      # every task loads before a VM is built: a playbook that cannot load fails here, in seconds, not after the build
-      - cmd: cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/test-cnpg-stats.yml --list-tasks > /dev/null
-      # from nothing: every VM destroyed, and proven gone, before the build
-      - cmd: vagrant destroy -f
-      - cmd: |
-          set -euo pipefail
-          left=$(vagrant status --machine-readable | awk -F, '$3 == "state" && $4 != "not_created" {print $2 "=" $4}')
-          [ -z "$left" ] || { echo "VMs not destroyed: $left"; exit 1; }
-      - cmd: vagrant up
-      # the VMs destroyed when the run ends, passed or not
-      - defer: vagrant destroy -f
-      - task: _vagrant:k8s-stack
-      - cmd: cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/test-cnpg-stats.yml -e @vars/vault.yml -e @vars/vault-vagrant.yml
-
-  test:opensearch:
-    desc: Rehearse OpenSearch (schnappy-data) in Vagrant as production would run it - meshed, read-only, analyzers, a places index, masi alone
-    deps: [deploy:install]
-    cmds:
-      # the copy's VMs destroyed here: never beside a copy run (scripts/copy-lock.sh) - its base snapshot goes with them, the next run builds
-      - cmd: scripts/copy-lock.sh
-      # every task loads before a VM is built: a playbook that cannot load fails here, in seconds, not after the build
-      - cmd: cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/test-opensearch.yml --list-tasks > /dev/null
-      # from nothing: every VM destroyed, and proven gone, before the build
-      - cmd: vagrant destroy -f
-      - cmd: |
-          set -euo pipefail
-          left=$(vagrant status --machine-readable | awk -F, '$3 == "state" && $4 != "not_created" {print $2 "=" $4}')
-          [ -z "$left" ] || { echo "VMs not destroyed: $left"; exit 1; }
-      - cmd: vagrant up
-      # the VMs destroyed when the run ends, passed or not
-      - defer: vagrant destroy -f
-      - task: _vagrant:k8s-stack
-      - cmd: cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/test-opensearch.yml -e @vars/vault.yml -e @vars/vault-vagrant.yml
-
-  test:sonarqube:
-    desc: Test SonarQube in Vagrant
-    deps: [deploy:install]
-    cmds:
-      # the copy's VMs destroyed here: never beside a copy run (scripts/copy-lock.sh) - its base snapshot goes with them, the next run builds
-      - cmd: scripts/copy-lock.sh
-      # from nothing: every VM destroyed, and proven gone, before the build
-      - cmd: vagrant destroy -f
-      - cmd: |
-          set -euo pipefail
-          left=$(vagrant status --machine-readable | awk -F, '$3 == "state" && $4 != "not_created" {print $2 "=" $4}')
-          [ -z "$left" ] || { echo "VMs not destroyed: $left"; exit 1; }
-      - cmd: vagrant up
-      - defer: vagrant halt
-      - task: _vagrant:k8s-stack
-      - cmd: cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/test-sonarqube.yml -e @vars/vault.yml -e @vars/vault-vagrant.yml
-
-  test:argocd:
-    desc: Test Argo CD GitOps in Vagrant
-    deps: [deploy:install]
-    cmds:
-      # the copy's VMs destroyed here: never beside a copy run (scripts/copy-lock.sh) - its base snapshot goes with them, the next run builds
-      - cmd: scripts/copy-lock.sh
-      # from nothing: every VM destroyed, and proven gone, before the build
-      - cmd: vagrant destroy -f
-      - cmd: |
-          set -euo pipefail
-          left=$(vagrant status --machine-readable | awk -F, '$3 == "state" && $4 != "not_created" {print $2 "=" $4}')
-          [ -z "$left" ] || { echo "VMs not destroyed: $left"; exit 1; }
-      - cmd: vagrant up
-      - defer: vagrant halt
-      - task: _vagrant:k8s-stack
-      - cmd: cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/test-argocd.yml
-
-  test:woodpecker:
-    desc: Test Woodpecker CI pipeline execution in Vagrant (Forgejo + Woodpecker + Kubernetes backend)
-    deps: [deploy:install]
-    cmds:
-      # the copy's VMs destroyed here: never beside a copy run (scripts/copy-lock.sh) - its base snapshot goes with them, the next run builds
-      - cmd: scripts/copy-lock.sh
-      # from nothing: every VM destroyed, and proven gone, before the build
-      - cmd: vagrant destroy -f
-      - cmd: |
-          set -euo pipefail
-          left=$(vagrant status --machine-readable | awk -F, '$3 == "state" && $4 != "not_created" {print $2 "=" $4}')
-          [ -z "$left" ] || { echo "VMs not destroyed: $left"; exit 1; }
-      - cmd: vagrant up
-      - defer: vagrant halt
-      - task: _vagrant:k8s-stack
-      - cmd: cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/test-woodpecker.yml
 
   test:nexus:
     desc: Test Nexus HA (active-passive on pi1+pi2, Gluster-shared, Keepalived-controlled, ten arbiter)
@@ -1187,70 +908,6 @@ tasks:
       - cmd: cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml playbooks/setup-nexus.yml
       - cmd: cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml playbooks/setup-keepalived.yml
       - cmd: cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/test-nexus.yml
-
-  test:dr:
-    desc: Test pod recovery + disaster recovery in Vagrant - Postgres on the image production's Cluster runs (scripts/production-cnpg-image.py), or TEST_PG_IMAGE
-    deps: [deploy:install]
-    cmds:
-      # the copy's VMs destroyed here: never beside a copy run (scripts/copy-lock.sh) - its base snapshot goes with them, the next run builds
-      - cmd: scripts/copy-lock.sh
-      # from nothing: every VM destroyed, and proven gone, before the build
-      - cmd: vagrant destroy -f
-      - cmd: |
-          set -euo pipefail
-          left=$(vagrant status --machine-readable | awk -F, '$3 == "state" && $4 != "not_created" {print $2 "=" $4}')
-          [ -z "$left" ] || { echo "VMs not destroyed: $left"; exit 1; }
-      - cmd: vagrant up
-      - defer: vagrant halt
-      - task: _vagrant:k8s-stack
-      - cmd: cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/test-dr.yml -e @vars/vault.yml -e @vars/vault-vagrant.yml{{if .TEST_PG_IMAGE}} -e test_pg_image={{.TEST_PG_IMAGE}}{{end}}
-
-  dr:drill:
-    desc: Run the full DR drill (test:dr) and, only on a passing run, record restore_verify_success to the prod pushgateway (a record only - the Pis' daily restore check, setup-pi-restore-check.yml, is what alerts)
-    vars:
-      # Repo-local, not /tmp: a generic /tmp name invites another process to
-      # tee over a live drill's log (it happened).
-      DR_DRILL_LOG: '{{.DR_DRILL_LOG | default (printf "%s/.dr/dr-drill.log" .ROOT_DIR)}}'
-    cmds:
-      # pipefail keeps test:dr's own status (a failing playbook stops here,
-      # before dr:record); dr:record re-checks the log's success marker so it
-      # is also safe to re-run alone after a green drill.
-      - cmd: mkdir -p "$(dirname "{{.DR_DRILL_LOG}}")"; set -o pipefail; task test:dr 2>&1 | tee "{{.DR_DRILL_LOG}}"
-      - task: dr:record
-        vars: { DR_DRILL_LOG: '{{.DR_DRILL_LOG}}' }
-
-  dr:record:
-    desc: Record the last drill's result — pushes restore_verify_success only if the drill log (DR_DRILL_LOG, default .dr/dr-drill.log) shows a fresh passing run
-    vars:
-      DR_DRILL_LOG: '{{.DR_DRILL_LOG | default (printf "%s/.dr/dr-drill.log" .ROOT_DIR)}}'
-    env:
-      DR_DRILL_LOG: '{{.DR_DRILL_LOG}}'
-    cmds:
-      - cmd: scripts/dr-record.sh
-
-  test:failure-modes:
-    desc: Test failure modes under load in Vagrant (pod kill, pool exhaustion, Kafka outage, memory pressure, rate limiting)
-    deps: [deploy:install]
-    cmds:
-      # the copy's VMs destroyed here: never beside a copy run (scripts/copy-lock.sh) - its base snapshot goes with them, the next run builds
-      - cmd: scripts/copy-lock.sh
-      # from nothing: every VM destroyed, and proven gone, before the build
-      - cmd: vagrant destroy -f
-      - cmd: |
-          set -euo pipefail
-          left=$(vagrant status --machine-readable | awk -F, '$3 == "state" && $4 != "not_created" {print $2 "=" $4}')
-          [ -z "$left" ] || { echo "VMs not destroyed: $left"; exit 1; }
-      - cmd: vagrant up
-      - defer: vagrant halt
-      - task: _vagrant:k8s-stack
-      - cmd: cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/test-failure-modes.yml
-
-  deploy:apt-cache:
-    desc: Build apt-cacher-ng image and import to the cluster's containerd
-    cmds:
-      - docker build -t git.pmon.dev/schnappy/apt-cacher-ng:1.0 {{.SRC_DIR}}/platform/apt-cache/
-      - docker save git.pmon.dev/schnappy/apt-cacher-ng:1.0 | ssh {{.TARGET_USER}}@{{.TARGET_HOST}} 'sudo ctr -n k8s.io images import -'
-      - ssh {{.TARGET_USER}}@{{.TARGET_HOST}} 'kubectl rollout restart deployment/schnappy-apt-cache -n schnappy'
 
   deploy:nexus:
     desc: 'Deploy Nexus repository manager on Pi (-- --tags converge: only the repositories added after the bootstrap)'
@@ -1419,20 +1076,12 @@ tasks:
       - cmd: cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/test-pi-restore-check.yml {{.CLI_ARGS}}
 
   deploy:volumes:
-    desc: "PRODUCTION: ten's volumes onto the LVM thin pool on its second NVMe (plan 132) - a migration stops every pod on ten for the copy; -e volumes_wipe=/dev/nvme0n1 to wipe the disk"
+    desc: "PRODUCTION: ten's volumes on the LVM thin pool on its second NVMe (plan 132) - the pool, its LV mounted where local-path writes, the pool's metrics; -e volumes_wipe=/dev/nvme0n1 to wipe the disk"
     dir: deploy/ansible
     deps: [deploy:install]
-    prompt: "Move ten's volumes onto the LVM thin pool? Every pod on ten stops for the copy."
+    prompt: "Set up ten's volumes on the LVM thin pool (the second NVMe)?"
     cmds:
       - venv/bin/ansible-playbook -i inventory/production.yml playbooks/setup-volumes.yml {{.CLI_ARGS}}
-
-  deploy:volumes:snapshot:
-    desc: "PRODUCTION: a snapshot of ten's volumes - -e action=take|remove|merge|finish -e name=pre-<unit> (plan 132; a merge also -e confirm=<name> -e unit_reverted=true; finish after each fenced CNPG cluster has a new serverName in git)"
-    dir: deploy/ansible
-    deps: [deploy:install]
-    prompt: "Act on a snapshot of ten's volumes (a merge stops every pod on ten)?"
-    cmds:
-      - venv/bin/ansible-playbook -i inventory/production.yml playbooks/volumes-snapshot.yml {{.CLI_ARGS}}
 
   # a store unit in production (playbooks/store-unit.yml: the unit's pull requests ready, a running store backup waited
   # for, the store's row counts, the unit, the store checked, the apps that write to it all available); then the verify
@@ -1804,7 +1453,7 @@ tasks:
       - venv/bin/ansible-playbook -i inventory/production.yml playbooks/kafka-restore.yml {{.CLI_ARGS}}
 
   deploy:kafka-backup-baseline:
-    desc: "PRODUCTION: the Kafka backups' BASELINE moved to now for the topics named (-- -e kafka_baseline_topics='<topic>' -e kafka_baseline_why='<why>') - the backup's guard compares them with dumps from now on, every other topic as before; for a topic removed on purpose, or the topics the guard names after a merge back of a volume snapshot - never to quiet a lost-data refusal otherwise (kafka-backup-baseline.yml)"
+    desc: "PRODUCTION: the Kafka backups' BASELINE moved to now for the topics named (-- -e kafka_baseline_topics='<topic>' -e kafka_baseline_why='<why>') - the backup's guard compares them with dumps from now on, every other topic as before; for a topic removed on purpose - never to quiet a lost-data refusal otherwise (kafka-backup-baseline.yml)"
     dir: deploy/ansible
     deps: [deploy:install]
     dotenv: ['../../.env']
@@ -1900,7 +1549,7 @@ tasks:
       - venv/bin/ansible-playbook -i inventory/production.yml playbooks/setup-pi-services.yml --tags versitygw {{.CLI_ARGS}}
 
   deploy:woodpecker:
-    desc: Deploy Woodpecker CI
+    desc: Woodpecker's OAuth application in Forgejo and its Secret
     dir: deploy/ansible
     deps: [deploy:install]
     cmds:
@@ -1919,18 +1568,6 @@ tasks:
     cmds:
       - venv/bin/ansible-playbook -i inventory/production.yml playbooks/setup-ci-bot.yml {{.CLI_ARGS}}
 
-  # once CI runs on the bot's tokens (proven by a CD run): the admin's tokens CI held deleted - those .env names
-  # (WOODPECKER_INFRA_REPO_TOKEN, WOODPECKER_CLONE_TOKEN) and those in Vault woodpecker-ci's version history. Refused
-  # while Vault hands CI one of them, and unless ten (read only) shows woodpecker-ci-secrets-es Ready and its Secret
-  # handing CI Vault's infra_repo_token and clone_token
-  deploy:ci-bot:retire-admin-tokens:
-    desc: "PRODUCTION: the admin's Forgejo tokens CI used (.env's, Vault woodpecker-ci history's) deleted - ten checked"
-    dir: deploy/ansible
-    deps: [deploy:install]
-    dotenv: ['../../.env']
-    cmds:
-      - venv/bin/ansible-playbook -i inventory/production.yml playbooks/setup-ci-bot.yml --tags retire {{.CLI_ARGS}}
-
   # Argo CD's own Forgejo account (argocd-reader, no admin): teams reading what infra's Applications clone and its PR
   # generator lists (derived from the infra checkout beside ops), a read:repository token in Vault
   # argocd/forgejo-readonly (token, username) for forgejo-readonly-token and the repo-creds. ten read first (kubectl
@@ -1942,17 +1579,6 @@ tasks:
     dotenv: ['../../.env']
     cmds:
       - venv/bin/ansible-playbook -i inventory/production.yml playbooks/setup-argocd-reader.yml {{.CLI_ARGS}}
-
-  # once Argo CD's repo-creds and forgejo-readonly-token hand out argocd-reader's token (ten synced): the admin's tokens
-  # Argo CD held deleted - named argocd*, .env's FORGEJO_READONLY_TOKEN, Vault's history and what setup-argocd-reader
-  # recorded of ten. Refused unless ten (read only) shows them synced and none to delete is held by Vault or ten
-  deploy:argocd-reader:retire-admin-tokens:
-    desc: "PRODUCTION: the admin's Forgejo tokens Argo CD used deleted - ten checked"
-    dir: deploy/ansible
-    deps: [deploy:install]
-    dotenv: ['../../.env']
-    cmds:
-      - venv/bin/ansible-playbook -i inventory/production.yml playbooks/setup-argocd-reader.yml --tags retire {{.CLI_ARGS}}
 
   deploy:kubeadm:
     desc: Install kubeadm cluster on ten
@@ -2013,13 +1639,6 @@ tasks:
       # its password the inventory's, from the environment (.env) - an extra variable put it on the command line
       - venv/bin/ansible-playbook -i inventory/production.yml playbooks/setup-pgbouncer.yml {{.CLI_ARGS}}
 
-  deploy:istio:
-    desc: Install Istio ambient mesh + HAProxy
-    dir: deploy/ansible
-    deps: [deploy:install]
-    cmds:
-      - venv/bin/ansible-playbook -i inventory/production.yml playbooks/setup-istio.yml {{.CLI_ARGS}}
-
   deploy:argocd:
     desc: Install/update Argo CD
     dir: deploy/ansible
@@ -2028,9 +1647,8 @@ tasks:
       - venv/bin/ansible-playbook -i inventory/production.yml playbooks/setup-argocd.yml -e @vars/vault.yml {{.CLI_ARGS}}
     dotenv: ['.env']
 
-
   deploy:velero:
-    desc: "The offsite git mirror of the schnappy organisation's repositories to the Pis (daily timer on ten); Velero and its in-cluster MinIO only where Argo CD does not own Velero (production: it does). -- --check --diff previews it"
+    desc: "The offsite git mirror of the schnappy organisation's repositories to the Pis (daily timer on ten). -- --check --diff previews it"
     dir: deploy/ansible
     deps: [deploy:install]
     cmds:
@@ -2043,12 +1661,6 @@ tasks:
       # waited for, and judged: anything but Completed fails the task (its phase said)
       - |
         ssh {{.TARGET_USER}}@{{.TARGET_HOST}} 'set -e; n=manual-$(date +%Y%m%d-%H%M); kubectl -n velero exec "$(kubectl -n velero get pod -l name=velero --field-selector=status.phase=Running -o name | head -1)" -c velero -- /velero backup create "$n" --from-schedule velero-schnappy-daily --wait > /dev/null; p=$(kubectl -n velero get backups.velero.io "$n" -o jsonpath="{.status.phase} errors={.status.errors} warnings={.status.warnings}"); echo "$n: $p"; [ "${p%% *}" = Completed ]'
-
-  deploy:restore:verify:
-    desc: Run k6 smoke tests to validate a Velero restore
-    deps: [deploy:install]
-    cmds:
-      - cd deploy/ansible && venv/bin/ansible-playbook -i inventory/production.yml playbooks/verify-restore.yml {{.CLI_ARGS}}
 
   deploy:backup:status:
     desc: Check Velero backup status
@@ -2069,65 +1681,6 @@ tasks:
     desc: Test connectivity to target host
     cmds:
       - ssh -o ConnectTimeout=5 {{.TARGET_USER}}@{{.TARGET_HOST}} "hostname && uname -a"
-
-  # ============== ENVIRONMENTS ==============
-  env:create:
-    desc: "Create a new schnappy environment (usage: task env:create ENV_NAME=staging)"
-    dir: deploy/ansible
-    deps: [deploy:install]
-    dotenv: ['../../.env']
-    requires:
-      vars: [ENV_NAME]
-    cmds:
-      - >-
-        venv/bin/ansible-playbook -i inventory/production.yml playbooks/create-environment.yml
-        -e "env_name={{.ENV_NAME}}"
-
-  env:destroy:
-    desc: "Destroy a schnappy environment (usage: task env:destroy ENV_NAME=staging)"
-    dir: deploy/ansible
-    deps: [deploy:install]
-    requires:
-      vars: [ENV_NAME]
-    cmds:
-      - >-
-        venv/bin/ansible-playbook -i inventory/production.yml playbooks/destroy-environment.yml
-        -e "env_name={{.ENV_NAME}}"
-
-  test:ephemeral-env:
-    desc: Test ephemeral environment create/destroy lifecycle in Vagrant (assumes stack is up)
-    deps: [deploy:install]
-    cmds:
-      # the copy's VMs used: one run at a time (scripts/copy-lock.sh - a nested task shares its caller's lock)
-      - cmd: scripts/copy-lock.sh
-      # an empty environment with the copy's test values: ops/.env (loaded into every task) holds production's API and
-      # mail keys, which create-environment.yml would otherwise write into the Vagrant Vault
-      - cmd: env -i HOME="$HOME" PATH="$PATH" bash -c 'set -a && . tests/ansible/copy/vagrant-secrets.env && set +a && cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/test-ephemeral-env.yml'
-
-  test:ephemeral-env-clean:
-    desc: Full clean ephemeral env test (destroy + up + full stack + test)
-    deps: [deploy:install]
-    cmds:
-      # the copy's VMs destroyed here: never beside a copy run (scripts/copy-lock.sh) - its base snapshot goes with them, the next run builds
-      - cmd: scripts/copy-lock.sh
-      # from nothing: every VM destroyed, and proven gone, before the build
-      - cmd: vagrant destroy -f
-      - cmd: |
-          set -euo pipefail
-          left=$(vagrant status --machine-readable | awk -F, '$3 == "state" && $4 != "not_created" {print $2 "=" $4}')
-          [ -z "$left" ] || { echo "VMs not destroyed: $left"; exit 1; }
-      - cmd: vagrant up
-      - defer: vagrant halt
-      - task: _vagrant:k8s-stack
-      - cmd: ssh -o StrictHostKeyChecking=no -i .vagrant/machines/kubeadm/libvirt/private_key vagrant@192.168.56.10 'for i in $(seq 1 30); do curl -sf http://192.168.56.50:3000/ > /dev/null && echo "Forgejo reachable" && exit 0; echo "Waiting for Forgejo ($i/30)..."; sleep 5; done; echo "FAIL"; exit 1'
-      # as test:copy:argo builds the copy: infra and platform mirrored to the Vagrant Forgejo, then Argo CD's Forgejo
-      # account (its token in the Vagrant Vault, from which setup-argocd gives the repo-creds their credentials), judged
-      # by the copy's committed list (no PR-env generator there) - setup-argocd on a fresh cluster needs both
-      - cmd: env -i HOME="$HOME" PATH="$PATH" scripts/vagrant-gitops-mirror.py
-      - cmd: cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml playbooks/setup-argocd-reader.yml -e reader_repos_file=../../../tests/ansible/copy/vagrant-argocd-reader-repos.yml
-      - cmd: cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml playbooks/setup-argocd.yml -e @vars/vault-vagrant.yml
-      - cmd: cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/test-multi-env.yml -e @vars/vault.yml -e @vars/vault-vagrant.yml
-      - cmd: env -i HOME="$HOME" PATH="$PATH" bash -c 'set -a && . tests/ansible/copy/vagrant-secrets.env && set +a && cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/test-ephemeral-env.yml -e @vars/vault-vagrant.yml'
 
   # ============== DUAL-PI HA TEST ==============
   # Clean two-phase chain: deploy each service (idempotent, final-state) then
@@ -2181,34 +1734,6 @@ tasks:
       # assert
       - cmd: cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/test-dual-pi.yml
       - cmd: cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/test-vault-unseal.yml
-
-  # ============== VAGRANT TESTS (ALL) ==============
-  test:vagrant-all:
-    desc: Run all Vagrant integration tests sequentially
-    deps: [deploy:install]
-    cmds:
-      - echo "=== [1/10] test:dual-pi-clean ==="
-      - task: test:dual-pi-clean
-      - echo "=== [2/10] test:logs ==="
-      - task: test:logs
-      - echo "=== [3/10] test:grafana ==="
-      - task: test:grafana
-      - echo "=== [4/10] test:kafka-scylla ==="
-      - task: test:kafka-scylla
-      - echo "=== [5/10] test:sonarqube ==="
-      - task: test:sonarqube
-      - echo "=== [6/10] test:dr ==="
-      - task: test:dr
-      - echo "=== [7/10] test:nexus ==="
-      - task: test:nexus
-      - echo "=== [8/10] test:woodpecker ==="
-      - task: test:woodpecker
-      - echo "=== [9/10] test:argocd ==="
-      - task: test:argocd
-      - echo "=== [10/10] test:keycloak ==="
-      - task: test:keycloak
-      - echo ""
-      - echo "=== All Vagrant tests complete ==="
 
   # ============== DEPLOY ==============
   vagrant:up:

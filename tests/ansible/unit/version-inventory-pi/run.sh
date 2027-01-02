@@ -74,8 +74,6 @@ case_ "services not running read not-running" "$(sed -E 's/^(pi pi9 (consul|forg
   "${running[@]}" PID_consul=0 FORGEJO_JSON= PATRONI_JSON= PID_keycloak=0
 case_ "Keycloak holding two installs open reads stale" "$(sed 's/^pi pi9 keycloak .*/pi pi9 keycloak stale/' <<< "$all")" \
   "${running[@]}" 'FD_9999906=/opt/keycloak-26.4.2/lib/lib/main/a.jar'
-case_ "Caddy the xcaddy build a Pi was not moved from yet (/usr/local/bin/caddy): its version" "$all" "${running[@]}" \
-  EXE_9999904=/usr/local/bin/caddy
 case_ "Caddy another binary: stale" "$(sed 's/^pi pi9 caddy .*/pi pi9 caddy stale/' <<< "$all")" "${running[@]}" \
   EXE_9999904=/opt/caddy/caddy
 case_ "a package removed but its config kept (rc) has no line" "$(grep -v haproxy <<< "$all")" "${running[@]}" "DPKGST_haproxy=rc "

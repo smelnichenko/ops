@@ -10,8 +10,7 @@
 # healthy, not paused, no marker left, the database writable through each Pi's HAProxy; Vault unsealed, one active; the
 # tier-0 backup and restore-check timers back; External Secrets reading Vault through the VIP - its store Ready, an
 # ExternalSecret force-synced after the way back); `cleanup` always (both markers deleted). The marker's name is the
-# task's, one per run. Only when both modes pass may the consul store's `missing` clear (scripts/upgrade-stores.json -
-# the one-way rule: the way back rehearsed first).
+# task's, one per run.
 #
 # Usage: ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/copy/consul-way-back-check.yml
 #          -e phase=before|after|verify|cleanup -e marker=<name> [-e mode=current|snapshot] [-e consul_to=<version>]

@@ -5,14 +5,12 @@
 # (upgrade-kubeadm with the version, restarts expected), a Cilium bump (setup-kubeadm --tags cilium), a Gateway API or
 # local-path bump (setup-kubeadm --tags gateway-api with the bundle's hash, --tags local-path), the Pis' vars
 # files (their upgrade playbooks, the branch's file passed, Vault's Vagrant vars beside), several at once in
-# production's order; a value production's Argo charts carry (cert_manager_version) no playbook; Scylla Manager's
-# backend ScyllaDB tag held to infra's scylla-manager values; refused: a changed
-# value with no known proof, a value that is no version, no branch anywhere, a branch that changes nothing a proof
-# runs, a name that is no unit's. Argo CD's and node_exporter's new values handed to main's playbook (else main's version
-# is proven); a value handed to Ansible that is no version or hash (a template, a connection setting, a YAML tag) and a
-# changed task in setup-kubeadm refused. A unit moving istiod's chart: every sidecar brought to the chart's version after
-# it (restart-mesh-workloads.yml); refused: ops' istio_version not the chart's, or moving without it, or a chart version
-# that is no X.Y.Z.
+# production's order; refused: a changed value with no known proof, a value that is no version, no branch anywhere, a
+# branch that changes nothing a proof runs, a name that is no unit's. Argo CD's and node_exporter's new values handed to
+# main's playbook (else main's version is proven); a value handed to Ansible that is no version or hash (a template, a
+# connection setting, a YAML tag) and a changed task in setup-kubeadm refused. A unit moving istiod's chart: every
+# sidecar brought to the chart's version after it (restart-mesh-workloads.yml); refused: ops' istio_version not the
+# chart's, or moving without it, or a chart version that is no X.Y.Z.
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 OPS=$PWD
@@ -32,15 +30,11 @@ cat > "$W/src/ops/deploy/ansible/playbooks/setup-kubeadm.yml" <<'Y'
     k8s_version: "1.36"
     k8s_package_version: "1.36.6-1.1"
     cilium_version: "1.20.4"
-    cert_manager_version: "v1.21.3"
-    cnpg_chart_version: "0.29.1"
-    plugin_barman_cloud_chart_version: "0.9.0"
     istio_version: "1.31.1"
     some_other_version: "1.0"
     gateway_api_version: "v1.7.0"
     gateway_api_sha256: "4e2602c4cbe1afbc394d86f4ac6522e1a5263b01133bba1e40a6d1a549e753a1"
     local_path_provisioner_version: "v0.0.38"
-    scylla_manager_scylla_tag: "2026.2.5"
   tasks: []
 Y
 cat > "$W/src/ops/deploy/ansible/playbooks/setup-argocd.yml" <<'Y'
@@ -92,13 +86,6 @@ cat > "$W/src/ops/deploy/ansible/playbooks/setup-pi-services.yml" <<'Y'
   tasks: []
 Y
 printf 'keycloak_version: "26.5.7"\nkeycloak_sha256: "%s"\n' "$(printf '34%.0s' $(seq 32))" > "$W/src/ops/deploy/ansible/vars/keycloak.yml"
-cat > "$W/src/ops/deploy/ansible/playbooks/setup-istio.yml" <<'Y'
-- name: istio
-  hosts: target
-  vars:
-    istio_version: "1.31.1"
-  tasks: []
-Y
 printf 'forgejo_version: "15.0.11"\nforgejo_checksums:\n  arm64: %s\n' "$(printf 'cd%.0s' $(seq 32))" > "$W/src/ops/deploy/ansible/vars/forgejo.yml"
 printf 'vault_version: "1.21.4"\n' > "$W/src/ops/deploy/ansible/vars/vault.yml"
 printf 'patroni_version: "4.1.5"\n' > "$W/src/ops/deploy/ansible/vars/patroni.yml"
@@ -119,13 +106,6 @@ spec:
       targetRevision: main
       ref: values
 Y
-# the charts ops restates (setup-kubeadm's cert_manager_version, cnpg_chart_version, plugin_barman_cloud_chart_version)
-# as production's Argo apps carry them
-for c in "cert-manager cert-manager v1.21.3" "cnpg cloudnative-pg 0.29.1" "plugin-barman-cloud plugin-barman-cloud 0.9.0"; do
-  set -- $c
-  printf 'apiVersion: argoproj.io/v1alpha1\nkind: Application\nmetadata:\n  name: %s\nspec:\n  sources:\n    - repoURL: https://charts.example\n      chart: %s\n      targetRevision: %s\n' \
-    "$1" "$2" "$3" > "$W/src/infra/clusters/production/argocd/apps/$1.yaml"
-done
 # the Pis' restore check's Postgres pins (17 by its tag, 18 by its digest) and production's data cluster image (infra)
 PGA=$(printf 'a%.0s' $(seq 64)) PGB=$(printf 'b%.0s' $(seq 64)) PGC=$(printf 'c%.0s' $(seq 64))
 cat > "$W/src/ops/deploy/ansible/playbooks/setup-pi-restore-check.yml" <<Y
@@ -138,9 +118,7 @@ cat > "$W/src/ops/deploy/ansible/playbooks/setup-pi-restore-check.yml" <<Y
     pi_restore_check_pg_base_max_age_h: 30
   tasks: []
 Y
-mkdir -p "$W/src/infra/clusters/production/schnappy-production-data" "$W/src/infra/clusters/production/scylla-manager"
-# Scylla Manager's backend ScyllaDB as production's values pin it (ops' scylla_manager_scylla_tag restates it)
-printf 'image:\n  tag: 3.12.1\nscylla:\n  scyllaImage:\n    tag: 2026.2.5\n' > "$W/src/infra/clusters/production/scylla-manager/values.yaml"
+mkdir -p "$W/src/infra/clusters/production/schnappy-production-data"
 printf 'cnpg:\n  imageName: ghcr.io/cloudnative-pg/postgresql:18.7-system-trixie@sha256:%s\n' "$PGA" \
   > "$W/src/infra/clusters/production/schnappy-production-data/values.yaml"
 for r in infra platform ops; do (cd "$W/src/$r" && g add -A && g commit -qm base && g push -q origin main 2> /dev/null); done
@@ -156,14 +134,6 @@ unit ops kubernetes-1.36.7 's/1.36.6-1.1/1.36.7-1.1/' deploy/ansible/playbooks/s
 unit ops cilium-1.21 's/"1.20.4"/"1.21.0"/' deploy/ansible/playbooks/setup-kubeadm.yml
 unit ops forgejo 's/15.0.11/15.0.12/' deploy/ansible/vars/forgejo.yml
 unit ops vault 's/1.21.4/1.21.5/' deploy/ansible/vars/vault.yml
-unit ops follows 's/v1.21.3/v1.21.4/' deploy/ansible/playbooks/setup-kubeadm.yml
-unit infra cnpg-chart 's/targetRevision: 0.29.1/targetRevision: 0.29.2/' clusters/production/argocd/apps/cnpg.yaml
-unit infra cnpg-both 's/targetRevision: 0.29.1/targetRevision: 0.29.2/' clusters/production/argocd/apps/cnpg.yaml
-unit ops cnpg-both 's/cnpg_chart_version: "0.29.1"/cnpg_chart_version: "0.29.2"/' deploy/ansible/playbooks/setup-kubeadm.yml
-# the Barman Cloud plugin's chart beside the operator's (2026-12-12): restated the same way
-unit infra plugin-chart 's/targetRevision: 0.9.0/targetRevision: 0.9.1/' clusters/production/argocd/apps/plugin-barman-cloud.yaml
-unit infra plugin-both 's/targetRevision: 0.9.0/targetRevision: 0.9.1/' clusters/production/argocd/apps/plugin-barman-cloud.yaml
-unit ops plugin-both 's/plugin_barman_cloud_chart_version: "0.9.0"/plugin_barman_cloud_chart_version: "0.9.1"/' deploy/ansible/playbooks/setup-kubeadm.yml
 unit ops unknown 's/"1.0"/"1.1"/' deploy/ansible/playbooks/setup-kubeadm.yml
 unit ops bad-value 's/"1.20.4"/"1.21.0; rm -rf x"/' deploy/ansible/playbooks/setup-kubeadm.yml
 unit ops argocd 's/"10.9.7"/"10.18.0"/' deploy/ansible/playbooks/setup-argocd.yml
@@ -193,37 +163,27 @@ unit ops caddy-bad 's/"2.10.0"/"2.10.2 -e x=y"/' deploy/ansible/playbooks/setup-
 unit ops renovate-image 's/44.198.3@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/44.258.1@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/' scripts/upgrade-renovate.sh
 unit ops renovate-full 's/44.198.3@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/45.6.0-full@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/' scripts/upgrade-renovate.sh
 unit ops renovate-tag 's/44.198.3@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/44.258.1/' scripts/upgrade-renovate.sh
-# Istio's version restated in setup-istio.yml and setup-kubeadm.yml moves with infra's istiod chart (wave-patches,
-# 2026-11-16): every sidecar brought to it after (the istio-1.32 review, 2026-11-20)
+# Istio's version restated in setup-kubeadm.yml moves with infra's istiod chart (wave-patches, 2026-11-16): every
+# sidecar brought to it after (the istio-1.32 review, 2026-11-20)
 ISTIOD=clusters/production/argocd/apps/istiod.yaml
-ISTIO_OPS="deploy/ansible/playbooks/setup-istio.yml deploy/ansible/playbooks/setup-kubeadm.yml"
 unit infra istio-follow 's/targetRevision: 1.31.1/targetRevision: 1.31.4/' $ISTIOD
-unit ops istio-follow 's/"1.31.1"/"1.31.4"/' $ISTIO_OPS
+unit ops istio-follow 's/"1.31.1"/"1.31.4"/' deploy/ansible/playbooks/setup-kubeadm.yml
 # a unit with a smoke (Renovate's own image) and a mesh restart: the smoke after every step that changes the copy
 unit infra smoke-and-mesh 's/targetRevision: 1.31.1/targetRevision: 1.31.4/' $ISTIOD
-(cd "$W/src/ops" && g switch -q -c renovate/smoke-and-mesh && sed -i 's/"1.31.1"/"1.31.4"/' $ISTIO_OPS \
+(cd "$W/src/ops" && g switch -q -c renovate/smoke-and-mesh && sed -i 's/"1.31.1"/"1.31.4"/' deploy/ansible/playbooks/setup-kubeadm.yml \
   && sed -i 's/44.198.3@sha256:a\{64\}/44.258.1@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/' scripts/upgrade-renovate.sh \
   && g commit -qam smoke-and-mesh && g push -q origin renovate/smoke-and-mesh 2> /dev/null && g switch -q main && g branch -q -D renovate/smoke-and-mesh)
 unit infra istio-skew 's/targetRevision: 1.31.1/targetRevision: 1.32.0/' $ISTIOD
-unit ops istio-skew 's/"1.31.1"/"1.31.4"/' $ISTIO_OPS
-unit infra istio-half 's/targetRevision: 1.31.1/targetRevision: 1.31.4/' $ISTIOD
-unit ops istio-half 's/"1.31.1"/"1.31.4"/' deploy/ansible/playbooks/setup-istio.yml
+unit ops istio-skew 's/"1.31.1"/"1.31.4"/' deploy/ansible/playbooks/setup-kubeadm.yml
 unit infra istio-chart-only 's/targetRevision: 1.31.1/targetRevision: 1.31.4/' $ISTIOD
 unit infra istio-chart-bad 's/targetRevision: 1.31.1/targetRevision: 1.32/' $ISTIOD
 unit infra istio-kubeadm-alone 's/a:1/a:8/' clusters/v.yaml
 unit ops istio-kubeadm-alone 's/"1.31.1"/"1.31.4"/' deploy/ansible/playbooks/setup-kubeadm.yml
 # cut before main moves Istio (at the end, below): its tips read the old version, a move it never made (the open units
-# cut before wave-patches read 1.31.1 at their tips beside main's 1.31.4 - one planned a restart down to 1.31.1)
-unit infra stale-other 's/a:1/a:9/; s/targetRevision: 0.29.1/targetRevision: 0.29.3/' clusters/v.yaml clusters/production/argocd/apps/cnpg.yaml
-unit ops stale-other 's/"0.29.1"/"0.29.3"/' deploy/ansible/playbooks/setup-kubeadm.yml
-unit infra istio-task 's/a:1/a:5/' clusters/v.yaml
-# a data operator's chart version restated in setup-kubeadm's play vars moves with infra's chart (2026-11-17)
-unit infra data-follow 's/a:1/a:7/; s/targetRevision: 0.29.1/targetRevision: 0.29.2/' clusters/v.yaml clusters/production/argocd/apps/cnpg.yaml
-unit ops data-follow 's/"0.29.1"/"0.29.2"/' deploy/ansible/playbooks/setup-kubeadm.yml
-unit ops istio-task 's/"1.31.1"/"1.31.4"/; s/tasks: \[\]/tasks: [{name: x, command: id}]/' deploy/ansible/playbooks/setup-istio.yml
-unit ops istio-alone 's/"1.31.1"/"1.31.4"/' deploy/ansible/playbooks/setup-istio.yml
-unit infra istio-other 's/a:1/a:6/' clusters/v.yaml
-unit ops istio-other 's/istio_version: "1.31.1"/istio_version: "1.31.1"\n    istio_cni_version: "1.31.4"/' deploy/ansible/playbooks/setup-istio.yml
+# cut before wave-patches read 1.31.1 at their tips beside main's 1.31.4 - one planned a restart down to 1.31.1); its
+# own move in setup-kubeadm.yml the local-path provisioner's
+unit infra stale-other 's/a:1/a:9/' clusters/v.yaml
+unit ops stale-other 's/"v0.0.38"/"v0.0.39"/' deploy/ansible/playbooks/setup-kubeadm.yml
 # what the copy hands Ansible on this workstation: a version or a hash, never a template, never a connection setting
 # Gateway API's CRDs and local-path's provisioner: setup-kubeadm installs each itself (no Argo app holds them) - a unit
 # moving one is proven by its tag of the playbook, never waved through as a chart's restatement (batch-1, 2026-11-29: the
@@ -233,18 +193,13 @@ unit ops gateway-api-1.8 's/"v1.7.0"/"v1.8.0"/; s/4e2602c4cbe1afbc394d86f4ac6522
 unit ops gateway-api-bad 's/"v1.7.0"/"v1.8.0 -e x=y"/' deploy/ansible/playbooks/setup-kubeadm.yml
 unit ops gateway-api-gone 's/"v1.7.0"/"v1.8.0"/; /gateway_api_sha256/d' deploy/ansible/playbooks/setup-kubeadm.yml
 unit ops local-path 's/"v0.0.38"/"v0.0.39"/' deploy/ansible/playbooks/setup-kubeadm.yml
-# Scylla Manager's backend ScyllaDB: ops' tag restates infra's scylla-manager values - the two move together or not at all
-unit infra scylla-infra-alone 's/tag: 2026.2.5/tag: 2026.3.4/' clusters/production/scylla-manager/values.yaml
-unit infra scylla-both 's/tag: 2026.2.5/tag: 2026.3.4/' clusters/production/scylla-manager/values.yaml
-unit ops scylla-both 's/"2026.2.5"/"2026.3.4"/' deploy/ansible/playbooks/setup-kubeadm.yml
-unit ops scylla-ops-alone 's/"2026.2.5"/"2026.3.4"/' deploy/ansible/playbooks/setup-kubeadm.yml
 unit ops vault-jinja 's/"1.21.4"/"{{ lookup('"'"'pipe'"'"', '"'"'id'"'"') }}"/' deploy/ansible/vars/vault.yml
 unit ops forgejo-conn 's/^forgejo_version: "15.0.11"$/forgejo_version: "15.0.12"\nansible_ssh_common_args: "1"/' deploy/ansible/vars/forgejo.yml
 unit ops forgejo-hash-jinja 's/: cdcd[c-d]*$/: "{{ x }}"/' deploy/ansible/vars/forgejo.yml
 unit ops forgejo-vault-tag 's/"15.0.11"/!vault |\n  $ANSIBLE_VAULT;1.1;AES256/' deploy/ansible/vars/forgejo.yml
 unit ops argocd-pin-jinja 's/v3.4.10/"{{ lookup('"'"'env'"'"', '"'"'HOME'"'"') }}"/' deploy/ansible/playbooks/setup-argocd.yml
 unit ops kubeadm-task 's/tasks: \[\]/tasks: [{name: x, command: id, tags: [cilium]}]/; s/"1.20.4"/"1.21.0"/' deploy/ansible/playbooks/setup-kubeadm.yml
-unit ops kubeadm-follow-jinja 's/"v1.21.3"/"{{ lookup('"'"'pipe'"'"', '"'"'id'"'"') }}"/; s/"1.20.4"/"1.21.0"/' deploy/ansible/playbooks/setup-kubeadm.yml
+unit ops kubeadm-package-jinja 's/k8s_version: "1.36"/k8s_version: "{{ lookup('"'"'pipe'"'"', '"'"'id'"'"') }}"/; s/"1.20.4"/"1.21.0"/' deploy/ansible/playbooks/setup-kubeadm.yml
 unit ops argocd-task 's/"10.9.7"/"10.18.0"/; s/tasks: \[\]/tasks: [{name: x, command: id}]/' deploy/ansible/playbooks/setup-argocd.yml
 unit ops node-exporter-task 's/"1.12.1"/"1.13.0"/; s/tasks: \[\]/tasks: [{name: x, command: id}]/' deploy/ansible/playbooks/setup-host-hardening.yml
 # a vars file as production's is: its unchanged values no versions (an arch, a host name) - its version moved alone
@@ -311,29 +266,6 @@ check "  its bundle's hash gone from the branch: refused, nothing run (never '-e
   "$rc $(grep -c "^REFUSED: the unit's value 'None' is no version or hash" <<< "$out") $(grep -c 'test:copy:playbook' <<< "$out")" "1 1 0"
 check "local-path: setup-kubeadm's local-path tasks at the branch's version" "$(plan local-path)" \
   "test:copy:playbook PLAYBOOK=setup-kubeadm.yml ARGS='--tags local-path -e local_path_provisioner_version=v0.0.39'"
-out=$(plan scylla-infra-alone); rc=$?
-check "Scylla Manager's backend ScyllaDB moved in infra's values alone: refused, ops' tag and infra's named" \
-  "$rc $(grep -c "scylla_manager_scylla_tag 2026.2.5 .*scylla-manager/values.yaml scylla.scyllaImage.tag 2026.3.4" <<< "$out")" "1 1"
-out=$(plan scylla-ops-alone); rc=$?
-check "  ops' tag moved alone: refused, named" \
-  "$rc $(grep -c "scylla_manager_scylla_tag 2026.3.4 .*scylla.scyllaImage.tag 2026.2.5" <<< "$out")" "1 1"
-out=$(plan scylla-both); rc=$?
-check "  both moved together: no ops step of its own (Argo on the copy)" "$rc $out" \
-  "0 test:copy:change INFRA_REF=renovate/scylla-both PLATFORM_REF=main"
-out=$(plan follows); rc=$?
-check "a value production's Argo charts carry, moved in ops alone: refused - it disagrees with production's chart" \
-  "$rc $(grep -c 'cert_manager_version v1.21.4' <<< "$out")" "1 1"
-out=$(plan cnpg-chart); rc=$?
-check "an infra unit moving a chart ops restates, ops not moved with it: refused, the value and the chart named" \
-  "$rc $(grep -c 'REFUSED: ops restates' <<< "$out") $(grep -c "cnpg_chart_version 0.29.1 .*cloudnative-pg \['0.29.2'\]" <<< "$out")" "1 1 1"
-out=$(plan cnpg-both); rc=$?
-check "  both moved together: not refused for it" "$(grep -c 'REFUSED: ops restates' <<< "$out")" "0"
-out=$(plan plugin-chart); rc=$?
-check "  the Barman Cloud plugin's chart moved in infra alone: refused, the value and the chart named" \
-  "$rc $(grep -c "plugin_barman_cloud_chart_version 0.9.0 .*plugin-barman-cloud \['0.9.1'\]" <<< "$out")" "1 1"
-out=$(plan plugin-both); rc=$?
-check "  both moved together: no ops step of its own (Argo on the copy)" \
-  "$rc $out" "0 test:copy:change INFRA_REF=renovate/plugin-both PLATFORM_REF=main"
 out=$(plan unknown); rc=$?
 check "a changed value with no known proof: refused, named" "$rc $(grep -c 'REFUSED.*some_other_version' <<< "$out")" "1 1"
 out=$(plan bad-value); rc=$?
@@ -382,9 +314,9 @@ for u in argocd-task node-exporter-task; do
   check "  $u: its playbook's tasks changed beside its version (production would run them, the copy main's): refused" \
     "$rc $(grep -c '(its tasks)' <<< "$out")" "1 1"
 done
-out=$(plan kubeadm-follow-jinja); rc=$?
-check "a value production's charts carry (no proof of its own) made a template beside a Cilium bump: refused (no-downgrade's loop renders every value)" \
-  "$rc $(grep -c 'REFUSED' <<< "$out")" "1 1"
+out=$(plan kubeadm-package-jinja); rc=$?
+check "a value with no step of its own (k8s_version: kubeadm's upgrade brings its packages along) made a template beside a Cilium bump: refused, named, nothing run" \
+  "$rc $(grep -c "^REFUSED.*setup-kubeadm.yml k8s_version .*(no version or hash)" <<< "$out") $(grep -c 'test:copy:playbook' <<< "$out")" "1 1 0"
 out=$(plan vault-real)
 check "a vars file as production's (an arch, a host name, a count, a flag, a list unchanged): its version and hash moved - proven" \
   "$(grep -c '^test:copy:playbook PLAYBOOK=upgrade-vault.yml' <<< "$out")" "1"
@@ -435,10 +367,10 @@ out=$(plan istio-follow); rc=$?
 check "Istio's version beside infra's istiod chart: Argo on the copy, then every sidecar brought to the chart's version" \
   "$rc $(tr '\n' '|' <<< "$out")" \
   "0 test:copy:change INFRA_REF=renovate/istio-follow PLATFORM_REF=main|test:copy:playbook PLAYBOOK=restart-mesh-workloads.yml ARGS='-e istio_version=1.31.4'|"
-for u in istio-skew:"setup-istio.yml is 1.31.4" istio-half:"setup-kubeadm.yml is 1.31.1" istio-chart-only:"setup-istio.yml is 1.31.1"; do
+for u in istio-skew:1.31.4 istio-chart-only:1.31.1; do
   out=$(plan "${u%%:*}"); rc=$?
-  check "  ${u%%:*}: ops' istio_version not the chart's (${u#*:}) - refused, nothing run" \
-    "$rc $(grep -c "REFUSED: renovate/${u%%:*} moves istiod's chart to .*, ops' istio_version in deploy/ansible/playbooks/${u#*:} " <<< "$out") $(grep -c '^test:copy' <<< "$out")" \
+  check "  ${u%%:*}: ops' istio_version not the chart's (setup-kubeadm.yml is ${u#*:}) - refused, nothing run" \
+    "$rc $(grep -c "REFUSED: renovate/${u%%:*} moves istiod's chart to .*, ops' istio_version in deploy/ansible/playbooks/setup-kubeadm.yml is ${u#*:} " <<< "$out") $(grep -c '^test:copy' <<< "$out")" \
     "1 1 0"
 done
 out=$(plan istio-chart-bad); rc=$?
@@ -447,17 +379,6 @@ check "  istiod's chart to no X.Y.Z version (1.32, a float to YAML): refused" \
 out=$(plan istio-kubeadm-alone); rc=$?
 check "  setup-kubeadm's istio_version moving, istiod's chart not: refused" \
   "$rc $(grep -c "REFUSED.*setup-kubeadm.yml istio_version (istiod's chart does not move with it)" <<< "$out")" "1 1"
-out=$(plan data-follow); rc=$?
-check "a data operator's chart version in setup-kubeadm's play vars beside infra's chart: no ops step of its own (Argo on the copy)" \
-  "$rc $out" "0 test:copy:change INFRA_REF=renovate/data-follow PLATFORM_REF=main"
-out=$(plan istio-task); rc=$?
-check "  setup-istio's tasks changed beside it: refused" "$rc $(grep -c 'REFUSED.*setup-istio.yml (its tasks)' <<< "$out")" "1 1"
-out=$(plan istio-other); rc=$?
-check "  another value in setup-istio.yml (not a chart's restated version): refused" \
-  "$rc $(grep -c 'REFUSED.*setup-istio.yml istio_cni_version' <<< "$out")" "1 1"
-out=$(plan istio-alone); rc=$?
-check "  setup-istio's version alone, no chart moving with it: refused" \
-  "$rc $(grep -c "REFUSED.*setup-istio.yml istio_version (istiod's chart does not move with it)" <<< "$out")" "1 1"
 out=$(plan vault-keyed); rc=$?
 check "a unit changing the vendors' keys (renovate/keys): refused, never proven" \
   "$rc $(grep -c 'changes what vouches for the build hashes (renovate/keys/hashicorp.asc)' <<< "$out")" "1 1"
@@ -491,12 +412,13 @@ check "run: a unit with no ops branch: no build-hash check (infra's and platform
   "$rc $(grep -c '^pins' "$W/ran")" "0 0"
 check "the clones stay on main (the unit's branches fetched beside, never checked out)" \
   "$(for r in infra platform ops; do git -C "$W/src/$r" branch --show-current; done | sort -u)" "main"
-# main moves Istio, its chart and ops' restatements together, after stale-other was cut
+# main moves Istio, its chart and ops' restatement together, after stale-other was cut
 (cd "$W/src/infra" && sed -i 's/targetRevision: 1.31.1/targetRevision: 1.31.2/' $ISTIOD && g commit -qam istio && g push -q origin main 2> /dev/null)
-(cd "$W/src/ops" && sed -i 's/"1.31.1"/"1.31.2"/' $ISTIO_OPS && g commit -qam istio && g push -q origin main 2> /dev/null)
+(cd "$W/src/ops" && sed -i 's/"1.31.1"/"1.31.2"/' deploy/ansible/playbooks/setup-kubeadm.yml && g commit -qam istio && g push -q origin main 2> /dev/null)
 out=$(plan stale-other); rc=$?
-check "a unit cut before main moved Istio (its tips read the old version): no move of its own - no restart, no refusal" \
-  "$rc $(tr '\n' '|' <<< "$out")" "0 test:copy:change INFRA_REF=renovate/stale-other PLATFORM_REF=main|"
+check "a unit cut before main moved Istio (its tips read the old version): no Istio move of its own - its local-path step, no restart, no refusal" \
+  "$rc $(tr '\n' '|' <<< "$out")" \
+  "0 test:copy:change INFRA_REF=renovate/stale-other PLATFORM_REF=main|test:copy:playbook PLAYBOOK=setup-kubeadm.yml ARGS='--tags local-path -e local_path_provisioner_version=v0.0.39'|"
 out=$(plan istio-follow); rc=$?
 check "  an Istio unit cut before it: its own move (its merge base's 1.31.1 to 1.31.4) - the restart to its version" \
   "$rc $(tr '\n' '|' <<< "$out")" \

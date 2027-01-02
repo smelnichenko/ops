@@ -2,9 +2,8 @@
 # Integration test of agent-box (ops: deploy/ansible/playbooks/roles/agent_box, setup-agent-box.yml, verify-agent-box.yml,
 # remove-agent-box.yml) on a throw-away VM: the real run, the verification, and for each thing the role sets up a manual
 # change that the verification must detect; then the removal. The VM has two boxes (boxes.yml): the test shows that
-# each keeps to its own toll and its own keys, and reaches nothing of the other. Then a second VM is set up by the role
-# as it was before boxes, with one account for the host, and the role of today takes it to boxes. The plays run from
-# this machine over ssh. On success the VM is destroyed; on failure it is kept for inspection
+# each keeps to its own toll and its own keys, and reaches nothing of the other. The plays run from this machine over
+# ssh. On success the VM is destroyed; on failure it is kept for inspection
 # (`vagrant destroy -f` in this directory removes it).
 # Moved from schnappy/agent-box with its role (2027-01-01).
 set -euo pipefail
@@ -16,9 +15,6 @@ out=$(mktemp)
 ctl=$(mktemp -d)
 # On exit, also end this run's ssh ControlMaster processes: they would persist for a minute, connected to a destroyed VM.
 trap 'pkill -f "ssh: $ctl/" || true; rm -rf "$out" "$ctl"' EXIT
-# The last commit of the role before boxes, in schnappy/agent-box where the role was until 2027-01-01: the migration
-# test sets a VM up with the role as it was then.
-before=de8094fed17bae6e87575bd289e061650aa065bd
 
 say() { printf '== %s\n' "$*"; }
 # Prints what failed and the end of the failed step's output (without the lines of vagrant's Ruby stack trace, which
@@ -81,7 +77,7 @@ test_servers() {
   done
 }
 # Starts the VM, with what the role's runs need around it: two names for the VM's own address, the key files of the two
-# boxes, and the stand-in for Paca. Called twice: for the new host, and for the host that had the layout before boxes.
+# boxes, and the stand-in for Paca.
 start_vm() {
   local f
   vagrant up --provider libvirt >"$out" 2>&1 || die "vagrant up"
@@ -495,7 +491,6 @@ as_agent docker rm -f agent-work >/dev/null 2>&1
 # must not fail on it (it did, on karabas, 2026-12-24, when the host built the image from a Dockerfile it had not copied).
 apply --check --diff || die "check mode as root on a host without the container"
 [ "$(guest 'pgrep -u agent -x tini | wc -l')" = 0 ] || die "check mode started the container"
-guest 'sudo test ! -e /home/agent/.agent-box' || die "the build context of the hosts that built the image is still there"
 verify_fails "no container" "init processes of the container agent-work of agent,"
 apply || die "the run"
 verify || die "the verification after the container was recreated"
@@ -508,15 +503,6 @@ apply || die "the run"
 as_agent2 docker exec agent-work true || die "the second box's container was not recreated"
 [ "$(as_agent docker inspect -f '{{.Id}}' agent-work)" = "$kept" ] || die "the first box's container was recreated with the second box's"
 verify || die "the verification after the second box's container was recreated"
-
-say "an agent-work tag the host built itself before: removed by the next run, the container keeps running"
-image=$(as_agent docker inspect -f '{{.Image}}' agent-work)
-as_agent docker tag "$image" agent-work:old-test
-[ -n "$(as_agent docker images -q agent-work:old-test)" ] || die "the old tag was not created: the next check proves nothing"
-apply || die "the run"
-[ -z "$(as_agent docker images -q agent-work:old-test)" ] || die "the old image tag is still there after the run"
-as_agent docker exec agent-work true || die "the container does not run after the old tag was removed"
-verify || die "the verification after the old tag was removed"
 
 say "a read-only mount that does not exist on the host: refused with a clear error, the container is left as it is"
 apply -e '{"agent_box_readonly_mounts":["/srv/none"]}' && die "the run went on with a mount source that does not exist"
@@ -611,18 +597,14 @@ apply || die "the run"
 apply || die "the run"
 grep -q "changed=[1-9]" "$out" && die "a run with nothing changed recreated something"
 
-say "agentmemory's MCP server and hooks: removed by hand, set up again; another address set by hand, replaced; dropped from the box, removed, a hook of the agent's own kept; an MCP server of Hindsight's left from before, removed"
+say "agentmemory's MCP server and hooks: removed by hand, set up again; another address set by hand, replaced; dropped from the box, removed, a hook of the agent's own kept"
 in_work 'claude mcp remove --scope user agentmemory' >/dev/null || die "removing the MCP server by hand"
 [ -z "$(agentmemory_mcp)" ] || die "the MCP server was not removed: the next check proves nothing"
 in_work "rm /work/.claude/settings.json && rm -r $hooks_dir" || die "removing Claude Code's settings and the hooks by hand"
-# Hindsight, the memory before agentmemory: no box names it any more, and a run takes out the server one still has
-in_work 'claude mcp add --scope user --transport http hindsight https://internal.test/mcp/test-bank/' >/dev/null || die "setting an MCP server of Hindsight's by hand"
-in_work 'claude mcp get hindsight' >/dev/null 2>&1 || die "Hindsight's MCP server was not set: the next check proves nothing"
 apply || die "the run"
 [ "$(agentmemory_mcp)" = https://internal.test/agentmemory/mcp ] || die "agentmemory's MCP server removed by hand is not set up again"
 in_work "test -f $hooks_dir/.complete && test -f $hooks_dir/scripts/session-start.mjs" || die "agentmemory's hooks removed by hand are not fetched again"
 [ "$(ours_hooks)" = "$manifest_hooks" ] || die "agentmemory's hooks, removed from Claude Code's settings by hand, are not set up again: $(ours_hooks)"
-in_work 'claude mcp get hindsight' >/dev/null 2>&1 && die "an MCP server of Hindsight's, which no box names, is still set up for Claude Code"
 in_work 'claude mcp remove --scope user agentmemory' >/dev/null || die "removing the MCP server by hand"
 in_work 'claude mcp add --scope user --transport http agentmemory https://internal.test/another/agentmemory/mcp' >/dev/null || die "setting another address by hand"
 [ "$(agentmemory_mcp)" = https://internal.test/another/agentmemory/mcp ] || die "the other address was not set: the next check proves nothing"
@@ -729,80 +711,6 @@ failed_after=$(guest 'systemctl --failed --no-legend --plain | sort' || true)
 [ "$failed_after" = "$failed_before" ] || die "units failed after the removal: $failed_after (before: $failed_before)"
 remove_play -i "$ctl/remove-inventory.yml" -e agent_box_remove_host=removed-host || die "a second removal"
 grep -q "failed=0" "$out" || die "a second removal had a failed task"
-
-say "the new host passed: destroying its VM"
-vagrant destroy -f >/dev/null 2>&1
-
-# The second VM: a host as karabas was before boxes, set up by the role of that time (one account, one toll, one table of
-# firewall rules), then taken to boxes by the role of today. The plays run from this machine over ssh.
-say "a host in the layout before boxes: a new VM, set up by the role as it was"
-start_vm
-machine_docker
-test_servers
-key_server
-mkdir "$ctl/before"
-git clone -q https://git.pmon.dev/schnappy/agent-box.git "$ctl/agent-box" 2>"$out" || die "cloning schnappy/agent-box for the role as it was before boxes"
-git -C "$ctl/agent-box" archive "$before" ansible.cfg playbooks roles 2>"$out" | tar -C "$ctl/before" -xf - || die "the role as it was before boxes ($before) is not in agent-box's history"
-ANSIBLE_CONFIG="$ctl/before/ansible.cfg" run_play -e "@before-boxes.yml" "$ctl/before/playbooks/host.yml" --limit agent-box-test || die "the run of the role as it was before boxes"
-uid=$(guest 'id -u agent')
-guest 'systemctl is-active --quiet toll.service' || die "the toll of the layout before boxes is not running: the next checks prove nothing"
-guest 'sudo nft list table inet agent_box' >/dev/null || die "the table of the layout before boxes is not loaded: the next checks prove nothing"
-guest 'sudo test -e /etc/toll/keys/internal.test -a -e /var/lib/agent-box/start.sh -a -d /var/lib/agent-box/paca -a -d /var/lib/toll/state' || die "the files of the layout before boxes are not there: the next checks prove nothing"
-cert=$(guest 'sudo sed -n 2p /var/lib/toll/state/authority/authority.crt')
-[ "$(key_in_container key-before-boxes)" = "Basic $(printf 'bot:s3cret' | base64)" ] || die "before boxes the container's request did not arrive with the account's key: $(key_in_container key-before-boxes)"
-as_agent docker exec agent-work touch /work/made-before-boxes || die "the container of the layout before boxes cannot write to /work"
-[ "$(as_agent docker exec agent-work cat /work/ws1/README.md)" = "the test repository" ] || die "before boxes the agent's repository is not in its workspace"
-
-say "check mode as root on that host: passes, reports the plan, changes nothing"
-apply --check --diff || die "check mode as root on a host in the layout before boxes"
-grep -q "toll-agent.service is not installed" "$out" || die "check mode does not report that the box's toll would be installed"
-grep -q "The account agent2 does not exist yet" "$out" || die "check mode does not report that the second box's account does not exist yet"
-guest 'systemctl is-active --quiet toll.service' || die "check mode stopped the toll of the layout before boxes"
-guest 'sudo nft list table inet agent_box' >/dev/null || die "check mode deleted the table of the layout before boxes"
-guest 'sudo test -e /etc/toll/keys/internal.test -a -e /var/lib/agent-box/start.sh -a -d /var/lib/toll/state -a ! -e /etc/toll/agent -a ! -e /etc/agent-box/agent' || die "check mode changed files"
-guest 'getent passwd agent2' >/dev/null && die "check mode created the second box's account"
-
-say "the verification on that host: fails, the box has no firewall rules of its own yet"
-verify_fails "a host in the layout before boxes" "nftables table inet agent_box_agent is not loaded"
-
-say "the run takes the host to boxes: the account is never without firewall rules, and keeps its toll's certificate authority, its key and its work directory"
-# While the run goes on the account asks the host's loopback, five times a second: a connection it gets only while it
-# has no firewall rules.
-[ "$(from_host http://127.0.0.1:18080/)" = 200 ] || die "the test server does not answer on loopback: the next checks prove nothing"
-guest "sudo sh -c 'setsid -f sudo -u agent sh -c \"while [ ! -e /srv/asked.stop ]; do curl -s -m 2 -o /dev/null -w %{http_code}, http://127.0.0.1:18080/; sleep 0.2; done\" >/srv/asked.log 2>&1'"
-apply || die "the run on a host in the layout before boxes"
-guest 'sudo touch /srv/asked.stop'
-[ "$(guest 'grep -o "000," /srv/asked.log | wc -l')" -ge 20 ] || die "the account did not keep asking during the run: the next check proves nothing ($(guest 'cat /srv/asked.log'))"
-guest 'grep -q 200 /srv/asked.log' && die "during the run the account was without firewall rules: $(guest 'cat /srv/asked.log')"
-verify || die "the verification after the host was taken to boxes"
-uid2=$(guest 'id -u agent2')
-guest 'systemctl is-active --quiet toll.service' && die "the toll of the layout before boxes still runs"
-guest 'sudo nft list table inet agent_box' >/dev/null 2>&1 && die "the table of the layout before boxes is still loaded"
-left=$(guest 'sudo ls -d /etc/systemd/system/toll.service /etc/systemd/system/agent-box-firewall.service /etc/systemd/system/sysinit.target.wants/agent-box-firewall.service /etc/systemd/system/multi-user.target.wants/toll.service /etc/toll/settings.yaml /etc/toll/rules.yaml /etc/toll/keys /etc/agent-box/firewall.nft /var/lib/agent-box/toll.crt /var/lib/agent-box/ca-bundle.crt /var/lib/agent-box/start.sh /var/lib/agent-box/paca /var/lib/toll/state 2>/dev/null' || true)
-[ -z "$left" ] || die "left of the layout before boxes: $left"
-[ "$(guest 'sudo sed -n 2p /var/lib/toll/agent/state/authority/authority.crt')" = "$cert" ] || die "the box's toll did not keep the certificate authority of the layout before boxes"
-as_agent docker exec agent-work grep -qF "$cert" /etc/ssl/certs/ca-certificates.crt || die "the box's container does not trust its toll"
-as_agent "docker inspect -f '{{range .Mounts}}{{.Source}} {{end}}' agent-work" | grep -F '/var/lib/agent-box/agent/start.sh ' >/dev/null || die "the box's container does not run from the box's own files"
-as_agent docker exec agent-work test -e /work/made-before-boxes || die "the box's container lost its work directory"
-[ "$(as_agent docker exec agent-work cat /work/ws1/README.md)" = "the test repository" ] || die "the box's container lost its agent's workspace"
-[ "$(key_in_container key-of-agent)" = "Basic $(printf 'bot:s3cret' | base64)" ] || die "the box's request did not arrive with its key: $(key_in_container key-of-agent)"
-[ "$(key_in_container2 key-of-agent2)" = "Basic $(printf 'bot2:s3cret2' | base64)" ] || die "the new box's request did not arrive with its own key: $(key_in_container2 key-of-agent2)"
-[ "$(from_account "http://127.0.0.1:18080/")" = 000 ] || die "the box's account reaches the host's loopback"
-[ "$(from_account2 "http://127.0.0.1:18080/")" = 000 ] || die "the new box's account reaches the host's loopback"
-case "$(from_container https://download.docker.com/)" in 2*|3*) ;; *) die "the box's container does not reach the internet through its toll" ;; esac
-
-say "a second run on that host: no changes"
-apply || die "the second run"
-grep -q "changed=0 " "$out" || die "the second run changed something"
-
-say "the table of the layout before boxes loaded again by hand: detected, then removed, the box's own table stays"
-guest "sudo sed 's/agent_box_agent/agent_box/g' /etc/agent-box/agent/firewall.nft | sudo nft -f -"
-guest 'sudo nft list table inet agent_box' >/dev/null || die "the table was not loaded: the next checks prove nothing"
-verify_fails "the table of the layout before boxes" "Left of the layout before boxes"
-apply || die "the run"
-guest 'sudo nft list table inet agent_box' >/dev/null 2>&1 && die "the table of the layout before boxes is still loaded after the run"
-[ "$(from_account "http://127.0.0.1:18080/")" = 000 ] || die "the box's account reaches the host's loopback after the run"
-verify || die "the verification after the table was removed"
 
 say "passed: destroying the VM"
 vagrant destroy -f >/dev/null 2>&1

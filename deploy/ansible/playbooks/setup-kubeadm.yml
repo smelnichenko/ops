@@ -3,10 +3,9 @@
 #
 # Components:
 # - kubeadm + kubelet + kubectl
-# - containerd (standalone) + nerdctl-full (buildkit for image builds)
-# - Cilium CNI (eBPF) + Istio sidecar mesh
+# - containerd.io
+# - Cilium CNI (eBPF); the images Istio's workloads run, pulled ahead
 # - HAProxy (host-level, forwards 80/443 to Istio gateway NodePorts)
-# - Operators: cert-manager, ESO, Prometheus CRDs, CNPG, Strimzi, ScyllaDB
 #
 # Prerequisites:
 #   - PVC data backed up at /mnt/backups/
@@ -37,50 +36,10 @@
       "1.38": {kubernetes-cni: "1.9.1-1.1", cri-tools: "1.38.0-1.1"}
     k8s_cni_version: "{{ k8s_minor_packages[k8s_version]['kubernetes-cni'] }}"
     k8s_cri_tools_version: "{{ k8s_minor_packages[k8s_version]['cri-tools'] }}"
-    # nerdctl-full (CLI + buildkit) only where images are built on the node (Vagrant tests); ten has none.
     # Play vars outrank inventory vars, so an inventory sets the *_override names (as with node_ip).
-    install_nerdctl: "{{ install_nerdctl_override | default(false) }}"
-    # the CRI registry config_path; empty on ten, set by the Vagrant inventory for its plain-HTTP test registry
-    containerd_registry_config_path: "{{ containerd_registry_config_path_override | default('') }}"
-    # the container runtime: Debian's containerd (empty, as ten was built) or containerd.io at this version from
-    # Docker's apt repository - what ten runs since its swap (upgrade-containerd.yml); the no-downgrade check refuses a
-    # run on a containerd.io node without it
+    # the container runtime: containerd.io at this version from Docker's apt repository; the no-downgrade check refuses
+    # a run that would put an older one on the node
     containerd_io_version: "2.3.6"
-    # On ten, Argo CD (infra clusters/production/argocd/apps) owns Istio, cert-manager, metrics-server, the Prometheus
-    # stack and the data operators; this playbook installs them only where no Argo will (most Vagrant tests).
-    platform_by_argo: "{{ platform_by_argo_override | default(false) }}"
-    # the infra checkout next to ops: Argo CD's own values for what this installs before Argo does (Istio)
-    infra_dir: "{{ infra_dir_override | default(playbook_dir + '/../../../../infra') }}"
-    # the values read from infra's main, not from whatever branch the checkout has (a feature branch's values went to
-    # production through it); a branch under test: -e infra_values_ref_override=<ref>
-    infra_values_ref: "{{ infra_values_ref_override | default('main') }}"
-    # External Secrets by Helm: only where no Argo owns it - on ten Argo does, and a re-run would roll Argo's ESO back to
-    # this chart. The Vagrant upgrade copy sets the override: its baseline has the CRDs from this install, as ten has
-    # them from 2026-04-05, until the step that moves them under Argo.
-    external_secrets_by_helm: "{{ external_secrets_by_helm_override | default(not (platform_by_argo | bool)) }}"
-    # the versions ten runs (2026-10-02), so a rebuild and every Vagrant test start from production
-    # renovate: datasource=helm depName=cert-manager registryUrl=https://charts.jetstack.io
-    cert_manager_version: "v1.22.0"
-    # renovate: datasource=helm depName=external-secrets registryUrl=https://charts.external-secrets.io
-    external_secrets_chart_version: "3.0.0"
-    # renovate: datasource=helm depName=metrics-server registryUrl=https://kubernetes-sigs.github.io/metrics-server
-    metrics_server_chart_version: "3.14.0"
-    prometheus_operator_crds_chart_version: "33.0.2"  # operator v0.95.2 (kube-prometheus-stack 94.0.0)
-    # the data operators' charts as production's Argo apps run them (defaults-follow-production): play vars, annotated,
-    # so Renovate moves each with infra's chart in the same unit and the copy's proof follows them (copy-unit.sh's
-    # FOLLOW) - on the tasks themselves a moved version was a changed task, refused by the proof
-    # renovate: datasource=helm depName=cloudnative-pg registryUrl=https://cloudnative-pg.github.io/charts
-    cnpg_chart_version: "0.30.0"
-    # the Barman Cloud plugin beside the operator (production's Argo app plugin-barman-cloud): every cluster's backups
-    # go through it - CNPG's in-tree Barman Cloud goes in 1.32
-    # renovate: datasource=helm depName=plugin-barman-cloud registryUrl=https://cloudnative-pg.github.io/charts
-    plugin_barman_cloud_chart_version: "0.9.0"
-    # renovate: datasource=helm depName=strimzi-kafka-operator registryUrl=https://strimzi.io/charts/
-    strimzi_chart_version: "1.4.0"
-    # renovate: datasource=helm depName=scylla-operator registryUrl=https://scylla-operator-charts.storage.googleapis.com/stable
-    scylla_operator_chart_version: "v1.24.0"
-    # renovate: datasource=helm depName=scylla-manager registryUrl=https://scylla-operator-charts.storage.googleapis.com/stable
-    scylla_manager_chart_version: "v1.24.0"
     # renovate: datasource=git-tags depName=https://github.com/kubernetes-sigs/gateway-api versioning=semver
     gateway_api_version: "v1.7.1"
     # its standard-install.yaml - TLS alone, Gateway API signs no release (scripts/renovate-checksums.py - moved with the
@@ -90,7 +49,7 @@
     local_path_provisioner_version: "v0.0.39"
     # the provisioner's node paths - upstream's default, as ten runs (/opt/local-path-provisioner, on the NVMe root)
     local_path_node_paths: [{node: DEFAULT_PATH_FOR_NON_LISTED_NODES, paths: [/opt/local-path-provisioner]}]
-    # ten's local-path StorageClass is not the default (its PVCs name it); Vagrant tests rely on a default
+    # ten's local-path StorageClass is not the default (its PVCs name it); the Vagrant copy relies on a default
     local_path_default_class: "{{ local_path_default_class_override | default(false) }}"
     pod_cidr: "10.42.0.0/16"
     service_cidr: "10.43.0.0/16"
@@ -98,20 +57,6 @@
     # strict semver: the manager's default, semver-coerced, drops a pre-release part - 1.21.0-pre.5 is 1.21.0 to it
     # renovate: datasource=helm depName=cilium registryUrl=https://helm.cilium.io versioning=semver
     cilium_version: "1.21.0-pre.5"
-    # the Scylla Manager chart's values where Argo does not install it: its and its agents' image tags (production's
-    # pins from the step that needs them; empty: the chart's) - tags apart, so a step's default line stays one short line
-    scylla_manager_tag: "3.14.1@sha256:219a5fa7c3b47377fcb94a8e6ae17e33a07e61039326966a68ef86edd4ec8a0a"
-    scylla_manager_agent_tag: "3.14.1@sha256:7d48a00956a6e7e4085068758569f649cce1809dc95e7002162082e22675968e"
-    # its backend cluster's ScyllaDB, as infra pins it (scylla-manager/values.yaml scylla.scyllaImage.tag): unpinned, the
-    # chart's default moved its release line with the chart (v1.23.0: 2026.3.4 - the data-operators review, 2026-11-29)
-    scylla_manager_scylla_tag: "2026.3.8"
-    scylla_manager_values: >-
-      {{ {'scylla': {'developerMode': true}}
-         | combine({'scylla': {'scyllaImage': {'tag': scylla_manager_scylla_tag}}} if scylla_manager_scylla_tag else {},
-                   recursive=true)
-         | combine({'image': {'tag': scylla_manager_tag}} if scylla_manager_tag else {})
-         | combine({'scylla': {'agentImage': {'tag': scylla_manager_agent_tag}}} if scylla_manager_agent_tag else {},
-                   recursive=true) }}
     # Cilium's Helm values. An upgrade renders cilium-config from these alone, so they must render what runs: the
     # 'Cilium's live config' check refuses otherwise.
     cilium_values:
@@ -176,96 +121,41 @@
         state: present
         update_cache: true
 
-    - name: Install Debian's containerd (containerd_io_version empty)
-      ansible.builtin.apt:
-        name: containerd
-        state: present
-      when: containerd_io_version | length == 0
+    # containerd.io from Docker's apt repository, at containerd_io_version
+    - name: Docker's apt key
+      ansible.builtin.include_tasks: tasks/apt-key-pinned.yml
+      vars:
+        apt_key_url: https://download.docker.com/linux/debian/gpg
+        apt_key_fingerprint: 9DC858229FC7DD38854AE2D88D81803C0EBFCD88  # Docker's release key (read 2026-10-09)
+        apt_key_dest: /etc/apt/keyrings/docker.asc
 
-    - name: Install containerd.io from Docker's apt repository (containerd_io_version set)
-      when: containerd_io_version | length > 0
-      block:
-        - name: Docker's apt key
-          ansible.builtin.include_tasks: tasks/apt-key-pinned.yml
-          vars:
-            apt_key_url: https://download.docker.com/linux/debian/gpg
-            apt_key_fingerprint: 9DC858229FC7DD38854AE2D88D81803C0EBFCD88  # Docker's release key (read 2026-10-09)
-            apt_key_dest: /etc/apt/keyrings/docker.asc
+    - name: Docker's apt repository (as on ten - its docker.list)
+      ansible.builtin.copy:
+        dest: /etc/apt/sources.list.d/docker.list
+        content: |
+          deb [arch=amd64 signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/debian {{ ansible_facts.distribution_release }} stable
+        mode: '0644'
 
-        - name: Docker's apt repository (as on ten - its docker.list)
-          ansible.builtin.copy:
-            dest: /etc/apt/sources.list.d/docker.list
-            content: |
-              deb [arch=amd64 signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/debian {{ ansible_facts.distribution_release }} stable
-            mode: '0644'
-
-        - name: The version's package revision there
-          ansible.builtin.shell: |
-            set -o pipefail
-            apt-get update -qq
-            apt-cache madison containerd.io | awk '{print $3}' | grep -E '^{{ containerd_io_version | regex_escape }}-' | sort -V | tail -1
-          args:
-            executable: /bin/bash
-          register: _ctd_io_package
-          changed_when: false
-          failed_when: _ctd_io_package.stdout | length == 0
-
-        - name: Install containerd.io (it bundles runc; replaces Debian's containerd where present)
-          ansible.builtin.apt:
-            name: "containerd.io={{ _ctd_io_package.stdout }}"
-            state: present
-
-        - name: Hold containerd.io (an apt upgrade would restart the runtime under every pod)
-          ansible.builtin.dpkg_selections:
-            name: containerd.io
-            selection: hold
-
-    - name: Check if nerdctl is installed
-      ansible.builtin.stat:
-        path: /usr/local/bin/nerdctl
-      register: _nerdctl_stat
-
-    - name: Install nerdctl-full (CLI + buildkit + buildctl — used by test:dr's image build/push)
-      # nerdctl-full bundles buildkitd + buildctl (separate from the containerd
-      # apt package, which doesn't ship them). `nerdctl build` needs buildkitd;
-      # without it the build fails with "no buildkit host is available".
+    - name: The version's package revision there
       ansible.builtin.shell: |
-        set -e
-        ARCH=$(dpkg --print-architecture)
-        VERSION=2.0.3
-        # a private directory: an archive planted under a fixed name in the shared temp directory was unpacked into
-        # /usr/local as root
-        d=$(mktemp -d); trap 'rm -rf "$d"' EXIT
-        curl -fsSL --connect-timeout 30 --speed-limit 10240 --speed-time 120 -o "$d/nerdctl-full.tar.gz" \
-          "https://github.com/containerd/nerdctl/releases/download/v${VERSION}/nerdctl-full-${VERSION}-linux-${ARCH}.tar.gz"
-        tar -C /usr/local -xzf "$d/nerdctl-full.tar.gz"
-        # its bundled containerd must never start and its runc never run: the node runs the apt ones, as production
-        # does (see below)
-        rm -f /usr/local/lib/systemd/system/containerd.service /usr/local/bin/containerd \
-          /usr/local/bin/containerd-shim-runc-v2 /usr/local/bin/containerd-stress /usr/local/bin/ctr /usr/local/bin/runc
-        systemctl daemon-reload
-        systemctl enable --now buildkit
-      when: install_nerdctl | bool and not _nerdctl_stat.stat.exists
-      changed_when: true
+        set -o pipefail
+        apt-get update -qq
+        apt-cache madison containerd.io | awk '{print $3}' | grep -E '^{{ containerd_io_version | regex_escape }}-' | sort -V | tail -1
+      args:
+        executable: /bin/bash
+      register: _ctd_io_package
+      changed_when: false
+      failed_when: _ctd_io_package.stdout | length == 0
 
-    - name: Keep the node's containerd and runc the apt ones (drop nerdctl-full's bundled ones)
-      # nerdctl-full also ships containerd (2.x) with a unit in /usr/local/lib/systemd/system that outranks the apt
-      # package's, and runc 1.2.4 in /usr/local/bin, first on containerd's PATH - the node would run a different
-      # containerd and runc than production (Debian's runc 1.1.15, then containerd.io's). Only its CLI and buildkit
-      # are wanted (buildkit's worker finds the apt runc). The install above removes them before anything starts;
-      # this covers a node installed before that.
-      ansible.builtin.file:
-        path: "{{ item }}"
-        state: absent
-      loop:
-        - /usr/local/lib/systemd/system/containerd.service
-        - /usr/local/bin/containerd
-        - /usr/local/bin/containerd-shim-runc-v2
-        - /usr/local/bin/containerd-stress
-        - /usr/local/bin/ctr
-        - /usr/local/bin/runc
-      when: install_nerdctl | bool
-      notify: Reload systemd units
+    - name: Install containerd.io (it bundles runc)
+      ansible.builtin.apt:
+        name: "containerd.io={{ _ctd_io_package.stdout }}"
+        state: present
+
+    - name: Hold containerd.io (an apt upgrade would restart the runtime under every pod)
+      ansible.builtin.dpkg_selections:
+        name: containerd.io
+        selection: hold
 
     - name: Apply the systemd reload now (before containerd is configured and restarted)
       ansible.builtin.meta: flush_handlers
@@ -292,33 +182,11 @@
         regexp: 'SystemdCgroup = false'
         replace: 'SystemdCgroup = true'
 
-    - name: Set containerd CRI registry config_path
-      # The default config already has an empty registry config_path - 1.7 (ten) writes
-      #   [plugins."io.containerd.grpc.v1.cri".registry] config_path = ""
-      # and 2.x writes [plugins.'io.containerd.cri.v1.images'.registry] config_path = ''.
-      # Edit it in place (don't append - a duplicate table is a TOML error). Set, it makes the CRI read
-      # /etc/containerd/certs.d/<host>/hosts.toml, which the Vagrant tests need for their plain-HTTP registry.
-      ansible.builtin.replace:
-        path: /etc/containerd/config.toml
-        regexp: "^(\\s*)config_path = (''|\"\")$"
-        replace: "\\1config_path = \"{{ containerd_registry_config_path }}\""
-      when: containerd_registry_config_path | length > 0
-
     - name: Create /opt/cni/bin (the link's target, filled later by kubernetes-cni and Cilium)
       ansible.builtin.file:
         path: /opt/cni/bin
         state: directory
         mode: '0755'
-
-    - name: Point Debian containerd's CNI plugin dir at /opt/cni/bin
-      # Debian's containerd default config looks for CNI plugins in /usr/lib/cni (bin_dir), while the CNI installers
-      # (Cilium's cilium-cni, the kubernetes-cni package) put them in /opt/cni/bin: without this link no pod gets a
-      # network ("failed to find plugin cilium-cni in path [/usr/lib/cni]"). ten has had exactly this link since the
-      # kubeadm migration (2026-03-30), made by hand and never in this playbook until a Vagrant rebuild hit it.
-      ansible.builtin.file:
-        src: /opt/cni/bin
-        dest: /usr/lib/cni
-        state: link
 
     - name: Create /etc/containerd/certs.d
       ansible.builtin.file:
@@ -762,96 +630,6 @@
       tags: [cilium]
 
     # ================================================================
-    # Phase 6b: Install Istio service mesh
-    # ================================================================
-
-    - name: Add Istio Helm repo
-      check_mode: false  # the node's chart index only: a preview then installs against a current one
-      kubernetes.core.helm_repository:
-        name: istio
-        repo_url: https://blob.istio.io/istio-release/charts  # GCP-hosted repo retired (Istio 1.31); same charts
-        force_update: true  # a host that registered the old URL under this name gets the new one
-
-      when: not platform_by_argo | bool
-    - name: Install Istio base (CRDs)
-      kubernetes.core.helm:
-        kubeconfig: /etc/kubernetes/admin.conf
-        name: istio-base
-        chart_ref: istio/base
-        chart_version: "{{ istio_version }}"
-        release_namespace: istio-system
-        create_namespace: true
-        wait: true
-        wait_timeout: 300s
-
-      when: not platform_by_argo | bool
-    # the Istio values from production's main: a local main behind origin's (CD pushed meanwhile) or with commits never
-    # pushed installed other values than production runs - refused; a ref given on purpose is read as given
-    - name: Infra's local main is origin's (the Istio values read from it)
-      ansible.builtin.shell: |
-        set -euo pipefail
-        git -C {{ infra_dir | quote }} fetch -q origin main
-        [ "$(git -C {{ infra_dir | quote }} rev-parse main)" = "$(git -C {{ infra_dir | quote }} rev-parse origin/main)" ] \
-          || { echo "REFUSED: the main of {{ infra_dir }} is not origin/main - pull it first"; exit 1; }
-      args:
-        executable: /bin/bash
-      delegate_to: localhost
-      become: false
-      run_once: true
-      changed_when: false
-      check_mode: false
-      when: infra_values_ref == 'main' and not platform_by_argo | bool
-
-    - name: Install Istiod (control plane)
-      kubernetes.core.helm:
-        kubeconfig: /etc/kubernetes/admin.conf
-        name: istiod
-        chart_ref: istio/istiod
-        chart_version: "{{ istio_version }}"
-        release_namespace: istio-system
-        # Argo CD's own values (infra's main, next to ops), so Argo's later sync of them changes nothing
-        values: >-
-          {{ lookup('ansible.builtin.pipe', 'git -C ' ~ (infra_dir | quote) ~ ' show ' ~ (infra_values_ref
-                    ~ ':clusters/production/istio/istiod-values.yaml') | quote) | from_yaml }}
-        wait: true
-        wait_timeout: 300s
-
-      when: not platform_by_argo | bool
-    - name: Install Istio CNI
-      kubernetes.core.helm:
-        kubeconfig: /etc/kubernetes/admin.conf
-        name: istio-cni
-        chart_ref: istio/cni
-        chart_version: "{{ istio_version }}"
-        release_namespace: istio-system
-        values: >-
-          {{ lookup('ansible.builtin.pipe', 'git -C ' ~ (infra_dir | quote) ~ ' show ' ~ (infra_values_ref
-                    ~ ':clusters/production/istio/cni-values.yaml') | quote) | from_yaml }}
-        wait: true
-        wait_timeout: 300s
-
-      when: not platform_by_argo | bool
-    - name: Wait for Istiod
-      kubernetes.core.k8s_info:
-        kubeconfig: /etc/kubernetes/admin.conf
-        kind: Pod
-        namespace: istio-system
-        label_selectors:
-          - app=istiod
-      register: istiod_wait
-      retries: 12
-      delay: 10
-      until:
-        - istiod_wait.resources | length > 0
-        - >-
-          istiod_wait.resources
-          | map(attribute='status.conditions', default=[])
-          | map('selectattr', 'type', 'equalto', 'Ready')
-          | map('selectattr', 'status', 'equalto', 'True')
-          | map('list') | map('length') | min > 0
-
-      when: not platform_by_argo | bool
-    # ================================================================
     # Phase 7: Install local-path-provisioner
     # ================================================================
 
@@ -935,7 +713,7 @@
       failed_when: _lpp_paths_after.rc != 0 or _lpp_paths_after.stdout != local_path_node_paths | to_json(sort_keys=True)
       tags: [local-path]
 
-    - name: Make local-path the default StorageClass (Vagrant tests; not on ten)
+    - name: Make local-path the default StorageClass (the Vagrant copy; not on ten)
       ansible.builtin.command: >-
         kubectl --kubeconfig /etc/kubernetes/admin.conf patch storageclass local-path -p
         '{"metadata":{"annotations":{"storageclass.kubernetes.io/is-default-class":"true"}}}'
@@ -1005,57 +783,6 @@
           description: "Application workloads"
 
     # ================================================================
-    # Phase 8: Install metrics-server
-    # ================================================================
-
-    - name: Add metrics-server Helm repo
-      check_mode: false  # the node's chart index only: a preview then installs against a current one
-      kubernetes.core.helm_repository:
-        name: metrics-server
-        repo_url: https://kubernetes-sigs.github.io/metrics-server/
-
-      when: not platform_by_argo | bool
-    - name: Install metrics-server
-      kubernetes.core.helm:
-        kubeconfig: /etc/kubernetes/admin.conf
-        name: metrics-server
-        chart_ref: metrics-server/metrics-server
-        chart_version: "{{ metrics_server_chart_version }}"
-        release_namespace: kube-system
-        values:
-          args:
-            - --kubelet-insecure-tls
-        wait: true
-        wait_timeout: 300s
-
-      when: not platform_by_argo | bool
-    # ================================================================
-    # Phase 9: Install cert-manager
-    # ================================================================
-
-    - name: Add Jetstack Helm repo
-      check_mode: false  # the node's chart index only: a preview then installs against a current one
-      kubernetes.core.helm_repository:
-        name: jetstack
-        repo_url: https://charts.jetstack.io
-
-      when: not platform_by_argo | bool
-    - name: Install cert-manager
-      kubernetes.core.helm:
-        kubeconfig: /etc/kubernetes/admin.conf
-        name: cert-manager
-        chart_ref: jetstack/cert-manager
-        chart_version: "{{ cert_manager_version }}"
-        release_namespace: cert-manager
-        create_namespace: true
-        values:
-          crds:
-            enabled: true
-        wait: true
-        wait_timeout: 300s
-
-      when: not platform_by_argo | bool
-    # ================================================================
     # Phase 10: Install Gateway API CRDs
     # ================================================================
 
@@ -1083,185 +810,6 @@
         -f /var/cache/gateway-api-{{ gateway_api_version }}-standard-install.yaml
       changed_when: not ansible_check_mode
       tags: [gateway-api]  # an upgrade runs just this: --tags gateway-api -e gateway_api_version=...
-
-    # ================================================================
-    # Phase 11: Install ESO
-    # ================================================================
-
-    - name: Add External Secrets Helm repo
-      check_mode: false  # the node's chart index only: a preview then installs against a current one
-      kubernetes.core.helm_repository:
-        name: external-secrets
-        repo_url: https://charts.external-secrets.io
-      when: external_secrets_by_helm | bool
-
-    - name: Install External Secrets Operator
-      kubernetes.core.helm:
-        kubeconfig: /etc/kubernetes/admin.conf
-        name: external-secrets
-        chart_ref: external-secrets/external-secrets
-        chart_version: "{{ external_secrets_chart_version }}"
-        release_namespace: external-secrets
-        create_namespace: true
-        wait: true
-        wait_timeout: 300s
-      when: external_secrets_by_helm | bool
-
-    - name: Add Prometheus Operator CRDs Helm repo
-      check_mode: false  # the node's chart index only: a preview then installs against a current one
-      kubernetes.core.helm_repository:
-        name: prometheus-community
-        repo_url: https://prometheus-community.github.io/helm-charts
-
-    # Install only the CRDs (PodMonitor, ServiceMonitor, Probe, etc.)
-    # so schnappy-observability's monitoring resources can be applied
-    # in tests. Production installs the full kube-prometheus-stack via
-    # ArgoCD; Vagrant tests just need the CRDs.
-      when: not platform_by_argo | bool
-    - name: Install Prometheus Operator CRDs
-      kubernetes.core.helm:
-        kubeconfig: /etc/kubernetes/admin.conf
-        name: prometheus-operator-crds
-        chart_ref: prometheus-community/prometheus-operator-crds
-        chart_version: "{{ prometheus_operator_crds_chart_version }}"
-        release_namespace: monitoring
-        create_namespace: true
-        wait: true
-        wait_timeout: 300s
-
-      when: not platform_by_argo | bool
-    # ================================================================
-    # Phase 13: Install database/streaming operators
-    # ================================================================
-
-    - name: Add CNPG Helm repo
-      check_mode: false  # the node's chart index only: a preview then installs against a current one
-      kubernetes.core.helm_repository:
-        name: cnpg
-        repo_url: https://cloudnative-pg.github.io/charts
-
-      when: not platform_by_argo | bool
-    - name: Install CNPG operator
-      kubernetes.core.helm:
-        kubeconfig: /etc/kubernetes/admin.conf
-        name: cnpg
-        chart_ref: cnpg/cloudnative-pg
-        chart_version: "{{ cnpg_chart_version }}"
-        release_namespace: cnpg-system
-        create_namespace: true
-        values:
-          # as production's (infra's cnpg values): the operator outlives a node under pressure
-          priorityClassName: infra-critical
-          resources:
-            requests:
-              cpu: 50m
-              memory: 128Mi
-            limits:
-              cpu: 500m
-              memory: 256Mi
-        wait: true
-        wait_timeout: 300s
-
-      when: not platform_by_argo | bool
-    # the Barman Cloud plugin (CNPG-I) beside the operator, in its namespace (a requirement), from the same chart
-    # repository: a cluster's WAL archive and base backups go through it (the DR drill's test Postgres); its TLS to the
-    # operator from cert-manager (Phase 9 - the chart's own Issuer). Sized as production's (infra's values)
-    - name: Install the Barman Cloud plugin for CNPG
-      kubernetes.core.helm:
-        kubeconfig: /etc/kubernetes/admin.conf
-        name: plugin-barman-cloud
-        chart_ref: cnpg/plugin-barman-cloud
-        chart_version: "{{ plugin_barman_cloud_chart_version }}"
-        release_namespace: cnpg-system
-        values:
-          priorityClassName: infra-critical
-          resources:
-            requests:
-              cpu: 20m
-              memory: 64Mi
-            limits:
-              memory: 256Mi
-        wait: true
-        wait_timeout: 300s
-      when: not platform_by_argo | bool
-
-    - name: Add Strimzi Helm repo
-      check_mode: false  # the node's chart index only: a preview then installs against a current one
-      kubernetes.core.helm_repository:
-        name: strimzi
-        repo_url: https://strimzi.io/charts/
-
-      when: not platform_by_argo | bool
-    - name: Install Strimzi operator
-      kubernetes.core.helm:
-        kubeconfig: /etc/kubernetes/admin.conf
-        name: strimzi
-        chart_ref: strimzi/strimzi-kafka-operator
-        chart_version: "{{ strimzi_chart_version }}"
-        release_namespace: strimzi
-        create_namespace: true
-        values:
-          # Watch all namespaces — by default the operator watches only
-          # its own install namespace, which breaks any chart that
-          # deploys a Kafka CR outside `strimzi` (e.g. `schnappy` in
-          # the vagrant tests and in production).
-          watchAnyNamespace: true
-        wait: true
-        wait_timeout: 300s
-
-      when: not platform_by_argo | bool
-    - name: Add ScyllaDB operator Helm repo
-      check_mode: false  # the node's chart index only: a preview then installs against a current one
-      kubernetes.core.helm_repository:
-        name: scylla-operator
-        repo_url: https://scylla-operator-charts.storage.googleapis.com/stable
-
-      when: not platform_by_argo | bool
-    - name: Install ScyllaDB operator
-      kubernetes.core.helm:
-        kubeconfig: /etc/kubernetes/admin.conf
-        name: scylla-operator
-        chart_ref: scylla-operator/scylla-operator
-        chart_version: "{{ scylla_operator_chart_version }}"
-        release_namespace: scylla-operator
-        create_namespace: true
-        wait: true
-        wait_timeout: 300s
-
-      when: not platform_by_argo | bool
-    - name: Install ScyllaDB Manager
-      kubernetes.core.helm:
-        kubeconfig: /etc/kubernetes/admin.conf
-        name: scylla-manager
-        chart_ref: scylla-operator/scylla-manager
-        chart_version: "{{ scylla_manager_chart_version }}"
-        release_namespace: scylla-manager
-        create_namespace: true
-        values: "{{ scylla_manager_values }}"
-        wait: true
-        wait_timeout: 15m
-      when: not platform_by_argo | bool and install_scylla_manager | default(true) | bool
-
-    # Valkey operator (replaces the hand-rolled redis Deployment).
-    # The chart still renders a hand-rolled Deployment when
-    # valkey.operator.enabled=false, so installing the operator here is
-    # safe even if no Valkey CR is applied yet.
-    #
-    # The chart ships only as an OCI artifact on ghcr.io (the old
-    # gh-pages Helm repo at hyperspike.github.io/valkey-operator is gone).
-    # The chart tag carries a `-chart` suffix; the bare semver tag is the
-    # operator container image, not the chart.
-    - name: Install valkey-operator
-      kubernetes.core.helm:
-        kubeconfig: /etc/kubernetes/admin.conf
-        name: valkey-operator
-        chart_ref: oci://ghcr.io/hyperspike/valkey-operator
-        chart_version: "v0.0.61-chart"
-        release_namespace: valkey-operator-system
-        create_namespace: true
-        wait: true
-        wait_timeout: 300s
-      when: not platform_by_argo | bool and install_valkey_operator | default(true) | bool
 
     # ================================================================
     # Phase 14: Configure HAProxy

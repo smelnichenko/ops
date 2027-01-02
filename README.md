@@ -47,15 +47,13 @@ task deploy:status    # Production pod status
 | `setup-vault-pi.yml` | `task deploy:vault-pi` | Pi Vault with Consul backend (both Pis) |
 | `setup-keycloak-clients.yml` | `task deploy:keycloak-clients` | OIDC client provisioning |
 | `setup-argocd.yml` | `task deploy:argocd` | Argo CD bootstrap |
-| `setup-istio.yml` | `task deploy:istio` | Istio control plane + ingress |
-| `setup-velero.yml` | `task deploy:velero` | Velero backups + MinIO |
-| `setup-woodpecker.yml` | `task deploy:woodpecker` | Woodpecker CI |
+| `setup-velero.yml` | `task deploy:velero` | The offsite git mirror |
+| `setup-woodpecker.yml` | `task deploy:woodpecker` | Woodpecker's OAuth application in Forgejo |
 | `setup-nexus.yml` | `task deploy:nexus` | Nexus repository manager (Pi) |
 | `setup-gluster.yml` | `task deploy:gluster` | GlusterFS repo replication |
 | `setup-keepalived.yml` | `task deploy:keepalived` | Keepalived VIP |
 | `setup-pgbouncer.yml` | `task deploy:pgbouncer` | PgBouncer |
 | `setup-caddy.yml` | `task deploy:caddy` | Caddy reverse proxy |
-| `verify-restore.yml` | `task deploy:restore:verify` | Velero restore verification |
 
 ## Integration Tests (Vagrant)
 
@@ -63,13 +61,8 @@ task deploy:status    # Production pod status
 task test:dual-pi-clean   # Full HA stack: destroy → up → deploy → assert
 task test:dual-pi         # Same, no destroy (fast iteration)
 task test:vault-unseal    # Vault auto-unseal after cold start
-task test:logs            # ELK stack
-task test:grafana         # Grafana + Prometheus + Mimir
-task test:kafka-scylla    # Kafka + ScyllaDB
-task test:realtime        # Centrifugo realtime
-task test:dr              # Disaster recovery
-task test:failure-modes   # Fault injection
-task test:argocd          # Argo CD bootstrap
+task test:copy:build      # The Vagrant copy of production (the Pis, the node, Argo CD on infra/platform main)
+task test:copy:change     # A change applied to the copy as production receives it, then every check
 ```
 
 ## Deployment

@@ -43,7 +43,7 @@ ssh ten 'sudo kubectl describe application schnappy-production-apps -n argocd'
 ```
 
 **Installation:** `task deploy:argocd` (Ansible playbook `setup-argocd.yml`)
-**Forgejo credentials:** Argo CD reads Forgejo as the NON-admin `argocd-reader` - `task deploy:argocd-reader` (`setup-argocd-reader.yml`) derives what Argo CD reads from infra's Applications/ApplicationSets (`scripts/argocd-repos.py`: code read on what they clone, code and pull requests read on what the PR generator lists - Forgejo's pulls API wants both), mints its read:repository token into Vault `argocd/forgejo-readonly` (token, username); infra's ExternalSecrets put it into `forgejo-readonly-token` and the repo-creds `forgejo-repo-creds` (creationPolicy Merge - setup-argocd makes the Secret and, where it has none, writes the reader's credentials from Vault). A new repository Argo CD reads goes into `deploy/ansible/vars/argocd-reader-repos.yml` (a run refuses while infra's main derives otherwise). On a rebuild, setup-argocd gives the repo-creds the reader's credentials from Vault (Argo CD installs ESO itself). ROLLOUT, in order: (1) infra's commit (the `forgejo-repo-creds` ExternalSecret, the stale-PR sweeper reading `pulls/<n>`) pushed and argocd-extras synced; (2) `task deploy:argocd-reader`; (3) both ExternalSecrets force-synced (`kubectl annotate externalsecret forgejo-readonly-token forgejo-repo-creds-es -n argocd force-sync=$(date +%s) --overwrite`); (4) check-argocd-repos ALL-OK and one real infra commit synced; (5) `task deploy:argocd-reader:retire-admin-tokens`. ROLLBACK (only before retire - it deletes the admin's tokens and takes kubectl's last-applied annotation off `forgejo-repo-creds`, the one copy of the admin's username and token left once the ExternalSecret merged the reader's in): revert infra's `forgejo-repo-creds.yaml` and wait until argocd-extras shows the revert synced (before that, selfHeal makes the ExternalSecret again); `kubectl delete externalsecret forgejo-repo-creds-es -n argocd` (Retain keeps the keys); the old username/password back from that annotation, stdin end to end, never echoed: `kubectl -n argocd get secret forgejo-repo-creds -o jsonpath='{.metadata.annotations.kubectl\.kubernetes\.io/last-applied-configuration}' | python3 -c 'import json, sys; d = json.load(sys.stdin)["stringData"]; print(json.dumps({"stringData": {k: d[k] for k in ("username", "password")}}))' | kubectl -n argocd patch secret forgejo-repo-creds --type merge --patch-file /dev/stdin`; for the PR generator `vault kv rollback -version=<read> secret/argocd/forgejo-readonly` on the VIP Pi (VAULT_TOKEN from the root-token file) and force-sync forgejo-readonly-token. `task deploy:argocd-reader:retire-admin-tokens` deletes the admin's tokens Argo CD held - only after check-argocd-repos is ALL-OK and one real infra commit synced; it refuses while any argocd repository/repo-creds Secret for the Forgejo host has another username than the reader, or ten (kagent's `kagent-skills-git` too - kagent off holds none) still holds a token it would delete
+**Forgejo credentials:** Argo CD reads Forgejo as the NON-admin `argocd-reader` - `task deploy:argocd-reader` (`setup-argocd-reader.yml`) derives what Argo CD reads from infra's Applications/ApplicationSets (`scripts/argocd-repos.py`: code read on what they clone, code and pull requests read on what the PR generator lists - Forgejo's pulls API wants both), mints its read:repository token into Vault `argocd/forgejo-readonly` (token, username); infra's ExternalSecrets put it into `forgejo-readonly-token` and the repo-creds `forgejo-repo-creds` (creationPolicy Merge - setup-argocd makes the Secret and, where it has none, writes the reader's credentials from Vault). A new repository Argo CD reads goes into `deploy/ansible/vars/argocd-reader-repos.yml` (a run refuses while infra's main derives otherwise). On a rebuild, setup-argocd gives the repo-creds the reader's credentials from Vault (Argo CD installs ESO itself). ROLLBACK: `vault kv rollback -version=<read> secret/argocd/forgejo-readonly` on the VIP Pi (VAULT_TOKEN from the root-token file), then force-sync both ExternalSecrets (`kubectl annotate externalsecret forgejo-readonly-token forgejo-repo-creds-es -n argocd force-sync=$(date +%s) --overwrite`).
 **UI:** `https://cd.pmon.dev/` (Keycloak SSO, Admins = admin role, Users = readonly)
 
 ### Checking CI/CD Status
@@ -73,8 +73,8 @@ curl -sS -H "Authorization: Bearer $WOODPECKER_TOKEN" https://ci.pmon.dev/api/re
 curl -sS -H "Authorization: Bearer $WOODPECKER_TOKEN" -X POST https://ci.pmon.dev/api/repos/17/pipelines/2   # restart pipeline 2
 
 # Activate a new repo / add crons: ci.pmon.dev UI → Add repository (after Forgejo repo creation), Settings → Crons
-# Commit status is mirrored to Forgejo (private repos need credentials) - sm's own, from git's credential helper (the
-# admin's FORGEJO_READONLY_TOKEN is retired), to curl on its stdin config, never its command line:
+# Commit status is mirrored to Forgejo (private repos need credentials) - sm's own, from git's credential helper, to
+# curl on its stdin config, never its command line:
 printf 'protocol=https\nhost=git.pmon.dev\n\n' | git credential fill \
   | awk -F= '/^username=/{u=$2} /^password=/{p=$2} END{printf "user = \"%s:%s\"\n", u, p}' \
   | curl -sS -K - https://git.pmon.dev/api/v1/repos/schnappy/<repo>/commits/<sha>/status
@@ -121,20 +121,16 @@ task test:hyperfoil:stress  # Hyperfoil stress test in prod (~6min)
 task test:dual-pi-clean  # Vagrant: full dual-Pi HA from fresh destroy
 task test:dual-pi        # Vagrant: dual-Pi HA without destroy (fast iteration)
 task test:vault-unseal   # Vagrant: Vault auto-unseal after cold start
-task test:logs        # Vagrant: ClickHouse + Fluent-bit log pipeline
-task test:grafana     # Vagrant: Grafana + Prometheus integration
-task test:kafka-scylla        # Vagrant: Kafka + ScyllaDB integration
-task test:dr          # Vagrant: disaster recovery
-task test:keycloak    # Vagrant: Keycloak SSO integration
 task test:nexus       # Vagrant: Nexus repository manager
-task test:argocd      # Vagrant: Argo CD GitOps integration
+task test:copy:build  # Vagrant: the copy of production (the Pis, the node, Argo CD on infra/platform main)
+task test:copy:change # Vagrant: a change applied to the copy as production receives it, then every check
 
 # Deploy to target
 task deploy:argocd       # Install/update Argo CD (GitOps controller)
 task deploy:nexus        # Deploy Nexus repository manager on Pi
 task deploy:pi-services  # Forgejo, Keycloak, versitygw, HAProxy on Pis
-task deploy:woodpecker   # Deploy Woodpecker CI
-task deploy:velero       # The offsite git mirror on ten (Velero itself is Argo CD's: skipped)
+task deploy:woodpecker   # Woodpecker's OAuth application in Forgejo and its Secret
+task deploy:velero       # The offsite git mirror on ten
 task deploy:full         # Fresh kubeadm + pi-services + argocd + app
 task deploy:status    # Check pods
 
@@ -531,8 +527,8 @@ PORKBUN_SECRET_KEY=sk1_...
 task deploy:argocd       # Install/update Argo CD (GitOps controller)
 task deploy:full         # Fresh kubeadm + pi-services + argocd + app
 task deploy:pi-services  # Forgejo, Keycloak, versitygw, HAProxy on Pis
-task deploy:woodpecker   # Deploy Woodpecker CI
-task deploy:velero       # The offsite git mirror on ten (Velero itself is Argo CD's: skipped)
+task deploy:woodpecker   # Woodpecker's OAuth application in Forgejo and its Secret
+task deploy:velero       # The offsite git mirror on ten
 task deploy:status       # Check status
 task deploy:undeploy  # Remove (keeps data)
 ```
@@ -651,9 +647,7 @@ Located in the `schnappy/platform` repo under `helm/`. Split into 5 charts by li
 
 The k6 smoke runs as the Argo PostSync hook Job (`schnappy-production-k6-smoke`,
 `schnappy-test-k6-smoke`) after every sync of the app charts; there is no scheduled
-CronJob in prod (the `schnappy-test` chart that carries it is disabled there). The
-Vagrant DR drill (`task dr:drill`, Suite 4) runs that CronJob against a restored
-namespace.
+CronJob in prod (the `schnappy-test` chart that carries it is disabled there).
 
 ```bash
 # k6 smoke: the last PostSync hook's output (the Job lives 24 h; older runs are
@@ -746,7 +740,7 @@ CI/CD pipeline execution via Woodpecker CI with Kubernetes backend. Pipelines tr
 - **Image builds:** rootless BuildKit (ci-tools' `buildkit` image, no Docker daemon; plan 133)
 - **Deploy step:** `update-infra` commits image tags to `values.yaml` in `schnappy/infra` repo; Argo CD handles actual deployment
 - **Secrets:** All via Vault + ESO (single source of truth):
-  - `woodpecker-ci-secrets` — ESO from `secret/schnappy/woodpecker-ci`. Its Forgejo credentials (infra_repo_token, registry_user, registry_token, clone_token) are the NON-admin `woodpecker-ci` account's: `task deploy:ci-bot` (`setup-ci-bot.yml`) makes the account and its teams `schnappy/ci` (code write on infra alone, packages write) and `schnappy/ci-clone` (code read on what pipelines clone), mints one token per use (write:repository / write:package / read:repository, and `pull_token` read:package - the image pull secrets `forgejo-registry` in every namespace, new environments' too via `create-environment.yml`) and writes them there, every other property kept; each run rotates them, never deleting one a live Secret still holds. `seed-vault-secrets.yml` keeps those five as Vault has them (.env only for a first install). Sonar, nexus, nvd, renovate from .env via the seed. `task deploy:ci-bot:retire-admin-tokens` deletes the admin's tokens CI used before (.env's and those in woodpecker-ci's Vault history), only once ten's ExternalSecret is Ready and its Secret hands CI Vault's tokens. A run prints `woodpecker-ci v<read> -> v<written>`; ROLLBACK: on the Pi holding the VIP (VAULT_TOKEN from `/etc/vault-unseal/root-token`, never on a command line) `vault kv rollback -version=<read> secret/schnappy/woodpecker-ci`, then `kubectl annotate externalsecret woodpecker-ci-secrets-es -n woodpecker force-sync=$(date +%s) --overwrite`. After a Vault restore: `task deploy:ci-bot` again
+  - `woodpecker-ci-secrets` — ESO from `secret/schnappy/woodpecker-ci`. Its Forgejo credentials (infra_repo_token, registry_user, registry_token, clone_token) are the NON-admin `woodpecker-ci` account's: `task deploy:ci-bot` (`setup-ci-bot.yml`) makes the account and its teams `schnappy/ci` (code write on infra alone, packages write) and `schnappy/ci-clone` (code read on what pipelines clone), mints one token per use (write:repository / write:package / read:repository, and `pull_token` read:package - the image pull secrets `forgejo-registry` in every namespace) and writes them there, every other property kept; each run rotates them, never deleting one a live Secret still holds. `seed-vault-secrets.yml` keeps those five as Vault has them (.env only for a first install). Sonar, nexus and nvd from .env via the seed. A run prints `woodpecker-ci v<read> -> v<written>`; ROLLBACK: on the Pi holding the VIP (VAULT_TOKEN from `/etc/vault-unseal/root-token`, never on a command line) `vault kv rollback -version=<read> secret/schnappy/woodpecker-ci`, then `kubectl annotate externalsecret woodpecker-ci-secrets-es -n woodpecker force-sync=$(date +%s) --overwrite`. After a Vault restore: `task deploy:ci-bot` again
   - `woodpecker-forgejo-secret` — ESO from `secret/schnappy/woodpecker-forgejo` (client_id, client_secret)
   - `woodpecker-default-agent-secret` — ESO from `secret/schnappy/woodpecker` (agent-secret)
   - ExternalSecret manifests in `clusters/production/cluster-config/` (Argo CD cluster-config Application)
@@ -809,7 +803,7 @@ backup volume; replaced MinIO 2026-06-27, Plans 074/076).
 - **Namespace:** `velero`
 - **Backup storage:** Pi backup store (versitygw) at `192.168.11.5:9000` (keepalived VIP; versitygw runs on **both** pi1+pi2 over Gluster — root creds in `/etc/versitygw/env`, sourced from `BACKUP_ACCESS_KEY`/`BACKUP_SECRET_KEY`)
 - **versitygw:** Apache-2.0 S3 gateway, deb install via `task deploy:versitygw`; stateless so no consul lock (not a dual-writer hazard)
-- **Velero chart:** `vmware-tanzu/velero` (v11.4.0) with `velero-plugin-for-aws`
+- **Velero chart:** `vmware-tanzu/velero` with `velero-plugin-for-aws`, installed by Argo CD (infra `clusters/production/argocd/apps/velero.yaml`)
 - **Node agent:** Enabled for PVC filesystem backups (`defaultVolumesToFsBackup: true`)
 - **Snapshots:** Disabled (no snapshot support on local-path-provisioner)
 - **Postgres:** CNPG ScheduledBackup `schnappy-production-postgres-daily`, 01:30 UTC - a barman base backup plus the
@@ -827,7 +821,7 @@ backup volume; replaced MinIO 2026-06-27, Plans 074/076).
   Pis' `git-mirror-gate`. A failed run retries by itself (45 min, backing off to 6 h; no start limit). Run it now:
   `ssh ten sudo systemctl start offsite-backup.service`. Watched by OffsiteGitMirrorMissing/-Shrank; proven on the
   Vagrant copy by `tests/ansible/copy/offsite-mirror-check.yml`
-- **Key files:** `deploy/ansible/playbooks/setup-velero.yml` (ops repo), Helm templates in platform repo
+- **Key files:** infra's `velero` application; `deploy/ansible/playbooks/setup-velero.yml` (ops repo) is the offsite git mirror
 
 The previous setup ran a local MinIO instance on ten's SATA SSD at
 `/mnt/backups/minio` with rsync replication to a Pi. That tier was
@@ -874,7 +868,7 @@ task deploy:vault-pi
 task deploy:seed-secrets
 ```
 
-**DR test:** `task test:dr` — automated Vagrant test covering pod recovery, Velero backup/restore, and offsite restore.
+**DR test:** the Vagrant copy's restore checks (`task test:copy:check`: `tests/ansible/copy/restore-check.yml`, `barman-check.yml`, and the Kafka, Scylla and ClickHouse restore checks), and the Pis' daily restore check (`setup-pi-restore-check.yml`).
 
 ## Centralized Logging (ClickHouse)
 
@@ -896,8 +890,6 @@ manifests, no pods; any recipe that queries Elasticsearch for logs is obsolete.
 **Key files** (platform repo, `helm/schnappy-observability/templates/`): `clickhouse-statefulset.yaml`,
 `clickhouse-configmap.yaml`, `clickhouse-init-job.yaml`, `clickhouse-secret.yaml`,
 `clickhouse-service.yaml`, `fluentbit-daemonset.yaml`, `fluentbit-configmap.yaml`, `fluentbit-rbac.yaml`.
-
-**Vagrant test:** `task test:logs` — deploys ClickHouse + Fluent-bit in Vagrant and verifies log shipping.
 
 ## Security Notes
 
@@ -932,7 +924,6 @@ Real-time messaging with Kafka message bus and ScyllaDB persistence.
 - **Presence:** Valkey sorted set (`chat:presence`) with 60s heartbeat TTL
 - **Permission:** `CHAT` permission required (group-based RBAC)
 - **Key files:** `backend/src/main/java/io/schnappy/monitor/chat/` (all chat Java code), Helm templates `kafka-*.yaml`, `scylla-*.yaml` in platform repo
-- **Test:** `task test:kafka-scylla` (Vagrant integration test — Kafka + ScyllaDB + schema/topics jobs + network policies)
 - **Plan:** `docs/plans/007-chat-service-plan.md`
 
 ### E2E Encryption
@@ -970,7 +961,6 @@ Self-hosted SonarQube CE (26.11, infra's `schnappy-sonarqube/values.yaml` pins t
 - **Secrets:** `SONAR_TOKEN` and `SONAR_HOST_URL` in Forgejo repository secrets
 - **Dedicated PostgreSQL:** Separate from app database
 - **Key files:** `backend/build.gradle` (sonar config), Helm templates `sonarqube-*.yaml` in platform repo
-- **Test:** `task test:sonarqube` (Vagrant integration test)
 - **Plans:** `docs/plans/010-sonarqube-ci-plan.md`, `docs/plans/011-sonarqube-config-plan.md`
 
 ## Future TODOs

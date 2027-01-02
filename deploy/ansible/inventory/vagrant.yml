@@ -34,9 +34,6 @@ all:
       - VeleroDailyBackupMissing
     # the git mirror's user on the Pis (setup-gluster gives it the mirror's volume): the copy's VMs have no sm
     offsite_backup_user: vagrant
-    # the node builds images (test:dr) and pulls them from a plain-HTTP registry
-    install_nerdctl_override: true
-    containerd_registry_config_path_override: "/etc/containerd/certs.d"
     # the tests' PVCs leave storageClassName empty; ten's name local-path
     local_path_default_class_override: true
     # upgrade-kubeadm.yml: the isolation's CoreDNS `template` blocks (tests/ansible/copy/isolate-cluster.yml) are
@@ -91,10 +88,6 @@ all:
     keepalived_vrrp_password: "k33p4l1v"
     argocd_keycloak_client_secret: "vagrant-argocd-oidc-secret"
 
-    # scylla-manager is production-only (backup schedules for ScyllaDB). No
-    # vagrant test depends on it, and its helm install times out reliably
-    # in resource-constrained VMs. Skip.
-    install_scylla_manager: false
 
     # setup-host-hardening.yml's unattended-upgrades: as on ten, but no reboot - a copy lives hours, and a kernel its
     # morning run installs would reboot it at 07:30 in the middle of a run. Its reboot is proven by a run with

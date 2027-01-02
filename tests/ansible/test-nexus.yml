@@ -131,8 +131,6 @@
       ansible.builtin.assert:
         that:
           - "'docker-hub' in repo_names"
-          - "'docker-elastic' not in repo_names"
-          - "repo_names | select('match', '^nuget') | list | length == 0"
           - "'docker-quay' in repo_names"
           - "'docker-group' in repo_names"
           - "'maven-central' in repo_names"

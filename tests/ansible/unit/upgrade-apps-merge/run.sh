@@ -3,8 +3,8 @@
 # server recording every write): a green (ci/ context), mergeable PR of the bot's merged at the head read; red, pending,
 # no ci/ context at all (Renovate's stability status alone), another account's or a fork's: never merged; a green one
 # Forgejo cannot merge updated onto main, on a conflict (409) handed to the restack - a refused restack reported once,
-# not pending; held while the upgrade run is between its review and its merge (its log: no END, the review started, no
-# MERGED after); masi's merges one build at a time; the bot's token sent, none: refused before any request; done when nothing pends.
+# not pending; masi's merges one build at a time; the bot's token sent, none: refused before any request; done when
+# nothing pends.
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 W=$(mktemp -d)
@@ -63,8 +63,6 @@ STUB = os.path.join(W, "restack.py")
 open(STUB, "w").write("import os, sys\nopen(os.path.join(%r, 'restacked'), 'a').write(' '.join(sys.argv[1:]) + '\\n')\n"
                       "print('REFUSED: the replaced line is not on main' if os.environ.get('RESTACK_RC') == '1' else 'RESTACKED')\n"
                       "sys.exit(int(os.environ.get('RESTACK_RC', '0')))\n" % W)
-LOGS = os.path.join(W, "runlogs")
-os.makedirs(LOGS)
 def pr(repo, n, ci="success", mergeable=True, user="renovate-bot", fork=False, title=None):
     return {"repo": repo, "number": n, "ci": ci, "mergeable": mergeable, "user": user, "fork": fork,
             "title": title or f"update {repo} {n}", "sha": f"{n:040d}"}
@@ -94,8 +92,7 @@ def fixture(prs, fail_post=None, main="success"):
             os.remove(os.path.join(W, name))
 def run(*args, repos="admin masi", token="BOTTOKEN", env=None):
     e = {**os.environ, "UPGRADE_FORGEJO_URL": f"http://127.0.0.1:{PORT}/api/v1", "APPS_MERGE_REPOS": repos,
-         "APPS_MERGE_RUN_LOGS": os.path.join(LOGS, "upgrade-cycle-*.log"), "APPS_MERGE_RESTACK": STUB,
-         "RENOVATE_TOKEN": token, **(env or {})}
+         "APPS_MERGE_RESTACK": STUB, "RENOVATE_TOKEN": token, **(env or {})}
     r = subprocess.run([sys.executable, "scripts/upgrade-apps-merge.py", *args], capture_output=True, text=True, env=e, timeout=60)
     return r.returncode, r.stdout + r.stderr
 def writes():
@@ -103,12 +100,6 @@ def writes():
         return [json.loads(l) for l in open(os.path.join(W, "writes"))]
     except FileNotFoundError:
         return []
-def runlog(text):
-    for f in os.listdir(LOGS):
-        os.remove(os.path.join(LOGS, f))
-    if text is not None:
-        open(os.path.join(LOGS, "upgrade-cycle-20261123-134607-1.log"), "w").write(text)
-runlog(None)
 
 fixture([pr("admin", 31)])
 rc, out = run("--once")
@@ -139,18 +130,6 @@ fixture([pr("admin", 39)], fail_post={"/repos/schnappy/admin/pulls/39/merge": 40
 rc, out = run("--once")
 check("Forgejo refusing the merge (the head moved, 409): said, pending", ("MERGE REFUSED (HTTP 409) admin#39" in out, "1 pending" in out),
       (True, True))
-# the upgrade run's window: between its review and its merge no app PR merges - its log read
-review = "2026-11-23 14:40:00 RUN claude -p <the review of renovate/wave-patches>\n"
-for name, text, merged in (("between the review and the merge (no END, no MERGED)", "2026-11-23 13:46:19 PICK prove wave-patches patch\n" + review, False),
-                           ("its review not begun (the copy proof running)", "2026-11-23 13:46:19 PICK prove wave-patches patch\n", True),
-                           ("its merge landed (MERGED after the review)", review + "MERGED schnappy/infra#64\n", True),
-                           ("the run ended (END) after a review", review + "2026-11-23 14:50:00 STOPPED x\n2026-11-23 14:50:00 END rc=1\n", True)):
-    runlog(text)
-    fixture([pr("admin", 40)])
-    rc, out = run("--once")
-    check(f"the upgrade run {name}: {'merged' if merged else 'held, said'}",
-          (bool(writes()), "held - the upgrade run is between its review and its merge" in out), (merged, not merged))
-runlog(None)
 fixture([pr("masi", 278), pr("masi", 279)])
 rc, out = run("--once")
 check("masi, main's build done: one merged, the next not while that merge's build has not ended (main's new head, the merge "

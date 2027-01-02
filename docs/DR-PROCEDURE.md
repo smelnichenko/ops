@@ -21,8 +21,8 @@ task deploy:kubeadm
 
 ### 2. Tier 0
 
-Nothing to run here: production's inventory sets `platform_by_argo`, so `setup-kubeadm.yml` leaves cert-manager, the
-porkbun webhook, External Secrets, Istio and Velero to Argo CD (step 5), which installs them in its sync waves.
+Nothing to run here: `setup-kubeadm.yml` leaves cert-manager, the porkbun webhook, External Secrets, Istio and Velero
+to Argo CD (step 5), which installs them in its sync waves.
 
 ### 3. Setup Vault
 
@@ -135,10 +135,8 @@ In infra's `clusters/production/schnappy-production-data/values.yaml`, under `cn
 - `backupServerName` - where the recovered cluster archives. CNPG archives only into an empty server name: set a new
   one (for example `schnappy-production-postgres-pg18-r1`) before the recovered cluster starts.
 
-The names below are the ones in use when this was written. A merge back of a volume snapshot (plan 132) moves every
-archiving cluster to a new name, `<old>-pre-<unit>-<UTC minute>`. The archive under the old name then ends in the
-history the merge undid, and recovering it without a target replays that history. Recover from the name the cluster
-archives under now, as read from it - every cluster archives through the Barman Cloud plugin (CNPG-I; the in-tree
+The names below are the ones in use when this was written. Recover from the name the cluster archives under now, as
+read from it - every cluster archives through the Barman Cloud plugin (CNPG-I; the in-tree
 `barmanObjectStore` goes in CNPG 1.32), the name its plugin entry's `serverName` parameter, the store the ObjectStore
 `<name>-objectstore` beside it:
 `kubectl -n <ns> get clusters.postgresql.cnpg.io <name> -o jsonpath='{.spec.plugins[?(@.name=="barman-cloud.cloudnative-pg.io")].parameters.serverName}'`

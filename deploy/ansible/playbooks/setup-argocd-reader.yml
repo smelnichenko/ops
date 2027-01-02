@@ -1,7 +1,7 @@
 ---
 # Argo CD's own Forgejo account, so Argo CD holds no admin credential: its repository credentials (argocd's repo-creds
-# forgejo-repo-creds) were forgejo_admin with a token minted on the admin (setup-argocd), and the PR generator's token
-# (Vault argocd/forgejo-readonly) was the admin's too - each read every repository Forgejo has.
+# forgejo-repo-creds) and the PR generator's token (Vault argocd/forgejo-readonly) are argocd-reader's - they read what
+# Argo CD reads, nothing else of Forgejo's.
 #
 #   repos   what Argo CD reads, derived from infra's main as fetched now (an archive of FETCH_HEAD, never a working
 #           tree; the commit said and asserted) by scripts/argocd-repos.py: every Application's and ApplicationSet's
@@ -21,58 +21,32 @@
 #           back with the version read (cas), every other property kept, read back. The run says
 #           "argocd/forgejo-readonly v<read> -> v<written>"
 #   cluster ten read first (kubectl get alone): argocd's ExternalSecrets' Ready, forgejo-readonly-token's token, the
-#           repo-creds Secret's username and password, kagent's copy of the token (kagent/kagent-skills-git - kagent
-#           off, its namespace or Secret gone, holds none) - last eight characters, never a token -, every argocd
-#           repository / repo-creds Secret for the Forgejo host (its username, its password's last eight; the run says
-#           whose they are) and the Applications' comparison errors. What they hold is kept; it is recorded in Vault
-#           (retire_last_eight) for --tags retire, so the admin tokens Argo CD held before the switch are known after it
+#           repo-creds Secret's password - last eight characters, never a token -, every argocd repository /
+#           repo-creds Secret for the Forgejo host (its username, its password's last eight; the run says whose they
+#           are). What they hold is kept
 #   cleanup the reader's older tokens deleted only when they are not Vault's token, ten does not hold them, and their
 #           time is over 3 h old; ten not read or an ExternalSecret there not Ready: none deleted, said, the run passes.
 #           A proof failing deletes this run's token again; the mint itself failing deletes none (said: whether
 #           Forgejo made one); the Vault write itself failing, or a failure after it with Vault holding the token or
 #           unreadable: none deleted, said
 #
-# ROLLOUT, in order: (1) infra's commit (the forgejo-repo-creds ExternalSecret, the stale-PR sweeper reading
-# pulls/<n>) pushed and argocd-extras synced; (2) task deploy:argocd-reader; (3) both ExternalSecrets force-synced:
+# Argo CD takes a run's token at External Secrets' next refresh (1 h) - at once:
 # `kubectl annotate externalsecret forgejo-readonly-token forgejo-repo-creds-es -n argocd force-sync=$(date +%s)
-# --overwrite`; (4) check-argocd-repos ALL-OK and one real infra commit synced; (5) --tags retire
-# (task deploy:argocd-reader:retire-admin-tokens).
+# --overwrite`.
 #
-# ROLLBACK (before --tags retire only - it deletes the admin's tokens the old state holds, and takes kubectl's
-# last-applied annotation off forgejo-repo-creds: once the ExternalSecret merged the reader's in, that annotation is the
-# one copy of the admin's username and token left): revert infra's forgejo-repo-creds.yaml and wait until argocd-extras
-# shows the revert synced (before that, selfHeal makes the ExternalSecret again); then
-# `kubectl delete externalsecret forgejo-repo-creds-es -n argocd` (its deletion policy Retain keeps the Secret's keys);
-# then the old username and password back from the annotation, on stdin end to end - never echoed:
-#   kubectl -n argocd get secret forgejo-repo-creds \
-#     -o jsonpath='{.metadata.annotations.kubectl\.kubernetes\.io/last-applied-configuration}' \
-#   | python3 -c 'import json, sys; d = json.load(sys.stdin)["stringData"]; print(json.dumps({"stringData": {k: d[k] for k in ("username", "password")}}))' \
-#   | kubectl -n argocd patch secret forgejo-repo-creds --type merge --patch-file /dev/stdin
-# for the PR generator, on the Pi holding the VIP (VAULT_TOKEN from /etc/vault-unseal/root-token, never on a command
-# line) `vault kv rollback -version=<read> secret/argocd/forgejo-readonly`, then
-# `kubectl annotate externalsecret forgejo-readonly-token -n argocd force-sync=$(date +%s) --overwrite`.
-#
-# Retiring the admin's tokens Argo CD used: only after check-argocd-repos (every Forgejo Application reconciled after
-# the switch, none in error) and one real infra commit synced. --tags retire deletes the admin's tokens named argocd or
-# argocd-<time> (setup-argocd's), and those whose last eight characters .env's FORGEJO_READONLY_TOKEN, Vault's
-# argocd/forgejo-readonly history (token) or its retire_last_eight name. Refused unless Vault holds the reader
-# (username and token) and not the token .env names (at once), AND ten shows forgejo-readonly-token Ready with Vault's
-# token, forgejo-repo-creds's username the reader's and its password Vault's token, every argocd ExternalSecret for
-# them Ready, every argocd repository / repo-creds Secret for the Forgejo host on the reader, no Application on Forgejo
-# with a comparison error, AND none to delete is one Vault or ten (kagent's copy too) still holds. Then - the rollback
-# gone with those tokens - kubectl's last-applied annotation is taken off forgejo-repo-creds (on ten; the Secret gone,
-# NotFound, holds none - said; any other failure fails the run, rerun it).
+# ROLLBACK: on the Pi holding the VIP (VAULT_TOKEN from /etc/vault-unseal/root-token, never on a command line)
+# `vault kv rollback -version=<read> secret/argocd/forgejo-readonly` (a new version with the old data), then the same
+# force-sync. The token the old version holds works only until a later run more than 3 h after its mint (Vault no
+# longer holding it, ten neither once External Secrets synced).
 #
 # Usage:
 #   task deploy:argocd-reader                         # the reader, its teams, a new token in Vault
-#   task deploy:argocd-reader:retire-admin-tokens     # afterwards: the admin's Argo CD tokens deleted
 
-# ten first: what Argo CD holds now (kept by the cleanup, recorded for retire). Never fails the run.
+# ten first: what Argo CD holds now (kept by the cleanup). Never fails the run.
 - name: What Argo CD holds, read on ten (read only)
   hosts: target
   become: true
   gather_facts: false
-  tags: [always]
   vars: &reader_vars
     vault_addr: "https://127.0.0.1:8200"
     vault_ca_cert: /etc/vault.d/tls/ca-cert.pem
@@ -106,7 +80,7 @@
       failed_when: false  # said by the next play
       check_mode: false  # a read
 
-    # key=value lines: the last eight characters of each token - what Forgejo lists of one - and each username
+    # key=value lines: the last eight characters of each token - what Forgejo lists of one
     - name: What argocd's Secrets hold - their last eight characters
       ansible.builtin.shell:
         cmd: |
@@ -118,20 +92,7 @@
           for s in {{ reader_repo_creds | map('quote') | join(' ') }}; do
             v=$(kubectl --kubeconfig "$kc" -n argocd get secret "$s" -o 'jsonpath={.data.password}' | base64 -d | tail -c 8)
             echo "${s}_password=$v"
-            v=$(kubectl --kubeconfig "$kc" -n argocd get secret "$s" -o 'jsonpath={.data.username}' | base64 -d)
-            echo "${s}_username=$v"
           done
-          # kagent's copy of the readonly token (its ExternalSecret kagent-skills-git reads Vault's token): kagent off -
-          # its namespace or the Secret gone (NotFound) - holds none, said empty; any other failure fails the read
-          if out=$(kubectl --kubeconfig "$kc" -n kagent get secret kagent-skills-git -o 'jsonpath={.data.token}' 2>&1); then
-            v=$(printf %s "$out" | base64 -d | tail -c 8)
-          elif [[ $out == *"(NotFound)"* ]]; then
-            v=
-          else
-            echo "$out" >&2
-            exit 1
-          fi
-          echo "kagent_token=$v"
         executable: /bin/bash
       register: _rd_secrets
       changed_when: false
@@ -162,33 +123,12 @@
       check_mode: false  # a read
       no_log: true  # parts of tokens
 
-    # the name of each Application reading the Forgejo host with a ComparisonError or InvalidSpecError, one a line
-    - name: The Applications reading Forgejo - their comparison errors
-      ansible.builtin.shell:
-        cmd: |
-          set -euo pipefail
-          kubectl --kubeconfig {{ reader_kubeconfig | quote }} -n argocd get applications -o json | HOST={{ reader_forgejo_host | quote }} python3 -c '
-          import json, os, sys
-          for a in json.load(sys.stdin)["items"]:
-              spec = a["spec"]
-              urls = [x.get("repoURL", "") for x in ([spec["source"]] if "source" in spec else []) + spec.get("sources", [])]
-              conds = [c["type"] for c in a.get("status", {}).get("conditions", [])]
-              if any(os.environ["HOST"] in u for u in urls) and {"ComparisonError", "InvalidSpecError"} & set(conds):
-                  print(a["metadata"]["name"])'
-        executable: /bin/bash
-      register: _rd_apps
-      changed_when: false
-      failed_when: false  # said by the next play
-      check_mode: false  # a read
-
     - name: What ten said
       ansible.builtin.set_fact:
-        _rd_cluster_app_errors: "{{ _rd_apps.stdout_lines if _rd_apps.rc == 0 else ['(not read)'] }}"
         _rd_cluster_read: >-
           {{ _rd_es.rc == 0 and _rd_secrets.rc == 0 and _rd_creds.rc == 0
              and (_rd_secrets.stdout_lines | map('regex_replace', '=.*$', '') | sort)
-                 == (['readonly_token', 'kagent_token'] + reader_repo_creds | map('regex_replace', '$', '_password') | list
-                     + reader_repo_creds | map('regex_replace', '$', '_username') | list) | sort }}
+                 == (['readonly_token'] + reader_repo_creds | map('regex_replace', '$', '_password') | list) | sort }}
         _rd_cluster_creds: "{{ _rd_creds.stdout | from_json if _rd_creds.rc == 0 else [] }}"
         _rd_cluster_ready: >-
           {{ dict(_rd_es.stdout_lines | map('regex_replace', '=.*$', '')
@@ -206,13 +146,11 @@
   tasks:
     - name: Only the Pi holding the VIP goes on
       ansible.builtin.import_tasks: tasks/vip-holder-only.yml
-      tags: [always]
 
     - name: No preview - a run rotates the reader's password and its token
       ansible.builtin.fail:
         msg: setup-argocd-reader has no check mode
       when: ansible_check_mode
-      tags: [always]
 
     - name: The admin's credentials, and a reader that is not the admin
       ansible.builtin.assert:
@@ -223,34 +161,29 @@
           needs forgejo_admin_password (FORGEJO_ADMIN_PASSWORD in .env - the task loads it) and a reader named
           otherwise than the admin ({{ reader_user }})
         quiet: true
-      tags: [always]
 
     - name: Read Vault root token
       ansible.builtin.slurp:
         src: "{{ vault_root_token_file }}"
       register: _rd_vault_token_raw
       no_log: true  # the root token, base64 - printed at -v
-      tags: [always]
 
     - name: Set token fact
       ansible.builtin.set_fact:
         _rd_vault_token: "{{ _rd_vault_token_raw.content | b64decode | trim }}"
       no_log: true
-      tags: [always]
 
     - name: What ten said, here
       ansible.builtin.set_fact:
         _rd_ten_read: "{{ hostvars['target']._rd_cluster_read | default(false) | bool }}"
         _rd_ten_ready: "{{ hostvars['target']._rd_cluster_ready | default({}) }}"
-        _rd_ten_secret: "{{ hostvars['target']._rd_cluster_secret | default({}) }}"
         _rd_ten_creds: "{{ hostvars['target']._rd_cluster_creds | default([]) }}"
-        # every token ten holds, by its last eight characters: argocd's Secrets, kagent's copy, the repository ones
+        # every token ten holds, by its last eight characters: argocd's Secrets, the repository ones
         _rd_ten_holds: >-
           {{ (hostvars['target']._rd_cluster_secret | default({})).values() | list
              | union(hostvars['target']._rd_cluster_creds | default([]) | map(attribute='last_eight') | list)
              | select('match', '^.{8}$') | list }}
       no_log: true  # parts of tokens
-      tags: [always]
 
     # ── what Argo CD reads ─────────────────────────────────────────────
     # never a working tree (a branch, an edit): main as Forgejo has it now, fetched into a scratch repository, its
@@ -772,7 +705,6 @@
             fail_msg: "REFUSED: no pull request of {{ _rd_repos.pulls | join(', ') }} read by its number"
             quiet: true
 
-        # what ten holds now (the admin's tokens before the switch) recorded, so --tags retire knows them after it
         - name: The token and the reader's name in Vault, every other property kept
           community.hashi_vault.vault_kv2_write:
             url: "{{ vault_addr }}"
@@ -782,11 +714,7 @@
             cas: "{{ _rd_vault_before.metadata.version if _rd_vault_before.secret is defined else 0 }}"
             data: >-
               {{ (_rd_vault_before.secret | default({}))
-                 | combine({'token': _rd_minted.json.sha1, 'username': reader_user,
-                            'retire_last_eight': ((((_rd_vault_before.secret | default({})).retire_last_eight
-                                                    | default('')).split(',')
-                                                   + _rd_ten_holds)
-                                                  | select('match', '^[0-9a-f]{8}$') | unique | sort | join(',')) }) }}
+                 | combine({'token': _rd_minted.json.sha1, 'username': reader_user}) }}
           register: _rd_vault_written
           no_log: true
 
@@ -944,232 +872,5 @@
         msg: >-
           Argo CD's Forgejo credentials on ten:
           {% for c in _rd_ten_creds %}{{ c.name }} {{ c.username or '(no username)' }}{{ '' if c.username == reader_user
-          else ' (not the reader - retire refuses while so)' }}{{ ', ' if not loop.last }}{% endfor %}
+          else ' (not the reader)' }}{{ ', ' if not loop.last }}{% endfor %}
           {{ '' if _rd_ten_read else '(ten not read)' }}
-
-    # ── retiring the admin's Argo CD tokens (--tags retire) ────────────
-    - name: Vault's argocd/forgejo-readonly, as Argo CD gets it
-      community.hashi_vault.vault_kv2_get:
-        url: "{{ vault_addr }}"
-        token: "{{ _rd_vault_token }}"
-        ca_cert: "{{ vault_ca_cert }}"
-        path: "{{ reader_vault_path }}"
-      register: _rd_vault_now
-      no_log: true
-      tags: [never, retire]
-
-    - name: Vault's argocd/forgejo-readonly versions
-      community.hashi_vault.vault_read:
-        url: "{{ vault_addr }}"
-        token: "{{ _rd_vault_token }}"
-        ca_cert: "{{ vault_ca_cert }}"
-        path: "secret/metadata/{{ reader_vault_path }}"
-      register: _rd_vault_meta
-      tags: [never, retire]
-
-    - name: Every older version Vault still has (not deleted, not destroyed)
-      community.hashi_vault.vault_kv2_get:
-        url: "{{ vault_addr }}"
-        token: "{{ _rd_vault_token }}"
-        ca_cert: "{{ vault_ca_cert }}"
-        path: "{{ reader_vault_path }}"
-        version: "{{ item }}"
-      loop: >-
-        {{ _rd_vault_meta.data.data.versions | dict2items | rejectattr('value.destroyed')
-           | selectattr('value.deletion_time', 'equalto', '') | map(attribute='key') | map('int')
-           | reject('equalto', _rd_vault_now.metadata.version | int) | list }}
-      register: _rd_vault_history
-      no_log: true
-      tags: [never, retire]
-
-    - name: The admin's Argo CD tokens - as .env names, Vault's history holds, and retire_last_eight records them
-      ansible.builtin.set_fact:
-        _rd_vault_token_now: "{{ (_rd_vault_now.secret.token | default(''))[-8:] }}"
-        _rd_env_last_eight: >-
-          {{ [lookup('env', 'FORGEJO_READONLY_TOKEN')] | map('trim') | select('match', '^.{8,}$')
-             | map('regex_replace', '^.*(.{8})$', '\1') | list }}
-        _rd_retire_last_eight: >-
-          {{ ([lookup('env', 'FORGEJO_READONLY_TOKEN')]
-              + (_rd_vault_history.results | map(attribute='secret') | map(attribute='token', default='') | list))
-             | map('trim') | select('match', '^.{8,}$') | map('regex_replace', '^.*(.{8})$', '\1') | list
-             + ((_rd_vault_now.secret.retire_last_eight | default('')).split(',') | select('match', '^.{8}$') | list) }}
-        _rd_vault_reader: >-
-          {{ (_rd_vault_now.secret.username | default('')) == reader_user
-             and (_rd_vault_now.secret.token | default('')) | length >= 8 }}
-      no_log: true  # parts of tokens
-      tags: [never, retire]
-
-    - name: Vault hands Argo CD the reader's token, not the one .env names
-      ansible.builtin.assert:
-        that:
-          - _rd_vault_reader | bool
-          - _rd_vault_token_now not in _rd_env_last_eight
-        fail_msg: >-
-          REFUSED: Vault's {{ reader_vault_path }}
-          {{ 'does not hold the reader (username ' ~ reader_user ~ ' and its token) - run task deploy:argocd-reader first'
-             if not (_rd_vault_reader | default(false) | bool) else 'still holds the token .env names (FORGEJO_READONLY_TOKEN)' }}
-          - nothing deleted
-        quiet: true
-      tags: [never, retire]
-
-    - name: The cluster read on ten
-      ansible.builtin.assert:
-        that: _rd_ten_read | bool
-        fail_msg: "REFUSED: the cluster not read on ten - what Argo CD holds is not known; nothing deleted"
-        quiet: true
-      tags: [never, retire]
-
-    - name: Argo CD's ExternalSecrets synced (Ready)
-      ansible.builtin.assert:
-        that: >-
-          reader_external_secrets
-          | reject('in', _rd_ten_ready | dict2items | selectattr('value', 'equalto', 'True') | map(attribute='key') | list)
-          | list | length == 0
-        fail_msg: >-
-          REFUSED: argocd's ExternalSecrets not all Ready (not:
-          {{ reader_external_secrets | reject('in', _rd_ten_ready | default({}) | dict2items
-             | selectattr('value', 'equalto', 'True') | map(attribute='key') | list) | join(', ') }}) - infra's repo-creds
-          ExternalSecrets missing, or not synced; nothing deleted
-        quiet: true
-      tags: [never, retire]
-
-    - name: No Application reading Forgejo in a comparison error (check-argocd-repos first)
-      ansible.builtin.assert:
-        that: (hostvars['target']._rd_cluster_app_errors | default(['(not read)'])) | length == 0
-        fail_msg: >-
-          REFUSED: Applications reading {{ reader_forgejo_host }} in a comparison error:
-          {{ hostvars['target']._rd_cluster_app_errors | default(['(not read)']) | join(', ') }} - nothing deleted
-        quiet: true
-      tags: [never, retire]
-
-    - name: What ten hands Argo CD is the reader and Vault's token
-      ansible.builtin.assert:
-        that:
-          - _rd_ten_secret.readonly_token | default('') == _rd_vault_token_now
-          - reader_repo_creds | map('regex_replace', '$', '_password') | map('extract', _rd_ten_secret)
-            | reject('equalto', _rd_vault_token_now) | list | length == 0
-          - reader_repo_creds | map('regex_replace', '$', '_username') | map('extract', _rd_ten_secret)
-            | reject('equalto', reader_user) | list | length == 0
-        fail_msg: >-
-          REFUSED: ten's forgejo-readonly-token or a repo-creds Secret ({{ reader_repo_creds | join(', ') }}) does not
-          hand Argo CD the reader with Vault's token - External Secrets has not synced since; force it and rerun;
-          nothing deleted
-        quiet: true
-      tags: [never, retire]
-
-    # any other repository / repo-creds Secret for the host (made by hand, `argocd repo add`): one on another account
-    # would read Forgejo with the admin's token after the retire - or fail on a deleted one
-    - name: Every argocd credential for the Forgejo host is the reader's
-      ansible.builtin.assert:
-        that: _rd_ten_creds | rejectattr('username', 'equalto', reader_user) | list | length == 0
-        fail_msg: >-
-          REFUSED: Argo CD's credentials for {{ reader_forgejo_host }} are not all {{ reader_user }}'s:
-          {% for c in _rd_ten_creds | default([]) | rejectattr('username', 'equalto', reader_user) %}{{ c.name }}
-          {{ c.username or '(no username)' }}{{ ', ' if not loop.last }}{% endfor %} - nothing deleted
-        quiet: true
-      tags: [never, retire]
-
-    # page by page (Forgejo pages its answers, 50 at most)
-    - name: The admin's tokens, page by page
-      ansible.builtin.uri:
-        follow_redirects: none
-        url: "{{ forgejo_api }}/users/{{ forgejo_admin_user }}/tokens?limit=50&page={{ item }}"
-        url_username: "{{ forgejo_admin_user }}"
-        url_password: "{{ forgejo_admin_password }}"
-        force_basic_auth: true
-        status_code: 200
-      loop: "{{ range(1, 11) | list }}"
-      register: _rd_admin_tokens
-      no_log: true  # names, ids and each token's last eight characters
-      tags: [never, retire]
-
-    - name: Every one of the admin's tokens read (the last page not full)
-      ansible.builtin.assert:
-        that: (_rd_admin_tokens.results | last).json | length < 50
-        fail_msg: "REFUSED: {{ forgejo_admin_user }} has over 500 tokens - not all read"
-        quiet: true
-      tags: [never, retire]
-
-    - name: The admin's tokens Argo CD held
-      ansible.builtin.set_fact:
-        _rd_retire: >-
-          {{ _rd_admin_tokens.results | map(attribute='json') | flatten
-             | selectattr('token_last_eight', 'in', _rd_retire_last_eight) | list
-             + _rd_admin_tokens.results | map(attribute='json') | flatten
-               | rejectattr('token_last_eight', 'in', _rd_retire_last_eight)
-               | selectattr('name', 'match', '^argocd(-[0-9T]+)?$') | list }}
-      no_log: true  # each a token's last eight characters
-      tags: [never, retire]
-
-    - name: Something to retire - or nothing named at all
-      ansible.builtin.assert:
-        that: _rd_retire_last_eight | length > 0 or _rd_retire | length > 0
-        fail_msg: >-
-          nothing to retire: no admin token named argocd*, and neither .env (FORGEJO_READONLY_TOKEN) nor Vault's
-          history or retire_last_eight names one
-        quiet: true
-      tags: [never, retire]
-
-    # one Vault or ten still holds: deleting it would stop Argo CD
-    - name: None of them is one Vault or ten still holds
-      ansible.builtin.assert:
-        that: >-
-          _rd_retire | map(attribute='token_last_eight')
-          | intersect([_rd_vault_token_now] + _rd_ten_holds) | length == 0
-        fail_msg: >-
-          REFUSED: a token of the admin's Vault or ten still holds
-          ({{ _rd_retire | selectattr('token_last_eight', 'in', [_rd_vault_token_now] + _rd_ten_holds)
-              | map(attribute='name') | join(', ') }}) - nothing deleted
-        quiet: true
-      tags: [never, retire]
-
-    - name: The admin's Argo CD tokens deleted
-      ansible.builtin.uri:
-        follow_redirects: none
-        url: "{{ forgejo_api }}/users/{{ forgejo_admin_user }}/tokens/{{ item.id }}"
-        method: DELETE
-        url_username: "{{ forgejo_admin_user }}"
-        url_password: "{{ forgejo_admin_password }}"
-        force_basic_auth: true
-        status_code: [204, 404]  # gone already is what it wants
-      loop: "{{ _rd_retire }}"
-      loop_control:
-        label: "{{ item.name }}"
-      register: _rd_retired
-      changed_when: true
-      no_log: true  # each item a token's last eight characters
-      tags: [never, retire]
-
-    # kubectl's last-applied annotation on forgejo-repo-creds holds the Secret as kubectl first applied it - the admin's
-    # username and token: the rollback's one copy of them (the ExternalSecret merged the reader's over the keys) until
-    # here, where those tokens are gone. Taken off on ten; the Secret gone (NotFound) holds none
-    - name: The last-applied annotation taken off forgejo-repo-creds
-      ansible.builtin.command:
-        argv: [kubectl, --kubeconfig, "{{ reader_kubeconfig }}", -n, argocd, annotate, secret, forgejo-repo-creds,
-               kubectl.kubernetes.io/last-applied-configuration-]
-      delegate_to: target
-      register: _rd_annotation
-      changed_when: >-
-        _rd_annotation.rc == 0 and ' annotated' in _rd_annotation.stdout
-        and 'not annotated' not in _rd_annotation.stdout
-      failed_when: false  # judged next: off, or the Secret NotFound - anything else fails the run
-      tags: [never, retire]
-
-    - name: The annotation off forgejo-repo-creds, or the Secret gone
-      ansible.builtin.assert:
-        that: _rd_annotation.rc == 0 or '(NotFound)' in _rd_annotation.stderr
-        fail_msg: >-
-          the admin's tokens deleted ({{ _rd_retire | map(attribute='name') | join(', ') or 'none left' }}), but the
-          last-applied annotation NOT taken off forgejo-repo-creds: {{ (_rd_annotation.stderr | default('')
-          | trim)[:200] }} - it still holds the admin's (now dead) credentials; rerun --tags retire
-        quiet: true
-      tags: [never, retire]
-
-    - name: The admin's Argo CD tokens retired
-      ansible.builtin.debug:
-        msg: >-
-          deleted: {{ _rd_retire | map(attribute='name') | join(', ') or 'none (gone already)' }} - remove
-          FORGEJO_READONLY_TOKEN from .env;
-          {{ 'last-applied annotation off forgejo-repo-creds' if _rd_annotation.rc == 0
-             else 'forgejo-repo-creds not found (NotFound) - no annotation to take off' }}
-      tags: [never, retire]

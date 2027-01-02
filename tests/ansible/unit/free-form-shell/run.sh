@@ -81,7 +81,7 @@ for f in files():
                 seen += 1
                 bad += [f"{f}: {t.get('name')}: {d}" for d in altered(value)]
 check(f"every free-form task (shell, command, raw, script...) as written ({seen} of them)", bad, [])
-check("free-form tasks found (the walk reaches them)", seen > 500, True)
+check("free-form tasks found (the walk reaches them)", seen > 300, True)
 print("free-form-shell: " + ("ALL-PASS" if not fails else f"{fails} FAILED"))
 sys.exit(1 if fails else 0)
 PY

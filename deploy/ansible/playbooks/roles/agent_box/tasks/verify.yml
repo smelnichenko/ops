@@ -1,7 +1,6 @@
 ---
 # Verification of everything the role sets up, read from the system itself: every box in turn (verify_box.yml), then
-# that nothing is left of the layout before boxes. Read-only; the first check that fails ends the run and says what to
-# do.
+# the factory's pause. Read-only; the first check that fails ends the run and says what to do.
 - name: Check preconditions and compute the limits
   ansible.builtin.include_tasks: figures.yml
 
@@ -15,43 +14,6 @@
     agent_box_user: "{{ agent_box_box.user }}"
     agent_box_toll_transparent_port: "{{ agent_box_box.transparent_port }}"
     agent_box_toll_names_port: "{{ agent_box_box.names_port }}"
-
-# The layout before boxes had one toll and one table of firewall rules for the host's one account
-# (before_boxes.yml). Left beside the boxes, that table would hold an account to that toll's ports, and that toll
-# would hold the keys of the one account for whoever reaches its ports.
-- name: Check for the units of the layout before boxes
-  ansible.builtin.stat:
-    path: "/etc/systemd/system/{{ item }}"
-  loop:
-    - toll.service
-    - agent-box-firewall.service
-  register: agent_box_before_units
-
-# As the read of a box's table: the loaded ruleset can only be listed as root.
-- name: List the loaded nftables tables
-  ansible.builtin.command:  # noqa: command-instead-of-module
-    cmd: /usr/sbin/nft list tables
-  become: true
-  register: agent_box_tables_live
-  changed_when: false
-  failed_when: false
-  check_mode: false
-
-- name: Check that nothing is left of the layout before boxes
-  vars:
-    agent_box_before_left: >-
-      {{ (agent_box_before_units.results | selectattr('stat.exists') | map(attribute='item') | list)
-         + (['the nftables table inet agent_box'] if 'table inet agent_box' in agent_box_tables_live.stdout_lines else []) }}
-  ansible.builtin.assert:
-    that:
-      - agent_box_tables_live.rc == 0
-      - agent_box_before_left == []
-    fail_msg: >-
-      Left of the layout before boxes, which had one account for the host:
-      {{ agent_box_before_left | join(', ') | default('nothing', true) }}; or sudo could not list the loaded tables
-      ("{{ (agent_box_tables_live.stderr | default('')) | trim | truncate(120) }}"). `task deploy:agent-box` removes it when
-      a box has the account that layout was for.
-    quiet: true
 
 # The factory's pause, where the inventory names its user: the script and the sudo rule as the role wrote them, root's.
 - name: Read the pause's script and sudo rule

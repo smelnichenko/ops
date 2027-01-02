@@ -1,15 +1,13 @@
 #!/usr/bin/env bash
 # inventory-diff.sh <expected> <actual> [allowed-missing]: diff two version inventories (scripts/version-inventory.sh),
-# ignoring what is not infrastructure: the application images CD moves (git.pmon.dev/schnappy/<app>), and the
-# image-build tools only the Vagrant node has (nerdctl, buildkitd: install_nerdctl_override). Exits non-zero when
-# anything else differs - except a CRD more (crd-name lines): upgrades add CRDs; one missing fails like any line.
+# ignoring what is not infrastructure: the application images CD moves (git.pmon.dev/schnappy/<app>). Exits non-zero
+# when anything else differs - except a CRD more (crd-name lines): upgrades add CRDs; one missing fails like any line.
 # Infrastructure built in git.pmon.dev (apt-cacher-ng) is compared: every git.pmon.dev/schnappy/ image was filtered,
 # and the apt-cacher-ng step passed with it still on 1.0.
 set -euo pipefail
 filter() {
   local apps='^image(-digest)? git\.pmon\.dev/schnappy/(admin|chat|chess|game-scp|hyperfoil|masi|monitor|site) '
-  local tools='^binary /usr/local/bin/(nerdctl|buildkitd) '
-  { grep -v -E "$apps|$tools" "$1" || true; } \
+  { grep -v -E "$apps" "$1" || true; } \
     | LC_ALL=C sort -u
 }
 # optional third argument: lines of <expected> that may be missing from <actual> (comments allowed), never different.

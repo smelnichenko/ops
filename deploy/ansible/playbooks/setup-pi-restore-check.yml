@@ -41,12 +41,9 @@
     # production's CNPG server in the store (infra's schnappy-production-data cnpg.backupServerName): the one restored -
     # never the newest of any cluster's (SonarQube's and Woodpecker's back up there too)
     pi_restore_check_pg_server: schnappy-production-postgres-pg19
-    # production's Postgres image per major: the 17 its chart ran (by its tag alone, never a digest), the 18 it ran to
-    # 2026-12-12 (18.7-system-trixie: the bullseye line ended at 18.6), the 19 it runs now, by its digest (infra's
-    # schnappy-production-data cnpg.imageName) - each kept: the check restores the major its backup holds
+    # production's Postgres image per major: the 19 it runs, by its digest (infra's schnappy-production-data
+    # cnpg.imageName) - the check restores the major its backup holds
     pi_restore_check_pg_images:
-      "17": "ghcr.io/cloudnative-pg/postgresql:17"
-      "18": "ghcr.io/cloudnative-pg/postgresql:18.7-system-trixie@sha256:c3c5892ccc22ed7767e3ba27dedfe6befe460d4b2a8aaa4b0371c1041b2dc701"
       "19": "ghcr.io/cloudnative-pg/postgresql:19.0-system-trixie@sha256:9bcb0686d78d4e9cd31e704c30356364d705233284e88c30f219460edf2257bf"
     # the etcd production runs after the upgrade (its etcdutl reads the snapshot), by the digest ten's kubelet pulled
     # 3.7.0-0 since Kubernetes 1.37.4 (2026-12-25): the snapshots are etcd 3.7's, and 3.6 does not read 3.7's data;

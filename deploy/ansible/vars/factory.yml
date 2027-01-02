@@ -16,11 +16,9 @@
 #   state             absent: taken off the factory (no state: on it); the entry can stay, a run then finds nothing
 # and for a project taken off:
 #   archive_repository  true: its repository archived (read-only, not deleted) once the rest is off
-#   boxes, env_names    its boxes' accounts and its keys' names in .env, when not the ones this mechanism gives
-#                       (<name>-<role>, FACTORY_<NAME>_...): the trial's, set up by hand before it
 factory_projects:
   # on the factory since 2027-01-01; its deploy order unchanged - a merge to main goes to test and production, as every
-  # merge does (the trial's rule of a machine merge to test only ended with the trial)
+  # merge does
   - name: masi
     repository: schnappy/masi
     board: masi
@@ -29,16 +27,6 @@ factory_projects:
       specification to the merged pull request.
     prefix: MASI
     intake_authors: [renovate-bot, sm]
-  # the trial of plan 138 (2026-12-24 to 2027-01-01), taken off 2027-01-01; set up by hand before this mechanism, so
-  # its boxes and keys have names of their own
-  - name: trial
-    state: absent
-    repository: schnappy/factory
-    board: Factory trial
-    archive_repository: true
-    boxes: [agent, reviewer, spec, intake]
-    env_names: [PACA_BUILDER_KEY, PACA_REVIEWER_KEY, PACA_SPEC_KEY, PACA_INTAKE_KEY, PACA_BUILDER_BRIDGE_TOKEN,
-                PACA_REVIEWER_BRIDGE_TOKEN, PACA_SPEC_BRIDGE_TOKEN, PACA_INTAKE_BRIDGE_TOKEN]
 
 # The board and the git server
 factory_paca_url: https://paca.pmon.dev
@@ -54,12 +42,11 @@ factory_paca_git_provider: com.paca.gitea
 factory_projects_present: "{{ factory_projects | rejectattr('state', 'defined') | list + (factory_projects
   | selectattr('state', 'defined') | selectattr('state', 'equalto', 'present') | list) }}"
 factory_projects_absent: "{{ factory_projects | selectattr('state', 'defined') | selectattr('state', 'equalto', 'absent') | list }}"
-# the boxes of the projects taken off: each one's own list, or <name>-<role>
+# the boxes of the projects taken off: <name>-<role>
 factory_boxes_absent: >-
   {%- set out = [] -%}
   {%- for p in factory_projects_absent -%}
-  {%- set _ = out.extend(p.boxes if p.boxes is defined else (factory_roles | map(attribute='role')
-      | map('regex_replace', '^', p.name ~ '-') | list)) -%}
+  {%- set _ = out.extend(factory_roles | map(attribute='role') | map('regex_replace', '^', p.name ~ '-') | list) -%}
   {%- endfor -%}
   {{ out }}
 
@@ -99,9 +86,8 @@ factory_roles:
     forgejo_permission: write
     forgejo_token_env: FACTORY_INTAKE_TOKEN
 
-# Every agent's settings on the board (the trial's, 2026-12-28 to 2027-01-01): Claude Code through the bridge in its
-# box, Opus 5.5 at effort high (Opus 5.6 is not used), two hours a session (the trial's 30 minutes were too short for a
-# card), one session at a time
+# Every agent's settings on the board: Claude Code through the bridge in its box, Opus 5.5 at effort high (Opus 5.6 is
+# not used), two hours a session (30 minutes were too short for a card), one session at a time
 factory_agent_settings:
   agent_type: acp
   acp_provider: claude-code

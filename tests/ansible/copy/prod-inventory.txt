@@ -4,12 +4,11 @@ argo-chart external-secrets external-secrets@3.0.0
 argo-chart istio-base base@1.32.2
 argo-chart istio-cni cni@1.32.2
 argo-chart istiod istiod@1.32.2
-argo-chart kagent kagent@0.9.9
-argo-chart kagent-crds kagent-crds@0.9.9
 argo-chart metrics-server metrics-server@3.14.0
+argo-chart paca paca@0.24.0
 argo-chart plugin-barman-cloud plugin-barman-cloud@0.9.0
 argo-chart porkbun-webhook cert-manager-webhook-porkbun@1.0.0
-argo-chart prometheus kube-prometheus-stack@96.9.4
+argo-chart prometheus kube-prometheus-stack@96.9.5
 argo-chart scylla-manager scylla-manager@v1.24.0
 argo-chart scylla-operator scylla-operator@v1.24.0
 argo-chart strimzi strimzi-kafka-operator@1.4.0
@@ -19,8 +18,6 @@ containerd-unit /usr/lib/systemd/system/containerd.service
 crd gateway-api v1.7.1
 crd prometheus-operator 0.96.0
 crd-name acraccesstokens.generators.external-secrets.io
-crd-name agentharnesses.kagent.dev
-crd-name agents.kagent.dev
 crd-name alertmanagerconfigs.monitoring.coreos.com
 crd-name alertmanagers.monitoring.coreos.com
 crd-name applications.argoproj.io
@@ -93,11 +90,7 @@ crd-name kafkas.kafka.strimzi.io
 crd-name kafkatopics.kafka.strimzi.io
 crd-name kafkausers.kafka.strimzi.io
 crd-name listenersets.gateway.networking.k8s.io
-crd-name mcpservers.kagent.dev
-crd-name memories.kagent.dev
 crd-name mfas.generators.external-secrets.io
-crd-name modelconfigs.kagent.dev
-crd-name modelproviderconfigs.kagent.dev
 crd-name nodeconfigs.scylla.scylladb.com
 crd-name objectstores.barmancloud.cnpg.io
 crd-name orders.acme.cert-manager.io
@@ -116,10 +109,8 @@ crd-name publications.postgresql.cnpg.io
 crd-name pushsecrets.external-secrets.io
 crd-name quayaccesstokens.generators.external-secrets.io
 crd-name referencegrants.gateway.networking.k8s.io
-crd-name remotemcpservers.kagent.dev
 crd-name requestauthentications.security.istio.io
 crd-name restores.velero.io
-crd-name sandboxagents.kagent.dev
 crd-name scheduledbackups.postgresql.cnpg.io
 crd-name schedules.velero.io
 crd-name scrapeconfigs.monitoring.coreos.com
@@ -143,7 +134,6 @@ crd-name tcproutes.gateway.networking.k8s.io
 crd-name telemetries.telemetry.istio.io
 crd-name thanosrulers.monitoring.coreos.com
 crd-name tlsroutes.gateway.networking.k8s.io
-crd-name toolservers.kagent.dev
 crd-name trafficextensions.extensions.istio.io
 crd-name udproutes.gateway.networking.k8s.io
 crd-name uuids.generators.external-secrets.io
@@ -159,17 +149,18 @@ helm argocd/argocd argo-cd-10.20.13 v3.6.7
 helm kube-system/cilium cilium-1.21.0-pre.5 1.21.0-pre.5
 image alpine 3.25
 image alpine/k8s 1.38.0
-image amazon/aws-cli 2.44.7
+image amazon/aws-cli 2.44.8
 image apache/kafka 4.3.1
 image busybox 1.38
+image busybox stable
+image caddy 2-alpine
 image centrifugo/centrifugo v6.10.6
-image clickhouse/clickhouse-server 26.8.73.10-alpine
+image clickhouse/clickhouse-server 26.8.74.6-alpine
 image cr.fluentbit.io/fluent/fluent-bit 5.2.2
 image curlimages/curl 8.24.0
 image docker.io/istio/install-cni 1.32.2
 image docker.io/istio/pilot 1.32.2
 image docker.io/istio/proxyv2 1.32.2
-image docker.io/library/postgres 18.3-alpine
 image docker.io/rancher/local-path-provisioner v0.0.39
 image docker.io/scylladb/scylla 2026.4.2
 image docker.io/scylladb/scylla-manager-agent 3.14.1
@@ -184,18 +175,22 @@ image ghcr.io/cloudnative-pg/plugin-barman-cloud v0.16.0
 image ghcr.io/cloudnative-pg/plugin-barman-cloud-sidecar v0.16.0
 image ghcr.io/cloudnative-pg/postgresql 19.0-system-trixie
 image ghcr.io/external-secrets/external-secrets v3.0.0
+image ghcr.io/paca-ai/paca-agent-runner 0.24.0
+image ghcr.io/paca-ai/paca-api 0.24.0
+image ghcr.io/paca-ai/paca-realtime 0.24.0
+image ghcr.io/paca-ai/paca-web 0.24.0
 image ghcr.io/versity/versitygw v1.12.0
 image git.pmon.dev/schnappy/admin f343820
+image git.pmon.dev/schnappy/agentmemory 1c7e43c
 image git.pmon.dev/schnappy/apt-cacher-ng 7b46aea
 image git.pmon.dev/schnappy/chat 9f262bc
 image git.pmon.dev/schnappy/chess 7e12bbc
 image git.pmon.dev/schnappy/game-scp eff8727
 image git.pmon.dev/schnappy/hyperfoil latest
-image git.pmon.dev/schnappy/masi 65a9ccb
+image git.pmon.dev/schnappy/masi d31da68
 image git.pmon.dev/schnappy/monitor 06779eb
-image git.pmon.dev/schnappy/site bc67e41
+image git.pmon.dev/schnappy/site 0a9784a
 image grafana/grafana 13.4.1
-image grafana/k6 2.4.0
 image grafana/mimir 3.2.7
 image grafana/tempo 3.1.2
 image nginx 1.31-alpine
@@ -228,6 +223,7 @@ image registry.k8s.io/kube-controller-manager v1.38.0
 image registry.k8s.io/kube-scheduler v1.38.0
 image registry.k8s.io/kube-state-metrics/kube-state-metrics v2.21.0
 image registry.k8s.io/metrics-server/metrics-server v0.9.0
+image rustfs/rustfs 1.0.7
 image scylladb/scylla 2026.3.8
 image scylladb/scylla 2026.4.2
 image scylladb/scylla-manager 3.14.1
@@ -235,14 +231,15 @@ image scylladb/scylla-manager-agent 3.14.1
 image scylladb/scylla-operator 1.24.0
 image sonarqube 26.12.0.136340-community
 image talinx/cert-manager-webhook-porkbun 1.0.0
+image valkey/valkey 8-alpine
 image valkey/valkey 9.2.2-alpine
 image velero/velero-plugin-for-aws v1.14.5
-image-digest amazon/aws-cli 2.44.7 fb403a6
+image-digest amazon/aws-cli 2.44.8 907b541
 image-digest curlimages/curl 8.24.0 7e4453d
 image-digest docker.io/scylladb/scylladb-node-exporter 1.13.1-4 caa344c
 image-digest ghcr.io/browserless/chromium v2.68.0 73ac8ef
 image-digest ghcr.io/cloudnative-pg/postgresql 19.0-system-trixie 9bcb068
-image-digest grafana/k6 2.4.0 d41bb79
+image-digest git.pmon.dev/schnappy/agentmemory 1c7e43c 85a141b
 image-digest opensearchproject/opensearch 3.10.1 e4376b2
 image-digest postgres 19-alpine 6b82e2d
 image-digest quay.io/cilium/cilium v1.21.0-pre.5 d39450b
@@ -259,7 +256,7 @@ kafka-metadata schnappy-production/schnappy-production 4.3-IV0
 os debian 13.8
 pi pi1 caddy 2.11.9
 pi pi1 consul 2.1.1
-pi pi1 forgejo 15.0.14
+pi pi1 forgejo 15.0.15
 pi pi1 glusterfs-server 11.1-6
 pi pi1 haproxy 3.0.11-1+deb13u4
 pi pi1 keepalived 1:2.3.3-1
@@ -272,7 +269,7 @@ pi pi1 vault 2.2.3
 pi pi1 versitygw 1.8.0
 pi pi2 caddy 2.11.9
 pi pi2 consul 2.1.1
-pi pi2 forgejo 15.0.14
+pi pi2 forgejo 15.0.15
 pi pi2 glusterfs-server 11.1-6
 pi pi2 haproxy 3.0.11-1+deb13u4
 pi pi2 keepalived 1:2.3.3-1

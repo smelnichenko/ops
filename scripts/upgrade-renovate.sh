@@ -1,16 +1,15 @@
 #!/usr/bin/env bash
-# The upgrade cycle's Renovate on the workstation - task upgrade:run's first half, task upgrade:check its --lookup (2026-11-15:
-# Renovate and the runner one task, started by hand, run locally - no CI cron).
+# The upgrade cycle's Renovate on the workstation - task upgrade:renovate, task upgrade:check its --lookup; started by
+# hand.
 # One run against infra, platform and ops, their policy the shared preset renovate/upgrade-cycle.json: one branch and
-# pull request per unit, the same name in each repo. Renovate never merges (automerge off) - the runner proves, applies.
+# pull request per unit, the same name in each repo. Renovate never merges (automerge off).
 #
 # The image pinned exactly; the bot's token (ops/.env RENOVATE_TOKEN) and a GitHub read token (RENOVATE_GITHUB_TOKEN,
 # only when set - an empty one sent as a token was a 401, 2026-11-14) passed by name, never on a command line; the
 # preset's one post-upgrade command allowed from renovate/allowed-commands.json (python3, gpg and xz: the -full image -
 # from 45 the default image has no python3);
-# no bind mount - Renovate clones into its own container. Its log in .copy/. Never beside a runner: the runner's lock
-# (.upgrade-cycle/lock) held while it runs - but the copy proof's smoke of a unit's new image (UPGRADE_RENOVATE_IMAGE, a
-# lookup run inside the runner, which holds it), memory-capped beside the copy's VMs.
+# no bind mount - Renovate clones into its own container. Its log in .copy/. One run at a time (.upgrade-cycle/lock) -
+# but the copy proof's smoke of a unit's new image (UPGRADE_RENOVATE_IMAGE), memory-capped beside the copy's VMs.
 #
 # --apps: the app repos' Renovate instead (task upgrade:apps:run; upgrade:apps:check its --lookup) - their dependency
 # pull requests, each repo's renovate.json extending renovate/apps.json; the same bot and image, by hand (monitor's and
@@ -42,14 +41,13 @@ if [ -n "${UPGRADE_RENOVATE_IMAGE:-}" ]; then
     { echo "REFUSED: UPGRADE_RENOVATE_IMAGE must be one renovate/renovate:x.y.z@sha256 pin" >&2; exit 2; }
   image=$UPGRADE_RENOVATE_IMAGE
 fi
-# never beside a runner (its lock): Renovate rebasing a unit's branches mid-proof throws the proof away, and a lookup by
-# hand beside a proof takes the memory the copy's VMs hold (the host guard's 2026-11-18 kill). The one exception the
-# runner's own: the copy proof's smoke of a unit's new image (task test:copy:renovate-image), a lookup run inside it - it
-# writes nothing, and its container capped (1536 MiB: the copy fully up leaves ~4 GB, the guard trips under 2)
+# one run at a time (its lock): Renovate rebasing a unit's branches under another run's. The one exception: the copy
+# proof's smoke of a unit's new image (task test:copy:renovate-image) - it writes nothing, and its container capped
+# (1536 MiB: the copy fully up leaves ~4 GB, the guard trips under 2)
 if [ -z "${UPGRADE_RENOVATE_IMAGE:-}" ]; then
   mkdir -p "$ops/.upgrade-cycle"
   exec 9>> "$ops/.upgrade-cycle/lock"
-  flock -n 9 || { echo "REFUSED: an upgrade run holds $ops/.upgrade-cycle/lock - Renovate not run beside it" >&2; exit 1; }
+  flock -n 9 || { echo "REFUSED: another run holds $ops/.upgrade-cycle/lock - Renovate not run beside it" >&2; exit 1; }
 fi
 RENOVATE_ALLOWED_COMMANDS=$(cat "$ops/renovate/allowed-commands.json")
 export RENOVATE_TOKEN RENOVATE_ALLOWED_COMMANDS
@@ -72,8 +70,8 @@ if [ -n "${RENOVATE_GITHUB_TOKEN:-}" ]; then
   export GITHUB_COM_TOKEN
   args+=(-e GITHUB_COM_TOKEN)
 else
-  # said, never silent: what the runner then refuses (scripts/upgrade-units.py notes - Renovate says nothing in the body)
-  echo "NO GITHUB TOKEN (RENOVATE_GITHUB_TOKEN in ops/.env is empty): Renovate fetches no release notes - the runner refuses majors, one-way units and family minors until it is set (a read-only GitHub token, no scopes)"
+  # said, never silent
+  echo "NO GITHUB TOKEN (RENOVATE_GITHUB_TOKEN in ops/.env is empty): Renovate fetches no release notes (a read-only GitHub token, no scopes)"
 fi
 mkdir -p "$ops/.copy"
 log=$ops/.copy/renovate-$(date +%Y%m%d-%H%M%S)-$$.log
@@ -93,19 +91,19 @@ report=$log.report.json
 sed -n '/^=== renovate report ===$/,$p' "$log" | tail -n +2 > "$report"
 sed -i '/^=== renovate report ===$/,$d' "$log"
 [ -s "$report" ] || rm -f "$report"
-# a run that logged an error or a fatal ended 0 all the same: its errors said, and the task stops before the runner
+# a run that logged an error or a fatal ended 0 all the same: its errors said, and the run fails
 if grep -qE '"level":(50|60)|^ *(ERROR|FATAL):' "$log"; then
-  echo "Renovate logged errors - the runner not started ($log):" >&2
+  echo "Renovate logged errors ($log):" >&2
   grep -E '"level":(50|60)|^ *(ERROR|FATAL):' "$log" | tail -n 20 >&2
   exit 1
 fi
 # every repository read through: one skipped (no renovate.json on its main - "disabled-no-config" -, an error result)
-# left the runner a unit's other halves missing - each repo finished, no result but done
+# left a unit's other halves missing - each repo finished, no result but done
 want=$(tr ',' '\n' <<< "$repos" | wc -l)
 done_n=$(grep -c 'INFO: Repository finished' "$log" || true)
 odd=$(grep -E '"result": "' "$log" | grep -v '"result": "done"' || true)
 if [ "$done_n" != "$want" ] || [ -n "$odd" ] || grep -q 'Repository is disabled' "$log"; then
-  echo "Renovate did not read every repository ($done_n of $want finished) - the runner not started ($log):" >&2
+  echo "Renovate did not read every repository ($done_n of $want finished) ($log):" >&2
   grep -E 'Repository is disabled|"result": "' "$log" | tail -n 20 >&2
   exit 1
 fi

@@ -7,7 +7,6 @@
 #      doctor's check of it passes (SSH_CREATE_AUTHORIZED_KEYS_FILE off - it failed on the file missing)
 #   3. the restart left pending on the first Pi made by the narrow run, the other Pi's Forgejo not restarted; each Pi's
 #      record the files it runs
-#   4. the old mirror's retired key gone from the mirror user's authorized_keys (Ansible still in: its own key kept)
 # and on the shared storage the planted orphan found and removed, the doctor reading none. Then git.pmon.dev through
 # each Pi's Caddy with that Pi's Forgejo stopped (setup-caddy.yml's fallback to the other Pi's), the VIP staying where it
 # was through 20 s of it (Forgejo's own check in keepalived gives it a minute). Then Caddy stopped on the VIP's Pi: the
@@ -23,16 +22,12 @@
 - name: Vagrant VMs only
   ansible.builtin.import_playbook: ../vagrant-only-play.yml
 
-- name: Each Pi's Forgejo - no sign-up, no git over SSH, the pending restart made, the old key gone
+- name: Each Pi's Forgejo - no sign-up, no git over SSH, the pending restart made
   hosts: pis
   become: true
   gather_facts: false
   vars:
     _forgejo: http://127.0.0.1:3000
-    retired: >-
-      {{ (lookup('file', playbook_dir ~ '/../../../deploy/ansible/playbooks/setup-velero.yml') | from_yaml
-          | selectattr('vars', 'defined') | map(attribute='vars') | selectattr('git_mirror_retired_keys', 'defined')
-          | first).git_mirror_retired_keys }}
   tasks:
     - name: Its sign-in page - the control
       ansible.builtin.uri:
@@ -93,7 +88,7 @@
       register: _doctor_keys
       changed_when: false
 
-    - name: No keys file (the planted one removed), its check passing
+    - name: No keys file, its check passing
       ansible.builtin.assert:
         that:
           - not _keys.stat.exists
@@ -130,17 +125,6 @@
           {{ inventory_hostname }}: Forgejo started {{ _starts.stdout_lines }} (plant, now) - restarted expected on
           {{ groups['pis'][0] }} alone; files {{ _record.stdout_lines[0] | default('?') }}, record
           {{ _record.stdout_lines[1] | default('none') }}
-        quiet: true
-
-    - name: The mirror user's authorized_keys
-      ansible.builtin.slurp:
-        src: "~{{ offsite_backup_user | default('sm') }}/.ssh/authorized_keys"
-      register: _ak
-
-    - name: The old mirror's key gone from it
-      ansible.builtin.assert:
-        that: (retired[0].split()[1]) not in (_ak.content | b64decode)
-        fail_msg: "{{ inventory_hostname }}: the old mirror's retired key still in {{ offsite_backup_user | default('sm') }}'s authorized_keys"
         quiet: true
 
     - name: The plant's note removed

@@ -7,14 +7,11 @@ deploy/ansible/vars/vault-recovery/
 deploy/ansible/venv
 # a leftover of the time collections were installed there (ansible.cfg's collections_path, kept empty)
 deploy/ansible/collections
-# DR drill run logs (task dr:drill)
-.dr/
-.cnpg-stats/
 __pycache__/
 .copy/
 # the retired upgrade test's working files - a checkout that ran it still has them
 .upgrade/
-# the upgrade cycle's state: its open pages, an apply's journal, its lock (scripts/upgrade-cycle.sh)
+# Renovate's lock (scripts/upgrade-renovate.sh)
 .upgrade-cycle/
 # the ssh configuration the VM tests (tests/agent-box, tests/factory) write for their VMs
 tests/agent-box/vagrant/vm.ssh

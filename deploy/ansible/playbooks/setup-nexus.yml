@@ -3,7 +3,7 @@
 #
 # Data model:
 #   - Binaries at /opt/nexus on both Pis (local, independent installs)
-#   - Runtime data at /mnt/data/nexus — a GlusterFS replica-2 volume shared
+#   - Runtime data at /mnt/data/nexus — a GlusterFS replica-3-arbiter volume shared
 #     between pi1 + pi2 (blobs + H2 DB live there); see setup-gluster.yml
 #   - systemd unit on both Pis, enabled=true but state=stopped
 #   - Keepalived's notify_master / notify_backup scripts (see

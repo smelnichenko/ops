@@ -1,10 +1,9 @@
 #!/bin/bash
 # A Kubernetes Secret's data never in Ansible's output: every task that reads one (k8s_info of kind Secret, registered),
 # writes one (k8s of kind Secret - its arguments hold the data) or prints one (kubectl get secret with an output other
-# than its name) is no_log. Ansible prints a task's result at -v and on a failure: the Velero credentials' wait printed
-# their S3 keys, a Keycloak diagnosis the Secret's whole data, a CI diagnosis the registry's credentials. A
-# read that prints only what is public - a certificate, a listing of keys - is named below with its reason, and each
-# one named must still be such a task (none left behind).
+# than its name) is no_log. Ansible prints a task's result at -v and on a failure: a Keycloak diagnosis printed the
+# Secret's whole data, a CI diagnosis the registry's credentials. A read that prints only what is public - a
+# certificate - is named below with its reason, and each one named must still be such a task (none left behind).
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 PY=python3
@@ -42,10 +41,6 @@ PUBLIC = {
         ("the CA certificate (ca.crt) alone",
          lambda x, t: bool(reads(x)) and all(re.findall(r"jsonpath=['\"]?([^'\"\s]*)", line) == [r"{.data.ca\.crt}"]
                                              for line in reads(x))),
-    ("tests/ansible/test-keycloak.yml", "DIAG events + describe + eso + secret"):
-        ("the Secret's key names alone",
-         lambda x, t: all(re.search(r"-o json\s*\|\s*python3 -c '[^']*sorted\(json\.load\(sys\.stdin\)\.get\(\"data\"", line)
-                          for line in reads(x))),
 }
 # kubectl get of a Secret printing more than its name: the resource where it stands among get's flags (-n x secret),
 # quoted, by kind/name, in a list (configmap,secret), its output (-o/--output other than name, a --template) before or
@@ -142,11 +137,10 @@ for f, n, w, _ in bad:
     print(f"    {f}: {n} - {w}, not no_log")
 check("the reads named public, each still a task that reads a Secret (none left behind)",
       sorted(set(PUBLIC) - public_seen), [])
-check("the tasks found: the lint sees Argo CD's client secret, the Velero credentials, the CNPG owner secret",
-      sorted(n for f, n, w, _ in found if n in ("The Secret its client secret is in", "Wait for Velero credentials secret",
+check("the tasks found: the lint sees Argo CD's client secret, the CNPG owner secret",
+      sorted(n for f, n, w, _ in found if n in ("The Secret its client secret is in",
                                                   "Is the CNPG owner secret there already")),
-      ["Is the CNPG owner secret there already", "The Secret its client secret is in",
-       "Wait for Velero credentials secret"])
+      ["Is the CNPG owner secret there already", "The Secret its client secret is in"])
 print("k8s-secret-reads: " + ("ALL-PASS" if not fails else f"{fails} FAILED"))
 sys.exit(1 if fails else 0)
 PYCHECK

@@ -32,9 +32,6 @@ clone:
       depth: 100
       # non-root: its credentials file in a HOME it can write
       home: /tmp
-      # a pull request's target too (origin/main): scripts/ci-build-hashes.sh's base, fetched with the clone's
-      # credentials - a step's own git has none
-      fetch_target_branch: true
     backend_options:
       kubernetes:
         # non-root: uid 1000 clones, so the steps after it (uid 1000) own the workspace

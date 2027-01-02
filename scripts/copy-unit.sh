@@ -97,62 +97,12 @@ PY
   ) || { echo "$istio_to"; exit 1; }
 fi
 if [ -n "$istio_to" ]; then
-  for f in deploy/ansible/playbooks/setup-istio.yml deploy/ansible/playbooks/setup-kubeadm.yml; do
-    v=$({ git -C "$ops_repo" show "$ops_ref:$f" 2> /dev/null || true; } | "$py" -c 'import sys, yaml
+  f=deploy/ansible/playbooks/setup-kubeadm.yml
+  v=$({ git -C "$ops_repo" show "$ops_ref:$f" 2> /dev/null || true; } | "$py" -c 'import sys, yaml
 d = yaml.safe_load(sys.stdin) or []
 print(((d[0].get("vars") or {}) if isinstance(d, list) and d and isinstance(d[0], dict) else {}).get("istio_version", ""))')
-    if [ -n "$v" ] && [ "$v" != "$istio_to" ]; then
-      echo "REFUSED: $branch moves istiod's chart to $istio_to, ops' istio_version in $f is $v (defaults-follow-production: its copy build and pre-pulled images would be another Istio)"
-      exit 1
-    fi
-  done
-fi
-
-# every other value ops restates from a production Argo chart (FOLLOW below) equals that chart's targetRevision at the
-# unit's refs - infra's app at its ref, ops' value at its ref: an infra unit moving a chart without ops' restatement (or
-# the other way round) builds the copy on one version and runs production on another (the wave-patches review,
-# 2026-11-27: only istio_version was held so)
-if [ "$infra_ref" != main ] || [ "$ops_ref" != main ]; then
-  follow_bad=$(INFRA="$src/infra" INFRA_REF="$infra_ref" OPS="$ops_repo" OPS_REF="$ops_ref" "$py" - <<'PY'
-import os, subprocess, yaml
-INFRA, INFRA_REF, OPS, OPS_REF = (os.environ[k] for k in ("INFRA", "INFRA_REF", "OPS", "OPS_REF"))
-APPS, KUBEADM = "clusters/production/argocd/apps", "deploy/ansible/playbooks/setup-kubeadm.yml"
-CHARTS = {"cert_manager_version": "cert-manager", "external_secrets_chart_version": "external-secrets",
-          "metrics_server_chart_version": "metrics-server", "cnpg_chart_version": "cloudnative-pg",
-          "plugin_barman_cloud_chart_version": "plugin-barman-cloud",
-          "strimzi_chart_version": "strimzi-kafka-operator", "scylla_operator_chart_version": "scylla-operator",
-          "scylla_manager_chart_version": "scylla-manager"}
-def show(repo, ref, path):
-    r = subprocess.run(["git", "-C", repo, "show", f"{ref}:{path}"], capture_output=True, text=True)
-    return r.stdout if r.returncode == 0 else ""
-names = subprocess.run(["git", "-C", INFRA, "ls-tree", "--name-only", f"{INFRA_REF}:{APPS}"], capture_output=True, text=True).stdout.split()
-revs = {}
-for n in names:
-    for doc in yaml.safe_load_all(show(INFRA, INFRA_REF, f"{APPS}/{n}")):
-        spec = (doc or {}).get("spec") or {} if isinstance(doc, dict) else {}
-        for src in spec.get("sources") or [spec.get("source") or {}]:
-            if src.get("chart"):
-                revs.setdefault(src["chart"], set()).add(str(src.get("targetRevision")))
-d = yaml.safe_load(show(OPS, OPS_REF, KUBEADM)) or []
-ops_vars = (d[0].get("vars") or {}) if isinstance(d, list) and d and isinstance(d[0], dict) else {}
-for var, chart in sorted(CHARTS.items()):
-    if var not in ops_vars:
-        continue
-    got = sorted(revs.get(chart, ()))
-    if got != [str(ops_vars[var])]:
-        print(f"{var} {ops_vars[var]} ({KUBEADM} at {OPS_REF}), production's Argo chart {chart} {got or 'not found'} (infra at {INFRA_REF})")
-# Scylla Manager's backend ScyllaDB: infra pins it by hand in production's scylla-manager values, ops restates it - the
-# inventory cannot tell it from the app's ScyllaDB (no namespace), so here it is held to infra's value itself
-MANAGER = "clusters/production/scylla-manager/values.yaml"
-pinned = (((yaml.safe_load(show(INFRA, INFRA_REF, MANAGER)) or {}).get("scylla") or {}).get("scyllaImage") or {}).get("tag")
-if "scylla_manager_scylla_tag" in ops_vars and str(pinned) != str(ops_vars["scylla_manager_scylla_tag"]):
-    print(f"scylla_manager_scylla_tag {ops_vars['scylla_manager_scylla_tag']} ({KUBEADM} at {OPS_REF}), production's {MANAGER} "
-          f"scylla.scyllaImage.tag {pinned} (infra at {INFRA_REF})")
-PY
-  ) || { echo "REFUSED: ops' restated Argo chart versions not read"; exit 1; }
-  if [ -n "$follow_bad" ]; then
-    echo "REFUSED: ops restates production's Argo charts and Scylla Manager's values (defaults-follow-production) and they disagree at the unit's refs - they move together:"
-    printf '  %s\n' "$follow_bad"
+  if [ -n "$v" ] && [ "$v" != "$istio_to" ]; then
+    echo "REFUSED: $branch moves istiod's chart to $istio_to, ops' istio_version in $f is $v (defaults-follow-production: the node's pre-pulled images would be another Istio)"
     exit 1
   fi
 fi
@@ -182,14 +132,10 @@ def istio_moves(path):
     """the unit moves ops' istio_version in path: its merge base against its tip (a branch cut before main moved it
     reads the old one, a move it never made)"""
     return play_vars(show(BASE, path) or "").get("istio_version") != play_vars(show(BRANCH, path) or "").get("istio_version")
-# the values ops restates from production's Argo charts and Scylla Manager's values (defaults-follow-production): they
-# move with the infra unit
-FOLLOW = {"cert_manager_version", "external_secrets_chart_version", "metrics_server_chart_version", "istio_version",
-          "argocd_chart_version", "cnpg_chart_version", "plugin_barman_cloud_chart_version", "strimzi_chart_version",
-          "scylla_operator_chart_version", "scylla_manager_chart_version", "scylla_manager_scylla_tag"}
+# the value ops restates from production's Argo charts (defaults-follow-production): it moves with the infra unit
+FOLLOW = {"istio_version"}
 # what setup-kubeadm.yml installs itself (no Argo app holds it), by its tag: the Gateway API's CRDs (the bundle's hash
 # moves with the version) and the local-path provisioner - proven by that tag of the playbook with the branch's values
-# (they were in FOLLOW, as if Argo moved them: the Gateway API unit got no step, run by hand in batch-1, 2026-11-29)
 KUBEADM_TAGS = {"gateway-api": ("gateway_api_version", "gateway_api_sha256"),
                 "local-path": ("local_path_provisioner_version",)}
 KUBEADM_TAGGED = {k for keys in KUBEADM_TAGS.values() for k in keys}
@@ -308,8 +254,7 @@ for path in changed:
         old, new = play_vars(show("main", path) or ""), play_vars(show(BRANCH, path) or "")
         if without_vars(show("main", path)) != without_vars(show(BRANCH, path)):
             refused.append(f"{path} (its tasks)")  # main's tasks are what the copy runs: a changed task is unproven
-        # every value it changes is handed to Ansible somewhere (a FOLLOW value by no-downgrade's loop, run on each
-        # tag): a version or a hash, whether or not this proof runs it
+        # every value it changes is handed to Ansible somewhere: a version or a hash, whether or not this proof runs it
         refused += pins(old, new, path)
         for k in sorted(set(old) | set(new)):
             if old.get(k) == new.get(k):
@@ -392,19 +337,6 @@ for path in changed:
             moved_values = {k: new[k] for k in moved if k in new}
             refused += pins({k: old.get(k) for k in moved}, moved_values, path)
             steps.append(("setup-caddy.yml", f"-e @{vars_file(moved_values, 'setup-caddy-vars.yml')}", False))
-    elif path == "deploy/ansible/playbooks/setup-istio.yml":
-        # Istio's version restated from production's istiod chart (defaults-follow-production): it moves with the infra
-        # unit, proven by Argo on the copy - no step of its own; anything else in it is unproven
-        old, new = play_vars(show("main", path) or ""), play_vars(show(BRANCH, path) or "")
-        moved = sorted(k for k in set(old) | set(new) if old.get(k) != new.get(k))
-        if without_vars(show("main", path)) != without_vars(show(BRANCH, path)):
-            refused.append(f"{path} (its tasks)")
-        elif set(moved) - FOLLOW:
-            refused.append(f"{path} {' '.join(sorted(set(moved) - FOLLOW))}")
-        elif "istio_version" in moved and not os.environ["ISTIO_TO"] and istio_moves(path):
-            refused.append(f"{path} istio_version (istiod's chart does not move with it)")
-        else:
-            refused += pins(old, new, path)
     elif path in VARS_FILES:
         text = show(BRANCH, path)
         if text is None:

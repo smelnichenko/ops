@@ -63,8 +63,6 @@
       git = ["git", "-c", "safe.directory=*"]  # the repositories are the mirror user's; this reads them as root
       out = {}
       for d in sorted(glob.glob(os.path.join(pidir, "*.git"))):
-          if ".pre-mirror-" in d:
-              continue  # kept aside: no repository of the mirror's
           name = os.path.basename(d)[:-4]
           run = lambda *a: subprocess.run(git + list(a), capture_output=True, text=True)
           refs = run("-C", d, "for-each-ref", "--format=%(refname) %(objectname)", "refs/heads", "refs/tags").stdout

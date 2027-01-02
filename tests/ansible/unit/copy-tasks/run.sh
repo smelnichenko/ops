@@ -139,12 +139,9 @@ check("  the light lane: the etcd snapshot, the mesh's two checks, the sweeper's
 check("  the Pis' lane: a refused database login, then what the planted states and production's runs left",
       ([c for _, c, _ in cmds("_copy:check:pis")], T["_copy:check:pis"].get("internal")),
       ([LOCK, "tests/ansible/copy/db-login-refused.sh", COPY + "forgejo-check.yml"], True))
-# the offsite git mirror installed on the copy as production's deploy:velero does it, after the build's settle (Argo CD
-# owning Velero by then - before it, the Velero play installed Velero and MinIO itself), before the checks read it
-velero = [i for i, (_, c, _) in enumerate(argo) if c == PB + "playbooks/setup-velero.yml"]
-settle = [i for i, (_, c, _) in enumerate(argo) if "argo-settled.yml" in c and "record_apps=true" in c]
-check("test:copy:argo: production's setup-velero.yml once, after the build's settle", (len(velero), bool(settle) and bool(velero)
-      and velero[0] > settle[0]), (1, True))
+# the offsite git mirror installed on the copy as production's deploy:velero does it, before the checks read it
+velero = [c for _, c, _ in argo if c == PB + "playbooks/setup-velero.yml"]
+check("test:copy:argo: production's setup-velero.yml once", len(velero), 1)
 v = T["test:copy:check"]["vars"]
 check("  run on its own: the refs and the change from copy-refs.sh, a caller's given ones first",
       (v["COPY_INFRA_REF"], v["COPY_PLATFORM_REF"], v["COPY_CHANGE"], v["INFRA_REF"], v["PLATFORM_REF"], v["CHANGE"]),

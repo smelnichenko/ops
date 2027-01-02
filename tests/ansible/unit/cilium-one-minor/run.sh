@@ -6,8 +6,7 @@
 # Cilium's tasks run (all, or --tags cilium) and a cluster exists. A pre-release (the owner's single exception,
 # 2026-12-25: 1.21.0-pre.5) through both of the file's Cilium tasks, the no-downgrade one rendered for its loop's
 # release: the chart's version read whole (cilium-1.21.0-pre.5, never "pre.5"), ordered as semver orders it (a
-# pre-release below its release) and counted as its minor - and External Secrets' chart, its name holding a hyphen, as
-# before.
+# pre-release below its release) and counted as its minor.
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 PY=python3
@@ -44,8 +43,7 @@ if nd is None:
 def no_downgrade(release, running, want):
     """The no-downgrade task's verdict for one release of its loop: the chart `running`, this run installing `want`."""
     v = {"_no_downgrade_helm": {"stdout": '[{"name":"%s","chart":"%s-%s"}]' % (release, release, running)},
-         "cilium_version": want, "external_secrets_chart_version": want, "external_secrets_by_helm": True,
-         "ansible_run_tags": ["all"]}
+         "cilium_version": want, "ansible_run_tags": ["all"]}
     v["item"] = {k: render(e, **v) for k, e in next(i for i in nd["loop"] if i["release"] == release).items()}
     for k, e in nd["vars"].items():
         v[k] = render(e, **v)
@@ -72,8 +70,6 @@ for running, want, ok, why in (("1.21.0-pre.5", "1.21.0-pre.5", True, "a re-run"
     check(f"Cilium {running} -> {want} ({why}): {'allowed' if ok else 'refused'}", allowed(running, want), ok)
 check("Cilium 1.21.0-pre.5 -> 1.20.6 refused by the no-downgrade task, 1.20.5 -> 1.22.0-pre.0 by the one-minor task",
       (no_downgrade("cilium", "1.21.0-pre.5", "1.20.6"), verdict("1.20.5", "1.22.0-pre.0")), (False, False))
-check("External Secrets (a hyphen in the chart's name) 2.15.0 -> 2.15.0 and -> 2.16.0: allowed; -> 2.14.1: refused",
-      [no_downgrade("external-secrets", "2.15.0", w) for w in ("2.15.0", "2.16.0", "2.14.1")], [True, True, False])
 w = t["when"]
 check("only where Cilium's tasks run and a cluster exists",
       [condition(w, _no_downgrade_cluster={"stat": {"exists": e}}, ansible_run_tags=tags) for e, tags in

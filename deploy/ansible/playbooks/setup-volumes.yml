@@ -1,6 +1,5 @@
 ---
-# Plan 132: ten's volumes on one LVM thin LV, so a store's upgrade can be undone by merging a snapshot back
-# (volumes-snapshot.yml) instead of restoring backups.
+# Plan 132: ten's volumes on one LVM thin LV, in a thin pool with room for a snapshot of them.
 #
 # The data disk (the host's `volumes_disk`: production /dev/nvme0n1, the copy /dev/vdb) becomes one volume group,
 # `data`, holding a thin pool of 90% of it. The pool holds one thin LV, `volumes`, sized to 60% of the pool and so never
@@ -10,21 +9,11 @@
 # - dmeventd extends the pool from the VG's unallocated 10% at 80%.
 #
 # The LV is mounted at the path local-path already uses, /opt/local-path-provisioner, so no PV, StorageClass or
-# provisioner setting changes.
-#
-# Two ways in:
-# - fresh: the path is empty or missing (a new build). The LV is mounted there before anything writes.
-# - migrate: the path holds volumes.
-#   1. kubelet stops and every container stops through the CRI, with a grace period so the databases shut down cleanly.
-#   2. containerd stops, after checking no container shim is left.
-#   3. rsync copies the volumes; a second pass must find nothing to copy.
-#   4. The old directory moves aside to `<path>.pre-lvm`, untouched (deleted later by hand, with the operator's OK). The
-#      LV is mounted, and containerd and kubelet start again.
-#   Any failure before the swap starts containerd and kubelet on the old directory.
+# provisioner setting changes. It is mounted while the path is empty or missing (a new build), before anything writes;
+# never over a path that holds volumes.
 #
 # A disk holding anything (a partition, a filesystem) is refused unless `-e volumes_wipe=<that device>` names it
-# exactly. Then its filesystems are unmounted, their fstab lines removed, and the disk wiped. Production's /mnt/storage
-# held nothing in use (2026-11-30).
+# exactly. Then its filesystems are unmounted, their fstab lines removed, and the disk wiped.
 #
 # Also installs the pool's metrics for node_exporter's textfile collector, every minute:
 # - lvm_thin_pool_data_percent and lvm_thin_pool_metadata_percent;
@@ -42,13 +31,10 @@
     volumes_pool: pool
     volumes_lv: volumes
     volumes_mount: /opt/local-path-provisioner
-    volumes_staging: /mnt/volumes-new
-    volumes_aside: "{{ volumes_mount }}.pre-lvm"
     volumes_pool_percent_of_vg: 90
     volumes_lv_percent_of_pool: 60
     volumes_metadata_size: 2G
     volumes_device: "/dev/mapper/{{ volumes_vg }}-{{ volumes_lv }}"
-    volumes_stop_grace_s: 120
     node_exporter_textfile_dir: /var/lib/node_exporter/textfile
   tasks:
     - name: The host names its data disk (inventory host var volumes_disk)
@@ -57,9 +43,9 @@
         fail_msg: "REFUSED: set volumes_disk for {{ inventory_hostname }} in the inventory (a whole disk, /dev/<name>)"
         quiet: true
 
-    - name: LVM, its thin-pool tools and rsync
+    - name: LVM and its thin-pool tools
       ansible.builtin.apt:
-        name: [lvm2, thin-provisioning-tools, rsync]
+        name: [lvm2, thin-provisioning-tools]
         state: present
 
     - name: What is there now - the volume group, the mount, the disk's contents
@@ -208,8 +194,9 @@
           lvchange --monitor y {{ volumes_vg }}/{{ volumes_pool }}
       changed_when: false
 
-    # the LV's fstab line only ever goes in with its mount: a line written before the copy would, on a reboot, mount the
-    # empty LV over the volumes and start every pod on nothing
+    # the LV's fstab line only ever goes in with its mount, and the mount only where the path holds nothing: a line
+    # written for a path that holds volumes would, on a reboot, mount the empty LV over them and start every pod on
+    # nothing
     - name: Fresh - mounted where nothing is yet, then its fstab line
       ansible.builtin.shell:
         executable: /bin/bash
@@ -221,78 +208,6 @@
           echo "{{ volumes_device }} {{ volumes_mount }} ext4 defaults,noatime 0 2" >> /etc/fstab
       changed_when: true
       when: _mounted_from != volumes_device and not _held
-
-    - name: Migrate - the volumes copied onto the LV with every container stopped
-      when: _mounted_from != volumes_device and _held
-      block:
-        - name: The LV at the staging path
-          ansible.builtin.shell:
-            executable: /bin/bash
-            cmd: |
-              set -euo pipefail
-              mkdir -p {{ volumes_staging }}
-              findmnt -no SOURCE {{ volumes_staging }} > /dev/null || mount {{ volumes_device }} {{ volumes_staging }}
-          changed_when: true
-
-        - name: Every container stopped
-          ansible.builtin.include_tasks: tasks/node-containers-stop.yml
-
-        - name: The volumes copied - then a second pass must find nothing left to copy
-          ansible.builtin.shell:
-            executable: /bin/bash
-            cmd: |
-              set -euo pipefail
-              start=$(date +%s)
-              rsync -aHAXS --delete --numeric-ids {{ volumes_mount }}/ {{ volumes_staging }}/
-              left=$(rsync -aHAXSn --delete --numeric-ids --itemize-changes {{ volumes_mount }}/ {{ volumes_staging }}/ | grep -v '^\.d' || true)
-              [ -z "$left" ] || { echo "the second pass would still copy:"; echo "$left" | head -20; exit 1; } >&2
-              echo "copied in $(( $(date +%s) - start )) s: $(du -s --block-size=1M {{ volumes_staging }} | cut -f1) MB"
-          register: _copy
-          changed_when: true
-
-        - name: The old directory aside, the LV mounted in its place
-          ansible.builtin.shell:
-            executable: /bin/bash
-            cmd: |
-              set -euo pipefail
-              umount {{ volumes_staging }}
-              mode=$(stat -c %a {{ volumes_mount }})
-              mv {{ volumes_mount }} {{ volumes_aside }}
-              mkdir -m "$mode" {{ volumes_mount }}
-              mount {{ volumes_device }} {{ volumes_mount }}
-              sed -i '\#^{{ volumes_device }}[[:space:]]#d' /etc/fstab
-              echo "{{ volumes_device }} {{ volumes_mount }} ext4 defaults,noatime 0 2" >> /etc/fstab
-          changed_when: true
-
-        - name: Containerd and kubelet started again
-          ansible.builtin.systemd:
-            name: "{{ item }}"
-            state: started
-          loop: [containerd, kubelet]
-
-        - name: Copied
-          ansible.builtin.debug:
-            msg: "MIGRATED: {{ _copy.stdout_lines | last }}; the old directory kept at {{ volumes_aside }}"
-      rescue:
-        - name: Failed - the old directory back in service, containerd and kubelet started
-          ansible.builtin.shell:
-            executable: /bin/bash
-            cmd: |
-              set -uo pipefail
-              findmnt -no SOURCE {{ volumes_staging }} > /dev/null && umount {{ volumes_staging }}
-              if findmnt -no SOURCE {{ volumes_mount }} > /dev/null; then :; elif [ -d {{ volumes_aside }} ]; then
-                rmdir {{ volumes_mount }} 2> /dev/null; mv {{ volumes_aside }} {{ volumes_mount }}
-              fi
-              sed -i '\#^{{ volumes_device }}[[:space:]]#d' /etc/fstab
-              systemctl start containerd kubelet
-          changed_when: true
-
-        - name: Stopped - nothing was lost, the volumes run from the old directory
-          ansible.builtin.fail:
-            msg: >-
-              MIGRATION FAILED at "{{ ansible_failed_task.name }}": {{ ansible_failed_result.msg | default('') }}
-              {{ ansible_failed_result.stderr | default('') }} - the old directory is in service again, containerd and
-              kubelet started; the LV is left unmounted
 
     - name: The pool's metrics for node_exporter, every minute
       ansible.builtin.copy:

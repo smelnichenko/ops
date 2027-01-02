@@ -1,16 +1,7 @@
 # A part of argocd-reader's cases: run by drive.py (exec'd in its globals - its fakes, fixtures and helpers), one part a
 # harness (argocd-reader, -2, -3, -4), so the suite runs the four side by side - one was ~70 playbook runs in a row,
 # the unit step's whole critical path (~15 min of its 15 in CI, 2026-11-28). Each part resets the fakes it reads.
-# the refusals, from the state they read: production's first run and a rerun, made again (part 1 was still the
-# suite's longest harness)
-reset()
-rc, out = run()
-check("refusals' setup: the first run passes", (rc, tail(out) if rc else ""), (0, ""))
-time.sleep(1.1)
-rc, out = run()
-s2, v2 = fstate(), kv()
-check("refusals' setup: the rerun passes", (rc, tail(out) if rc else ""), (0, ""))
-
+# the refusals, each from production's state
 # ── refused, nothing minted, Vault not written ───────────────────────────────────────────────────────────────────
 for label, edit, said in (
         ("a team of that name with someone else in it (sm in argocd-read)",
@@ -30,12 +21,12 @@ for label, edit, said in (
                                                "permissions": {"admin": True, "push": False}}),
          "REFUSED: argocd-reader pushes to nothing, administers schnappy/infra"),
         ("the reader made admin, Forgejo not making it a user again", None, "REFUSED: argocd-reader is argocd-reader, admin True")):
-    st2 = copy.deepcopy(s2["state"])
+    st2 = fixture()
     if edit and "administers infra" not in label:
         edit(st2)
     elif not edit:
         st2["users"][BOT]["is_admin"] = True
-    reset(st2, {PATH_V: dv(v2)})
+    reset(st2)
     if edit and "administers infra" in label:
         edit(st2)  # a fault, posted after the reset
     if not edit:
@@ -43,19 +34,18 @@ for label, edit, said in (
     rc, out = run()
     check(f"refused: {label} - said; no token minted, Vault not written",
           (rc != 0, said in flat(out), mints(fstate()), kv()["writes"]), (True, True, [], []))
-# infra naming another org's repository on the host - an infra of its own (this case read part 1's derivation fixture
-# before the parts ran apart)
+# infra naming another org's repository on the host - an infra of its own
 d = os.path.join(W, "infra-other-org")
 infra_fixture(d, {"o.yaml": [{"apiVersion": "argoproj.io/v1alpha1", "kind": "Application", "metadata": {"name": "o"},
                               "spec": {"source": {"repoURL": "https://git.pmon.dev/other/x.git"}}}]})
 write_vars(d)
-reset(copy.deepcopy(s2["state"]), {PATH_V: dv(v2)})
+reset()
 rc, out = run()
 check("refused: infra names a repository of another org on the host - the derivation fails the run, nothing minted",
       (rc != 0, "not a repository of schnappy" in flat(out), mints(fstate())), (True, True, []))
 write_vars()
 committed(pulls=("chat",))
-reset(copy.deepcopy(s2["state"]), {PATH_V: dv(v2)})
+reset()
 rc, out = run()
 check("refused: infra's main derives a repository the committed list lacks (monitor) - said, the commit named, "
       "nothing minted",
@@ -63,7 +53,7 @@ check("refused: infra's main derives a repository the committed list lacks (moni
 for label, code in (("lacks a repository Applications clone (platform)", ("infra",)),
                     ("names one no Application clones (admin)", ("admin", "infra", "platform"))):
     committed(code=code)
-    reset(copy.deepcopy(s2["state"]), {PATH_V: dv(v2)})
+    reset()
     rc, out = run()
     check(f"refused: the committed list {label} - said, nothing minted, Vault not written",
           (rc != 0, f"REFUSED: infra main {INFRA_COMMIT} has Argo CD read" in flat(out), mints(fstate()),
@@ -73,55 +63,13 @@ committed()
 open(os.path.join(INFRA, "clusters", "production", "argocd", "apps", "wip.yaml"), "w").write(
     "apiVersion: argoproj.io/v1alpha1\nkind: Application\nmetadata: {name: w}\n"
     "spec: {source: {repoURL: 'https://git.pmon.dev/other/x.git'}}\n")
-reset(copy.deepcopy(s2["state"]), {PATH_V: dv(v2)})
+reset()
 rc, out = run()
 os.remove(os.path.join(INFRA, "clusters", "production", "argocd", "apps", "wip.yaml"))
 check("a working-tree edit of infra (uncommitted) is never read - main is: the run passes", (rc, tail(out) if rc else ""),
       (0, ""))
 
-seed = yaml.safe_load(open(SEED))[0]
-flat_tasks = []
-
-
-def walk(ts):
-    for t in ts or []:
-        flat_tasks.append(t)
-        for k in ("block", "rescue", "always"):
-            walk(t.get(k))
-
-
-walk(seed["tasks"])
-pick = [t for t in flat_tasks if t.get("name") in ("Read argocd/forgejo-readonly (its token is setup-argocd-reader's)",
-                                                   "Seed argocd/forgejo-readonly token")]
-required = next(t for t in flat_tasks if "Validate required env-sourced" in (t.get("name") or ""))["loop"]
-check("seed: its argocd/forgejo-readonly read and write found; .env's FORGEJO_READONLY_TOKEN no longer required",
-      (len(pick), "FORGEJO_READONLY_TOKEN" in required), (2, False))
-SEED_PLAY = os.path.join(W, "seed.yml")
-yaml.safe_dump([{"name": "seed's argocd/forgejo-readonly", "hosts": "localhost", "connection": "local",
-                 "gather_facts": False, "vars": {"vault_addr": f"http://127.0.0.1:{VP}", "vault_token_value": VAULT_TOKEN},
-                 "tasks": pick}], open(SEED_PLAY, "w"), sort_keys=False)
-
-
-def seed_run(kvs, env):
-    vault("POST", "/_reset", kvs)
-    r = subprocess.run([AP, "-i", "localhost,", SEED_PLAY], capture_output=True, text=True, cwd=W, env=dict(ENV, **env))
-    return r.returncode, kv()
-
-
-BOTV = {"token": "reader-token-0000", "username": BOT, "retire_last_eight": "aaaaaaaa"}
-rc, after = seed_run({PATH_V: {"data": dict(BOTV), "version": 4}}, ENVR)
-check("seed: Vault's token, username and record kept over .env's old admin token, written with the version read",
-      (rc, dv(after), [w["cas"] for w in after["writes"]]), (0, {"data": BOTV, "version": 5}, [4]))
-rc, after = seed_run({}, {"FORGEJO_READONLY_TOKEN": "vagrant-not-a-token"})
-check("seed: a first install takes the token from .env (the Vagrant copy's placeholder)",
-      (rc, dv(after)["data"], [w["cas"] for w in after["writes"]]), (0, {"token": "vagrant-not-a-token"}, [0]))
-vault("POST", "/_reset", {PATH_V: {"data": dict(BOTV), "version": 4}})
-vault("POST", "/_fail", {"method": "GET", "path": "forgejo-readonly", "status": 503, "error": "Vault is sealed"})
-r = subprocess.run([AP, "-i", "localhost,", SEED_PLAY], capture_output=True, text=True, cwd=W, env=dict(ENV, **ENVR))
-check("seed: a sealed Vault fails the seed - nothing written over the reader's token",
-      (r.returncode != 0, kv()["writes"], dv(kv())["data"]), (True, [], BOTV))
-
-# ── setup-argocd no longer mints on the admin ────────────────────────────────────────────────────────────────────
+# ── setup-argocd: the repo-creds Secret's url alone ──────────────────────────────────────────────────────────────
 SA = yaml.safe_load(open(os.path.join(ROOT, "deploy/ansible/playbooks/setup-argocd.yml")))
 sa_text = yaml.safe_dump(SA)
 creds = [t for p in SA for t in (p.get("tasks") or []) if "forgejo-repo-creds" in yaml.safe_dump(t)]
@@ -135,17 +83,12 @@ yaml.safe_dump([{"name": "setup-argocd's repo-creds tasks", "hosts": "target", "
                  "tasks": [{"name": "tasks/argocd-repo-creds.yml", "ansible.builtin.include_tasks":
                             os.path.join(ROOT, "deploy/ansible/playbooks/tasks/argocd-repo-creds.yml")}]}],
                open(REPO_PLAY, "w"), sort_keys=False)
-# the reader as task deploy:argocd-reader makes it: its account, its teams, its token in Vault
-reset()
-rc0, out0 = run()
-READER_TOKEN = (dv(kv())["data"] or {}).get("token", "none")
-READER_STATE = copy.deepcopy(fstate()["state"])
-READER_KV = {PATH_V: copy.deepcopy(dv(kv()))}
 
 
 def repo_reset(creds=("", ""), kvs=None):
-    forgejo("POST", "/_reset", copy.deepcopy(READER_STATE))
-    vault("POST", "/_reset", copy.deepcopy(kvs or READER_KV))
+    """The reader as production has it (its account, its teams, its token in Vault), forgejo-repo-creds as given."""
+    forgejo("POST", "/_reset", fixture())
+    vault("POST", "/_reset", copy.deepcopy(kvs or VAULT_FIXTURE))
     ten(creds={"forgejo-repo-creds": creds})
     open(os.path.join(W, "kubectl.log"), "w").close()
 
@@ -160,9 +103,9 @@ sec = json.load(open(K8S))["secrets"]["forgejo-repo-creds"]
 check("setup-argocd on a rebuild (forgejo-repo-creds without credentials): argocd-reader and its token from Vault (read "
       "on the Pi holding the VIP), proven first (infra read with it from ten), patched in on kubectl's stdin; its url "
       "and type kept",
-      (rc0, rc, sec["username"], sec["password"] == READER_TOKEN, sec["url"], sec["type"],
+      (rc, sec["username"], sec["password"] == HELD, sec["url"], sec["type"],
        "patch secret -n argocd" in kubectl_calls(), len(infra_read_with_token())),
-      (0, 0, BOT, True, "https://git.pmon.dev", "git", True, 1))
+      (0, BOT, True, "https://git.pmon.dev", "git", True, 1))
 open(os.path.join(W, "kubectl.log"), "w").close()
 rc, out = run(play=REPO_PLAY)
 check("setup-argocd again (credentials there): left alone - no patch", (rc, "patch secret -n argocd" in kubectl_calls(),
@@ -172,10 +115,11 @@ repo_reset(creds=("forgejo_admin", ""))
 rc, out = run(play=REPO_PLAY)
 sec = json.load(open(K8S))["secrets"]["forgejo-repo-creds"]
 check("setup-argocd with a half-filled forgejo-repo-creds (a username, no password): argocd-reader's credentials patched in",
-      (rc, sec["username"], sec["password"] == READER_TOKEN), (0, BOT, True))
-repo_reset(kvs={PATH_V: {"data": {"token": READONLY}, "version": 1}})
+      (rc, sec["username"], sec["password"] == HELD), (0, BOT, True))
+repo_reset(kvs={PATH_V: {"data": {"token": "n" * 40}, "version": 1}})
 rc, out = run(play=REPO_PLAY)
-check("setup-argocd on a rebuild with no argocd-reader in Vault: refused, said - the Secret left as it is",
+check("setup-argocd on a rebuild with no argocd-reader in Vault (a token, no username): refused, said - the Secret "
+      "left as it is",
       (rc != 0, "run task deploy:argocd-reader first" in flat(out), "patch secret -n argocd" in kubectl_calls()),
       (True, True, False))
 repo_reset(kvs={PATH_V: {"data": {"token": "f" * 40, "username": BOT}, "version": 1}})
@@ -197,7 +141,7 @@ repo_reset()
 rc, out = run(play=REPO_PLAY)
 sec = json.load(open(K8S))["secrets"]["forgejo-repo-creds"]
 check("setup-argocd with pi2 holding the VIP, Vault's root token on pi2 alone: read there - the patch made",
-      (rc, tail(out) if rc else "", sec["username"], sec["password"] == READER_TOKEN), (0, "", BOT, True))
+      (rc, tail(out) if rc else "", sec["username"], sec["password"] == HELD), (0, "", BOT, True))
 vip_on("pi1")
 write_vars()
 SA_TASKS = [t for p_ in SA for t in (p_.get("tasks") or [])]
@@ -220,18 +164,9 @@ check("the Vagrant copy's build (test:copy:argo): the reader on the copy's inven
        "reader_repos_file=../../../tests/ansible/copy/vagrant-argocd-reader-repos.yml" in tf[reader]
        if reader >= 0 else None, VAG),
       (True, True, True, {"argocd_reader_code": ["infra", "platform"], "argocd_reader_pulls": []}))
-# every build of a cluster from nothing runs setup-argocd only after the reader (its repo-creds credentials come from
-# Vault's reader token) - the Vagrant ones after the mirror (the reader derives from infra's main there), as the copy's
+# a build of production from nothing runs setup-argocd only after the reader (its repo-creds credentials come from
+# Vault's reader token)
 TASKS = yaml.safe_load(open(os.path.join(ROOT, "Taskfile.yml")))["tasks"]
-for name in ("test:multi-env", "test:ephemeral-env-clean"):
-    tf = [c["cmd"] if isinstance(c, dict) and "cmd" in c else str(c) for c in TASKS[name]["cmds"]]
-    mirror, reader, argocd = at("vagrant-gitops-mirror.py"), at("playbooks/setup-argocd-reader.yml"), at(
-        "playbooks/setup-argocd.yml")
-    check(f"{name}: the mirror, then the reader on the copy's inventory with the copy's committed list, then "
-          "setup-argocd",
-          (0 <= mirror < reader < argocd, "-i inventory/vagrant.yml" in tf[reader] if reader >= 0 else None,
-           "reader_repos_file=../../../tests/ansible/copy/vagrant-argocd-reader-repos.yml" in tf[reader]
-           if reader >= 0 else None), (True, True, True))
 tf = [c["cmd"] if isinstance(c, dict) and "cmd" in c else str(c) for c in TASKS["deploy:full"]["cmds"]]
 seed, reader, argocd = at("playbooks/seed-vault-secrets.yml"), at("playbooks/setup-argocd-reader.yml"), at(
     "playbooks/setup-argocd.yml")

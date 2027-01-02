@@ -1,8 +1,7 @@
 """The argocd-reader harness's cases (run.sh starts it): the REAL setup-argocd-reader.yml run by ansible-playbook against
 the ci-bot harness's fake Forgejo and fake Vault (the real community.hashi_vault modules talk to it), ten's kubectl a
-stub reading a state file, an infra checkout of fixtures the repositories are derived from, every process's command
-line watched for secrets, curl & co fenced; then scripts/argocd-repos.py alone, and seed-vault-secrets.yml's own
-argocd/forgejo-readonly tasks.
+stub reading a state file, an infra checkout of fixtures the repositories are derived from, curl & co fenced; then
+scripts/argocd-repos.py alone.
 argv: <ansible-playbook> <work dir> [<parts, e.g. 1 or 1,2>] [<harness name>]. Prints PASS/FAIL lines and "<name>: ALL-PASS" or "<name>: N FAILED".
 """
 import atexit
@@ -26,12 +25,12 @@ ROOT = os.getcwd()
 H = os.path.join(ROOT, "tests/ansible/unit/argocd-reader")
 FAKES = os.path.join(ROOT, "tests/ansible/unit/ci-bot")
 PB = os.path.join(ROOT, "deploy/ansible/playbooks/setup-argocd-reader.yml")
-SEED = os.path.join(ROOT, "deploy/ansible/playbooks/seed-vault-secrets.yml")
 REPOS = os.path.join(ROOT, "scripts/argocd-repos.py")
 BOT, ORG, VIP, PATH_V = "argocd-reader", "schnappy", "192.168.11.5", "argocd/forgejo-readonly"
 ADMIN_PW = "adm'\"$(touch " + W + "/ran)`touch " + W + "/ran2`\\:pw"
 VAULT_TOKEN = "hvs.TEST" + secrets.token_hex(12)
-READONLY, ADMIN_ARGO, PUSH = (secrets.token_hex(20) for _ in range(3))
+# the reader's token Vault and ten hold when a case starts, and its name (a run long past)
+HELD, HELD_NAME = secrets.token_hex(20), "argocd-reader-20261027T101500"
 fails = 0
 procs = []
 atexit.register(lambda: [p.kill() for p in procs])
@@ -212,7 +211,15 @@ def tok(i, user, name, sha1, scopes):
     return str(i), {"id": i, "user": user, "name": name, "sha1": sha1, "token_last_eight": sha1[-8:], "scopes": scopes}
 
 
-def fixture():
+WANT_SCOPE = ({"is_admin": False, "must_change_password": False, "prohibit_login": False, "active": True},
+              {"argocd-read": ("read", {"repo.code": "read"}, False, False, ["infra", "platform"], [BOT]),
+               "argocd-pulls": ("read", {"repo.code": "read", "repo.pulls": "read"}, False, False, ["chat", "monitor"],
+                                [BOT])})
+
+
+def fixture(reader=True):
+    """Forgejo as production has it: the reader with its two teams and the token Vault and ten hold. reader=False: a
+    Forgejo with no reader yet (a first install)."""
     users = {
         "forgejo_admin": {"id": 1, "login": "forgejo_admin", "email": "admin@pmon.dev", "password": ADMIN_PW,
                           "is_admin": True, "prohibit_login": False, "active": True, "must_change_password": False},
@@ -222,9 +229,15 @@ def fixture():
     every = {u: "owner" for u in ("repo.code", "repo.packages", "repo.issues", "repo.pulls")}
     teams = {"1": {"id": 1, "name": "Owners", "description": "", "permission": "owner", "units_map": every,
                    "includes_all_repositories": True, "can_create_org_repo": True, "members": ["sm"], "repos": []}}
-    tokens = dict([tok(10, "forgejo_admin", "argocd-20260405T154834", ADMIN_ARGO, ["read:repository"]),
-                   tok(11, "forgejo_admin", "readonly", READONLY, ["read:repository"]),
-                   tok(13, "forgejo_admin", "woodpecker-push", PUSH, ["write:repository"])])
+    tokens = {}
+    if reader:
+        users[BOT] = {"id": 3, "login": BOT, "email": "argocd-reader@pmon.dev", "password": secrets.token_hex(20),
+                      "is_admin": False, "prohibit_login": False, "active": True, "must_change_password": False}
+        for i, (name, (permission, units, _, _, repos, members)) in enumerate(WANT_SCOPE[1].items()):
+            teams[str(5 + i)] = {"id": 5 + i, "name": name, "description": "", "permission": permission,
+                                 "units_map": dict(units), "includes_all_repositories": False,
+                                 "can_create_org_repo": False, "members": list(members), "repos": list(repos)}
+        tokens = dict([tok(10, BOT, HELD_NAME, HELD, ["read:repository"])])
     repos = {r: {"private": True} for r in ("infra", "platform", "monitor", "chat", "admin", "masi")}
     repos["handbook"] = {"private": False}
     return {"seq": 100, "org": ORG, "users": users, "teams": teams, "tokens": tokens, "repos": repos,
@@ -232,39 +245,23 @@ def fixture():
                     "chat": [{"number": 6, "state": "open", "closed_at": None}]}}
 
 
-VAULT_FIXTURE = {PATH_V: {"data": {"token": READONLY, "kept": "keep-me"}, "version": 2}}
+VAULT_FIXTURE = {PATH_V: {"data": {"token": HELD, "username": BOT, "kept": "keep-me"}, "version": 2}}
+SYNCED = {"forgejo-readonly-token": "True", "forgejo-repo-creds-es": "True", "vault-cleanup-token": "True"}
 
 
-def app(name, url, errors=()):
-    return {"metadata": {"name": name}, "spec": {"source": {"repoURL": url}},
-            "status": {"conditions": [{"type": e, "message": "x"} for e in errors]}}
-
-
-APPS = [app("root", "https://git.pmon.dev/schnappy/infra.git"), app("cm", "https://charts.jetstack.io",
-                                                                     ["ComparisonError"])]
-
-
-def ten(down=False, ready=None, readonly=READONLY, creds=None, apps=None, annotated=True, kagent=READONLY,
-        repos=None, annotate_fault=None):
-    """ten's view: argocd's ExternalSecrets (forgejo-readonly-token Ready; the repo-creds one only when given), the
-    readonly token, forgejo-repo-creds's username and password (the admin's, before the switch) and its last-applied
-    annotation, kagent's copy of the readonly token (kagent/kagent-skills-git; None: kagent's namespace gone), other
-    repository credentials (repos: name -> (username, password, url)), the Applications (a chart's in error - not on
-    Forgejo)."""
-    creds = creds or {"forgejo-repo-creds": ("forgejo_admin", ADMIN_ARGO)}
+def ten(down=False, ready=None, readonly=HELD, creds=None, repos=None, argocd=True):
+    """ten's view: argocd's ExternalSecrets (Ready unless given), the readonly token, forgejo-repo-creds's username
+    and password (the reader's, Vault's token), other repository credentials (repos: name -> (username, password,
+    url)). argocd=False: a cluster with no Argo CD yet (a first install) - none of them there."""
+    creds = creds or {"forgejo-repo-creds": (BOT, HELD)}
     secrets_ = {"forgejo-readonly-token": {"token": readonly}}
     secrets_.update({n: {"username": u, "password": p, "url": "https://git.pmon.dev", "type": "git"}
                      for n, (u, p) in creds.items()})
     secrets_.update({n: {"username": u, "password": p, "url": url, "type": "git"}
                      for n, (u, p, url) in (repos or {}).items()})
     labels = dict({n: "repo-creds" for n in creds}, **{n: "repository" for n in repos or {}})
-    json.dump({"down": down, "ready": dict({"forgejo-readonly-token": "True", "vault-cleanup-token": "True"},
-                                           **(ready or {})), "secrets": secrets_, "labels": labels,
-               "other": {"kagent": {"kagent-skills-git": {"token": kagent}}} if kagent is not None else {},
-               "annotations": {"forgejo-repo-creds": ["kubectl.kubernetes.io/last-applied-configuration"]
-                               if annotated else []},
-               "annotate_fault": annotate_fault,
-               "apps": APPS if apps is None else apps}, open(K8S, "w"))
+    json.dump({"down": down, "ready": dict(SYNCED, **(ready or {})) if argocd else {},
+               "secrets": secrets_ if argocd else {}, "labels": labels if argocd else {}}, open(K8S, "w"))
 
 
 def kubectl_calls():
@@ -296,10 +293,6 @@ def bot_tokens(s):
     return sorted((t for t in s["state"]["tokens"].values() if t["user"] == BOT), key=lambda t: t["id"])
 
 
-def admin_names(s):
-    return sorted(t["name"] for t in s["state"]["tokens"].values() if t["user"] == "forgejo_admin")
-
-
 def scope_view(s):
     st = s["state"]
     u = st["users"].get(BOT, {})
@@ -317,17 +310,8 @@ def stamp(hours_ago):
     return time.strftime("%Y%m%dT%H%M%S", time.gmtime(time.time() - hours_ago * 3600))
 
 
-WANT_SCOPE = ({"is_admin": False, "must_change_password": False, "prohibit_login": False, "active": True},
-              {"argocd-read": ("read", {"repo.code": "read"}, False, False, ["infra", "platform"], [BOT]),
-               "argocd-pulls": ("read", {"repo.code": "read", "repo.pulls": "read"}, False, False, ["chat", "monitor"],
-                                [BOT])})
-ADMIN_ALL = ["argocd-20260405T154834", "readonly", "woodpecker-push"]
-le = lambda x: x[-8:]  # noqa: E731
 # a run that minted none reaches the checks as a failure, never as an IndexError
 MISSING = {"id": -1, "sha1": "none", "name": "none", "scopes": [], "token_last_eight": "none"}
-
-# ── the repositories, derived ───────────────────────────────────────────────────────────────────────────────────
-ENVR = {"FORGEJO_READONLY_TOKEN": READONLY}
 
 for _part in PARTS + ["tail"]:
     _file = os.path.join(H, ("part" + _part if _part != "tail" else "tail") + ".py")

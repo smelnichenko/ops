@@ -58,10 +58,6 @@ check("the rule: a pipe into grep -q (-qE, -Eq, a continued line) under pipefail
        bool(early_readers(PF + "# x | grep -q b\n"))],
       [True, True, True, False, False, False, False, False, False])
 
-# pi-restore-check.sh runs on the Pis (restore logic): its readers are fixed in a pull request of their own, behind a
-# copy run - listed here until then, each one still needed
-PENDING = {
-}
 files = sorted(glob.glob("scripts/*.sh") + glob.glob("deploy/ansible/playbooks/files/*.sh")
                + glob.glob("deploy/ansible/playbooks/scripts/*"))
 found = {}
@@ -73,7 +69,7 @@ for f in files:
     if not text.startswith("#!") or "sh" not in text.splitlines()[0]:
         continue
     found[f] = early_readers(text)
-bad = [f"{f}: {line[:140]}" for f, lines in found.items() if f not in PENDING for line in lines]
+bad = [f"{f}: {line[:140]}" for f, lines in found.items() for line in lines]
 check(f"no shell script ops runs or installs ends a pipe in grep -q under pipefail ({len(found)} scripts read)", bad, [])
 
 
@@ -102,8 +98,6 @@ for f in books:
 check(f"no shell text in a playbook or a task file does either ({read} under pipefail in {len(books)} files)", bad, [])
 check("  they were read: clickhouse-backup's among them",
       any(PIPEFAIL.search(t) and "BACKUP_CREATED" in t for t in texts(yaml.load(open("deploy/ansible/playbooks/tasks/clickhouse-backup.yml").read(), Loader))), True)
-check("every pending one still there, as many as listed (a fixed one comes off the list)",
-      {f: len(found.get(f, [])) for f in PENDING}, PENDING)
 print("grep-reads-to-end: " + ("ALL-PASS" if not fails else f"{fails} FAILED"))
 raise SystemExit(1 if fails else 0)
 PY_GREP_READS
