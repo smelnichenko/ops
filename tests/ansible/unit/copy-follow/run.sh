@@ -117,7 +117,7 @@ PY=python3; "$PY" -c 'import yaml' 2> /dev/null || PY=deploy/ansible/venv/bin/py
 wiring=$("$PY" - << 'PYWIRE'
 import yaml
 t = yaml.safe_load(open("Taskfile.yml"))["tasks"]
-ready = [c["cmd"] for c in t["test:copy:ready"]["cmds"] if isinstance(c, dict) and "cmd" in c][-1]
+ready = next(c["cmd"] for c in t["test:copy:ready"]["cmds"] if isinstance(c, dict) and "scripts/copy-follow.sh check" in str(c.get("cmd")))
 order = [ready.index(s) for s in ("scripts/copy-follow.sh check", "task test:copy:follow", "scripts/copy-follow.sh unproven",
                                   "scripts/copy-snapshot.sh revert", "task test:copy:build")]
 print("ready-order", order == sorted(order))
@@ -125,7 +125,7 @@ follow = t["test:copy:follow"]["cmds"]
 first = follow[1]
 print("follow-first", follow[0]["cmd"], first.get("task"), first["vars"]["INFRA_REF"], first["vars"]["PLATFORM_REF"], first["vars"]["CHECK"], first["vars"]["APPS_CHANGED"])
 cmds = [c["cmd"] for c in follow[2:]]
-judge = [i for i, c in enumerate(cmds) if c.startswith("scripts/inventory-diff.sh tests/ansible/copy/prod-inventory.txt .copy/vagrant-inventory.txt")]
+judge = [i for i, c in enumerate(cmds) if c.startswith('scripts/inventory-diff.sh "$(scripts/copy-set-inventory.sh)" .copy/vagrant-inventory.txt')]
 print("follow-judge", len(judge), all("vagrant-inventory-build" not in c and "copy-built" not in c for c in cmds[:judge[0]]) if judge else None)
 print("follow-last", cmds[-1])
 PYWIRE

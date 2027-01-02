@@ -128,10 +128,10 @@ GUARDED = ("env -i HOME=\"$HOME\" PATH=\"$PATH\" bash -c 'cd deploy/ansible && v
            "inventory/vagrant.yml ../../tests/ansible/vagrant-only-play.yml playbooks/%s'")
 plays_of = lambda task: [c for _, c, _ in cmds(task) if (c.startswith(PB) or c.startswith(GUARDED.split("%s")[0])) and "argo-settled" not in c]
 COPY = PB + "../../tests/ansible/copy/"
-check("  one after another first, what must not run beside anything: the certificates, the offsite mirror's check (it moves "
+check("  one after another first, what must not run beside anything: a kill for memory named by the OOM watch, the certificates, the offsite mirror's check (it moves "
       "the Pis' VIP), the planted states and production's runs on them - each its playbook exactly, in order",
       plays_of("test:copy:check"),
-      [COPY + "cert-check.yml", COPY + "offsite-mirror-check.yml", COPY + "forgejo-plant.yml"]
+      [COPY + "oom-report-check.yml", COPY + "cert-check.yml", COPY + "offsite-mirror-check.yml", COPY + "forgejo-plant.yml"]
       + [GUARDED % f for f in ("setup-pi-services.yml --tags forgejo-config", "forgejo-doctor.yml --check",
                                "forgejo-doctor.yml -e forgejo_orphans_expected=1", "setup-velero.yml")])
 check("  then its lanes side by side (a task's deps run together), after the serial part and before the inventory",

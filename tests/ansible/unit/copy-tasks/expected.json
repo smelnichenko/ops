@@ -3,6 +3,7 @@
  "_copy:base": {
   "cmds": [
    "scripts/copy-lock.sh",
+   "scripts/copy-oom-watch.sh watch",
    "vagrant destroy -f",
    "set -euo pipefail left=$(vagrant status --machine-readable | awk -F, '$3 == \"state\" && $4 != \"not_created\" {print $2 \"=\" $4}') [ -z \"$left\" ] || { echo \"VMs not destroyed: $left\"; exit 1; }",
    "scripts/copy-snapshot.sh begin",
@@ -31,6 +32,7 @@
   "cmds": [
    "scripts/copy-lock.sh",
    "scripts/copy-host-guard.sh watch",
+   "scripts/copy-oom-watch.sh watch",
    "scripts/copy-main-current.sh ../infra:{{.INFRA_REF}} ../platform:{{.PLATFORM_REF}}",
    "cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/copy/vms-ready.yml",
    "env -i HOME=\"$HOME\" PATH=\"$PATH\" bash -c 'set -a && . tests/ansible/copy/vagrant-secrets.env && set +a && cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml playbooks/seed-vault-secrets.yml'",
@@ -68,6 +70,7 @@
  "test:copy:build": {
   "cmds": [
    "scripts/copy-lock.sh",
+   "{'defer': 'scripts/copy-oom-watch.sh report'}",
    "case \"{{.SET}}\" in production|development) ;; *) echo \"SET={{.SET}}: production or development\"; exit 2 ;; esac",
    "scripts/copy-main-current.sh ../infra:{{.INFRA_REF}} ../platform:{{.PLATFORM_REF}}",
    "scripts/copy-refs.sh reset",
@@ -107,6 +110,8 @@
   "cmds": [
    "scripts/copy-lock.sh",
    "scripts/copy-host-guard.sh watch",
+   "scripts/copy-oom-watch.sh watch",
+   "{'defer': 'scripts/copy-oom-watch.sh report'}",
    "scripts/copy-snapshot.sh unused",
    "scripts/copy-main-current.sh ../infra:{{.INFRA_REF}} ../platform:{{.PLATFORM_REF}}",
    "cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/copy/vms-ready.yml",
@@ -138,9 +143,12 @@
   "cmds": [
    "scripts/copy-lock.sh",
    "scripts/copy-host-guard.sh watch",
+   "scripts/copy-oom-watch.sh watch",
+   "{'defer': 'scripts/copy-oom-watch.sh report'}",
    "scripts/copy-snapshot.sh unused",
    "cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/copy/argo-settled.yml -e expect_mirror=true -e expect_apps=true -e restart_stage=check-$(date +%Y%m%d%H%M%S) -e stable_polls=1 -e poll_seconds=3",
    "COPY_SCRAPE_POOLS_GONE='{{.SCRAPE_POOLS_GONE}}' scripts/copy-checks.sh '{{.INFRA_REF}}' '{{.PLATFORM_REF}}'",
+   "cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/copy/oom-report-check.yml",
    "cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/copy/cert-check.yml",
    "cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/copy/offsite-mirror-check.yml",
    "cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/copy/forgejo-plant.yml",
@@ -176,6 +184,8 @@
   "cmds": [
    "scripts/copy-lock.sh",
    "scripts/copy-host-guard.sh watch",
+   "scripts/copy-oom-watch.sh watch",
+   "{'defer': 'scripts/copy-oom-watch.sh report'}",
    "scripts/copy-snapshot.sh unused",
    "cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/copy/vms-ready.yml",
    "scripts/copy-refs.sh playbook '{{.PLAYBOOK}}'",
@@ -200,6 +210,8 @@
  "test:copy:ready": {
   "cmds": [
    "scripts/copy-lock.sh",
+   "scripts/copy-oom-watch.sh watch",
+   "{'defer': 'scripts/copy-oom-watch.sh report'}",
    "case \"{{.SET}}\" in production|development) ;; *) echo \"SET={{.SET}}: production or development\"; exit 2 ;; esac",
    "scripts/copy-main-current.sh ../infra ../platform",
    "scripts/copy-refs.sh reset",
@@ -219,6 +231,7 @@
   "cmds": [
    "scripts/copy-lock.sh",
    "scripts/copy-snapshot.sh drop",
+   "scripts/copy-oom-watch.sh stop",
    {
     "task": "factory:resume",
     "vars": {}
@@ -285,6 +298,8 @@
   "cmds": [
    "scripts/copy-lock.sh",
    "scripts/copy-host-guard.sh watch",
+   "scripts/copy-oom-watch.sh watch",
+   "{'defer': 'scripts/copy-oom-watch.sh report'}",
    "scripts/copy-snapshot.sh unused",
    "scripts/copy-main-current.sh ../infra:{{.INFRA_REF}} ../platform:{{.PLATFORM_REF}}",
    "cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/copy/vms-ready.yml",

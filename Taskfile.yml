@@ -376,6 +376,8 @@ tasks:
     cmds:
       # the copy's VMs used: one run at a time (scripts/copy-lock.sh - a nested task shares its caller's lock)
       - cmd: scripts/copy-lock.sh
+      # the OOM watch follows every VM from its first boot (scripts/copy-oom-watch.sh)
+      - cmd: scripts/copy-oom-watch.sh watch
       # from nothing: every VM destroyed, and proven gone, before the build
       - cmd: vagrant destroy -f
       - cmd: |
@@ -417,6 +419,8 @@ tasks:
     cmds:
       # one copy run at a time (scripts/copy-lock.sh): another session's run refused, named
       - cmd: scripts/copy-lock.sh
+      # every OOM kill in the copy named at the run's end, a failed run's too (the kills.log lines; scripts/copy-oom-watch.sh)
+      - defer: scripts/copy-oom-watch.sh report
       - cmd: 'case "{{.SET}}" in production|development) ;; *) echo "SET={{.SET}}: production or development"; exit 2 ;; esac'
       # the mirror clones the LOCAL repos: their main must be origin's (production's) - refused otherwise
       - cmd: scripts/copy-main-current.sh ../infra:{{.INFRA_REF}} ../platform:{{.PLATFORM_REF}}
@@ -455,6 +459,9 @@ tasks:
     cmds:
       # one copy run at a time (scripts/copy-lock.sh): a build called from here is the same run
       - cmd: scripts/copy-lock.sh
+      - cmd: scripts/copy-oom-watch.sh watch
+      # every OOM kill in the copy named at the run's end, a failed run's too (the kills.log lines; scripts/copy-oom-watch.sh)
+      - defer: scripts/copy-oom-watch.sh report
       - cmd: 'case "{{.SET}}" in production|development) ;; *) echo "SET={{.SET}}: production or development"; exit 2 ;; esac'
       - cmd: scripts/copy-main-current.sh ../infra ../platform
       - cmd: scripts/copy-refs.sh reset
@@ -504,6 +511,9 @@ tasks:
       # one copy run at a time (scripts/copy-lock.sh): a build or ready calling it is the same run
       - cmd: scripts/copy-lock.sh
       - cmd: scripts/copy-host-guard.sh watch
+      - cmd: scripts/copy-oom-watch.sh watch
+      # every OOM kill in the copy named at the run's end, a failed run's too (the kills.log lines; scripts/copy-oom-watch.sh)
+      - defer: scripts/copy-oom-watch.sh report
       - cmd: scripts/copy-snapshot.sh unused
       - cmd: scripts/copy-main-current.sh ../infra:{{.INFRA_REF}} ../platform:{{.PLATFORM_REF}}
       - cmd: cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/copy/vms-ready.yml
@@ -551,6 +561,7 @@ tasks:
     cmds:
       - cmd: scripts/copy-lock.sh
       - cmd: scripts/copy-snapshot.sh drop
+      - cmd: scripts/copy-oom-watch.sh stop
       # the copy's VMs gone: the factory's boxes take their memory back
       - task: factory:resume
 
@@ -567,6 +578,7 @@ tasks:
       # the host guard watching the VMs while the run works on them - the radar station shares the workstation
       # (scripts/copy-host-guard.sh: one watcher at a time; every vagrant up starts it too, the Vagrantfile's hook)
       - cmd: scripts/copy-host-guard.sh watch
+      - cmd: scripts/copy-oom-watch.sh watch
       # run on its own too: the mirror clones the LOCAL repos, whose main must be origin's
       - cmd: scripts/copy-main-current.sh ../infra:{{.INFRA_REF}} ../platform:{{.PLATFORM_REF}}
       - cmd: cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/copy/vms-ready.yml
@@ -647,6 +659,9 @@ tasks:
       # the host guard watching the VMs while the run works on them - the radar station shares the workstation
       # (scripts/copy-host-guard.sh: one watcher at a time; every vagrant up starts it too, the Vagrantfile's hook)
       - cmd: scripts/copy-host-guard.sh watch
+      - cmd: scripts/copy-oom-watch.sh watch
+      # every OOM kill in the copy named at the run's end, a failed run's too (the kills.log lines; scripts/copy-oom-watch.sh)
+      - defer: scripts/copy-oom-watch.sh report
       # never on a copy halted after a run (its Argo layer and the last unit on it): test:copy:ready first
       - cmd: scripts/copy-snapshot.sh unused
       # each ref holds production's main (origin/main), and the local main the mirror clones is it
@@ -698,6 +713,9 @@ tasks:
       # the host guard watching the VMs while the run works on them - the radar station shares the workstation
       # (scripts/copy-host-guard.sh: one watcher at a time; every vagrant up starts it too, the Vagrantfile's hook)
       - cmd: scripts/copy-host-guard.sh watch
+      - cmd: scripts/copy-oom-watch.sh watch
+      # every OOM kill in the copy named at the run's end, a failed run's too (the kills.log lines; scripts/copy-oom-watch.sh)
+      - defer: scripts/copy-oom-watch.sh report
       # never on a copy halted after a run (its Argo layer and the last unit on it): test:copy:ready first
       - cmd: scripts/copy-snapshot.sh unused
       - cmd: cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/copy/vms-ready.yml
@@ -890,6 +908,9 @@ tasks:
       # the host guard watching the VMs while the run works on them - the radar station shares the workstation
       # (scripts/copy-host-guard.sh: one watcher at a time; every vagrant up starts it too, the Vagrantfile's hook)
       - cmd: scripts/copy-host-guard.sh watch
+      - cmd: scripts/copy-oom-watch.sh watch
+      # every OOM kill in the copy named at the run's end, a failed run's too (the kills.log lines; scripts/copy-oom-watch.sh)
+      - defer: scripts/copy-oom-watch.sh report
       # never on a copy halted after a run (its Argo layer and the last unit on it): test:copy:ready first
       - cmd: scripts/copy-snapshot.sh unused
       - cmd: cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/copy/argo-settled.yml -e expect_mirror=true -e expect_apps=true -e restart_stage=check-$(date +%Y%m%d%H%M%S) -e stable_polls=1 -e poll_seconds=3
@@ -898,6 +919,8 @@ tasks:
       # One after another first, what must not run beside anything: every Certificate renewed; the offsite mirror's
       # check (it moves the Pis' VIP); the states planted on Forgejo and the Pis and production's own runs on them
       # (Velero redeployed among them)
+      # a pod killed for its memory, named by the OOM watch
+      - cmd: cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/copy/oom-report-check.yml
       # every Certificate renewed and Ready again at a higher revision
       - cmd: cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/copy/cert-check.yml
       # the offsite git mirror: a sync, the backup equal to Forgejo and restorable, again with the VIP on the other Pi,

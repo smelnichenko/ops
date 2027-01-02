@@ -1,0 +1,85 @@
+---
+# The OOM watch names a kill: a pod limited to 64 MiB eats memory until the kernel kills it, and
+# .copy/oom/kills.log (scripts/copy-oom-watch.sh) then holds that kill, the pod named, as its container limit's.
+# Its image is one the node already runs (production's Valkey, a shell in it); its namespace has no sidecar and is
+# deleted again.
+#
+# Usage: ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/copy/oom-report-check.yml
+- name: A kill for memory in the copy, named by the OOM watch
+  hosts: target
+  become: true
+  gather_facts: false
+  vars:
+    kubeconfig: /etc/kubernetes/admin.conf
+    namespace: copy-oom-check
+    kills: "{{ playbook_dir }}/../../../.copy/oom/kills.log"
+  tasks:
+    - name: Vagrant VMs only (fails closed on any other host)
+      ansible.builtin.import_tasks: ../vagrant-only.yml
+      tags: [always]
+
+    - name: An image with a shell the node runs already
+      ansible.builtin.command: >-
+        kubectl --kubeconfig {{ kubeconfig }} -n schnappy-production get deployment schnappy-production-valkey
+        -o jsonpath={.spec.template.spec.containers[0].image}
+      register: _image
+      changed_when: false
+
+    - name: The pod, limited to 64 MiB, eating memory
+      kubernetes.core.k8s:
+        kubeconfig: "{{ kubeconfig }}"
+        definition:
+          - apiVersion: v1
+            kind: Namespace
+            metadata:
+              name: "{{ namespace }}"
+          - apiVersion: v1
+            kind: Pod
+            metadata:
+              name: oom-eater
+              namespace: "{{ namespace }}"
+            spec:
+              restartPolicy: Never
+              containers:
+                - name: eater
+                  image: "{{ _image.stdout }}"
+                  imagePullPolicy: IfNotPresent
+                  command: [sh, -c, "tail /dev/zero"]
+                  resources:
+                    requests: {memory: 64Mi, cpu: 10m}
+                    limits: {memory: 64Mi}
+
+    - name: Killed for its memory
+      kubernetes.core.k8s_info:
+        kubeconfig: "{{ kubeconfig }}"
+        kind: Pod
+        namespace: "{{ namespace }}"
+        name: oom-eater
+      register: _pod
+      until: >-
+        (_pod.resources[0].status.containerStatuses | default([]) | map(attribute='state') | map('dict2items') | flatten
+         | selectattr('key', 'equalto', 'terminated') | map(attribute='value.reason') | list) == ['OOMKilled']
+      retries: 30
+      delay: 4
+
+    - name: The OOM watch has named it
+      ansible.builtin.shell: grep -F 'in {{ namespace }}/oom-eater' {{ kills | quote }} | grep -F CONSTRAINT_MEMCG
+      delegate_to: localhost
+      become: false
+      register: _named
+      until: _named.rc == 0
+      retries: 30
+      delay: 2
+      changed_when: false
+
+    - name: Said
+      ansible.builtin.debug:
+        msg: "{{ _named.stdout_lines | last }}"
+
+    - name: Its namespace gone again
+      kubernetes.core.k8s:
+        kubeconfig: "{{ kubeconfig }}"
+        kind: Namespace
+        name: "{{ namespace }}"
+        state: absent
+        wait: true
