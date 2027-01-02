@@ -1,21 +1,21 @@
 # Plan 139: a project onto the software factory by one task
 
-Status: approved 2027-01-01 (the operator: "describe it in a document, then you may start building it"). The first
-project is masi; the trial (`schnappy/factory`, the board's project "Factory trial") is removed by the same mechanism.
+Status: approved 2027-01-01, to be built after it was written down. The first project is masi; the trial
+(`schnappy/factory`, the board's project "Factory trial") is removed by the same mechanism.
 
 ## Why
 
-The operator, 2027-01-01: "a mechanism for onboarding onto the factory, to put a new project or an existing one there,
-without repeating by hand some magic sequence; automated through a task, Ansible". And: "we can kill this trial as
-unneeded and start using masi on the factory". The trial of plan 138 was set up by hand, step by step, over 2026-12-24 to
+Asked for 2027-01-01: a mechanism that puts a new or an existing project onto the factory by one task, through
+Ansible, with no sequence of steps repeated by hand; and the trial ended, masi put on the factory in its place. The
+trial of plan 138 was set up by hand, step by step, over 2026-12-24 to
 2027-01-01: the board's project, its agents, their keys, the automations, the repository link, the bots' rights, the
 boxes. None of it can be repeated for a second project without that history.
 
-What the operator settled on the way, 2027-01-01:
+Decided on the way, 2027-01-01:
 
-- "Test only" (plan 138 item 5: a machine merge may put only the test environment in motion) belonged to the trial:
-  "it's gone". masi's deploy order stays as it is: every push to its `main` goes to test and production.
-- Onboarding writes the keys Paca issues into ops's `.env` (point 3 of the proposal the operator approved).
+- The rule of plan 138 item 5, that a machine merge may put only the test environment in motion, belonged to the
+  trial and ended with it. masi's deploy order stays as it is: every push to its `main` goes to test and production.
+- Onboarding writes the keys Paca issues into ops's `.env` (point 3 of the approved proposal).
 
 ## What a project on the factory is (read from the trial, 2027-01-01)
 
@@ -56,9 +56,8 @@ All in ops, as every other setup is:
 - `deploy/ansible/playbooks/setup-factory.yml`, `task deploy:factory`: brings every project listed to that state, then
   sets up the boxes (the `agent_box` role, as `task deploy:agent-box` does today). A second run changes nothing.
   `task deploy:factory:check` reads what it would change.
-- A project is taken off by the same task: marked `state: absent` in `vars/factory.yml` (the operator, 2027-01-01, on
-  a removal command with its names typed out: "you want me to run a shit line like this?"). The entry can stay; a
-  run then finds nothing to take off.
+- A project is taken off by the same task: marked `state: absent` in `vars/factory.yml`, in place of a removal
+  command with its names typed out (decided 2027-01-01). The entry can stay; a run then finds nothing to take off.
 
 What `task deploy:factory` does for a project, in order:
 
