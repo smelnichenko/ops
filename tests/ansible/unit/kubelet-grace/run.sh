@@ -184,6 +184,13 @@ names = [x.get("name") for x in t]
 check("node-config: read back last - after the restart, the ConfigMap's patch and every other task",
       (names.index(read["name"]) > max(names.index(restart["name"]), names.index(apply["name"])),
        names.index(read["name"]), names.index(cmp_["name"])), (True, len(t) - 2, len(t) - 1))
+# logind's merge read where the kubelet has written its drop-in: after the restart, waiting for it (a new node has none
+# before)
+logind = next((x for x in t if x.get("register") == "_kubelet_logind"), None)
+check("node-config: logind's merge read after the kubelet's restart, waiting for an InhibitDelayMaxSec line",
+      (logind is not None and names.index(logind["name"]) > names.index(restart["name"]),
+       "InhibitDelayMaxSec" in str((logind or {}).get("until")), (logind or {}).get("retries", 0) * (logind or {}).get("delay", 0) >= 30),
+      (True, True, True))
 check("node-config: neither in a preview (the live value there is the one about to change)",
       [condition(x.get("when", "True"), ansible_check_mode=True) for x in (read, cmp_)], [False, False])
 check("node-config: the read retried while a restarted kubelet comes back - a minute at least, until it answers",
