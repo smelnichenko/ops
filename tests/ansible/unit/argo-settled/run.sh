@@ -657,7 +657,8 @@ for name, t in tasks_.items():
             labels[name] = _re.search(r"restart_stage=(\w+-\$\(date \+%Y%m%d%H%M%S\)|\S+)", c)[1]
 check("the copy's settles each label their stage anew", labels,
       {"test:copy:argo": "build-$(date +%Y%m%d%H%M%S)", "test:copy:change": "change-$(date +%Y%m%d%H%M%S)",
-       "test:copy:check": "check-$(date +%Y%m%d%H%M%S)", "test:copy:playbook": "playbook-$(date +%Y%m%d%H%M%S)"})
+       "test:copy:check": "check-$(date +%Y%m%d%H%M%S)", "test:copy:playbook": "playbook-$(date +%Y%m%d%H%M%S)",
+       "test:copy:development": "development-$(date +%Y%m%d%H%M%S)"})
 H4 = os.path.join(work, "h4.json")
 run(A, [pod("app", "a1", 0)], "--restart-history", H4, "--step", "build-1")
 run(A, [pod("app", "a1", 1)], "--restart-history", H4, "--step", "change-2")
