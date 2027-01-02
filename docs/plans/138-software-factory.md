@@ -2,10 +2,10 @@
 
 Status: DRAFT, 2026-12-27. A proof of concept on `schnappy/factory` alone (the operator, 2026-12-30): there the
 pipeline runs from a card to the merge with nobody's hands (items 2, 3, 9). Since 2027-01-01 the factory works on masi
-(the operator: "we can kill this trial as unneeded and start using masi on the factory"): a project is put onto it,
+(decided 2027-01-01): a project is put onto it,
 or taken off, by `task deploy:factory` from ops's `vars/factory.yml` (plan 139); the trial was taken off by it
 (`schnappy/factory` archived), masi put on - its board project MASI, four agents with boxes of their own on aqua, its
-deploy order unchanged (a merge to main goes to test and production; "Test only" was the trial's). Its first card,
+deploy order unchanged (a merge to main goes to test and production; the trial's rule of a machine merge to test only ended with it). Its first card,
 MASI-1, a page on how masi is worked on, went to Spec on 2027-01-01.
 
 A task is a card. It moves from left to right, one step at a time, and reaches `main` only through the check and the
@@ -32,7 +32,7 @@ against the card before any code is written and hands the card to the Builder, o
 16:49:37 to 17:05:36 (`date` on aqua, by the commands that made the card and saw it merged): the Reviewer sent the change
 back once (out of date against main, a task that could not pass as written), Spec fixed both, the Reviewer approved it,
 the Builder built it, CI passed and the board merged it. Step 6
-is no agent: Paca's automation merges on the Reviewer's approval (the operator, 2026-12-29: "merge without me"). Step 7
+is no agent: Paca's automation merges on the Reviewer's approval (decided 2026-12-29). Step 7
 is OpenSpec's archive: the Builder archives the change, and its requirements land in `openspec/specs/` (FT-11).
 
 ## How a specification is made
@@ -49,8 +49,8 @@ The operator reads it and corrects it by voice; the agent rewrites. Only an appr
 
 ## The runtime: agent-box, set up by ops
 
-Since 2027-01-01 (the operator: not on karabas; its machine a matter of configuration, "the same as all the others,
-through Ansible, through ops"): agent-box's role is in ops (deploy/ansible/playbooks/roles/agent_box), its playbooks
+Since 2027-01-01 (decided: not on karabas; its machine a matter of configuration, set up as everything else is,
+by Ansible from ops): agent-box's role is in ops (deploy/ansible/playbooks/roles/agent_box), its playbooks
 setup-agent-box.yml (the verification imported) and remove-agent-box.yml, the factory's four boxes in vars/agent-box.yml
 with their keys from .env by lookup('env', ...), the machines in the inventory's group agent_hosts - aqua alone, a
 local connection - and the tasks deploy:agent-box (one sudo password; its log in .copy/), :check, :verify and
@@ -78,7 +78,7 @@ container) and 6 (a deploy command for the account) are not built: tests run in 
 
 **The proxy is toll** (repository `toll`, the operator, 2026-12-28): the container reaches nothing but toll. toll holds
 the agent's list of sites and opens the HTTPS of our own pmon.dev names, so the host really asked for is the one listed
-(all of them share one gateway address). It keeps the keys out of the container ("keys that stay in toll"). Its reader
+(all of them share one gateway address). It keeps the keys out of the container. Its reader
 and worker split is its answer to prompt injection: a container that reads the outside world holds nothing worth
 stealing. toll runs on karabas outside the agent's account, which controls its own Docker.
 
@@ -157,7 +157,7 @@ and direct pushes are closed for every account except the operator's. No agent g
      its webhook), and the automation "A merged pull request moves its card to Done" (the trigger Pull Request State
      Changed, the condition merged, the action status Done).
 
-   **The factory runs by itself since 2026-12-29** (the operator: "work without stops"; "merge without me"). A person
+   **The factory runs by itself since 2026-12-29** (decided 2026-12-29). A person
    writes a card and assigns it to Builder; Paca starts an agent assigned to a card by itself. Then Paca's automations:
    - a pull request linked to a card: the Reviewer reviews it on Forgejo;
    - a review that approves: the pull request is merged (by factory-bot, Paca's connection), and the merge moves the
@@ -201,7 +201,7 @@ and direct pushes are closed for every account except the operator's. No agent g
    Paca's own connection, which merges) admin, factory-review (the Reviewer) read, factory-intake (Intake) write. factory-bot's write on 13 application
    repositories (admin, ansible-lint, chat, chess, ci-tools, hyperfoil, masi, monitor, radar, radio-scheduler, site,
    sonar-scanner, target-scorer), given on 2026-12-24/25 for a factory that would fix red Renovate pull requests, was
-   unused (no pull request of its own) and was removed (the operator, 2026-12-31: "remove for now"); when the factory
+   unused (no pull request of its own) and was removed (decided 2026-12-31); when the factory
    moves to an application repository, that repository alone gets it back. Renovate keeps its own account,
    renovate-bot, which the factory does not use.
 5. **What a merge sets off** - decided for now (the operator, 2026-12-30): a proof of concept on `schnappy/factory`
@@ -291,7 +291,7 @@ and direct pushes are closed for every account except the operator's. No agent g
    karabas: the boxes' slices peaked at 2.2 GB (Builder) and 3.0 GB (Reviewer) of 12 GB each; with both, the host
    had 19.9 GB available (`free`, 2026-12-30 10:30).
 
-10. **Work from outside the board: Intake** - done (the operator, 2026-12-31: "the first way"). The factory started
+10. **Work from outside the board: Intake** - done (decided 2026-12-31). The factory started
     only from a card a person wrote: what reached it any other way had no owner - a Renovate pull request (Paca reacts
     to git events only through a card it is linked to, and Renovate's name none), a person's pull request with no
     card, a red build on main. The missing part was intake: what arrives becomes a card. Built with Paca's own means
@@ -314,8 +314,8 @@ and direct pushes are closed for every account except the operator's. No agent g
     Not yet: a red build on main reaches no one (Paca's hook gets no commit statuses); `scripts/upgrade-renovate.sh`
     does not list `schnappy/factory`, so Renovate runs there only by hand.
 
-11. **A big card: a chain of cards, each one session** - done (the operator, 2027-01-01: "a big feature may take a
-    couple of days"; the card "A factory report"). Spec splits a card too big for one Builder session with Paca's
+11. **A big card: a chain of cards, each one session** - done (decided 2027-01-01: a big feature may take a couple of
+    days; the card "A factory report"). Spec splits a card too big for one Builder session with Paca's
     paca-breakdown skill into an epic and its subtasks, each one session and one pull request merged on its own, each
     blocking the next and the last blocking the epic (agent-box #40). The board's merge automation, after moving a card
     to Done, assigns the card it blocks to Spec - the next part starts by itself; an automation does not start another
@@ -358,7 +358,7 @@ and direct pushes are closed for every account except the operator's. No agent g
   extended (the lesson of plan 120). One exception, the operator's (2026-12-29): the agentmemory fork's package in place
   of the iii engine.
 - No agent deploys or pushes to `main` directly. Pull requests are merged by Paca's automation on the Reviewer's
-  approval (the operator, 2026-12-29: "merge without me"), and only where the repository's required checks pass.
+  approval (decided 2026-12-29), and only where the repository's required checks pass.
 - The operator's account is never limited by anything this plan sets up.
 
 ## References

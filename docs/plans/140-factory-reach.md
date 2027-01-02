@@ -3,38 +3,37 @@
 Status: asked for 2027-01-02 by the operator; this is the design they set out in the conversation, written down before it
 is built. The pilot: radar on the factory, its agents reaching pi4.
 
-**On hold since 2027-01-02, until the cluster's secret store is replaced.** The operator's rules for any product in the
-system (2027-01-02): free of charge, an OSI-approved licence, no Enterprise or other paid edition beside the free one.
-HashiCorp Vault and Consul fail them (BSL 1.1, Enterprise editions); the report "Аналоги Teleport цены и лицензии"
-(/home/sm/scratch/claude-research/reports/, with the cluster's history weighed) found no Teleport-class product that
-passes, and OpenBao (MPL-2.0) as the store to move to. The operator's decisions on the way:
+**On hold since 2027-01-02.** The rules for any product in the system, set 2027-01-02: free of charge, an
+OSI-approved licence, no Enterprise or other paid edition beside the free one. HashiCorp Vault and Consul fail them
+(BSL 1.1, Enterprise editions); no Teleport-class product passes them (the research of 2027-01-02, with the cluster's
+history weighed). Decided on the way:
 
-- the agents' ssh certificates come from the cluster's main store, once it is OpenBao - not from Vault, not from a
-  separate factory CA on aqua ("completely unacceptable"), and not from plain per-box keys (no expiry);
-- ten holds no voter and no unseal shares of the new store;
-- so this plan waits for the store's move. Its helper's AppRole would be a store credential on aqua, against the rule of
-  2026-11-30 (nothing of production on the workstation): that exception is to be asked for when this plan resumes.
+- the agents' ssh certificates come from the cluster's main store - not from a separate factory CA on aqua, and not
+  from plain per-box keys (no expiry);
+- OpenBao is not taken as the store;
+- ten holds no Vault process and no unseal keys;
+- Consul leaves first (plan 141), Vault moves onto etcd for now; this plan comes back after that. Its helper's
+  AppRole would be a store credential on aqua, against the rule of 2026-11-30 (nothing of production on the
+  workstation): that exception is to be asked for when this plan resumes.
 
 Everything else here - `reach`, the boxes' firewall rules, the account on the machine, the record on it - does not
 depend on the store, and is built with the rest when the plan resumes.
 
 ## Why
 
-The operator, 2027-01-02: a project such as radar is developed "mostly through ssh" on another machine - a Raspberry Pi
-with its radios -, "and the software running on it, the radio, is reached on ports of its own". The factory's boxes let
-nothing out but toll (HTTP and HTTPS, with the keys held in it; plan 138). So: "we need some configuration, a whitelist
-or the like"; "a generic solution - a project in which the agent goes onto some other machine"; "I want to understand
-how these whitelists are configured". Then: "let us try to build it, with radar as the pilot; the second machine is
-pi4; radar's documents say what it works with, which machine, which address, which ports - generate it from the
-project".
+A project such as radar is developed mostly over ssh on another machine - a Raspberry Pi with its radios -, and the
+software running on it is reached on ports of its own. The factory's boxes let nothing out but toll (HTTP and HTTPS,
+with the keys held in it; plan 138). Asked for 2027-01-02: a generic, configured allowlist for a project whose agents
+work on another machine, with radar as the pilot and pi4 as the machine, its address and ports taken from radar's
+documents.
 
-What the operator settled on the way, 2027-01-02:
+Decided on the way, 2027-01-02:
 
 - ssh is the way of working, not an API on the machine.
-- sudo on the machine is not a list of commands ("impossible to predict; tools and scripts get written along the
-  way"): a level - all, none, or a list where one fits.
-- No split into test and production machines: "operations in production by the agents themselves may happen". What
-  guards a machine is the entry that names it, the record on it, and the certificate's reach.
+- sudo on the machine is not a list of commands, which cannot be known in advance when tools and scripts are written
+  along the way: a level - all, none, or a list where one fits.
+- No split into test and production machines: agents may themselves carry out operations in production. What guards
+  a machine is the entry that names it, the record on it, and the certificate's reach.
 
 ## What other factories do (from knowledge, not researched for this plan)
 

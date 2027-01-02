@@ -19,8 +19,8 @@
 #   boxes, env_names    its boxes' accounts and its keys' names in .env, when not the ones this mechanism gives
 #                       (<name>-<role>, FACTORY_<NAME>_...): the trial's, set up by hand before it
 factory_projects:
-  # the operator, 2027-01-01: "start using masi on the factory"; its deploy order unchanged - a merge to main goes to
-  # test and production, as every merge does ("Test only" was the trial's)
+  # on the factory since 2027-01-01; its deploy order unchanged - a merge to main goes to test and production, as every
+  # merge does (the trial's rule of a machine merge to test only ended with the trial)
   - name: masi
     repository: schnappy/masi
     board: masi
@@ -29,8 +29,8 @@ factory_projects:
       specification to the merged pull request.
     prefix: MASI
     intake_authors: [renovate-bot, sm]
-  # the trial of plan 138 (2026-12-24 to 2027-01-01), taken off: the operator, 2027-01-01, "we can kill this trial as
-  # unneeded"; set up by hand before this mechanism, so its boxes and keys have names of their own
+  # the trial of plan 138 (2026-12-24 to 2027-01-01), taken off 2027-01-01; set up by hand before this mechanism, so
+  # its boxes and keys have names of their own
   - name: trial
     state: absent
     repository: schnappy/factory
