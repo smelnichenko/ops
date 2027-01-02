@@ -244,17 +244,23 @@ def rendered(src, ref, files):
     return out
 
 
+def app_sets(src, ref):
+    """The ApplicationSets in apps/ at ref."""
+    return [d for f in tree(src, ref, APPS_DIR) if f.endswith(YAML) for d in docs(src, ref, f)
+            if d.get("kind") == "ApplicationSet"]
+
+
+def directory_globs(appset):
+    """The paths an ApplicationSet's git directories generators take (not the excluded ones)."""
+    return [e["path"] for g in (appset.get("spec") or {}).get("generators") or []
+            for e in (g.get("git") or {}).get("directories") or [] if not e.get("exclude")]
+
+
 def generated_dirs(src, ref):
     """The directories the ApplicationSets in apps/ generate an Application from (their git directories generators)."""
     dirs = tree(src, ref, "clusters/production", entries=True)
-    out = set()
-    for f in (f for f in tree(src, ref, APPS_DIR) if f.endswith(YAML)):
-        for d in (d for d in docs(src, ref, f) if d.get("kind") == "ApplicationSet"):
-            for g in (d.get("spec") or {}).get("generators") or []:
-                for e in ((g.get("git") or {}).get("directories") or []):
-                    if not e.get("exclude"):
-                        out |= {p for p in dirs if fnmatch.fnmatchcase(p, e["path"])}
-    return out
+    globs = [g for s in app_sets(src, ref) for g in directory_globs(s)]
+    return {p for p in dirs for g in globs if fnmatch.fnmatchcase(p, g)}
 
 
 def development_paths(src, ref):
