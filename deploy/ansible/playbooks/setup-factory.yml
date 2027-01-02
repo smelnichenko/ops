@@ -1,5 +1,5 @@
 ---
-# The software factory's projects (ops plan 139, vars/factory.yml): for each, the factory's accounts' rights on its
+# The software factory's projects (vars/factory.yml): for each, the factory's accounts' rights on its
 # repository (Forgejo), its project on the board with its four agents, their keys (written into ops's .env), the
 # repository linked, Intake's trigger and the automations (Paca) - then the boxes of every project on the machines of
 # agent_hosts (setup-agent-box.yml, with its verification). A project marked `state: absent` is taken off: its board

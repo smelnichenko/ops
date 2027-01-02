@@ -96,7 +96,7 @@ check("the expected apps from a file, one missing: not green", rc, 1, out)
 rc, out = run(A, P, "--print-apps")
 check("--print-apps names them", out.strip().splitlines()[-1], "APPS a,b", out)
 
-# the spec Argo CD 3.5 keeps carries empty fields its comparedTo leaves out (directory.jsonnet: {}) - the same spec
+# the spec Argo CD keeps carries empty fields its comparedTo leaves out (directory.jsonnet: {}) - the same spec
 fresh = app("a")
 fresh["spec"]["source"] = dict(fresh["spec"]["source"], directory={"recurse": True, "jsonnet": {}})
 fresh["status"]["sync"]["comparedTo"]["source"] = dict(fresh["status"]["sync"]["comparedTo"]["source"],
@@ -389,7 +389,7 @@ check("  no error: nothing refreshed", [x for x in out.splitlines() if x.startsw
 rc, out = loop("plain", "--minutes", "0.02", "--restart-quiet", "0", apps=A + [broken], apps_after=A + [app("c")])
 check("  an error one poll only (Argo retried by itself): nothing refreshed",
       [x for x in out.splitlines() if x.startswith("ANNOTATED ")], [], out)
-# Argo 3.3 never auto-syncs an app again whose last operation has no results ("Already attempted sync: sync does not
+# Argo CD never auto-syncs an app again whose last operation has no results ("Already attempted sync: sync does not
 # have any results") - with --sync-stalled, two polls running so, that app synced by its .operation, once: never
 # pruning, its retry policy, the polled resourceVersion a precondition
 stalled = app("c")

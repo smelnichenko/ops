@@ -1,6 +1,6 @@
 #!/bin/bash
 # setup-ci-bot.yml - Woodpecker CI's own Forgejo account - run for real by ansible-playbook against a fake Forgejo
-# (its API as 15.x answers: users, teams, repositories as a caller sees them, scoped tokens; fakeforgejo.py) and a fake
+# (its API's answers: users, teams, repositories as a caller sees them, scoped tokens; fakeforgejo.py) and a fake
 # Vault (KV v2 with versions and check-and-set; fakevault.py), the real community.hashi_vault modules writing to it:
 #   - the bot is no admin (one made admin by hand is made a user again), its two teams scoped exactly (code write on
 #     infra alone + packages write; code read on what pipelines clone; nothing else, no repository made), holding the

@@ -25,7 +25,7 @@
 #   container_env        variables of the container beside toll's settings: never a secret - a key stays in toll, and the
 #                        container gets at most a stand-in that toll replaces in its requests (toll_keys)
 #   git_identity         who the agent's commits are by: {name, email}. Left out: git's own.
-#   paca                 agents that take cards from a Paca board (schnappy/factory's board, ops plan 138): Paca's bridge
+#   paca                 agents that take cards from a Paca board (schnappy/factory's board): Paca's bridge
 #                        for each, started with the container and started again when it stops, with Paca's skill and MCP
 #                        server for Claude Code. Left out: none.
 #     server             the board, https://...
@@ -41,7 +41,7 @@
 #   role                 the agent's role, put first in Claude Code's user-level CLAUDE.md, which it reads in every
 #                        session (Paca passes an agent on its bridge no instructions of its own); written with the
 #                        memory's rules, so for a box with agentmemory set. Empty: none
-#   agentmemory          the agents' long-term memory (our fork of agentmemory, schnappy/agentmemory; ops plan 138), for
+#   agentmemory          the agents' long-term memory (our fork of agentmemory, schnappy/agentmemory), for
 #                        Claude Code: its MCP server over HTTP, its hooks, which send each session to it (the prompts,
 #                        every tool call with its input and output, the replies), and the memory's rules. Left out or
 #                        with an empty url: none, and a server and hooks set up before are removed.

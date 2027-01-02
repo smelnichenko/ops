@@ -64,7 +64,7 @@ out = health({"failed": 4, "conditions": [{"type": "Failed", "status": "True", "
                                             "message": "Job has reached the specified backoff limit"}]})
 check("the Job failed (backoff exhausted): Degraded, its condition's message said",
       (out.split("|")[0], "reached the specified backoff limit" in out, "4 pod(s) failed" in out), ("Degraded", True, True))
-# Kubernetes' own verdict first - a Job failed (Failed, or FailureTarget while its pods terminate, 1.31+) is
+# Kubernetes' own verdict first - a Job failed (Failed, or FailureTarget while its pods terminate) is
 # Degraded whatever pod succeeded (completions 3: one success, then the backoff spent); Healthy only once complete
 # (completions reached), saying the failed tries before; a Job short of its completions runs on
 check("failed by Kubernetes, a pod succeeded before (completions 3): Degraded",

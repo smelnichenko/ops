@@ -316,7 +316,7 @@
             domain: "{{ argocd_host }}"
             image:
               tag: "{{ argocd_image_tag }}"
-            # the chart's own NetworkPolicies off: chart 10 creates them by default - argocd-server's ingress [{}],
+            # the chart's own NetworkPolicies off: it creates them by default - argocd-server's ingress [{}],
             # every pod of every namespace (the controller's and repo-server's metrics too) - where ten's own policies
             # for argocd stand alone
             networkPolicy:
@@ -421,7 +421,7 @@
                 hs = {}
                 hs.status = "Healthy"
                 return hs
-              # Argo CD 3.6's built-in Velero Backup check: one Failed or PartiallyFailed backup - each inherits its
+              # Argo CD's built-in Velero Backup check: one Failed or PartiallyFailed backup - each inherits its
               # Schedule's tracking id, so the velero app lists every one - holds the app Degraded until it expires (7
               # or 30 days), and root's sync stops at velero's wave. A failed backup alerts instead
               # (VeleroBackupFailing, VeleroBackupPartiallyFailed, VeleroScheduledBackupFailed); the Schedule keeps its

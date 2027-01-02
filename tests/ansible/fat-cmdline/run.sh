@@ -1,6 +1,6 @@
 #!/bin/bash
 # setup-pi-restore-check.yml's command-line tasks through Ansible on a real FAT filesystem, mounted as the Pis'
-# /boot/firmware is (vfat, codepage 437, shortname=mixed): the unit harness's tmpfs let Ansible's backup name (a time
+# /boot/firmware is (vfat, codepage 437, shortname=mixed): the unit harness's tmpfs lets Ansible's backup name (a time
 # with ':') pass, the Pi's FAT refuses it. A loop mount wants a privileged container, so not CI - run
 # it before a change to these tasks:
 #   docker run --rm --privileged -v "$PWD:/w:ro" -w /w --entrypoint bash git.pmon.dev/schnappy/ansible-lint:latest \

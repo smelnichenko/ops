@@ -442,7 +442,7 @@ else
 fi
 
 # a check bash collected outside wait -n (a `jobs` reported it ended - out of the job table, wait -n returns 127, `wait
-# <pid>` still has its status): judged by that status - a failure failed, all passing passed (measured on bash 5.2)
+# <pid>` still has its status): judged by that status - a failure failed, all passing passed
 sed 's|^start smoke scripts/vagrant-smoke.sh "$infra_ref" "$platform_ref"$|&\nsleep 1; jobs > /dev/null|' \
   "$T/scripts/copy-checks.sh" > "$T/scripts/collected.sh"
 check "the collecting copy made" "$(grep -c '^sleep 1; jobs > /dev/null$' "$T/scripts/collected.sh")" 1

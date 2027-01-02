@@ -5,7 +5,7 @@
 # set's pods ready. A pod that has the new sidecar is not yet a pod that serves. The playbook on localhost against a
 # kubectl stub: its pods take the target sidecar when their owner restarts, and the data tier turns ready only polls
 # later; the stub records whether it was ready when the Deployment restarted. An owner it cannot restart still fails.
-# And the sidecar's mode: istiod's ENABLE_NATIVE_SIDECARS flipped (or unset - native, Istio's default since 1.27), every
+# And the sidecar's mode: istiod's ENABLE_NATIVE_SIDECARS flipped (or unset - Istio's default, native from 1.27), every
 # pod of the other mode is restarted though its version is the target's; a pod's own nativeSidecar annotation decides
 # for it; pods already in their mode are left alone. Each condition of "back" alone holds the apps (a StatefulSet's
 # pods updated and its revisions one, a CNPG cluster's phase and its every instance, a Strimzi pod set of pods); the

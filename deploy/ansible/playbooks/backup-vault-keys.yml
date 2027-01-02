@@ -32,7 +32,7 @@
         - /etc/vault-unseal/root-token
       no_log: true
 
-    # the root token is required as the unseal keys are: Vault 2.x needs a token for sys/rekey and sys/generate-root
+    # the root token is required as the unseal keys are: Vault needs a token for sys/rekey and sys/generate-root
     # besides the key shares, so the keys alone do not recover a Vault that lost its token - upgrade-vault.yml refuses
     # without a working one. Both locked down, nothing excused - a failed chmod would leave them readable. In check
     # mode the fetch brings nothing: what is there is locked down, absence said

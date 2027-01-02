@@ -13,8 +13,8 @@
 # kubeadm keeps its own backup): the kept manifest copied over the running one,
 #   cp /etc/kubernetes/etcd-<the version before>.yaml /etc/kubernetes/manifests/etcd.yaml
 # A second run finds etcd at the floor and comes here no more.
-# Inputs: etcd_image (registry.k8s.io/etcd:3.6.18-0), etcd_from (the version running, 3.6.8), etcd_manifest, etcd_curl,
-# kubectl. Tested: tests/ansible/unit/etcd-floor.
+# Inputs: etcd_image (the floor's image), etcd_from (the version running), etcd_manifest, etcd_curl, kubectl.
+# Tested: tests/ansible/unit/etcd-floor.
 - name: The floor's etcd image on the node before its manifest changes
   ansible.builtin.command: "ctr -n k8s.io images pull {{ etcd_image }}"
   changed_when: true

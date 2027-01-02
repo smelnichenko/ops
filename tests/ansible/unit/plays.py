@@ -1,6 +1,6 @@
 """The repo's Ansible files read as Ansible reads them, for the harnesses that judge a class of tasks (every shell task,
-every module's arguments, every secret on a command line or in the log): one walk - a harness's own missed a play's
-pre_tasks, post_tasks or handlers - and a task's keywords from Ansible's own classes, not a list kept by hand.
+every module's arguments, every secret on a command line or in the log): one walk - a play's pre_tasks, post_tasks and
+handlers in it - and a task's keywords from Ansible's own classes, not a list kept by hand.
 
     sys.path.insert(0, "tests/ansible/unit"); from plays import files, load, plays, tasks, actions, KEYWORDS
     for f in files(): for t in tasks(load(f)): for module, value in actions(t): ...

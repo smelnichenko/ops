@@ -1,4 +1,4 @@
-"""turn-end.py - Stop: three ways of ending a turn that the owner struck on 2026-12-25, refused before the turn ends.
+"""turn-end.py - Stop: three ways of ending a turn, refused before the turn ends.
 
   - A QUESTION about what is decided or reversible. The turn's last paragraph ends with a question mark and no line
     starts "Decision needed:" - do the step and report it. Only a one-way or destructive action not yet decided is
@@ -6,8 +6,7 @@
   - A WAIT ON THE CLOCK. "wait / hold / until / not before / only after <HH:MM>", "after <HH:MM>", "tomorrow": name
     the condition that is waited for (a build, a proof) or do the step now.
   - A DURATION WITH NO SOURCE. "about 30 minutes", "roughly 1.5 hours", "~20 min": the line says where it was measured
-    (measured, the log, the CI's records) or says "not measured" - an estimate was reported as a fact (the "1.5 hour
-    proof").
+    (measured, the log, the CI's records) or says "not measured".
 The turn goes on with the reason; after three refusals of the same turn it is let end (a line that cannot be reworded
 must not trap the session), said.
 """

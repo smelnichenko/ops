@@ -1,4 +1,4 @@
-"""A stateful stand-in for the part of Forgejo's API (15.x, Gitea 1.22's) setup-ci-bot.yml talks to, so the REAL
+"""A stateful stand-in for the part of Forgejo's API setup-ci-bot.yml talks to, so the REAL
 playbook runs against it: users (admin create/edit), an org's teams (units, repositories, members), repositories as a
 caller sees them (permissions from the caller's teams, as Forgejo computes them), packages, access tokens (scoped,
 basic auth only to list/mint them, as Forgejo wants). Every request is recorded (who asked, how authenticated, its

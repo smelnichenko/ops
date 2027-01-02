@@ -4,7 +4,7 @@
 # never back. Each: stopped (SIGTERM - the active steps down), its binary replaced, started, unsealed by the Pi's own
 # unseal script (rewritten first: its key shares go to the API on stdin, its waits are bounded), on the new version
 # before the next. Before anything: both unsealed, one active (also checked when nothing is to do), the root token
-# working on each Pi (2.x's break-glass), each binary on disk the one its process runs; a Consul snapshot (Vault's
+# working on each Pi (the break-glass), each binary on disk the one its process runs; a Consul snapshot (Vault's
 # storage) and an export of Vault's keys alone (vault/ - restoring the whole snapshot would also roll Patroni back) into
 # /var/backups/vault-upgrade on the active Pi - never off the Pis (the nightly tier-0 backup covers a lost Pi); the running
 # binary kept beside the new (/usr/local/bin/vault-<ver>). The way back: restore-vault.yml (task deploy:vault:way-back) -
@@ -56,9 +56,9 @@
       ansible.builtin.meta: end_play
       when: ansible_play_hosts | map('extract', hostvars, '_running') | unique | list == [vault_version]
 
-    # the break-glass from 2.0 on: sys/rekey and sys/generate-root need a token besides the key shares (HashiCorp's 2.0.0
-    # notes) - the root token kept on each Pi (setup-vault-pi writes it, backup-vault-keys copies it off) must work
-    # before any version move, or a lost one leaves a Vault that unseals but cannot be administered
+    # the break-glass: sys/rekey and sys/generate-root need a token besides the key shares - the root token kept on
+    # each Pi (setup-vault-pi writes it, backup-vault-keys copies it off) must work before any version move, or a lost
+    # one leaves a Vault that unseals but cannot be administered
     - name: The root token works here (vault token lookup)
       ansible.builtin.shell:
         executable: /bin/bash

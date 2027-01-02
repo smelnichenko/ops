@@ -3,8 +3,8 @@
 # it, every instance pod on the image its spec names, no backup of it running. A base backup taken while a rolling
 # update replaces its instances (a Postgres image's move restarts every instance; the operator's, every instance manager)
 # reads a primary that is switched over or recreated under it, and one taken beside a running backup (the daily
-# ScheduledBackups at 01:15-02:00) fails at once - the upgrade cycle runs this before each cluster's base backup. Twenty
-# minutes at most, then a failure that says what is not settled.
+# ScheduledBackups) fails at once - the upgrade cycle runs this before each cluster's base backup. Twenty minutes at
+# most, then a failure that says what is not settled.
 #
 # Usage: task check:production:cnpg-settled -- -e pg_namespace=<namespace> -e cluster=<name>
 - name: A CNPG cluster settled

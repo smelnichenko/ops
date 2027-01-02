@@ -1,6 +1,6 @@
 #!/bin/bash
 # setup-consul's rolling restart hands over before each server goes down - each task as the playbook holds it, rendered
-# by Ansible's templar, vault and consul stubs answering as Vault 1.21 and Consul 1.20 do: no restart while the Pis'
+# by Ansible's templar, vault and consul stubs answering as Vault and Consul do: no restart while the Pis'
 # tier-0 backup holds its Consul lock (a restart ends its session, and the backup) - read right before the restart; the
 # active Vault on the Pi being restarted steps down first - only to a standby the other Pi has, unsealed - and the restart
 # waits until the other's is active: run on the Pi being restarted (up until then; setup-vault-pi keeps the root token

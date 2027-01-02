@@ -1,7 +1,7 @@
 """The upgrade cycle's Renovate preset (renovate/upgrade-cycle.json) as the harnesses read it: which values its custom
 regex managers read from a file, under Renovate's own rules - the file in ignorePaths read for nothing, a dependency a
-rule turns off whole moved by nothing. One reading for every harness that asks "does Renovate move this?" (each had its
-own, and they disagreed: one honoured ignorePaths, one the rules, one matched a made-up path). Run from the ops root."""
+rule turns off whole moved by nothing. One reading for every harness that asks "does Renovate move this?". Run from the
+ops root."""
 import fnmatch
 import json
 import re
@@ -83,7 +83,7 @@ def manual(dep):
 
 
 def listed(value, patterns):
-    """A rule's name list as Renovate's string-match reads it (dist/util/string-match.js, 44.198.3): a positive pattern
+    """A rule's name list as Renovate's string-match reads it (dist/util/string-match.js): a positive pattern
     must match if there is one, and every negated one (!pattern) must hold - a list of negations alone matches all
     else."""
     pos = [p for p in patterns if not p.startswith("!")]

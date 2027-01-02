@@ -1,3 +1,3 @@
-# pinned: what every full run proved (ops venv 2026-10-08) - unpinned, a rebuild got ansible-core 2.21.5
+# pinned: unpinned, a rebuild installs a newer ansible-core than the runs proved
 ansible==13.4.0
 ansible-core==2.20.3

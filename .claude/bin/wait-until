@@ -2,7 +2,7 @@
 # Block until a condition holds, then exit - for state the harness cannot see and longrun cannot run.
 #
 # WHY: ending a turn "waiting" for something (another session's build, a pod rollout, a file) wakes
-# nobody - the work stalls until the operator types "continue". Run this with the Bash tool's
+# nobody - the work stalls. Run this with the Bash tool's
 # run_in_background: its EXIT is the notification that wakes the session. For a command of your
 # own use ops/bin/longrun instead; for CI use forgejo-ci-wait.
 #

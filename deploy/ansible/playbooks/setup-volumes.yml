@@ -144,7 +144,7 @@
           changed_when: true
           when: not _has_pool
 
-        # set after the pool exists: lvcreate refuses --errorwhenfull for a thin pool (Debian 13's LVM)
+        # set after the pool exists: lvcreate refuses --errorwhenfull for a thin pool
         - name: The pool errors when full rather than queueing writes
           ansible.builtin.command:
             argv: [lvchange, --errorwhenfull, "y", "{{ volumes_vg }}/{{ volumes_pool }}"]

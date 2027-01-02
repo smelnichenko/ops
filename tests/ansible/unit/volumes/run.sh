@@ -1,5 +1,5 @@
 #!/bin/bash
-# Plan 132's volumes:
+# The volumes' disk:
 # - setup-volumes.yml: the disk guard (empty - on; holding anything - refused unless named exactly); the LV's fstab line
 #   only ever written after its mount; the pool's metrics.
 # - The Taskfile's production task, the copy's second disk and each inventory's data disk.

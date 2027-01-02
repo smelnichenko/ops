@@ -267,8 +267,8 @@ reads += [f"{f}: {line[:120]}" for f in sorted(glob.glob("deploy/ansible/playboo
           for line in argv_reads(open(f, errors="replace").read())]
 # the full run's own playbooks (tests/ansible/copy: every step runs them, on a copy holding production's secrets)
 # too, the same rule: a pod's own shell (kubectl exec ... sh) never passes its env var to its client's argv - the
-# ClickHouse client reads CLICKHOUSE_PASSWORD from its environment (24.8, 25.8, 26.8), Grafana's curl its credentials on
-# its stdin (-K-). None excepted.
+# ClickHouse client reads CLICKHOUSE_PASSWORD from its environment, Grafana's curl its credentials on its stdin (-K-).
+# None excepted.
 POD_READS = set()
 pod_seen = set()
 for f in files("tests/ansible/copy"):

@@ -3,7 +3,7 @@
 #
 # VMs:
 #   kubeadm   192.168.56.10  — kubeadm node (Calico/Cilium, full stack)
-#   pi1       192.168.56.20  — Pi services primary (Vault, Forgejo, MinIO, Keycloak, Postgres)
+#   pi1       192.168.56.20  — Pi services primary (Vault, Forgejo, Keycloak, Postgres)
 #   pi2       192.168.56.21  — Pi services mirror (same stack, Postgres replica)
 
 all:
@@ -89,14 +89,14 @@ all:
 
 
     # setup-host-hardening.yml's unattended-upgrades: as on ten, but no reboot - a copy lives hours, and a kernel its
-    # morning run installs would reboot it at 07:30 in the middle of a run. Its reboot is proven by a run with
+    # morning run installs would reboot it in the middle of a run. Its reboot is proven by a run with
     # -e auto_upgrades_reboot=true
     auto_upgrades_reboot: false
 
   hosts:
     target:
       ansible_host: 192.168.56.10
-      # the volumes' disk (plan 132, setup-volumes.yml): the kubeadm VM's second disk (Vagrantfile)
+      # the volumes' disk (setup-volumes.yml): the kubeadm VM's second disk (Vagrantfile)
       volumes_disk: /dev/vdb
       ansible_ssh_private_key_file: "{{ inventory_dir }}/../../../.vagrant/machines/kubeadm/libvirt/private_key"
       ansible_python_interpreter: /usr/bin/python3
@@ -127,7 +127,6 @@ all:
         pi1:
         pi2:
 
-    # Legacy alias for existing playbooks
     vault_pi:
       hosts:
         pi1:

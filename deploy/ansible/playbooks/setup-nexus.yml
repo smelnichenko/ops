@@ -27,7 +27,7 @@
   hosts: pis
   become: true
   gather_facts: true
-  gather_subset: [network]  # the mounts' facts stat every Gluster mount: a hung client's held the play
+  gather_subset: [network]  # the mounts' facts stat every Gluster mount: a hung client's holds the play
   vars_files:
     - ../vars/production-lan.yml
 
@@ -56,7 +56,7 @@
 
   tasks:
     # default-jre-headless pulls JDK 21 on trixie (production pi1) and JDK 17
-    # on bookworm (Vagrant box). Nexus 3.90 supports both.
+    # on bookworm (Vagrant box). Nexus supports both.
     - name: Install default JRE (headless)
       ansible.builtin.apt:
         name: default-jre-headless

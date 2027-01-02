@@ -19,19 +19,6 @@
 # minor, its apt repository and its CNI plugins and crictl are read off it) - at the production rollout, in the same
 # change.
 #
-# Before a run to 1.37.3 or later the node's pods are looked at by hand - no task here does (CHANGELOG-1.37.md, the
-# urgent upgrade note of v1.37.3). A pod that an earlier kubelet gave the user-namespace ID range at 4294901760 has it
-# recorded in its directory, and the new kubelet refuses to start on it ("create user namespace manager: record pod
-# mappings for existing pod ...: id 4294901760 is out of range"). The kernel maps no such range, so that pod never
-# started: it sits in ContainerCreating with a FailedCreatePodSandBox event. The note's fix: "Delete any pod stuck in
-# ContainerCreating with a FailedCreatePodSandBox event, or drain the node, before upgrading the kubelet" (no drain
-# here). Woodpecker's pipeline pods run in user namespaces (hostUsers: false), so ten can hold one. The pods with
-# such an event:
-#   kubectl get events -A --field-selector reason=FailedCreatePodSandBox,involvedObject.kind=Pod \
-#     -o custom-columns=NAMESPACE:.involvedObject.namespace,POD:.involvedObject.name,LAST:.lastTimestamp,MESSAGE:.message
-# (each one still ContainerCreating in `kubectl get pods -A` is deleted first). The same note stops the kubelet on a
-# `kubelet` line in /etc/subuid or /etc/subgid whose range ends at or past 4294967295 - no playbook here writes one.
-#
 # Usage: task deploy:kubeadm:upgrade -- <-e vars>   (production; the copy first: task test:copy:playbook
 #        PLAYBOOK=upgrade-kubeadm.yml)
 - name: Upgrade the kubeadm cluster by one version
@@ -43,8 +30,8 @@
     kubectl: "kubectl --kubeconfig {{ kubeconfig }}"
     target: "{{ k8s_upgrade_to | default('') }}"
     # the package revision to install (setup-kubeadm.yml's k8s_package_version, X.Y.Z-R - what a rebuild installs): the
-    # copy's proof and production's run install that one, never the repository's newest revision (a newer -1.2 would be
-    # proven while -1.1 stays pinned); none given - the newest
+    # copy's proof and production's run install that one, never the repository's newest revision; none given - the
+    # newest
     target_package: "{{ k8s_upgrade_package | default('') }}"
     target_minor: "{{ target.split('.')[:2] | join('.') }}"
     # pkgs.k8s.io's signing key, every minor's repository
@@ -71,16 +58,12 @@
     # etcd before a Kubernetes minor whose kubeadm brings a new etcd minor. etcd goes up one minor at a time, and only
     # from the patch its upgrade guide names; kubeadm writes the one etcd its version brings and moves etcd within no
     # minor, so nothing else takes the node from the patch the last kubeadm left it at to that floor. Per target minor:
-    #   brings - the etcd its kubeadm installs (kubernetes v1.37.4, cmd/kubeadm/app/constants/constants.go:
-    #            DefaultEtcdVersion = "3.7.0-0", and every entry of SupportedEtcdVersion, which its upgrade reads;
-    #            kubeadm 1.36.8's is "3.6.8-0", what ten runs);
-    #   floor  - what must run before it (etcd.io/docs/v3.7/upgrades/upgrade_3_7: "To upgrade an existing etcd
-    #            deployment to v3.7, the running cluster must be v3.6.11 or later");
+    #   brings - the etcd its kubeadm installs (DefaultEtcdVersion in cmd/kubeadm/app/constants/constants.go);
+    #   floor  - what must run before it (etcd's upgrade guide for that minor);
     #   image  - what etcd moves to when it runs below the floor: the floor's minor at its newest patch on
-    #            registry.k8s.io (registry.k8s.io/v2/etcd/tags/list: 3.6.18-0).
-    # The step moves etcd only when both hold: its minor is below the one kubeadm brings, and it is below the floor.
-    # 1.38 has no entry: its kubeadm brings etcd 3.7.3-0 (kubernetes v1.38.0, the same constants),
-    # the minor 1.37 left the node on - no floor to reach first.
+    #            registry.k8s.io.
+    # The step moves etcd only when both hold: its minor is below the one kubeadm brings, and it is below the floor. A
+    # minor whose kubeadm brings the etcd minor the one before left the node on has no entry.
     minor_etcd:
       "1.37": {brings: "3.7.0", floor: "3.6.11", image: "registry.k8s.io/etcd:3.6.18-0"}
     # etcd's static pod, and etcd asked itself: its client port, with the certificate kubeadm makes for health checks
@@ -128,7 +111,7 @@
       ansible.builtin.set_fact:
         _proofs_only: "{{ _running.stdout | regex_replace('^v', '') is version(target, '==') }}"
 
-    # the rest of the minor's own packages, as a fresh build gets them: kubeadm 1.36 does not pull cri-tools in, and an
+    # the rest of the minor's own packages, as a fresh build gets them: kubeadm does not pull cri-tools in, and an
     # upgrade without them leaves kubernetes-cni and crictl at the first minor's
     - name: The CNI plugins and crictl of the target minor - pinned
       ansible.builtin.assert:
@@ -152,8 +135,6 @@
       ansible.builtin.command: "{{ kubectl }} wait node --all --for=condition=Ready --timeout=120s"
       changed_when: false
 
-    # a new minor only on a container runtime it supports: the step order puts containerd.io 2.3 before 1.35, and this
-    # refuses a run that skipped it
     - name: The container runtime the node runs
       check_mode: false
       ansible.builtin.command: "{{ kubectl }} get node -o jsonpath={.items[0].status.nodeInfo.containerRuntimeVersion}"
@@ -289,15 +270,11 @@
           changed_when: false
 
         # etcd to its floor, when the checks found it below (minor_etcd). Only the static pod's image moves - never
-        # etcd.local.imageTag in the cluster's kubeadm-config. kubeadm (v1.37.4, phases/upgrade/staticpods.go,
-        # performEtcdStaticPodUpgrade) compares the etcd its version brings with the tag in the manifest on disk
-        # (GetEtcdImageTagFromStaticPod), not with what the last kubeadm wrote, and passes etcd over only when its own
-        # is the older one ("the desired etcd version ... is older than the currently installed"): 3.6.18 is newer
-        # than 1.36.8's 3.6.8 and older than 1.37.4's 3.7.0, so the apply below still writes its own manifest and
-        # takes etcd to 3.7.0. With imageTag set, that tag is kubeadm's desired version instead of its own
-        # (cfg.Etcd.Local.ImageTag; images.go's GetEtcdImageTag writes it into every manifest): it would find etcd at
-        # the desired version, write 3.6.18 again and leave Kubernetes 1.37 and every later one on etcd 3.6 until
-        # someone took the tag out.
+        # etcd.local.imageTag in the cluster's kubeadm-config. kubeadm compares the etcd its version brings with the
+        # tag in the manifest on disk, not with what the last kubeadm wrote, and passes etcd over only when its own is
+        # the older one: the floor's image is older than what the target brings, so the apply below still writes its
+        # own manifest. With imageTag set, that tag is kubeadm's desired version instead of its own: every later
+        # kubeadm would write the floor's image again.
         - name: Etcd to the floor its next minor wants, before kubeadm brings that minor
           when: _etcd_floor_image | length > 0
           ansible.builtin.include_tasks: tasks/etcd-floor-move.yml

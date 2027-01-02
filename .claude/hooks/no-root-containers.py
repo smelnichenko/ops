@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
 """PreToolUse (Bash): no root container, and no container writing host files as root.
 
-The docker group is root on aqua (rootful daemon, socket root:docker 660, sm in the group). 2026-11-13 Claude deleted
-root-owned files with `docker run --user 0 -v <dir>:/s ... rm -rf`, unasked; those files were root's because earlier
-containers had run with a bind mount and no --user. Refused here, every time:
+The docker group is root on aqua (rootful daemon, socket root:docker 660, sm in the group), and a container on a bind
+mount with no --user leaves root's files on the host. Refused here, every time:
 - docker/podman run, create, exec (also `container run`, `compose run|exec`) as uid 0 or root, --privileged, a root
   capability (--cap-add ALL/SYS_ADMIN/...), the host's pid or user namespace;
 - a mount of the docker socket;

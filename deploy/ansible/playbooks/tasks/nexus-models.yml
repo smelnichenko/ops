@@ -117,7 +117,7 @@
 - name: Read each file's checksum from Nexus
   ansible.builtin.uri:
     follow_redirects: none
-    # a raw asset's name starts with a slash on Nexus 3.90's datastore: by the bare path the search finds nothing
+    # a raw asset's name starts with a slash in Nexus's datastore: by the bare path the search finds nothing
     url: "http://localhost:{{ nexus_port }}/service/rest/v1/search/assets?repository=models&name={{ ('/' ~ item.path) | urlencode }}"
     url_username: admin
     url_password: "{{ nexus_admin_password }}"

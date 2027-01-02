@@ -3,7 +3,7 @@
 # result and use it after (a probe: rc read by a later when/assert). Then backup-vault-keys' lock-down and host
 # hardening's module unloads, as Ansible evaluates them (tests/ansible/unit/templar.py): an unload refused for a builtin
 # is no failure, one in use is; the root token and the unseal keys locked down when the fetch brought them, both
-# required (Vault 2.x needs the token for a rekey or a new root token).
+# required (Vault needs the token for a rekey or a new root token).
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 PY=$(command -v python3)
@@ -35,7 +35,7 @@ def ignores(t):
     fw = t.get("failed_when")
     return fw is False or str(fw).strip().lower() == "false" or t.get("ignore_errors") in (True, "true", "yes")
 
-# I01: every ignored failure is a probe - registered, its result read again in the same file
+# every ignored failure is a probe - registered, its result read again in the same file
 bad = []
 for f in sorted(glob.glob(os.path.join(ops, "deploy/ansible/playbooks/**/*.yml"), recursive=True)):
     rel = os.path.relpath(f, ops)
@@ -52,7 +52,7 @@ for f in sorted(glob.glob(os.path.join(ops, "deploy/ansible/playbooks/**/*.yml")
             bad.append("%s: %r" % (rel, t.get("name")))
 check("I01 no task ignores a failure it never reads (failed_when: false / ignore_errors without a used register)", bad, [])
 
-# I02: host hardening's unloads - a builtin's refusal passes (the blacklist keeps it off), one in use fails, success passes
+# host hardening's unloads - a builtin's refusal passes (the blacklist keeps it off), one in use fails, success passes
 hh = "deploy/ansible/playbooks/setup-host-hardening.yml"
 unloads = [t for t in tasks(hh) if str(t.get("name", "")).startswith("Unload ")]
 check("I02 four unload tasks, each registering _unload", [t.get("register") for t in unloads], ["_unload"] * 4)
@@ -68,7 +68,7 @@ for t in unloads:
 check("I02 the bluetooth leaves unloaded before its core, those holding it after bluetoothd ran among them",
       all(m in unloads[0]["loop"] for m in ("bnep", "rfcomm", "hidp", "hci_uart", "btusb")), True)
 
-# I03: backup-vault-keys' lock-down - what the fetch brought 0600 (no failure excused); the unseal keys and the root
+# backup-vault-keys' lock-down - what the fetch brought 0600 (no failure excused); the unseal keys and the root
 # token both required after the fetch
 bk = "deploy/ansible/playbooks/backup-vault-keys.yml"
 lds = [t for t in tasks(bk) if str(t.get("name", "")).startswith("Lock down the local backup")]

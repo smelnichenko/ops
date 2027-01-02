@@ -32,7 +32,7 @@
     # one that never stays up is given up on
     up_wait_seconds: 360
     # each active target's last sample down, and its first, over RANGE - sample times: timestamp() of an expression
-    # (up == 0) gives the subquery's step times instead (a down sample at 90 s read 100; promtool 3.10). The first over a
+    # (up == 0) gives the subquery's step times instead (a down sample at 90 s reads 100). The first over a
     # window up_for_seconds longer: an old target's first sample in it is the window's start, a scrape interval either
     # way - never within up_for_seconds of now. tests/promql/metrics-check.test.yml evaluates both (CI's promql step)
     down_query: max_over_time((timestamp(up) and up == 0)[RANGE:5s]) and on(job, instance) up

@@ -20,7 +20,7 @@
 #     any build; errored for another reason, or no CI token: stopped, said, nothing restarted; a build merely not
 #     started: waited for, nothing restarted;
 #   - every step's time printed at the end.
-# NOT COVERED: the forge's real answers, Renovate itself, the copy, production's tasks - the wave's first real run.
+# NOT COVERED: the forge's real answers, Renovate itself, the copy, production's tasks.
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 W=$(mktemp -d)

@@ -15,7 +15,7 @@
   hosts: pi1,pi2
   become: true
   gather_facts: true
-  gather_subset: [network]  # the mounts' facts stat every Gluster mount: a hung client's held the play
+  gather_subset: [network]  # the mounts' facts stat every Gluster mount: a hung client's holds the play
   vars_files:
     - ../vars/production-lan.yml
 
@@ -85,7 +85,7 @@
         comment: "VRRP protocol"
 
     # Forgejo on the VIP's Pi down for more than a minute moves the VIP (a broken Forgejo there stays the other Pi's
-    # Caddy's to serve otherwise); its restarts, 3-11 s measured, never do
+    # Caddy's to serve otherwise); its restarts (3-11 s) never do
     - name: Create Forgejo's health check script
       ansible.builtin.copy:
         dest: /etc/keepalived/check_forgejo.sh
@@ -123,16 +123,15 @@
           probe http://localhost:9000/health & versitygw=$!
           wait "$caddy" && wait "$keycloak" && wait "$versitygw"
 
-    # Active-passive controller scripts (Nexus + MinIO). Same safety
-    # model for both:
+    # The active-passive services' controller scripts (notify_lib.sh's
+    # SERVICES table). Their safety model:
     #   1. VRRP election: exactly one Pi holds VIP in the common case
     #   2. <data-dir>/.active-on-<hostname> sentinel: informational +
     #      split-brain detector; notify_master logs a warning if another
     #      host's sentinel exists
     #   3. Service-level lock: Nexus's H2 (/mnt/data/nexus/db/nexus.lock.db)
-    #      refuses concurrent starts. MinIO's xl-single doesn't have an
-    #      equivalent fencing primitive — we rely on layers 1+2 plus the
-    #      systemd unit's StartLimitBurst=3 cap as a backstop.
+    #      refuses concurrent starts; the systemd unit's StartLimitBurst=3
+    #      cap is a backstop.
     #   4. Live-VIP gating + per-service flock: handlers converge to the
     #      LATEST VRRP state by re-reading kernel VIP ownership under the
     #      service lock (keepalived updates the address BEFORE invoking
@@ -140,9 +139,8 @@
     #      unlike a recorded state file racing concurrent notify writers.
     #      Without this, a master handler stuck in its readiness wait can
     #      outlive a MASTER->BACKUP flip and start its service on the
-    #      now-passive Pi (dual-active MinIO). The ExecStopPost
-    #      path passes --force: keepalived is gone there, so a lingering
-    #      VIP does not imply mastership.
+    #      now-passive Pi. The ExecStopPost path passes --force: keepalived
+    #      is gone there, so a lingering VIP does not imply mastership.
     # Gluster replica-3-arbiter on ten provides write-quorum: during a true
     # pi1↔pi2 partition, the side that can still reach ten gets writes; the
     # other side gets EROFS and its services crash cleanly — no corruption.
@@ -297,9 +295,6 @@
           # release, not a crash.
           systemctl reset-failed "$SVC" 2>/dev/null || true
 
-    # The per-service scripts (nexus_*/minio_*) are replaced by the
-    # parameterized service_master.sh/service_backup.sh driven from the
-    # SERVICES table in notify_lib.sh.
     - name: Remove superseded per-service notify scripts
       ansible.builtin.file:
         path: "/etc/keepalived/{{ item }}"
@@ -314,9 +309,9 @@
         - notify_backup.sh
 
     # Combined master/backup helpers — keepalived's notify_* directives
-    # take a single script path, but we coordinate multiple active-passive
-    # services. Each combined script converges all services in PARALLEL:
-    # a slow Nexus takeover must not delay MinIO by up to 180s.
+    # take a single script path, and the active-passive services are a
+    # table. Each combined script converges all services in parallel: a
+    # slow takeover of one must not delay another.
     - name: Create combined notify_master script
       ansible.builtin.copy:
         dest: /etc/keepalived/active_services_master.sh
@@ -339,7 +334,7 @@
           . /etc/keepalived/notify_lib.sh
           for_each_service /etc/keepalived/service_backup.sh
 
-    # Ensure Nexus + MinIO are stopped whenever Keepalived stops
+    # Ensure the active-passive services are stopped whenever Keepalived stops
     # (systemctl stop, daemon crash, OOM, etc.) — notify_backup only
     # fires on VRRP state transitions, not on daemon exit. Without
     # this, stopping keepalived on the active Pi leaves the active
@@ -360,7 +355,6 @@
           ExecStopPost=/etc/keepalived/active_services_backup.sh --force
       notify: Reload systemd
 
-    # The Nexus-only drop-in is replaced by release-active-services.conf above.
     - name: Remove obsolete stop-nexus drop-in
       ansible.builtin.file:
         path: /etc/systemd/system/keepalived.service.d/stop-nexus.conf

@@ -198,7 +198,7 @@ def flat(out):
 
 
 def shows(text, out):
-    """text in the run's output - or as ansible-core 2.22 shows it: every value vault_kv2_write's no_log data held (the
+    """text in the run's output - or as ansible-core shows it: every value vault_kv2_write's no_log data held (the
     reader's name among them) masked wherever it appears, a token's name argocd-reader-<stamp> as $REDACTED$-<stamp>"""
     return text in flat(out) or text.replace(BOT, "$REDACTED$") in flat(out)
 

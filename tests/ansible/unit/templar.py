@@ -13,7 +13,7 @@ from ansible.parsing.dataloader import DataLoader
 from ansible.template import Templar
 
 try:
-    from ansible.template import trust_as_template  # ansible-core 2.19+: only text marked trusted is a template
+    from ansible.template import trust_as_template  # only text marked trusted is a template (older Ansible: all text)
 except ImportError:
     def trust_as_template(text):
         return text

@@ -2,9 +2,9 @@
 # The Argo CD setup-argocd.yml installs by default is production's (tests/ansible/copy/prod-inventory.txt, read from
 # production): its chart, and the image it puts on that chart - its argocd_image_pins entry, else the chart's own
 # version (production's helm line's) - so a rebuild (DR, the Vagrant copy) runs what production runs.
-# A branch's push that moves the chart AHEAD of production (an upgrade unit's: Renovate moves the default, the cycle's
-# apply then upgrades production) passes the two equalities, said - main's push judges them against production after
-# the apply, as defaults-follow-production does; a pin it puts on the new chart is still at least production's image.
+# A branch's push that moves the chart AHEAD of production (an upgrade's branch: production follows at its apply)
+# passes the two equalities, said - main's push judges them against production after the apply, as
+# defaults-follow-production does; a pin it puts on the new chart is at least production's image.
 # A chart moved back, main's push and a run without CI: equal, or fail.
 # Self-tested by tests/ansible/unit/branch-defaults-self.
 set -u
@@ -42,7 +42,7 @@ if helm and image and BRANCH and numbers(default) > numbers(helm[1]):
 elif helm and image:
     check("setup-argocd's default chart is production's", default, helm[1])
     check(f"the image setup-argocd puts on chart {default} is production's", pins.get(default) or helm[2], image[1])
-# its chart's own NetworkPolicies off (chart 10 creates them by default, argocd-server's ingress [{}] - every pod of
+# its chart's own NetworkPolicies off (the chart creates them by default, argocd-server's ingress [{}] - every pod of
 # every namespace, the metrics ports too): ten's own policies for argocd stand alone
 deploy = next(t for t in play["tasks"] if t.get("name") == "Deploy Argo CD")
 values = deploy["kubernetes.core.helm"]["values"]

@@ -1,9 +1,9 @@
 ---
-# The software factory's projects (ops plan 139): each project listed here gets, by `task deploy:factory`
-# (setup-factory.yml), its four agents - the Builder, the Reviewer, Spec and Intake - on the board (Paca), their rights
-# on its repository (Forgejo), their keys in .env, and a box each on the machines of agent_hosts (setup-agent-box.yml,
-# the boxes made from this list by vars/agent-box.yml). A project marked `state: absent` is taken off by the same
-# task: its boxes, its board project, its webhook and the accounts' rights on its repository, its keys in .env.
+# The software factory's projects: each project listed here gets, by `task deploy:factory` (setup-factory.yml), its
+# four agents - the Builder, the Reviewer, Spec and Intake - on the board (Paca), their rights on its repository
+# (Forgejo), their keys in .env, and a box each on the machines of agent_hosts (setup-agent-box.yml, the boxes made from
+# this list by vars/agent-box.yml). A project marked `state: absent` is taken off by the same task: its boxes, its
+# board project, its webhook and the accounts' rights on its repository, its keys in .env.
 #
 # A project:
 #   name              the boxes' and the keys' names are made from it: box <name>-<role>, key FACTORY_<NAME>_<ROLE>_...
@@ -85,8 +85,8 @@ factory_roles:
     forgejo_permission: write
     forgejo_token_env: FACTORY_INTAKE_TOKEN
 
-# Every agent's settings on the board: Claude Code through the bridge in its box, Opus 5.5 at effort high (Opus 5.6 is
-# not used), two hours a session, one session at a time
+# Every agent's settings on the board: Claude Code through the bridge in its box, two hours a session, one session at
+# a time
 factory_agent_settings:
   agent_type: acp
   acp_provider: claude-code

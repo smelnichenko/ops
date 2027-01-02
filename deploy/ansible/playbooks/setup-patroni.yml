@@ -13,7 +13,7 @@
   hosts: pi1,pi2
   become: true
   gather_facts: true
-  gather_subset: [network]  # the mounts' facts stat every Gluster mount: a hung client's held the play
+  gather_subset: [network]  # the mounts' facts stat every Gluster mount: a hung client's holds the play
   vars_files:
     - ../vars/patroni.yml
 
@@ -647,7 +647,7 @@
         path: /var/lib/forgejo/custom/conf/app.ini
         regexp: '^HOST = '
         line: "HOST = 127.0.0.1:{{ _db_port }}"
-      diff: false  # app.ini's database password is three lines from HOST: a --diff run printed it
+      diff: false  # app.ini's database password is three lines from HOST: a --diff run would print it
       register: _forgejo_cfg
       notify: [Database port changed, Restart Forgejo]
 
@@ -691,9 +691,8 @@
 
   # one Pi at a time (serial), each service answering again before the next Pi's restart
   handlers:
-    # Wait for HAProxy to have a healthy Patroni leader backend BEFORE restarting Forgejo/Keycloak. HAProxy takes
-    # ~60-90s after first boot to resolve Consul DNS + complete the L7 /primary check. Restarting Forgejo before the
-    # backend is ready causes Forgejo's init to crash-loop.
+    # Wait for HAProxy to have a healthy Patroni leader backend BEFORE restarting Forgejo/Keycloak: restarting Forgejo
+    # before the backend is ready causes Forgejo's init to crash-loop.
     - name: Database port changed
       ansible.builtin.shell: |
         set -o pipefail

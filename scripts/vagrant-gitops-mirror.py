@@ -186,7 +186,8 @@ def at(src, rev, path):
 def refuse_masked(name, src, ref, drops, base="origin/main"):
     """A change's ref (not main): refused when it touches what the overlay drops or replaces - a path (a rename read as
     the old path gone and the new one added), or a key of a values file the overlay's <name>.vagrant.yaml sets too.
-    Judged against production's main (origin's): a local main behind it read production's own commits as the change's."""
+    Judged against production's main (origin's): a local main behind it reads production's own commits as the
+    change's."""
     if ref == "main":
         return
     changed = subprocess.run(["git", "-C", src, "diff", "--no-renames", "--name-only", f"{base}...{ref}"],

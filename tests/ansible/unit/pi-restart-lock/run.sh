@@ -2,13 +2,14 @@
 # Every restart of a service both Pis run (Forgejo, HAProxy, Keycloak) under Consul's lock pi-restart
 # (files/pi-restart-locked.sh): the restart handlers' scripts - setup-pi-services', setup-patroni's, Keycloak's restart
 # tasks - each run whole inside it (the check of the other Pi, the restart, the wait); the helper itself run against a
-# fake consul that behaves as Consul 1.20's does (exit 2 for any failure of the script, exit 0 when it lost the lock and
+# fake consul that behaves as Consul's does (exit 2 for any failure of the script, exit 0 when it lost the lock and
 # killed the script) and says when it holds the lock: the script runs while it is held (never after a lock taken and
 # let go), under bash; the helper's exit 0 only when the script's own was - a failed script, a lost lock: 1; the lock not
 # had - nothing run; no argument - nothing run; its temporary files gone in every case; the consul it calls the one
 # setup-consul.yml installs; installed by a task file both playbooks with such a restart import, before them,
-# executable. Each Pi's journal kept on disk, 30 days or 1 GB, journald restarted onto it and its memory flushed. The lock itself is proven on the copy
-# (tests/ansible/copy/forgejo-check.yml: a restart on pi2 waits while pi1 holds it, and pi1's script holds it).
+# executable. Each Pi's journal kept on disk, 30 days or 1 GB, journald restarted onto it and its memory flushed. The
+# lock itself is proven on the copy (tests/ansible/copy/forgejo-check.yml: a restart on pi2 waits while pi1 holds it,
+# and pi1's script holds it).
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 REAL=$PWD

@@ -10,7 +10,7 @@
 # storage - in one transaction, so to the doctor an upload in flight is a file no row refers to (its --fix deletes it,
 # and the push fails or, its row committed after, the image's layer is gone - the storage is in no backup). The lock
 # waits out the uploads in flight and holds new ones before their file is written (pushes wait, reads go on); under it
-# the doctor counts again, removes only at the count given, and reads again. (Forgejo 15's source.)
+# the doctor counts again, removes only at the count given, and reads again.
 #
 # Usage: task deploy:forgejo:orphans -- --check, then task deploy:forgejo:orphans -- -e forgejo_orphans_expected=<N>
 - name: Forgejo's orphaned package blobs - counted, or removed

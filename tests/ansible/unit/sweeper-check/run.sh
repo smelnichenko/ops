@@ -37,7 +37,7 @@ store = t["Store cleanup token at secret/argocd/vault-cleanup-token"]
 print(look["ansible.builtin.uri"]["url"].endswith("/v1/auth/token/lookup"), look.get("check_mode") is False,
       look["ansible.builtin.uri"]["status_code"] == [200, 403], "_token_lookup.status | default(200) == 403" in issue["when"],
       "not ansible_check_mode" in store["when"], look.get("no_log") is True)')" "True True True True True True"
-# the stored token's check as Ansible finalizes it - fail_msg rendered even when the assert passes (ansible-core 2.20):
+# the stored token's check as Ansible finalizes it - fail_msg rendered even when the assert passes:
 # a first install has no stored token (the lookup skipped), a dead one answers 403, a live one 200
 check "the token check: no token yet (lookup skipped), live, dead - passes, rendered; another answer refused" "$("$PY" -c '
 import sys, yaml

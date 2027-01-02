@@ -101,7 +101,7 @@ PI_SCRIPT = <<-'PISCRIPT'
   echo "$PI_NAME provisioned with IP $PI_IP"
 PISCRIPT
 
-# Same OS as production: the trixie box brought to the current point release and kernel (ten and the Pis run 13.x).
+# Same OS as production: the trixie box brought to the current point release and kernel.
 # Its own provisioner so Vagrant reboots into the upgraded kernel before anything else runs.
 OS_UPGRADE_SCRIPT = <<-'OSSCRIPT'
   export DEBIAN_FRONTEND=noninteractive
@@ -191,8 +191,8 @@ Vagrant.configure(VAGRANTFILE_API_VERSION) do |config|
       # production's pods request ~8 CPUs (ten: 20, 44% requested): with 8 vCPUs the copy is full and a new pod - the
       # k6 smoke, a rollout's surge pod - cannot be scheduled. vCPUs cost the host no memory.
       v.cpus = 14
-      # the data disk, as ten's second NVMe (plan 132: setup-volumes.yml makes it the LVM thin pool the volumes live
-      # on); thin-allocated, so it costs the host only what is written
+      # the data disk, as ten's second NVMe (setup-volumes.yml makes it the LVM thin pool the volumes live on);
+      # thin-allocated, so it costs the host only what is written
       v.storage :file, size: "40G"
     end
     # platform's charts, for the tests that install them from the checkout (tests/ansible/tasks/deploy-app.yml).

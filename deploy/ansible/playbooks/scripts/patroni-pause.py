@@ -39,7 +39,7 @@ KEY = "ansible/patroni-paused-by"
 # consul-way-back pauses and never resumes: restore-consul.yml stops Patroni paused, and the restore replaces the DCS
 # (its marker and pause with it) with the snapshot's
 RUNS = ("setup-consul", "setup-patroni", "upgrade-patroni", "consul-way-back")
-# the shape a run writes (an older run's had no nonce): only that is echoed - Consul has no ACLs
+# the shape a run writes: only that is echoed - Consul has no ACLs
 MARKER = re.compile(r"(%s) \d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ( [0-9a-f]{8})?" % "|".join(RUNS))
 # each member writes its state into the DCS on its loop (loop_wait 10 s): the time for all of them to show it
 WAIT = float(os.environ.get("PATRONI_PAUSE_WAIT", "40"))

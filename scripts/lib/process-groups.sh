@@ -4,8 +4,7 @@
 # workers call setsid) is stopped only by its own parent.
 
 # hundredths of a second since boot into the variable named: a clock no wall-clock step moves (bash's SECONDS follows
-# the wall clock - a step back held a deadline for the step's length, one forward ended a grace at once), finer than a
-# second (whole seconds made a 1 s grace anything from none to a second); no subshell
+# the wall clock), finer than a second; no subshell
 uptime_cs() {  # uptime_cs <variable>
   local _up
   read -r _up _ < /proc/uptime
@@ -40,9 +39,9 @@ child_alive() {  # child_alive <pid>
 }
 
 # a job with a process still running - in its group, or in the session it leads - read from /proc (CI's image has no
-# ps) by the read builtin (a cat per process made one scan 0.6 s); a zombie is none. The job's own process counts too
-# while it leads no group yet (a job started under setsid is in this shell's group until setsid has run) - while it is
-# this shell's child: a PID alone matched another process once the job was reaped
+# ps) by the read builtin, no process per read; a zombie is none. The job's own process counts too while it leads no
+# group (a job started under setsid is in this shell's group until setsid has run) - while it is this shell's child:
+# a PID alone may be another process's after the job is reaped
 group_alive() {  # group_alive <pgid>
   local g=$1 f st p
   for f in /proc/[0-9]*/stat; do
@@ -101,10 +100,9 @@ job_processes() {  # job_processes <pgid> <array>
 }
 
 # a process's SigIgn and SigCgt masks into the variables named - empty when gone - from ONE read of
-# /proc/<pid>/status. Read line by line, each read call ended by seeking back to the line's end, and a /proc file is
-# generated anew at a seek: a line before them changing length between two reads (State: R (running) / S (sleeping),
-# a loaded host) puts the next read mid-line - SigIgn missed, an ignoring process read as not ignoring, its TERM lost
-# and the process KILLed at the grace with its handler never run
+# /proc/<pid>/status. Read line by line, each read call ends by seeking back to the line's end, and a /proc file is
+# generated anew at a seek: a line before them changing length between two reads (State: R (running) / S (sleeping))
+# puts the next read mid-line, and SigIgn is missed
 sig_masks() {  # sig_masks <pid> <SigIgn variable> <SigCgt variable>
   local _sm_all=""
   read -r -d '' _sm_all 2> /dev/null < "/proc/$1/status"
@@ -121,14 +119,6 @@ term_default() {  # term_default <pid>
   [ -n "$ign" ] && [ -n "$cgt" ] && (( ((16#$ign | 16#$cgt) & 0x4000) == 0 ))
 }
 
-# every process of the job of that name stopped (STOP) and waited for, one deadline for all (0.5 s on the clock):
-# until every thread of each is stopped - a fork any thread was in (go-task runs 20 and more) completes first, so a
-# look after it sees every child it has (a main thread read alone shows T with another thread's fork still running).
-# The variable gets the wholly stopped ones: KILLed by name. One not wholly
-# stopped at the deadline (a thread still in a fork, or in the kernel) stays STOP-pending, out of this look - the next
-# look waits for it again; one that never stops is KILLed at the grace's end. A process named so only after this read
-# (forked, then exec'd as the name) waits for the next look, stopped first - KILLed on a list read before its fork,
-# its child was never TERMed
 # the process ignores TERM (SigIgn's bit 15)
 term_ignored() {  # term_ignored <pid>
   local ign cgt
@@ -138,8 +128,8 @@ term_ignored() {  # term_ignored <pid>
 
 # the processes of the job ignoring the TERM right after it went - by pid, their start kept (a pid reused is another
 # process): they lost it. One that stops ignoring later - a child forked by a deaf job (it inherits the ignore) that sets
-# a handler - is sent it once then (resend_term); counted sent, it ran to the grace with its handler never run, KILLed.
-# Read after the TERM, not before: one that switched from ignoring to catching in between got it
+# a handler - is sent it once then (resend_term). Read after the TERM, not before: one that switched from ignoring to
+# catching in between got it
 declare -gA _pg_ignored=()
 mark_ignored() {  # mark_ignored <pgid>
   local _mi_procs _mi_x _mi_p
@@ -162,6 +152,12 @@ start_of() {  # start_of <pid> <variable>
 # each process STOPped: its start (start_of), so a KILL or CONT later goes to that process, never to a pid reused
 declare -gA _pg_started=()
 
+# every process of the job of that name stopped (STOP) and waited for, one deadline for all: until every thread of each
+# is stopped - a fork any thread is in (go-task runs 20 and more) completes first, so a look after it sees every child
+# it has (a main thread read alone shows T with another thread's fork still running). The variable gets the wholly
+# stopped ones: KILLed by name. One not wholly stopped at the deadline (a thread still in a fork, or in the kernel)
+# stays STOP-pending, out of this look - the next look waits for it; one that never stops is KILLed at the grace's
+# end. A process named so only after this read (forked, then exec'd as the name) waits for the next look, stopped first
 stop_named() {  # stop_named <pgid> <name> <variable: " <pid> ... " each wholly stopped>
   local g=$1 name=$2 procs x p comm pending=() notyet
   local -n _stopped=$3
@@ -206,11 +202,11 @@ wait_stopped() {  # wait_stopped <variable: " <pid> ... "> <pid>...
 
 # the stop's TERM sent again where it was lost: a process of the job's there when it was sent (started before it) still
 # running with TERM at its default never got it - a job just forked loses one (its signals still its parent's
-# handlers until it resets them; the checks' stop waited out their bound) - and with it what it started since:
-# at its default, or catching it and not there when it was sent (it never got one - sent once, then counted sent).
-# With a name, every process of the job of that name KILLed (go-task: one a command started during the grace swallowed
-# the TERM and ran the task's next command), what it started since the TERM a lost process's. Never again to one that
-# catches the TERM (its handler runs once), nor to what a handler started (a cleanup's own commands)
+# handlers until it resets them) - and with it what it started after: at its default, or catching it and not there
+# when it was sent (it never got one - sent once, then counted sent). With a name, every process of the job of that
+# name KILLed (go-task: one a command started during the grace swallows the TERM and runs the task's next command),
+# what it started after the TERM a lost process's. Never a second one to a process that catches the TERM (its handler
+# runs once), nor to what a handler started (a cleanup's own commands)
 resend_term() {  # resend_term <pgid> <the TERM's time, uptime_cs> <sent variable: " <pid> ... "> [<command name>]
   local g=$1 term_at=$2 name=${4:-} procs x p comm st lost=" " changed=1 stopped=" " killed=" "
   local -n _sent=$3
@@ -221,8 +217,8 @@ resend_term() {  # resend_term <pgid> <the TERM's time, uptime_cs> <sent variabl
     p=${x% *}
     parent[$p]=${x#* }
     term_default "$p" && deflt[$p]=1
-    # there when the TERM went - by its start (hundredths since boot, as uptime_cs): a list read before the TERM missed
-    # one forked between the read and the TERM that lost it (it ran to the grace, KILLed)
+    # there when the TERM went - by its start (hundredths since boot, as uptime_cs): a list read before the TERM misses
+    # one forked between the read and the TERM
     if read -r st 2> /dev/null < "/proc/$p/stat"; then
       set -- ${st##*) }
       (( ${20} * 100 / _clk_tck >= term_at )) || [[ $_sent == *" $p "* ]] || _sent+="$p "
@@ -243,8 +239,8 @@ resend_term() {  # resend_term <pgid> <the TERM's time, uptime_cs> <sent variabl
     [ "$st" = "${_pg_ignored[$p]}" ] && [[ $lost != *" $p "* ]] && lost+="$p "
     unset "_pg_ignored[$p]"
   done
-  # one started since the TERM whose parent left the job (re-parented: a lost process it was forked by ended of the
-  # TERM sent again before the look saw it) - lost with it; never TERMed, it ran to the grace, KILLed
+  # one started after the TERM whose parent left the job (re-parented: the lost process that forked it ended of the
+  # resent TERM before this look) - lost with it
   for p in "${!deflt[@]}"; do
     [[ $_sent == *" $p "* ]] || [ -n "${parent[${parent[$p]}]+x}" ] || lost+="$p "
   done
@@ -272,7 +268,7 @@ resend_term() {  # resend_term <pgid> <the TERM's time, uptime_cs> <sent variabl
 }
 
 # every process of the session the job leads with that command name KILLed at once - no other of the session, none
-# outside it (go-task: it ran the task's next command once the running one ended, the stop's grace still running)
+# outside it (go-task runs the task's next command when the running one ends, the stop's grace still running)
 kill_named() {  # kill_named <sid> <name>
   local sid=$1 name=$2 f st p comm
   for f in /proc/[0-9]*/stat; do

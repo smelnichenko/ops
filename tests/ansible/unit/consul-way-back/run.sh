@@ -598,7 +598,7 @@ check("  the way forward in full: the current directory moved aside (never delet
                          "(pi1 first)")], [True] * 3)
 def messages(plays):
     """every assert's fail_msg and success_msg, rendered with the hostvars the copy check reads - a string each (a list of pairs
-    is no message: the module refuses it whether or not the assertion holds - the Vault rehearsal's first run, 2026-11-27)"""
+    is no message: the module refuses it whether or not the assertion holds)"""
     out = []
     hv_ = {"pi1": {"_vault": {"status": 200}, "_pg_after": {"stdout": "t|3"}}, "pi2": {"_vault": {"status": 429}, "_pg_after": {"stdout": "f|3"}}}
     for play in plays[1:]:

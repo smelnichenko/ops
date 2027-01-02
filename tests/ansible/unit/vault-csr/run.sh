@@ -5,8 +5,8 @@
 # playbook's names, the VIP's and loopback among them - which verifies against the CA; the CA's serial file lands
 # beside its key, not in Vault's directory. Copied, the request's extensions would make a CA certificate (the CA
 # External Secrets trusts). Vault's own user owns only its data: nothing under /etc/vault.d is its to change. The CA is
-# the playbook's own command's, and the chain verifies X.509-strict, as Python 3.13 verifies by default (the uri checks
-# on the Pis).
+# the playbook's own command's, and the chain verifies X.509-strict, as Python verifies by default (the uri checks on
+# the Pis).
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 PY=python3
@@ -69,7 +69,7 @@ v = subprocess.run(["openssl", "verify", "-x509_strict", "-CAfile", os.path.join
                     os.path.join(W, "cert.pem")], capture_output=True, text=True)
 check("verifies against the CA, X.509-strict (Python 3.13's default)", v.returncode == 0, v.stdout + v.stderr)
 # the unseal's own check (tasks/vault-unseal.yml) on that chain passes; on a chain whose CA has no keyUsage - one
-# that openssl verify passes and Python 3.13 refuses - it fails: the check that guards every unseal checks as strictly
+# that openssl verify passes and Python refuses - it fails: the check that guards every unseal checks as strictly
 unseal = yaml.safe_load(open("deploy/ansible/playbooks/tasks/vault-unseal.yml"))
 vcheck = next(t for t in unseal if str(t.get("name", "")).startswith("Vault's certificate verifies"))["ansible.builtin.shell"]
 import shutil

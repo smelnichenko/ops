@@ -104,7 +104,7 @@ index_task = dict(find("index existing generatable secrets"))
 resolve_task = dict(find("resolve generatable secret values"))
 for t in (index_task, resolve_task):
     t.pop("no_log", None)
-# Real messages of community.hashi_vault 7.1.0 vault_kv2_get on ansible-core 2.20
+# Real messages of community.hashi_vault's vault_kv2_get
 failed_when_cases = [
     {"result": {"failed": True, "msg": "Invalid or missing path ['schnappy/fresh'] with secret version 'latest'. Check the path or secret version."},
      "expected": False, "label": "missing path is tolerated"},

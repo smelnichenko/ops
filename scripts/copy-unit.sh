@@ -421,7 +421,7 @@ fi
 for s in "${steps[@]}"; do echo "$s"; done
 [ "$mode" = run ] || exit 0
 # the branch's build hashes, each what its vendor signs, checked against main's keys before anything is proven (a
-# Renovate post-upgrade task that failed left the old pins: refused here, by name)
+# Renovate post-upgrade task that fails leaves the old pins: refused here, by name)
 if [ "$ops_ref" != main ]; then
   echo "=== UNIT $unit: its build hashes"
   ${COPY_UNIT_PINS:-python3 -I $ops/scripts/renovate-checksums.py} --check --changed --base main --ref "$branch" \

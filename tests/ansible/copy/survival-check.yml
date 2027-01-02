@@ -38,9 +38,8 @@
     trace_id: 5eedc0de5eedc0de5eedc0de5eedc0de
     span_id: 5eedc0de5eedc0de
     clickhouse_compat: ""
-    # what the pin holds, beyond the session's setting: the MergeTree format settings whose defaults moved after the
-    # pinned version, at the pinned version's values - measured with the real images (26.8 pinned to 25.8).
-    # Each one the server has must hold that value.
+    # what the pin holds, beyond the session's setting: the MergeTree format settings whose defaults differ after the
+    # pinned version, at the pinned version's values. Each one the server has must hold that value.
     clickhouse_format_pins:
       "25.8":
         serialization_info_version: basic
@@ -185,8 +184,7 @@
         or _grafana.stdout_lines[1] != dashboard_text
         or (mode == 'verify' and (_seed.grafana_uids | difference(_grafana.stdout_lines[0] | from_json)) | length > 0)
 
-    # Grafana 13 moved how plugins and datasources load: each datasource answers its own health check - the
-    # ClickHouse plugin (installed at start), Mimir, Tempo
+    # each datasource answers its own health check - the ClickHouse plugin (installed at start), Mimir, Tempo:
     # the datasources the chart provisions (its ConfigMap) - each must be there and healthy: Grafana listing one less (a
     # new version failing to register it) passes a check of only what it lists. Read whole (-o json) and parsed on the
     # controller: a ConfigMap that does not parse, or lists none, fails here. Never a jsonpath on the key: its dot needs
@@ -250,8 +248,7 @@
       delay: 10
       until: _trace.rc == 0 and 'upgrade-canary' in _trace.stdout
 
-    # Tempo's metrics generator (service graphs, span metrics into Mimir) runs on: a fresh span, its call counted - Tempo 3
-    # rebuilt the generator
+    # Tempo's metrics generator (service graphs, span metrics into Mimir) runs on: a fresh span, its call counted.
     # a span name of its own for each run (fixed once - a lookup in a variable runs again at each use): its span-metrics
     # series is new, so a count proves this run's span
     - name: Tempo - this run's span name and trace ID

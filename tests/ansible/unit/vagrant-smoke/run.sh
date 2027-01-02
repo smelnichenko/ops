@@ -104,9 +104,8 @@ out=$(remote ENDED=Failed | tr -d '\r'; echo "exit ${PIPESTATUS[0]}"); rc=${out#
 check "a failed Job: failed, said so, its Job and ConfigMap deleted" \
   "$rc $(grep -c '^SMOKE FAILED (Failed)$' <<< "$out") $(deleted)" "1 1 2"
 # its connection gone (the caller stopped): the next heartbeat's write fails - it ends, deleting its Job and ConfigMap
-# (its whole `trap 'exit 1' HUP INT TERM PIPE` line is an equivalent mutant on bash 5.2.37: a fatal HUP, TERM or PIPE
-# runs the EXIT trap too - measured, without the line: exits 129, 143, 141, each with its 2 deletes; the line keeps the
-# exit explicit)
+# (its whole `trap 'exit 1' HUP INT TERM PIPE` line is an equivalent mutant: a fatal HUP, TERM or PIPE runs the EXIT
+# trap too - without the line: exits 129, 143, 141, each with its 2 deletes; the line keeps the exit explicit)
 t0=$SECONDS
 remote | head -c 0
 check "its connection gone: it ends at its next heartbeat, its Job and ConfigMap deleted" \
@@ -263,8 +262,8 @@ out=$(cd "$E/ops" && PATH="$E/bin:$PATH" VAGRANT_SSH_CONFIG=/dev/null SMOKE_POLL
 rc=$?
 check "SMOKE_POLL=0.5: taken, given to the remote shell" \
   "$rc $(grep -cE '^sudo bash -s vagrant-k6-smoke-[0-9a-f]+ 900 0.5$' "$E/ssh-cmds")" "0 1"
-# its two waits hold no command substitution while its traps are armed: bash 5.2 runs a pending trap as it parses one and
-# loses the signal there (scripts/copy-checks.sh's note) - each poll's answer is read back from a file
+# its two waits hold no command substitution while its traps are armed: bash runs a pending trap as it parses one and
+# loses the signal there - each poll's answer is read back from a file
 check "the remote waits (the Job's end, its metrics in Mimir) parse no command substitution" "$(python3 - "$S" <<'PY_WAITS'
 import re, sys
 s = open(sys.argv[1]).read()

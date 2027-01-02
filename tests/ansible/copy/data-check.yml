@@ -19,19 +19,18 @@
 # upgrade Argo is green at once while CNPG restarts the instances a minute later.
 # -e cnpg_operator_version=<v> overrides the version waited for (to prove the wait bites).
 #
-# Why: a CNPG operator upgrade restarts every instance in place (and the PostgreSQL 18 step rewrites the data
+# Why: a CNPG operator upgrade restarts every instance in place (and a PostgreSQL major upgrade rewrites the data
 # directory); the smoke test only proves the apps answer, not that the rows are still there.
 #
 # Kafka the same way (second play): a topic of 1 000 known messages; verify reads them all from the start and compares
 # count and md5 with the value computed here, after waiting until Strimzi has finished - the Kafka cluster Ready,
-# reconciled by the operator now running, at the Kafka version it asks for. The Strimzi steps (1.x, Kafka 4.3) roll
-# the brokers.
+# reconciled by the operator now running, at the Kafka version it asks for. A Strimzi or Kafka upgrade rolls the
+# brokers.
 #
 # ScyllaDB the same way (third play): a keyspace upgrade_check with 1 000 known rows, read back through cqlsh and
 # compared (count + md5) after the operator has finished - every rack updated and ready at the version the cluster
 # asks for, Available and not Progressing, and every ScyllaDB pod running the operator's own containers at the image of
-# the operator now running (an operator-only step changes no cluster generation: the old status read as finished). The
-# Scylla steps roll the database through 2025.1 and 2026.1.
+# the operator now running (an operator-only step changes no cluster generation: the old status reads as finished).
 #
 # OpenSearch, the browser and Centrifugo (fourth play), nothing seeded - each doing its work now: their readiness probes
 # answer while none does (OpenSearch's _cluster/health is 200 on a red cluster; browserless's /pressure while Chrome cannot
@@ -521,7 +520,6 @@
     # stays in the pod: $TOKEN is expanded by the pod's shell, never on a command line here; the page on stdin. Headed, as
     # masi drives it (platform's masiService.browser.headless: false - its endpoint's ?headless=false): the virtual screen
     # (Xvfb) under the pod's read-only root is the part an upgrade can break, which a headless render never starts
-    # (browserless 2.56 and 2.64 both take it on /content)
     - name: The browser - a page of this run rendered with its script run; refused without the token
       ansible.builtin.shell:
         executable: /bin/bash
@@ -545,8 +543,7 @@
     # produces to, the target channel in the x-centrifugo-channels header as chat and chess send it - both read back from
     # its history (its Valkey engine), and the API refusing a wrong key (401). The key stays in the pod: the pod's shell
     # expands $CENTRIFUGO_HTTP_API_KEY, never a command line here. Retried for two minutes: the consumer's first poll after
-    # a restart (6.10 changed its consumers' retries and its JSON parsing - checked
-    # against 6.9.7 and 6.10.3 with Kafka 4.3.1)
+    # a restart
     - name: Centrifugo - a publication of this run through its API and one through Kafka, both in its history; refused with a wrong key
       ansible.builtin.shell:
         executable: /bin/bash

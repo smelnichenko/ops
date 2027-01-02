@@ -7,9 +7,9 @@
 # The image pinned exactly; the bot's token (ops/.env RENOVATE_TOKEN) and a GitHub read token (RENOVATE_GITHUB_TOKEN,
 # only when set - an empty one sent as a token is a 401) passed by name, never on a command line; the
 # preset's one post-upgrade command allowed from renovate/allowed-commands.json (python3, gpg and xz: the -full image -
-# from 45 the default image has no python3);
-# no bind mount - Renovate clones into its own container. Its log in .copy/. One run at a time (.upgrade-cycle/lock) -
-# but the copy proof's smoke of a unit's new image (UPGRADE_RENOVATE_IMAGE), memory-capped beside the copy's VMs.
+# the default image has no python3); no bind mount - Renovate clones into its own container. Its log in .copy/. One
+# run at a time (.upgrade-cycle/lock) - but the copy proof's smoke of a unit's new image (UPGRADE_RENOVATE_IMAGE),
+# memory-capped beside the copy's VMs.
 #
 # --apps: the app repos' Renovate instead (task upgrade:apps:run; upgrade:apps:check its --lookup) - their dependency
 # pull requests, each repo's renovate.json extending renovate/apps.json; the same bot and image, by hand. Every app

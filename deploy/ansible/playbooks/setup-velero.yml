@@ -529,8 +529,8 @@
               ({{ _git_mirror_new_read.stdout | default('not read') }}) - deleted again, the sync's file as it was
 
     # read back as the mirror sees it, every run: every repository it reads, none it may push to or administer - and
-    # every repository the organisation has (the admin's count): a team grant lost or wrong (the org is private, 17 of
-    # its 20 repositories private) lists the public ones alone, and the mirror would "succeed" on them
+    # every repository the organisation has (the admin's count): a team grant lost or wrong (the org is private, most
+    # of its repositories too) lists the public ones alone, and the mirror would "succeed" on them
     - name: What the mirror's token reaches - read, never pushed to
       ansible.builtin.shell:
         cmd: "{{ _git_mirror_reach }}"

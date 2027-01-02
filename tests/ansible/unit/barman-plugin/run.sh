@@ -1,7 +1,7 @@
 #!/bin/bash
-# The backup tooling on the Barman Cloud plugin (CNPG-I) - CNPG's in-tree Barman Cloud (barmanObjectStore) goes in 1.32,
-# and a Backup or a recovery still naming it fails against a Cluster that archives through the plugin. Each piece as the
-# file holds it, rendered by Ansible's templar:
+# The backup tooling on the Barman Cloud plugin (CNPG-I): a Backup or a recovery naming CNPG's in-tree Barman Cloud
+# (barmanObjectStore) fails against a Cluster that archives through the plugin. Each piece as the file holds it,
+# rendered by Ansible's templar:
 # - tasks/cnpg-backup.yml (postgres-base-backup.yml's and the copy's restore check's Backup): method plugin, the plugin
 #   named - without method plugin CNPG takes barmanObjectStore ("the cluster has no backup section").
 # - the copy's restore-check.yml: the cluster's archive read from its plugin entry (serverName - the cluster's name when

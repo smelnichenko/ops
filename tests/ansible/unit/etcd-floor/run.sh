@@ -183,7 +183,7 @@ for at in 3.6.11 3.6.18 3.7.0; do
     "$(left)" "STEP OVER, moved to [] | ${ASKED}$at;| image $at-0, the rest as it was | $UNTOUCHED"
 done
 # a floor only before an etcd minor: a kubeadm that brings a patch of the minor etcd runs has none to reach, whatever
-# the table's floor says (the harness's own row - the playbook's 1.37 always brings 3.7)
+# the table's floor says (the harness's own row: the playbook's brings an etcd minor)
 node 3.6.8-0; run 1.37 -e '{"minor_etcd": {"1.37": {"brings": "3.6.20", "floor": "3.6.11", "image": "registry.k8s.io/etcd:3.6.18-0"}}}'
 check "the target's kubeadm brings no etcd minor above the running one: nothing moved, below the floor or not" "$(left)" \
   "STEP OVER, moved to [] | ${ASKED}3.6.8;| image 3.6.8-0, the rest as it was | $UNTOUCHED"

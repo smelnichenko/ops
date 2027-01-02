@@ -170,7 +170,7 @@
     group: root
     mode: "0755"
 
-# containerd v2.3.6's RuntimeDefault for a container without SYS_ADMIN (contrib/seccomp.DefaultProfile, as JSON), with
+# containerd's RuntimeDefault for a container without SYS_ADMIN (contrib/seccomp.DefaultProfile, as JSON), with
 # clone's namespace-flag condition dropped and mount, pivot_root, setdomainname, sethostname, setns, umount2 and unshare
 # allowed - what rootlesskit and runc need to make a build step's namespaces. The newer mount calls (fsopen, open_tree,
 # ...) answer ENOSYS, as clone3 does, so a runc that tries them falls back to mount.

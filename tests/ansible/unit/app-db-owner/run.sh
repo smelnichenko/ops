@@ -4,9 +4,8 @@
 # first install (setup-pi-services.yml); Forgejo's app.ini and Keycloak's unit naming them; their passwords the
 # inventory's own (.env FORGEJO_DB_ROLE_PASSWORD, KEYCLOAK_DB_ROLE_PASSWORD), never the superuser's; a config naming a
 # login that does not work refused before it is written; the password reaching psql quoted for it (a quote or a
-# backslash in it kept), the SQL quoting it again for Postgres. The SQL itself is proven against Postgres 17 (its
-# major on the Pis) and the whole on the copy (tests/ansible/copy/forgejo-check.yml: the services' backends theirs, each
-# database and everything in it its role's).
+# backslash in it kept), the SQL quoting it again for Postgres. The SQL itself runs on the copy
+# (tests/ansible/copy/forgejo-check.yml: the services' backends theirs, each database and everything in it its role's).
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 python3 - <<'PYCHECK'

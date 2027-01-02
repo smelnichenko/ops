@@ -1,4 +1,4 @@
-# The test's git server and board (ops plan 139), started in the VM by run.sh: Forgejo as production runs it, behind
+# The test's git server and board, started in the VM by run.sh: Forgejo as production runs it, behind
 # a TLS front that answers as git.test (Paca's Gitea/Forgejo plugin speaks HTTPS only, and trusts the test's CA), and
 # Paca's API of production's release with what it needs - PostgreSQL, Valkey, its object store. The versions are
 # production's: Forgejo vars/forgejo.yml, Paca infra's clusters/production/paca.

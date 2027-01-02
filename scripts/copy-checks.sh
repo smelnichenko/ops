@@ -126,7 +126,7 @@ start() {  # name, command... - stdin from /dev/null: under job control a job ge
   "$@" > "$logs/$name" 2>&1 < /dev/null &
   names+=("$name"); pids+=("$!")
 }
-# the clock read with no command substitution (here and as each check is judged): bash 5.2 runs a pending trap as it
+# the clock read with no command substitution (here and as each check is judged): bash runs a pending trap as it
 # parses one and fails to parse the trap there ("trap: unexpected EOF while looking for matching `)'") - the signal is
 # lost, and the substitution fails with it: the judging loop or the script would end with checks not judged
 t0=$EPOCHSECONDS
@@ -141,9 +141,9 @@ start isolation play ../../tests/ansible/copy/isolate-cluster.yml --tags proof
 start kafka play playbooks/kafka-backup-check.yml -e kafka_backup_expect_judged=true
 
 # the checks' own bound: one that never ends - stopped by a signal (wait -n waits on it while any other job runs, this
-# one always: measured on bash 5.2), or a hang none of them bounds - ends them after COPY_CHECKS_SECONDS, said, those
-# left not judged. It signals this script only while it is still its parent: one killed outright (no cleanup run)
-# leaves it behind, its PID free for another process by the time the bound comes
+# one always), or a hang none of them bounds - ends them after COPY_CHECKS_SECONDS, said, those left not judged. It
+# signals this script only while it is still its parent: one killed outright (no cleanup run) leaves it behind, its
+# PID free for another process by the time the bound comes
 ( sleep "$bound" && read -r st < "/proc/$BASHPID/stat" && set -- ${st##*) } && [ "$2" = "$$" ] \
   && : > "$logs/timed-out" && kill -TERM $$ ) < /dev/null > /dev/null 2>&1 &
 watchdog=$!
@@ -159,7 +159,7 @@ while [ "$left" -gt 0 ]; do
   if [ -z "${ended:-}" ]; then
     echo "COPY CHECKS: wait returned $rc with no check ended - each left read by its status where bash kept it"
     # a check stopped by a signal: wait -n waits on it while another job runs (the watchdog: it is what ends a stopped
-    # check), and returns 127 for it only once none does (bash 5.2, measured); `wait <pid>` gives its stop (147) - not
+    # check), and returns 127 for it only once none does; `wait <pid>` gives its stop (147) - not
     # its end: not judged, said; the cleanup ends it (judged, the cleanup would wait for it for ever)
     stopped=" $(jobs -sp | tr '\n' ' ') "
     for i in "${!pids[@]}"; do

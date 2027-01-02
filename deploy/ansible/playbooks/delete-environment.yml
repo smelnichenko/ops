@@ -8,12 +8,12 @@
 #
 # Usage:
 #   # Per-PR env cleanup
-#   task deploy:delete-environment -- -e vault_prefix=schnappy-pr-42
+#   task deploy:delete-environment -- -e vault_prefix=schnappy-pr-<n>
 #
 #   # Or via raw playbook
 #   ansible-playbook -i inventory/production.yml \
 #     playbooks/delete-environment.yml \
-#     -e vault_prefix=schnappy-pr-42
+#     -e vault_prefix=schnappy-pr-<n>
 #
 #   # Force-purge a protected prefix (don't)
 #   ansible-playbook ... -e vault_prefix=schnappy -e confirm_destroy=yes

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Integration test of the factory's onboarding (ops plan 139: setup-factory.yml, the role factory_project) on a
+# Integration test of the factory's onboarding (setup-factory.yml, the role factory_project) on a
 # throw-away VM with a Forgejo and a Paca of its own (compose.yml): a test project is put onto the factory - every object
 # on both made, its keys written into a .env of the test's -, a second run changes nothing, each manual change is
 # corrected, a key missing from .env is issued again, check mode on a new project changes nothing, a second project is

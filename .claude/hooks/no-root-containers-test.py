@@ -1,9 +1,5 @@
 #!/usr/bin/env python3
-"""Tests for no-root-containers.py: every shape below was either used on aqua or is one spelling away from it.
-
-2026-11-13: Claude removed root-owned files from its scratch folder with
-`docker run --rm --user 0 -v <scratchpad>:/s <image> sh -c 'find /s ... -exec rm -rf {} +'` - root on the host through
-the docker group, unasked. Those files were root's because earlier containers ran with a bind mount and no --user.
+"""Tests for no-root-containers.py: the shapes it refuses and the ones it lets through.
 
 Run: python3 no-root-containers-test.py
 """

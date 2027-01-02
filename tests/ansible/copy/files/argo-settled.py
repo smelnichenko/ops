@@ -41,12 +41,12 @@ repo-server's paused generation: after 3 failures it serves the cached error for
 app with a ComparisonError two polls running is hard-refreshed, once - the generation is tried again past the cache.
 
 An app Argo will never auto-sync again is said STALLED: automated, OutOfSync, its last operation one Argo started
-itself, over and without results (Argo 3.3 counts it attempted for good - "Already attempted sync: sync does not have
-any results"; on a loaded node a status update from an older copy of the app can null a finished
-operation's results). --sync-stalled (the copy's settle only - production's stays red, for the operator): such an app,
-two polls running, is synced once by its .operation as the CLI does - never pruning, its retry policy, the polled
-resourceVersion a precondition - never root, an app allowed out of sync or extra, one with a ComparisonError or an
-operation pending; the settled line names it. A failed sync is never synced again here: it stays red.
+itself, over and without results (Argo counts it attempted for good - "Already attempted sync: sync does not have any
+results"; on a loaded node a status update from an older copy of the app can null a finished operation's results).
+--sync-stalled (the copy's settle only - production's stays red, for the operator): such an app, two polls running, is
+synced once by its .operation as the CLI does - never pruning, its retry policy, the polled resourceVersion a
+precondition - never root, an app allowed out of sync or extra, one with a ComparisonError or an operation pending;
+the settled line names it. A failed sync is never synced again here: it stays red.
 
 Exit 0 settled, 1 not settled in --minutes (the state of everything not green is printed), 2 bad arguments.
 --once evaluates one poll and exits; --apps-json/--pods-json evaluate saved `kubectl get -o json` output instead of

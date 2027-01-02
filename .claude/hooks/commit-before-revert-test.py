@@ -1,9 +1,6 @@
 #!/usr/bin/env python3
 """Tests for commit-before-revert.py, against a real throwaway git repo.
 
-Written first this time. The previous hook shipped with four holes because it was "tested" by
-echoing a few payloads that happened to work, and the operator said so.
-
 Run: python3 commit-before-revert-test.py
 """
 import importlib.util

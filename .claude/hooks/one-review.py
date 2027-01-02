@@ -1,14 +1,12 @@
-"""one-review.py - one review a wave, not one at every step.
-
-The owner, 2026-12-25: review rounds "at every sneeze" are useless - ONE review per Renovate run and wave, over the
-whole wave's diff. A note did not hold it; the harness runs this.
+"""one-review.py - one review a wave, not one at every step: ONE review per Renovate run and wave, over the whole
+wave's diff. The harness runs this.
 
   PreToolUse (Agent, Skill): a review - an agent whose type or brief is a review's, the full-review / code-review /
       security-review skills - passes when a Renovate unit is open (renovate/<unit> in infra, platform or ops) that no
       review has covered yet: that is the wave's ONE review. It covers the units its brief names (by branch,
-      renovate/<unit>, or by "<repo>#<number>") - every open unit when it names none. With no uncovered unit it is refused, unless the owner has asked for a review since the last one. The agents of ONE
-      review start together: within 20 minutes of its first they pass. (Until 2026-12-25 17:58 the rule was "none
-      within 12 hours" - it would have refused the day's second wave its review.)
+      renovate/<unit>, or by "<repo>#<number>") - every open unit when it names none. With no uncovered unit it is
+      refused, unless the owner has asked for a review since the last one. The agents of ONE review start together:
+      within 20 minutes of its first they pass.
   UserPromptSubmit: the owner's own message asking for a review ("review", "ревью") grants the next one.
 State: ~/.claude/state/one-review.json {"last": <the last review's start>, "granted": <the owner's last ask>,
        "covered": ["<repo>#<number>", ...]}. The forge not read: refused, said - a review is never urgent.

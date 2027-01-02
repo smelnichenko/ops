@@ -1,5 +1,5 @@
 ---
-# Paca's client: the software factory's board (ops plan 138) signs people in through Keycloak. Confidential, the
+# Paca's client: the software factory's board signs people in through Keycloak. Confidential, the
 # authorization code flow to Paca's one callback; no roles in its tokens (fullScopeAllowed off, no scope mapping), no
 # password grant, implicit flow, device grant or service account. Its secret is the environment's
 # PACA_KEYCLOAK_CLIENT_SECRET when set - the value Paca's SSO provider holds - and otherwise whatever the client has.

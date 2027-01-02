@@ -1,7 +1,7 @@
 # -*- mode: ruby -*-
 # vi: set ft=ruby :
 #
-# A throw-away VM for the factory's test (ops plan 139): a Forgejo and a Paca of its own, in containers, so that no
+# A throw-away VM for the factory's test: a Forgejo and a Paca of its own, in containers, so that no
 # test touches the real board or the real git server. 4 GB RAM: Paca's API, its PostgreSQL, Valkey and object store,
 # Forgejo and the TLS front run side by side in it.
 #

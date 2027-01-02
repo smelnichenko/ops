@@ -1,7 +1,7 @@
 #!/bin/bash
 # The branch rule of the two checks that hold ops' defaults to production (argocd-versions, defaults-follow-production),
 # exercised on a copy of this tree with the defaults moved and the CI's variables set: equal to production passes
-# anywhere; moved ahead passes only on a branch's push (an upgrade unit's), said; moved ahead fails on main's push, on a
+# anywhere; moved ahead passes only on a branch's push (an upgrade's), said; moved ahead fails on main's push, on a
 # manual run and without CI; moved BACK fails on a branch's push too; and on the moved Argo CD chart a pinned image
 # below production's fails. A pre-release is below its release, as semver orders it: production's moved on to a later
 # one, its release candidate or its release is ahead, the pre-release put back over its release is BACK.
@@ -95,7 +95,7 @@ set_var(KUBEADM, "gateway_api_version", back_gw)
 rc, out = run("defaults-follow-production", PUSH("renovate/x"))
 check(f"defaults-follow-production, the Gateway API moved BACK ({prod_gw} -> {back_gw}) on a branch's push: fails, said",
       (rc == 0, "moves it BACK, below production" in out), (False, True))
-# a pre-release (Cilium 1.21's) is below its release, as semver orders it
+# a pre-release is below its release, as semver orders it
 INVENTORY = os.path.join(W, "tests/ansible/copy/prod-inventory.txt")
 def production_runs(pattern, *lines):
     """Production's inventory with the lines matching `pattern` replaced by these."""
@@ -104,9 +104,7 @@ def production_runs(pattern, *lines):
     open(INVENTORY, "w").write("\n".join(kept + list(lines)) + "\n")
 def own_line(out, key):
     """defaults-follow-production's line for one default: (passed, said ahead, said BACK). Its OWN line, never the whole
-    output: this tree may be an upgrade unit's branch, where other defaults are ahead of production and say so too - read
-    over the whole output, the pre-release rows failed on every unit's branch (the patch wave's, and Cilium 1.21's own,
-    2026-12-25)."""
+    output: this tree may be an upgrade's branch, where other defaults are ahead of production and say so too."""
     lines = re.findall(r"(?m)^(PASS|FAIL) setup-kubeadm\.yml %s: default [^\n]*" % re.escape(key), out)
     whole = re.search(r"(?m)^(?:PASS|FAIL) setup-kubeadm\.yml %s: default [^\n]*" % re.escape(key), out)
     assert len(lines) == 1 and whole, (key, lines)

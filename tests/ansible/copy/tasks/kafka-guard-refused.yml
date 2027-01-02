@@ -24,7 +24,7 @@
   register: _guardcheck
   changed_when: true
   # each topic by its whole name: the guard writes each loss after ": " or "; " - the names it gives read whole (a
-  # substring - "b gone" inside "ab gone" - named no topic)
+  # substring - "b gone" inside "ab gone" - names no topic)
   failed_when: >-
     _guardcheck.rc != 0 or (_guardcheck.stdout_lines | first | default('')) != 'job /1'
     or 'Kafka lost data:' not in _guardcheck.stdout

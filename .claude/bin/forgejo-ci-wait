@@ -34,7 +34,7 @@ if [[ ${1:-} == --fresh ]]; then
 fi
 repo=${1:-}; ref=${2:-}; timeout=${3:-10800}
 [[ -n $repo && -n $ref && $timeout =~ ^[0-9]+$ ]] || { echo "usage: forgejo-ci-wait [--fresh] <[owner/]repo> <pr|sha> [timeout-s]" >&2; exit 3; }
-# a bare repo name means the schnappy org: "site 10" waited an hour on a 404 and reported "unknown"
+# a bare repo name means the schnappy org
 [[ $repo == */* ]] || repo="schnappy/$repo"
 api=${FORGEJO_API:-https://git.pmon.dev/api/v1}
 poll=${CI_WAIT_POLL:-30}

@@ -6,7 +6,7 @@
 
 # ── Vault binary ────────────────────────────────────────────────────────────
 # setup-vault-pi.yml installs it where Vault is missing; upgrade-vault.yml moves a running pair to it. HashiCorp ships
-# Community fixes on the newest line only; 2.0 followed 1.21 (IBM versioning - there is no 1.22)
+# Community fixes on the newest line only
 # renovate: datasource=docker depName=hashicorp/vault versioning=semver
 vault_version: "2.2.3"
 vault_arch: "arm64"            # arm64 for Pi, amd64 for Vagrant/x86_64

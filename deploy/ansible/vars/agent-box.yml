@@ -1,9 +1,9 @@
 ---
-# The software factory's boxes (ops plans 138 and 139): for each project of vars/factory.yml its four agents - the
-# Builder, the Reviewer, Spec and Intake -, one box each on the machines of the group agent_hosts
-# (inventory/production.yml): an account of its own with its own toll (its two ports), its own keys and its own
-# container (playbooks/roles/agent_box/defaults/main.yml describes a box). The keys are given by value from .env, as
-# every secret of ops is; toll and the bridge hold them, never the agent.
+# The software factory's boxes: for each project of vars/factory.yml its four agents - the Builder, the Reviewer, Spec
+# and Intake -, one box each on the machines of the group agent_hosts (inventory/production.yml): an account of its own
+# with its own toll (its two ports), its own keys and its own container (playbooks/roles/agent_box/defaults/main.yml
+# describes a box). The keys are given by value from .env, as every secret of ops is; toll and the bridge hold them,
+# never the agent.
 # Used by setup-agent-box.yml, verify-agent-box.yml and remove-agent-box.yml, with vars/factory.yml (task deploy:factory,
 # task deploy:agent-box).
 # Paca, the factory's board: the release of its skill installer and MCP server the boxes install (the board's own), and

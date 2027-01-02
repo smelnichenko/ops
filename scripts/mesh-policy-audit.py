@@ -8,7 +8,7 @@ selects in its own namespace and how many of them carry istio-proxy (a container
 container that restarts always). One selecting none is enforced by nothing; one selecting a pod without a proxy leaves that pod open (a CNPG instance started without injection: its 5432
 unguarded while its peer's policy holds). Read three times, READ_GAP seconds apart: only a policy failing every read
 fails - a pod between its deletion and its new one (a StatefulSet's roll) is no finding. A policy attached by targetRef
-(none today) is named, not judged. Read-only.
+is named, not judged. Read-only.
 
 usage: KUBECTL="kubectl ..." mesh-policy-audit.py [--allow <namespace>/<name>]...
   --allow   a policy armed for a component that namespace does not run (schnappy-test's centrifugo, opensearch)

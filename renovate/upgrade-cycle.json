@@ -1,7 +1,7 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "description": [
-    "The upgrade cycle's shared preset (ops docs/plans/120-automated-upgrade-cycle.md): Renovate finds the upgrades and",
+    "The upgrade cycle's shared preset: Renovate finds the upgrades and",
     "opens one branch per unit, the same name in infra, platform and ops; the cycle proves a unit on the Vagrant copy",
     "(task test:copy:unit UNIT=<it>) and applies it - Renovate never merges. Units:",
     " renovate/wave-patches (every patch and digest, and every minor not a family's or a store's); renovate/<family>-<X.Y> for the families moved one minor at a time",
@@ -10,7 +10,7 @@
     "its store cannot undo.",
     "A test environment's files: renovate/test-<unit>, merged before its production twin.",
     "Every update waits on the dashboard for approval : a unit is ticked there and Renovate run again, so only the unit being worked on exists as pull requests. Pull requests opened before keep going until merged.",
-    "Renovate rebases a branch only on a conflict (rebaseWhen conflicted): infra's main moves many times a day by CD, and a rebase of every branch at every run was a queue of CI builds ahead of the apps' deploys - the cycle brings the one unit it picks onto main itself (Forgejo's update). No cap on pull requests: a cap per repo split one unit across the repos."
+    "Renovate rebases a branch only on a conflict (rebaseWhen conflicted): infra's main moves many times a day by CD, and a rebase of every branch at every run is a queue of CI builds ahead of the apps' deploys - the cycle brings the one unit it picks onto main itself (Forgejo's update). No cap on pull requests: a cap per repo splits one unit across the repos."
   ],
   "extends": [
     "config:recommended",
@@ -67,7 +67,7 @@
     },
     {
       "customType": "regex",
-      "description": "Images written as one string in values and manifests (image: repo:tag, CNPG's imageName: repo:tag@digest, a key named <x>Image - platform's rcloneImage, CNPG's ephemeralImage: missed until 2026-11-18, rclone 1.71.2 stood still)",
+      "description": "Images written as one string in values and manifests (image: repo:tag, CNPG's imageName: repo:tag@digest, a key named <x>Image - platform's rcloneImage, CNPG's ephemeralImage)",
       "managerFilePatterns": [
         "/^clusters/.+\\.ya?ml$/",
         "/^helm/.+\\.ya?ml$/"
@@ -90,7 +90,7 @@
     },
     {
       "customType": "regex",
-      "description": "CI's copies of production's images: a CI check runs in the image production runs and refuses the two apart (platform's .woodpecker/alertmanager-render.sh, clickhouse-config-start.sh, reports-nginx-test.sh and backup-prune-rclone-test.sh, infra's tests/stale-pr-envs-sweeper and tests/restore-check-age) - the step's image and its CI_STEP_IMAGE_CHECK moved with production's, digest kept, in the same branch: one depName, one update (a unit that moved production's alone stayed red: wave-patches 2026-11-16, and again 2026-11-28 on the reports nginx step this list left out, and 2026-12-25 on fluent-bit's config step, whose image is the chart's with -debug after its version). These images alone - CI's own tools (helm, kubeconform, postgres, the scanner) are never a unit",
+      "description": "CI's copies of production's images: a CI check runs in the image production runs and refuses the two apart (platform's .woodpecker/alertmanager-render.sh, clickhouse-config-start.sh, reports-nginx-test.sh and backup-prune-rclone-test.sh, infra's tests/stale-pr-envs-sweeper and tests/restore-check-age) - the step's image and its CI_STEP_IMAGE_CHECK move with production's, digest kept, in the same branch: one depName, one update (a unit that moves production's alone stays red; fluent-bit's step image is the chart's with -debug after its version). These images alone - CI's own tools (helm, kubeconform, postgres, the scanner) are never a unit",
       "managerFilePatterns": [
         "/^\\.woodpecker/ci\\.ya?ml$/"
       ],
@@ -113,7 +113,7 @@
     },
     {
       "customType": "regex",
-      "description": "Renovate's own image (scripts/upgrade-renovate.sh: image=renovate/renovate:<version>) - nothing watched it: 44.198.3 (2026-10-30) stood while 44.246.4 was out (2026-11-16) - pinned by digest too (a Docker Hub tag can move, and this image holds the bot's token: the wave-patches review, 2026-11-23)",
+      "description": "Renovate's own image (scripts/upgrade-renovate.sh: image=renovate/renovate:<version>), pinned by digest too (a Docker Hub tag can move, and this image holds the bot's token)",
       "managerFilePatterns": [
         "/^scripts/upgrade-renovate\\.sh$/"
       ],
@@ -124,7 +124,7 @@
     },
     {
       "customType": "regex",
-      "description": "The Pis' restore check restores production's backups in production's Postgres image: its digest-pinned image per major in setup-pi-restore-check.yml (pi_restore_check_pg_images) moved with production's - one depName, one update, in the same branch (a digest move left the Pis on an image production no longer ran); copy-unit.sh holds it to production's data cluster image and proves it with the copy's restore check",
+      "description": "The Pis' restore check restores production's backups in production's Postgres image: its digest-pinned image per major in setup-pi-restore-check.yml (pi_restore_check_pg_images) moves with production's - one depName, one update, in the same branch; copy-unit.sh holds it to production's data cluster image and proves it with the copy's restore check",
       "managerFilePatterns": [
         "/^deploy/ansible/playbooks/setup-pi-restore-check\\.yml$/"
       ],
@@ -143,7 +143,7 @@
       "enabled": false
     },
     {
-      "description": "The retired in-cluster Vault's values: no Argo app reads them (Vault runs on the Pis - deploy/ansible/vars/vault.yml)",
+      "description": "The in-cluster Vault's values: no Argo app reads them (Vault runs on the Pis - deploy/ansible/vars/vault.yml)",
       "matchFileNames": [
         "clusters/production/vault/**"
       ],
@@ -187,7 +187,7 @@
       }
     },
     {
-      "description": "Every minor in the same unit (operator 2026-11-23: a unit each was a week of runs for ~30 minors) - the stores' minors aside (each its own unit), and the families below take theirs back: each of them names its branch by group.branchTopic, or this rule's would stay",
+      "description": "Every minor in the same unit - the stores' minors aside (each its own unit), and the families below take theirs back: each of them names its branch by group.branchTopic, or this rule's would stay",
       "matchUpdateTypes": [
         "minor"
       ],
@@ -215,7 +215,7 @@
       }
     },
     {
-      "description": "Istio's minors together, one minor at a time - renovate/istio-<X.Y> (its Gateway API is a unit of its own, the next rule: named by its own version it made istio-1.6/istio-1.7, picked before istio-1.32)",
+      "description": "Istio's minors together, one minor at a time - renovate/istio-<X.Y> (its Gateway API is a unit of its own, the next rule: in this one its own version would name the branch)",
       "matchUpdateTypes": [
         "minor"
       ],
@@ -235,7 +235,7 @@
       }
     },
     {
-      "description": "The Gateway API (its CRDs, ops' gateway_api_version), one minor at a time - renovate/gateway-api-<X.Y>, picked after the Istio family's units (upgrade-units.py's FAMILIES); the copy's proof catches a Gateway API the Istio running does not support (operator 2026-11-16)",
+      "description": "The Gateway API (its CRDs, ops' gateway_api_version), one minor at a time - renovate/gateway-api-<X.Y>, picked after the Istio family's units (upgrade-units.py's FAMILIES); the copy's proof catches a Gateway API the Istio running does not support",
       "matchUpdateTypes": [
         "minor"
       ],
@@ -282,7 +282,7 @@
       }
     },
     {
-      "description": "Observability's minors - fluent-bit's image by any registry (cr.fluentbit.io/fluent/fluent-bit rode in the wave), and the prometheus-operator images (blackbox-exporter's config-reloader) with kube-prometheus-stack, the operator they reuse (the wave-patches review, 2026-11-27: the reloader a minor ahead of its operator)",
+      "description": "Observability's minors - fluent-bit's image by any registry (cr.fluentbit.io/fluent/fluent-bit too), and the prometheus-operator images (blackbox-exporter's config-reloader) with kube-prometheus-stack, the operator they reuse",
       "matchUpdateTypes": [
         "minor"
       ],
@@ -324,7 +324,7 @@
       }
     },
     {
-      "description": "ScyllaDB's release lines (2026.1 -> 2026.3: a minor by number, one-way by format) - renovate/scylladb-<X.Y>, one at a time, out of the data operators' unit",
+      "description": "ScyllaDB's release lines (a minor by number, one-way by format) - renovate/scylladb-<X.Y>, one at a time, out of the data operators' unit",
       "matchUpdateTypes": [
         "minor"
       ],
@@ -341,7 +341,7 @@
       ]
     },
     {
-      "description": "Grafana's minors (a store: it migrates its database one way on every new version from 13 on, platform's grafana-deployment.yaml) - renovate/grafana-<X.Y>, labelled one-way: the runner backs its CNPG cluster up first. Its patches stay in the wave, no backup (the operator's call, 2026-11-29). They rode in renovate/observability, labelled upgrade-cycle alone - nothing backed up (the observability review, 2026-11-25); Grafana's k6, no store, stays there",
+      "description": "Grafana's minors (a store: it migrates its database one way on every new version, platform's grafana-deployment.yaml) - renovate/grafana-<X.Y>, labelled one-way: the runner backs its CNPG cluster up first. Its patches stay in the wave, no backup; Grafana's k6, no store, stays in renovate/observability",
       "matchUpdateTypes": [
         "minor"
       ],
@@ -359,7 +359,7 @@
       ]
     },
     {
-      "description": "ClickHouse's minors (its LTS lines; a store) - renovate/clickhouse-<X.Y>, labelled one-way: a store's version moves only in its own unit, its backup first. They rode in renovate/observability (the observability review, 2026-11-25)",
+      "description": "ClickHouse's minors (its LTS lines; a store) - renovate/clickhouse-<X.Y>, labelled one-way: a store's version moves only in its own unit, its backup first",
       "matchUpdateTypes": [
         "minor"
       ],
@@ -408,7 +408,7 @@
       }
     },
     {
-      "description": "versitygw's minors - the cluster's S3 store (platform's chart default, ghcr.io/versity/versitygw) and the Pis' together, renovate/versitygw, a unit of its own: a minor can carry a data migration (v1.9.0's Object Lock default retention) and its review reads each one's notes. 1.8 -> 1.11 rode in the wave, and the Pis' rule named versity/versitygw alone (the wave-patches review, 2026-11-27)",
+      "description": "versitygw's minors - the cluster's S3 store (platform's chart default, ghcr.io/versity/versitygw) and the Pis' together, renovate/versitygw, a unit of its own: a minor can carry a data migration and its review reads each one's notes",
       "matchUpdateTypes": [
         "minor"
       ],
@@ -422,7 +422,7 @@
       }
     },
     {
-      "description": "velero-plugin-for-aws: its minor follows Velero's (the compatibility matrix - Velero 1.18 pairs with 1.14.x), moved with Velero's own minor by that unit's fix, never alone; its patches stay in the wave (the wave-patches review, 2026-11-27: 1.15.0 beside Velero 1.18.4 was off the matrix on every backup and restore)",
+      "description": "velero-plugin-for-aws: its minor follows Velero's (the compatibility matrix), moved with Velero's own minor by that unit's fix, never alone; its patches stay in the wave",
       "matchUpdateTypes": [
         "minor",
         "major"
@@ -433,7 +433,7 @@
       "enabled": false
     },
     {
-      "description": "Keycloak's minors (a store: its database migrates one way on a new version) - renovate/keycloak-<X.Y>, labelled one-way, out of the Pis' services unit: a store's version moves only in its own unit, its backup first. It rode in renovate/pi-services, which the copy could not prove (2026-11-26)",
+      "description": "Keycloak's minors (a store: its database migrates one way on a new version) - renovate/keycloak-<X.Y>, labelled one-way, out of the Pis' services unit: a store's version moves only in its own unit, its backup first",
       "matchUpdateTypes": [
         "minor"
       ],
@@ -450,7 +450,7 @@
       ]
     },
     {
-      "description": "OpenSearch's minors (a store: a new minor rewrites its on-disk indexes one way - 3.9 cannot open what 3.10 wrote, platform's schnappy-data values) - renovate/opensearch-<X.Y>, labelled one-way, out of the wave: 3.9.0 -> 3.10.1 rode in renovate/wave-patches as an ordinary change, its way back nothing (the wave-patches review, 2026-11-28); its patches stay in the wave",
+      "description": "OpenSearch's minors (a store: a new minor rewrites its on-disk indexes one way - the minor before cannot open them, platform's schnappy-data values) - renovate/opensearch-<X.Y>, labelled one-way, out of the wave; its patches stay in the wave",
       "matchUpdateTypes": [
         "minor"
       ],
@@ -467,7 +467,7 @@
       ]
     },
     {
-      "description": "Vault's minors (a store: HashiCorp supports no binary-only downgrade - the data goes back with the binary) - renovate/vault-<X.Y>, labelled one-way, out of the Pis' services unit (operator 2026-11-27): a store's version moves only in its own unit, blocked by the store until its way back has run on the copy; its patches stay in the wave",
+      "description": "Vault's minors (a store: HashiCorp supports no binary-only downgrade - the data goes back with the binary) - renovate/vault-<X.Y>, labelled one-way, out of the Pis' services unit: a store's version moves only in its own unit, blocked by the store until its way back has run on the copy; its patches stay in the wave",
       "matchUpdateTypes": [
         "minor"
       ],
@@ -484,7 +484,7 @@
       ]
     },
     {
-      "description": "Consul's minors (a store: HashiCorp supports no binary-only downgrade - the data goes back with the binary) - renovate/consul-<X.Y>, labelled one-way, out of the Pis' services unit (operator 2026-11-27): a store's version moves only in its own unit, blocked by the store until its way back has run on the copy; its patches stay in the wave",
+      "description": "Consul's minors (a store: HashiCorp supports no binary-only downgrade - the data goes back with the binary) - renovate/consul-<X.Y>, labelled one-way, out of the Pis' services unit: a store's version moves only in its own unit, blocked by the store until its way back has run on the copy; its patches stay in the wave",
       "matchUpdateTypes": [
         "minor"
       ],
@@ -530,7 +530,7 @@
       "allowedVersions": "/^\\d+\\.(3|8)\\./"
     },
     {
-      "description": "Forgejo: its LTS line only, patches until the next LTS (19, 2027-04) - operator 2026-10-05",
+      "description": "Forgejo: its LTS line only, patches until the next LTS",
       "matchPackageNames": [
         "forgejo/forgejo"
       ],
@@ -546,7 +546,7 @@
       ]
     },
     {
-      "description": "The majors that can be undone in one unit, renovate/wave-majors (operator 2026-11-23: a unit each was a day of runs for five) - each package's newest major alone (the next rule), the review judging every step's release notes; a store's major (one-way, backed up first) and the release lines' (Kubernetes, Cilium, Istio, the Gateway API, ScyllaDB - the rule naming them above) each a unit of its own; the harness checks this list is those two",
+      "description": "The majors that can be undone in one unit, renovate/wave-majors - each package's newest major alone (the next rule), the review judging every step's release notes; a store's major (one-way, backed up first) and the release lines' (Kubernetes, Cilium, Istio, the Gateway API, ScyllaDB - the rule naming them above) each a unit of its own; the harness checks this list is those two",
       "matchUpdateTypes": [
         "major"
       ],
@@ -589,7 +589,7 @@
       }
     },
     {
-      "description": "The wave's majors: each package's newest major alone (kube-prometheus-stack 91 -> 93, not 92 then 93) - two majors of one package in one branch collide and Renovate keeps either; the same packages as the rule above (without an update type: Renovate reads this before it knows one)",
+      "description": "The wave's majors: each package's newest major alone, never each in turn - two majors of one package in one branch collide and Renovate keeps either; the same packages as the rule above (without an update type: Renovate reads this before it knows one)",
       "matchPackageNames": [
         "!/(^|\\/)postgresql$/",
         "!/^(docker\\.io\\/)?scylladb\\/scylla$/",
@@ -648,7 +648,7 @@
       ]
     },
     {
-      "description": "SonarQube: every release migrates its database one way (api/system/migrate_db in the setup hook) - its patches, minors and majors a unit of their own, labelled one-way: the runner backs its CNPG cluster up first. It rode in the wave, unproven and with no backup (the wave-patches review, 2026-11-23) - a manual unit (operator 2026-11-27), renovate/manual-sonarqube-<N>.x: the copy cannot hold SonarQube (~4 GB beside its ~24 of 30), so nothing proves it there; landed by hand - its CNPG cluster's base backup first, the pull requests merged, its migration and status UP watched, one CI scan through it",
+      "description": "SonarQube: every release migrates its database one way (api/system/migrate_db in the setup hook) - its patches, minors and majors a unit of their own, labelled one-way: the runner backs its CNPG cluster up first. A manual unit, renovate/manual-sonarqube-<N>.x: the copy cannot hold SonarQube (~4 GB beside its ~24 of 30), so nothing proves it there; landed by hand - its CNPG cluster's base backup first, the pull requests merged, its migration and status UP watched, one CI scan through it",
       "matchPackageNames": [
         "sonarqube",
         "/(^|\\/)sonarqube$/"
@@ -711,7 +711,7 @@
       "enabled": false
     },
     {
-      "description": "Woodpecker, the CI server (its chart, and the server and agent images infra's values pin - registry and repository named there since 2026-11-21 so Renovate reads their tag; they move together): a unit of its own, renovate/manual-woodpecker - the Vagrant copy runs no Woodpecker, so nothing proves it there and the copy refuses it (SHADOW run 7, 2026-11-16). The runner never picks a manual- unit: applied by hand - infra's pull request merged, a pipeline run checked (a bad one is CI down, reverted by its commit), then production's inventory read again and committed (task test:copy:inventory). Last, so it takes Woodpecker out of wave-patches and every group (operator 2026-11-16). Its group.branchTopic too: the wave-patches rule names its branch by one, and a groupSlug alone left Woodpecker on renovate/manual-wave-patches (SHADOW run 8, 2026-11-16)",
+      "description": "Woodpecker, the CI server (its chart, and the server and agent images infra's values pin - registry and repository named there so Renovate reads their tag; they move together): a unit of its own, renovate/manual-woodpecker - the Vagrant copy runs no Woodpecker, so nothing proves it there and the copy refuses it. The runner never picks a manual- unit: applied by hand - infra's pull request merged, a pipeline run checked (a bad one is CI down, reverted by its commit), then production's inventory read again and committed (task test:copy:inventory). Last, so it takes Woodpecker out of wave-patches and every group. Its group.branchTopic too: the wave-patches rule names its branch by one, and a groupSlug alone leaves Woodpecker on renovate/manual-wave-patches",
       "matchPackageNames": [
         "woodpecker",
         "/woodpecker-ci\\/helm/",

@@ -10,7 +10,7 @@
   hosts: pis
   become: true
   gather_facts: true
-  gather_subset: [network]  # the mounts' facts stat every Gluster mount: a hung client's held the play
+  gather_subset: [network]  # the mounts' facts stat every Gluster mount: a hung client's holds the play
   strategy: linear
   # a restart notified before a later task failed still happens: a re-run would find nothing changed and leave the new
   # config unloaded
@@ -38,7 +38,7 @@
     # a key missing from .env would write empty passwords and secrets (Forgejo's PASSWD, KC_DB_PASSWORD, SECRET_KEY, the
     # gateway's root key) and restart the services on them
     - name: Its credentials are all there
-      tags: [always]  # every run - another tag's (step 25's --tags versitygw) wrote an empty secret
+      tags: [always]  # every run, whatever its tags: a tagged one writes the secrets too
       ansible.builtin.assert:
         that:
           - postgres_admin_password | default('') | length > 0
@@ -671,7 +671,6 @@
         create_home: true
       tags: [versitygw]
 
-    # Retire the MinIO service + binary — versitygw is the backup store now.
     # Tagged so `task deploy:versitygw` applies the full backup-store state.
     - name: Retire MinIO leftovers
       tags: [versitygw]

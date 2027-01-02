@@ -10,7 +10,7 @@
   hosts: pi1,pi2,target
   become: true
   gather_facts: true
-  gather_subset: [network]  # the mounts' facts stat every Gluster mount: a hung client's held the play
+  gather_subset: [network]  # the mounts' facts stat every Gluster mount: a hung client's holds the play
 
   vars:
     # renovate: datasource=docker depName=hashicorp/consul versioning=semver
@@ -132,7 +132,7 @@
       ansible.builtin.command: consul keygen
       register: consul_key_gen
       no_log: true
-      check_mode: false  # it prints a random key, nothing more: skipped, a first install's preview had no key to write
+      check_mode: false  # it prints a random key, nothing more: a first install's preview needs one to write
       when:
         - inventory_hostname == 'pi1'
         - consul_servers | difference(ansible_play_hosts) | length == 0

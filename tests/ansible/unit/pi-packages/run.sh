@@ -1,8 +1,8 @@
 #!/bin/bash
 # upgrade-pi-packages.yml: what it reads on a Pi (playbooks/scripts/pi-packages.py) and how its plays and one Pi's turn
-# (tasks/pi-packages-node.yml) hold their tasks. The script against stubs answering as apt 3.0, dpkg, systemd 257,
-# GlusterFS 11, Patroni 4.1, rpi-eeprom-update and Consul 1.20 do, Consul's autopilot, Nexus's status and Forgejo's
-# healthz from a local HTTP server: every verdict, its refusal and its "not read" - an answer not read is never a yes.
+# (tasks/pi-packages-node.yml) hold their tasks. The script against stubs answering as apt, dpkg, systemd, GlusterFS,
+# Patroni, rpi-eeprom-update and Consul do, Consul's autopilot, Nexus's status and Forgejo's healthz from a local HTTP
+# server: every verdict, its refusal and its "not read" - an answer not read is never a yes.
 # The plays and the turn as Ansible evaluates them (its templar): the order (the VIP holder last, the second turn left
 # for a later run on request), the refusals that change nothing first (a backup window, a tier-0 backup running, a
 # mirror away, no room), the other Pi ready before anything is handed over, Nexus stopped before keepalived, a VIP not
@@ -222,7 +222,7 @@ gone("apt-update.rc")
 check("plan: an argument it does not take - not read", run("plan", "--stale")[1].startswith("NOT READ"), True)
 
 # ── services ──
-# default.target's dependencies as systemd 257 lists them: itself first, each unit indented under the one pulling it in
+# default.target's dependencies as systemd lists them: itself first, each unit indented under the one pulling it in
 BOOT = ("default.target\n  cloud-final.service\n  consul.service\n  nexus.service\n  multi-user.target\n"
         "    getty@tty1.service\n    vault.service\n    haproxy.service\n")
 put("bootdeps", BOOT)
@@ -304,7 +304,6 @@ put("cond/vault.service", "ConditionResult=no\nConditionTimestampMonotonic=0\n")
 check("back: one not tried yet (no condition checked) - not yet", run("back", "consul.service", "vault.service"),
       (1, "NOT YET vault.service inactive"))
 gone("cond/vault.service"); put("state/vault.service", "active")
-# a mark written before services asked the boot
 check("back: one inactive that nothing in this boot pulls in - back, said",
       run("back", "consul.service", "netavark-firewalld-reload.service"),
       (0, "BACK 2 (netavark-firewalld-reload.service not pulled in by this boot)"))

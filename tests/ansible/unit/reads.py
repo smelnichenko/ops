@@ -1,10 +1,8 @@
 #!/usr/bin/env python3
 """Which unit harnesses a change touches - from the files each harness really opens, not from what its text mentions.
 
-The suite is 189 harnesses and about 145 CPU-minutes; every ops push ran all of it, 16 minutes alone and 30 beside
-another build, whatever the push changed (the owner, 2026-12-25: it should be one minute). A harness depends on the
-repo files it opens and on the directories it lists: a change that touches none of them cannot change its verdict.
-Picking by what a harness's text mentions was measured first and is useless (140 of 187 picked for a one-line change).
+A harness depends on the repo files it opens and on the directories it lists: a change that touches none of them cannot
+change its verdict.
 
   reads.py run <harness run.sh> <out.json>
       The harness run in a private copy of the working tree (tracked files and new ones not ignored; .git and the

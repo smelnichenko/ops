@@ -3,7 +3,7 @@
 # proxies to this Pi's Forgejo first and the other Pi's after it (lb_policy first, a request retried on the other at
 # once, a health check on Forgejo's healthz); the other sites (Nexus runs on the VIP's Pi alone, Keycloak) keep one
 # upstream; keepalived's check leaves Forgejo out (both Pis serve it) and keeps Keycloak, Patroni and versitygw. Caddy's
-# behaviour itself is proven on the copy (tests/ansible/copy/forgejo-check.yml: each Pi's Forgejo stopped, git.pmon.dev
+# behaviour itself is checked on the copy (tests/ansible/copy/forgejo-check.yml: each Pi's Forgejo stopped, git.pmon.dev
 # served through its Caddy).
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1

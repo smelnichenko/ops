@@ -1,7 +1,7 @@
 # tests/ansible/copy/metrics-check.yml's two queries (its down_query and first_query, RANGE named here) as Prometheus
 # evaluates them - promtool test rules, the version production runs (CI's promql step):
 #   docker run --rm --network none -v "$PWD/tests/promql:/t:ro" --entrypoint promtool \
-#     quay.io/prometheus/prometheus:v3.10.0 test rules /t/metrics-check.test.yml
+#     <the promql step's image> test rules /t/metrics-check.test.yml
 # Targets scraped every 15 s, judged at 600 s: one up throughout; one down once at 330 (recovered); one first seen at
 # 510, down in its first two scrapes, up from 540 (a pod the settle replaced); one gone at 300 (stale - no target now).
 # Each value is a sample's own time - never a subquery step's.

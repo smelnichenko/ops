@@ -18,20 +18,18 @@
 #                      follows Forgejo only after a minute down (keepalived's check_forgejo); keepalived checks Caddy
 #   auth.pmon.dev    → localhost:8080  (Keycloak)
 #   nexus.pmon.dev   → localhost:8081  (Nexus)
-#   s3.pmon.dev      → localhost:9000  (MinIO)
 #
 # Cluster reads and writes (the wildcard Secret, the cert-reader RBAC) run on the inventory's `target` host with its
 # admin kubeconfig, never with the controller's kubectl: the controller's kubeconfig points at production, so a run
 # against another inventory (the Vagrant copy) would otherwise read and write production's cluster.
 #
 # Caddy itself: Caddy's own release from its apt repository (Cloudsmith; its signing key pinned), the version pinned
-# (caddy_version - Renovate moves it from Cloudsmith's own index, the upgrade cycle proves it), held, the source there
-# for an install alone. A restart is pending when the files Caddy runs (its Caddyfile, the wildcard pair, its unit) are
-# not the ones it last loaded (a content stamp: tasks/restart-pending.yml), the pin is not installed, or the process
-# running is not the pinned /usr/bin/caddy (its running image read) - so a run cut short leaves it pending, never
-# forgotten. Then one Pi at a time, the VIP's holder last (tasks/caddy-turn.yml): the package installed on that Pi
-# alone, its config validated by that binary, restarted under the Pi restart lock, serving again checked.
-# A Caddyfile the running Caddy refuses is never written.
+# (caddy_version), held, the source there for an install alone. A restart is pending when the files Caddy runs (its
+# Caddyfile, the wildcard pair, its unit) are not the ones it last loaded (a content stamp: tasks/restart-pending.yml),
+# the pin is not installed, or the process running is not the pinned /usr/bin/caddy (its running image read) - so a
+# run cut short leaves it pending, never forgotten. Then one Pi at a time, the VIP's holder last
+# (tasks/caddy-turn.yml): the package installed on that Pi alone, its config validated by that binary, restarted under
+# the Pi restart lock, serving again checked. A Caddyfile the running Caddy refuses is never written.
 #
 # Rollback: move caddy_version back (the pin installs either way). Never apt remove/purge caddy: its prerm stops this
 # unit, and purge deletes /etc/caddy (the wildcard key, the cert-sync token and CA, the Caddyfile) and /var/lib/caddy.
@@ -43,7 +41,7 @@
   hosts: pi1,pi2
   become: true
   gather_facts: true
-  gather_subset: [network]  # the mounts' facts stat every Gluster mount: a hung client's held the play
+  gather_subset: [network]  # the mounts' facts stat every Gluster mount: a hung client's holds the play
 
   vars:
     # renovate: datasource=deb depName=caddy

@@ -41,8 +41,8 @@
         pi_packages: "{{ playbook_dir }}/scripts/pi-packages.py"
         pi_packages_owed_path: /var/lib/upgrade-pi-packages.reboot-owed
 
-    # the backups that run through the VIP or under a Consul lock (UTC): Velero 02:00 daily and 03:00 Sundays, the
-    # tier-0 backup 02:40, Scylla Manager 03:00, the Pis' restore check 05:30 - a Pi's turn moves the VIP and reboots
+    # the backups that run through the VIP or under a Consul lock: Velero's, the tier-0 backup, Scylla Manager's, the
+    # Pis' restore check - a Pi's turn moves the VIP and reboots
     - name: Not in a backup window (UTC)
       vars:
         _now: "{{ now(utc=true).strftime('%H:%M') }}"

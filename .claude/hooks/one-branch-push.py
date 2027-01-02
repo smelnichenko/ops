@@ -1,10 +1,8 @@
 """one-branch-push.py - PreToolUse (Bash): Claude's `git push` to a schnappy repository goes through only as the round's
 ONE branch, and only when no build of that repository is running or queued.
 
-The owner, 2026-12-25, after 28 ops builds on 14 branches in a day (477 build-minutes; the rule "one push per repo per
-round" had been a note since 2026-11-21 and was broken anyway): one branch a batch, one build. A note did not hold; this
-does - the harness runs it, there is no marker that lets a push past it. The owner's own pushes (the `!` prefix, a
-terminal) do not come through here.
+One branch a batch, one build: the harness runs this, and no marker lets a push past it. The owner's own pushes (the
+`!` prefix, a terminal) do not come through here.
 
 Refused, each with its reason:
   - a branch that is not main, renovate/<unit> (Renovate's own) or batch/<name> (the round's one branch of ours);
@@ -15,17 +13,16 @@ Refused, each with its reason:
     git -C <absolute directory> push <remote> <branch>).
   - a push to schnappy/ops of a tree with no local pass remembered for exactly it (~/.claude/bin/ops-precheck: the
     build's lint and its whole unit suite in the build's image) - one branch is one BUILD only when the tree pushed
-    was seen green first (2026-12-25: two rounds built twice, on a line the lint refuses and a header a harness
-    refuses); a tree equal to main's needs none;
+    was seen green first; a tree equal to main's needs none;
 Let through: a deletion (--delete, :branch), tags, a remote that is not git.pmon.dev/schnappy/*, and any push when
 Woodpecker's queue cannot be read (the cluster down: said, not refused).
 
-Two more of the same day's lapses, held here too:
+Held here too:
   - TEST BEFORE PRODUCTION. The merge of a production unit (a pull request from renovate/<unit>) is refused while its
     test twin renovate/test-<unit> is open in infra or platform, or waits unticked on Renovate's dashboard there
-    (the preset: "merged before its production twin" - ScyllaDB 2026.3 went production first, 2026-12-25). Seen in a
-    command as the forge's merge call (repos/schnappy/<repo>/pulls/<n>/merge), a merge helper (<repo>-merge.sh <n>,
-    merge-pr.sh <repo> <n>) or the store unit's UNIT_PRS. A merge whose pull request cannot be read is refused.
+    (the preset: "merged before its production twin"). Seen in a command as the forge's merge call
+    (repos/schnappy/<repo>/pulls/<n>/merge), a merge helper (<repo>-merge.sh <n>, merge-pr.sh <repo> <n>) or the store
+    unit's UNIT_PRS. A merge whose pull request cannot be read is refused.
   - NO WAIT ON THE CLOCK. `sleep` of two minutes or more is refused: what is waited for is a condition (a build, a
     proof, a pod) - ~/.claude/bin/wait-until "<what>" <seconds at most> <the condition's command>.
 """

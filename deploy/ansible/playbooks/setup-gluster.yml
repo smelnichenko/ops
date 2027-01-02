@@ -122,10 +122,10 @@
 
   tasks:
     # Use the gluster CLI directly: the gluster.gluster.gluster_peer
-    # Ansible module imports `distutils`, which Python 3.12+ removed
-    # from the stdlib (Trixie ships Python 3.13). `gluster peer probe`
-    # is idempotent — re-probing an already-known peer reports
-    # "Host ... already in peer list" and returns 0; a new one "success".
+    # Ansible module imports `distutils`, which the nodes' Python does
+    # not have. `gluster peer probe` is idempotent — re-probing a known
+    # peer reports "Host ... already in peer list" and returns 0; a new
+    # one "success".
     - name: Probe peers (pi2 + ten)
       ansible.builtin.shell: |
         set -eu
@@ -751,8 +751,8 @@
     # scripts own start/stop (exactly one instance at a time across
     # the cluster — see setup-keepalived.yml). An unconditional
     # auto-start here would race the keepalived notify script and
-    # risk starting the service on the non-VIP Pi, where xl-single
-    # MinIO / H2 in Nexus would refuse the second start in a loop.
+    # risk starting the service on the non-VIP Pi, where Nexus's H2
+    # would refuse the second start in a loop.
     #
     # Forgejo can run active-active (autostart: true) because
     # Postgres provides locking for shared filesystem access.

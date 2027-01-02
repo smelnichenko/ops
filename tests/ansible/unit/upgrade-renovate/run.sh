@@ -336,7 +336,7 @@ no_major = any(r.get("enabled") is False and r.get("matchUpdateTypes") == ["majo
 print(found, no_major)
 PYPIPIN
 )" "[('ghcr.io/cloudnative-pg/postgresql', '19.0-system-trixie', True)] True"
-# A pre-release (Cilium 1.21's): the Ansible vars' manager reads it whole (-alpha.N, -beta.N, -pre.N, -rc.N) and nothing
+# A pre-release: the Ansible vars' manager reads it whole (-alpha.N, -beta.N, -pre.N, -rc.N) and nothing
 # else after a hyphen: a package's revision (k8s_package_version 1.36.8-1.1), a tag's build (3.6.8-0) and any other
 # suffix stay on the line. Cilium's own annotation asks for strict semver (the manager's default, semver-coerced, drops
 # the pre-release part: 1.21.0-pre.5 its 1.21.0, the release never an update). No rule lets unstable versions through:
@@ -389,7 +389,7 @@ PROVEN = {  # the keys each playbook's branch in copy-unit.sh accepts, read from
     "deploy/ansible/playbooks/setup-pi-restore-check.yml": pyset("PI_RESTORE"),
 }
 VARS_FILES = set(re.findall(r'"(deploy/ansible/vars/[^"]+)": \(', cu))
-NO_PROOF = {  # tracked, with no proof path on the copy yet - such a unit is refused by the proof, after its build
+NO_PROOF = {  # tracked, with no proof path on the copy - such a unit is refused by the proof, after its build
 }
 bad, unproven = [], set()
 for root, dirs, files in os.walk("deploy/ansible"):

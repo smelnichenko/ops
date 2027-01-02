@@ -193,7 +193,7 @@ def gpg_cmd(home):
 
 
 def gpg_home(**kw):
-    """A keyring of its own - a plain keyring file: its common.conf there (empty), GnuPG 2.4 starts no keyboxd for it,
+    """A keyring of its own - a plain keyring file: its common.conf there (empty), GnuPG starts no keyboxd for it,
     whose socket in the directory would pass the 107-character limit under a deep TMPDIR (the unit suite's: 'does not
     import')."""
     home = tempfile.mkdtemp(**kw)
@@ -271,8 +271,7 @@ class Keys:
 
     def expiring(self, vendors, now):
         """A warning for each of these vendors whose NEWEST signing key expires within WARN_DAYS - vendors sign with
-        their newest (Forgejo 15.0.11: its 2027-06 subkey, not its 2027-01 one); an older one still signing fails closed
-        when it expires (EXPKEYSIG: does not check)."""
+        their newest; an older one still signing fails closed when it expires (EXPKEYSIG: does not check)."""
         out = []
         for vendor, k in self.vendors():
             if vendor not in vendors:

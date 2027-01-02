@@ -1,12 +1,7 @@
 #!/usr/bin/env python3
-"""Tests for use-longrun.py, written after the first cut shipped with four real holes.
+"""Tests for use-longrun.py: the waits it refuses, and the commands it must never fire on.
 
-The first version was "tested" by echoing four payloads at it, all of which it happened to handle.
-Then, in the session it was meant to police, a loop written `until [ -f x ]; do sleep 2; done`
-sailed through and hung for two minutes. The operator judged that test worthless.
-
-So these are the cases that version got WRONG, plus the ones it got right, plus the ones it must
-never fire on. Run: python3 use-longrun-test.py
+Run: python3 use-longrun-test.py
 """
 import importlib.util
 import pathlib
@@ -20,7 +15,7 @@ spec.loader.exec_module(hook)
 LONGRUN = "/home/sm/src/ops/bin/longrun"
 
 DENY = [
-    # --- the four holes the first cut had ---
+    # --- loops, chained sleeps, a sleep after && ---
     ("bracket condition, not `test`",
      "until [ -f /tmp/x ]; do sleep 2; done"),
     ("a for-loop poll, the shape that prompted the hook",
@@ -29,7 +24,7 @@ DENY = [
      "sleep 3; sleep 3; sleep 3; cat out"),
     ("sleep after &&, which the anchored regex missed",
      "./build.sh && sleep 30 && cat out"),
-    # --- what it did already catch ---
+    # --- plain waits ---
     ("a bare long sleep", "sleep 120; cat out"),
     ("a while-loop on pgrep", "while pgrep -f Gradle; do sleep 10; done"),
     ("until on a grep", "until grep -q DONE log; do sleep 5; done"),

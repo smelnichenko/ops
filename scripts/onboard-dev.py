@@ -46,7 +46,7 @@ REALM = os.environ.get("KEYCLOAK_REALM", "schnappy")
 FORGEJO = os.environ.get("FORGEJO_URL", "https://git.pmon.dev")
 ORG_SUFFIX = os.environ.get("ORG_SUFFIX", "-team")
 ORG_VISIBILITY = os.environ.get("ORG_VISIBILITY", "private")  # public | limited | private
-# Forgejo login source for Keycloak (verified live: login_source id=1, type OAuth2).
+# Forgejo login source for Keycloak (login_source id=1, type OAuth2).
 FORGEJO_SOURCE_ID = int(os.environ.get("FORGEJO_SOURCE_ID", "1"))
 DRY = os.environ.get("DRY_RUN", "") not in ("", "0", "false", "no")
 

@@ -1,11 +1,10 @@
 ---
-# A Kubernetes minor only on a container runtime it supports (containerd's RELEASES.md table; 1.37's row: "2.4.0+,
-# 2.3.0+"). 1.38 has NO row there yet: listed here as 1.37's, the copy's proof the judge; put containerd's own row
-# here when it is published.
+# A Kubernetes minor only on a container runtime it supports (containerd's RELEASES.md table). 1.38 has no row there:
+# listed here as 1.37's - put containerd's own row here when it is published.
 # Inputs: target_minor ("1.35"), running_minor (the node's, "1.34") and runtime_version (the node's
-# containerRuntimeVersion, "containerd://2.3.6"). A patch of the running minor crosses no floor (ten runs 1.34 on
-# 1.7.24, below 1.34's 1.7.28); a new minor the table here does not list is refused - list it first; a runtime that is
-# not a containerd version is refused. Included by upgrade-kubeadm.yml; tests/ansible/unit/runtime-supported runs it.
+# containerRuntimeVersion, "containerd://2.3.6"). A patch of the running minor crosses no floor; a new minor the table
+# here does not list is refused - list it first; a runtime that is not a containerd version is refused. Included by
+# upgrade-kubeadm.yml; tests/ansible/unit/runtime-supported runs it.
 - name: The target minor supports the node's container runtime
   vars:
     runtime_accepted:

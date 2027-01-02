@@ -1,12 +1,12 @@
 ---
-# Replace the node's container runtime: Debian's containerd 1.7 (below Kubernetes 1.34's floor and end of life) with
-# containerd.io from Docker's apt repository (the 2.x line), as one install. Running containers stay up: the unit's
-# KillMode=process leaves their shims running while containerd is swapped, and the new containerd reattaches to them.
+# Replace the node's container runtime: Debian's containerd 1.7 with containerd.io from Docker's apt repository (the
+# 2.x line), as one install. Running containers stay up: the unit's KillMode=process leaves their shims running while
+# containerd is swapped, and the new containerd reattaches to them.
 #
 #   1. checks: a version; the node done already (containerd.io at the target or newer, a containerd 2 config - schema
-#      3 or newer; 2.3 writes 4 - the CRI answering on that version, the kubelet running) ends here; the same with the
-#      kubelet stopped (a run that failed or was cut short after the swap) checks the containers the first run kept
-#      against the runtime and starts the kubelet - anything less carries on;
+#      3 or newer - the CRI answering on that version, the kubelet running) ends here; the same with the kubelet
+#      stopped (a run that failed or was cut short after the swap) checks the containers the first run kept against
+#      the runtime and starts the kubelet - anything less carries on;
 #      while still on Debian's containerd, its live config must be 1.7's default plus exactly the settings carried
 #      over (SystemdCgroup, the CRI registry config_path where an inventory sets one), or the run refuses: the new
 #      config is built from containerd 2's defaults, so any other setting would be lost;
@@ -18,7 +18,7 @@
 #      (force-confold): the package's own default disables the CRI, the kubelet's runtime. containerd.io conflicts
 #      with and replaces Debian's containerd and runc (it bundles runc). It is held: an `apt upgrade` would otherwise
 #      move it, and restart the runtime under every pod;
-#   4. a new config from containerd 2's own defaults (schema 4 from 2.3) with those settings;
+#   4. a new config from containerd 2's own defaults with those settings;
 #   5. containerd restarted on it; if the CRI does not answer, the kept config is put back and containerd restarted
 #      on it (containerd 2 reads the 1.7 schema), and the run fails - the node keeps a working runtime; either way the
 #      kubelet starts again only when the runtime knows every container that ran before (else it stays stopped); a

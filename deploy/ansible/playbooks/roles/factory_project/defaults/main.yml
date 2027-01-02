@@ -1,5 +1,5 @@
 ---
-# A project on the software factory (ops plan 139), set up by setup-factory.yml for each project of vars/factory.yml.
+# A project on the software factory, set up by setup-factory.yml for each project of vars/factory.yml.
 # The role is given:
 #   factory_project          the project (vars/factory.yml: name, repository, board, description, prefix, intake_authors)
 #   factory_paca_cookie      the board admin's session (setup-factory.yml signs in once)

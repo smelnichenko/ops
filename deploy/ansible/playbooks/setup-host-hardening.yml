@@ -25,12 +25,11 @@
 # - kernel.softlockup_panic=1 — CPU stuck in kernel mode >20s panics.
 #
 # And tuned on its balanced profile, not powersave (the section at the
-# end of the tasks says what changes).
+# end of the tasks says what that sets).
 #
 # The NVMe APST workaround (nvme_core.default_ps_max_latency_us=0 on the
-# kernel cmdline, for Samsung 980 PRO firmware 1B2QGXA7) is removed from
-# any host that still has it, so APST returns to default behaviour on
-# the next reboot: the drives run 5B2QGXA7.
+# kernel cmdline) is removed from any host that has it: APST at its
+# default behaviour from the next reboot.
 #
 # Plus Debian's own packages kept current (tasks/auto-upgrades.yml, the setup every Debian host has): unattended-upgrades
 # every morning from Debian's archives only, and a reboot at a fixed time when an update asks for one; its results
@@ -292,8 +291,8 @@
 
     # ================================================================
     # Strip the NVMe APST workaround
-    # (nvme_core.default_ps_max_latency_us=0): the drives run the fixed
-    # firmware 5B2QGXA7, and the workaround costs a few watts of idle draw.
+    # (nvme_core.default_ps_max_latency_us=0): the drives' firmware does
+    # not need it, and it costs a few watts of idle draw.
     # Idempotent: no-op if the param isn't in /etc/default/grub.
     # ================================================================
 
@@ -443,7 +442,7 @@
       register: _smartctl_version
       changed_when: false
       failed_when: false
-      check_mode: false  # a read: a preview skipped it, and every task below went on an undefined version
+      check_mode: false  # a read: every task below needs the version, in a preview too
 
     # a private directory: a binary planted at a fixed /tmp name would be installed as root
     - name: A private directory for the smartctl_exporter download
@@ -623,7 +622,7 @@
         executable: /bin/bash
       register: _node_exporter_version
       changed_when: false
-      check_mode: false  # a read: a preview skipped it, and every task below went on an undefined version
+      check_mode: false  # a read: every task below needs the version, in a preview too
 
     - name: A private directory for the node_exporter download
       ansible.builtin.tempfile:
@@ -750,17 +749,17 @@
       ansible.builtin.import_tasks: tasks/apt-upgrades-metrics.yml
 
     # ================================================================
-    # tuned: balanced, not powersave. On ten the switch changes the CPU's
-    # energy preference (power -> balance_performance) and bias (powersave
-    # -> normal), and three sysctls tuned restores when it leaves powersave:
-    # vm.laptop_mode 5 -> 0 and vm.dirty_writeback_centisecs 1500 -> 500
-    # (written data kept in memory ~45 s -> ~35 s: a crash loses that much
-    # less), and kernel.nmi_watchdog 0 -> 1 (a hard lockup detected and
-    # logged; kernel.hardlockup_panic, not set, would make it panic). Turbo
-    # is not touched and stays off: it is off in the BIOS (the 3.7 GHz cap
-    # holds across reboots) and tuned's boost option is a no-op under
-    # intel_pstate. Not a performance profile: they pin the CPU at its top
-    # frequency or forbid deep idle states (idle power on a home server).
+    # tuned: balanced, not powersave. On ten that is the CPU's energy
+    # preference balance_performance and bias normal, and three sysctls
+    # powersave changes left at their defaults: vm.laptop_mode 0,
+    # vm.dirty_writeback_centisecs 500 (written data kept in memory ~35 s,
+    # not ~45 s: a crash loses that much less) and kernel.nmi_watchdog 1
+    # (a hard lockup detected and logged; kernel.hardlockup_panic, not
+    # set, would make it panic). Turbo is not touched and stays off: it is
+    # off in the BIOS (the 3.7 GHz cap holds across reboots) and tuned's
+    # boost option is a no-op under intel_pstate. Not a performance
+    # profile: they pin the CPU at its top frequency or forbid deep idle
+    # states (idle power on a home server).
     # At the end of the play: a failed verify stops nothing else.
     # ================================================================
 

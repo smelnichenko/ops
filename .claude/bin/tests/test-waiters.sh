@@ -144,7 +144,7 @@ EOF
 out=$(CI_WAIT_NONE_GRACE=1 CI_WAIT_PIPELINE_ROWS="$scratch/wp-errors" ci_wait o/r "$sha" 4 2>&1); rc=$?
 [[ $rc == 2 ]] && pass "no status and no error keeps waiting" || fail "no status and no error keeps waiting" "rc=$rc: $out"
 
-# a queue of an hour and more is normal now: the default must outlast it
+# a queue of an hour and more is normal: the default must outlast it
 grep -qE '^repo=.*timeout=\$\{3:-(10800|[0-9]{6,})\}|timeout=\$\{timeout:-(10800|[0-9]{6,})\}' "$here/forgejo-ci-wait" \
     && pass "the default timeout outlasts a queued pipeline" || fail "the default timeout outlasts a queued pipeline" "default is under 3 h"
 
@@ -169,8 +169,8 @@ for bad in "schnappy/site' or '1'='1 a120cb9f 1" "schnappy/site a120cb9f' or '1 
   rows "$r" "$c" "$t" > /dev/null
   [ ! -e "$scratch/ssh.args" ] && pass "a repo, sha or time outside its alphabet never sent: $bad" || fail "a repo, sha or time outside its alphabet never sent" "$bad"
 done
-# the real lookup against production's database - only when asked (CI_WAIT_LIVE=1: ten reachable over ssh): site's
-# pipeline 222 errored on its YAML (2026-11) and must be found
+# the real lookup against production's database - only when asked (CI_WAIT_LIVE=1: ten reachable over ssh): an errored
+# pipeline of site's, read with its error
 if [ "${CI_WAIT_LIVE:-}" = 1 ]; then
   out=$(bash -c "$(sed -n '/^pipeline_rows() {/,/^}/p;/^pipeline_errors() {/,/^}/p' "$here/forgejo-ci-wait")
 pipeline_errors schnappy/site a120cb9f45ae1a54274ccb64a929b8f5d6c5ab9d 0")

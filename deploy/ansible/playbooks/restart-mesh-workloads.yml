@@ -4,9 +4,9 @@
 # in-place minor upgrade needs this before the next one. And every one whose sidecar is of the other mode than istiod
 # injects now - a classic container where istiod injects native sidecars (an init container restarting Always), or the
 # other way round - so a change of istiod's ENABLE_NATIVE_SIDECARS reaches every pod: the mode istiod's (unset: native,
-# Istio's default since 1.27), a pod's own sidecar.istio.io/nativeSidecar annotation deciding for it. A gateway's pod
-# (the proxy its workload: sidecar.istio.io/inject "false", or a Gateway's name label) has no sidecar mode - its
-# version alone judged.
+# Istio's default), a pod's own sidecar.istio.io/nativeSidecar annotation deciding for it. A gateway's pod (the proxy
+# its workload: sidecar.istio.io/inject "false", or a Gateway's name label) has no sidecar mode - its version alone
+# judged.
 #
 # Each kind is restarted the way its owner restarts it:
 #   Deployment, StatefulSet, DaemonSet  `kubectl rollout restart` (the gateway too: istiod made it, but it is a
@@ -129,7 +129,7 @@
       delay: 15
       until: _cni.rc == 0 and _cni.stdout.endswith(':' ~ target)
 
-    # the mode istiod injects: its ENABLE_NATIVE_SIDECARS - unset, Istio's default (native since 1.27)
+    # the mode istiod injects: its ENABLE_NATIVE_SIDECARS - unset, Istio's default (native)
     - name: The sidecar mode istiod injects (native or classic)
       check_mode: false
       ansible.builtin.command: >-

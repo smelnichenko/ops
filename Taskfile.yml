@@ -537,7 +537,7 @@ tasks:
       # before setup-argocd. Its infra the mirrored copy (no PR-env generator - the copy's committed list)
       - cmd: cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml playbooks/setup-argocd-reader.yml -e reader_repos_file=../../../tests/ansible/copy/vagrant-argocd-reader-repos.yml
       - cmd: scripts/vagrant-preload-images.sh ../infra ../platform main main
-      # production's floating tags (postgresql:17, ...) as ten runs them, not today's builds of those tags
+      # production's floating tags as ten runs them, not today's builds of those tags
       - cmd: scripts/vagrant-preload-floating.sh
       # isolate the cluster from production (DNS, network - proven by a probe) and connect ESO to the Vagrant Vault
       - cmd: cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/copy/isolate-cluster.yml
@@ -777,7 +777,7 @@ tasks:
       - cmd: cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/copy/restore-check.yml
       # a Velero backup from production's daily schedule into the Pi backup store: its manifests, no pod volume
       - cmd: cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/copy/backup-check.yml
-      # and from the weekly one (cluster-wide, its manifests): its template proven before its Sunday run
+      # and from the weekly one (cluster-wide, its manifests): its template proven before its scheduled run
       - cmd: cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/copy/backup-check.yml -e schedule=velero-full-weekly
       # a Scylla Manager backup of each production cluster, DONE with a fresh snapshot, no failed backup or repair task
       - cmd: cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml playbooks/scylla-backup-check.yml
@@ -890,9 +890,9 @@ tasks:
           set -euo pipefail
           left=$(vagrant status --machine-readable | awk -F, '$3 == "state" && $4 != "not_created" {print $2 "=" $4}')
           [ -z "$left" ] || { echo "VMs not destroyed: $left"; exit 1; }
-      # the Pis run Nexus beside their stack here (~1.3 GB, the copy's measure, and Nexus's 1 GB heap and 512 MB direct
-      # memory - the Vagrant inventory's): 4 GB each; ten is Gluster's arbiter alone, no cluster: 2 GB. The copy's 2 GB
-      # Pis leave Nexus no room; the host guard reads the same variables
+      # the Pis run Nexus beside their stack here (~1.3 GB, and Nexus's 1 GB heap and 512 MB direct memory - the Vagrant
+      # inventory's): 4 GB each; ten is Gluster's arbiter alone, no cluster: 2 GB. The copy's 2 GB Pis leave Nexus no
+      # room; the host guard reads the same variables
       - cmd: VAGRANT_PI_MEMORY=4096 VAGRANT_TEN_MEMORY=2048 vagrant up
       - defer: vagrant halt
       # Full Pi data-plane stack (consul → pi-services → patroni → vault-pi)

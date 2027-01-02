@@ -2,9 +2,9 @@
 # Forgejo on both Pis to forgejo_version (vars/forgejo.yml), its binary checked against the release's sha256.
 #
 # Both stop, both binaries are replaced, one starts (it migrates the database), then the other: a release may change
-# the schema (15.0.9 adds action_run's workflow_source_commit, backported into the LTS line), an older Forgejo is not
-# built for a database a newer one changed (a numbered migration makes it refuse to start) - so the two never run
-# different versions on one database, and git.pmon.dev is down for about a minute. The Pi holding the VIP starts first.
+# the schema, an older Forgejo is not built for a database a newer one changed (a numbered migration makes it refuse to
+# start) - so the two never run different versions on one database, and git.pmon.dev is down for about a minute. The Pi
+# holding the VIP starts first.
 #
 # Before anything stops: a pg_dump of Forgejo's database through HAProxy (Patroni's primary) into
 # /var/backups/forgejo on the first Pi (the last 3 kept), and the running binary kept beside the new one
@@ -22,7 +22,7 @@
   hosts: pis
   become: true
   gather_facts: true
-  gather_subset: [network]  # the mounts' facts stat every Gluster mount: a hung client's held the play
+  gather_subset: [network]  # the mounts' facts stat every Gluster mount: a hung client's holds the play
   any_errors_fatal: true
   vars_files:
     - ../vars/forgejo.yml

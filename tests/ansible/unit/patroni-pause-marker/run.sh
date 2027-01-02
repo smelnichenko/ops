@@ -1,9 +1,9 @@
 #!/bin/bash
 # The three playbooks that pause Patroni around their work (setup-consul, setup-patroni, upgrade-patroni) - their
 # not-paused check, pause and resume as the files hold them, against consul and patronictl stubs that answer as the real
-# ones do: Consul's KV (ModifyIndex, check-and-set - a CAS delete of a missing key succeeds, measured on Consul 1.20.6)
-# holding Patroni's DCS (the config's pause, each member's own), and patronictl 4.1's answers, its exit 0 on a failed
-# pause or resume among them (ctl.py toggle_pause, read on pi1).
+# ones do: Consul's KV (ModifyIndex, check-and-set - a CAS delete of a missing key succeeds) holding Patroni's DCS (the
+# config's pause, each member's own), and patronictl's answers, its exit 0 on a failed pause or resume among them
+# (ctl.py toggle_pause).
 #
 # Each pause puts a marker naming the playbook, the time and a nonce, check-and-set - one only: a marker there already
 # refuses the run before any pause. A pause is proven by the DCS - the config and every member paused - not by
@@ -90,7 +90,7 @@ elif op == "delete":
     print(f"Success! Deleted key: {key}")
 STUB
 # patronictl: its DCS in the consul stub's store (service/pg/config, service/pg/members/<name>); PAUSE_MODE and
-# RESUME_MODE pick what Patroni 4.1 answers - ok, failed (a member's 503: nothing changed), lags (the config changed, the
+# RESUME_MODE pick what Patroni answers - ok, failed (a member's 503: nothing changed), lags (the config changed, the
 # last member not: "didn't recognized"), lie (the config changed, the last member not, "Success" all the same)
 cat > "$W/bin/patronictl" <<'STUB'
 #!/usr/bin/env python3

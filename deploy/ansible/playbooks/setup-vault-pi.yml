@@ -24,7 +24,7 @@
   hosts: pis
   become: true
   gather_facts: true
-  gather_subset: [network]  # the mounts' facts stat every Gluster mount: a hung client's held the play
+  gather_subset: [network]  # the mounts' facts stat every Gluster mount: a hung client's holds the play
   vars_files:
     - ../vars/production-lan.yml
 
@@ -182,7 +182,7 @@
       register: current_vault_version
       failed_when: false
       changed_when: false
-      check_mode: false  # a read: skipped, it registered rc 0 and a preview showed Vault installed where it is not
+      check_mode: false  # a read: skipped, it registers rc 0 and a preview shows Vault installed where it is not
 
     # only where Vault is missing: a running pair is moved by upgrade-vault.yml (standby first, restarted, unsealed) - a
     # swap here would replace the binary under the running server and restart nothing
@@ -232,8 +232,8 @@
         path: /etc/vault.d/tls/vault-cert.pem
       register: _vault_cert
 
-    # keyUsage as production's CA has it: Python 3.13 verifies X.509-strict by default (every uri check against Vault
-    # on the Pis), and a CA certificate without it is refused
+    # keyUsage as production's CA has it: the Pis' Python verifies X.509-strict (every uri check against Vault), and a
+    # CA certificate without it is refused
     - name: Create the Vault CA on pi1 (once; production already has its CA)
       ansible.builtin.command: >-
         openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-384 -days 3650 -nodes
@@ -847,7 +847,7 @@
 
     # the root token on pi2 too, as the shares are (read on pi1 into memory, on stdin, only when pi2's differs, root's
     # alone): the Vault-admin plays run on the Pi holding the VIP and read the token where they run. Root's own token,
-    # required on both (Vault 2.x needs it for sys/rekey and sys/generate-root): none on pi1 is refused below, its step
+    # required on both (Vault needs it for sys/rekey and sys/generate-root): none on pi1 is refused below, its step
     # named; any failure to look or to read fails the play (skipped, a later Vault-admin play would fail with a 403)
     - name: Whether pi1 holds the root token
       ansible.builtin.stat:
@@ -907,7 +907,7 @@
         mode: '0400'
       when: _pi2_token_sum.rc == 0 or (_pi1_token.content is defined and not ansible_check_mode)
 
-    # pi1 without a token: refused, never purged - pi2's (or backup-vault-keys.yml's copy) is the break-glass now
+    # pi1 without a token: refused, never purged - pi2's (or backup-vault-keys.yml's copy) is the break-glass then
     - name: The root token on pi1 - required (Vault 2.x's break-glass), never purged
       ansible.builtin.assert:
         that: _pi1_token.content is defined

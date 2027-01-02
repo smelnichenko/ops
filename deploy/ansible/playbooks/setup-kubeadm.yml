@@ -20,16 +20,14 @@
   gather_facts: true
 
   vars:
-    # the minor, read off the package version below - its apt repository (pkgs.k8s.io has one per minor). One line moves
-    # both: Renovate's unit moves k8s_package_version alone, and with the minor written here a rebuild after a move to
-    # the next minor would look for the new package in the old minor's repository
+    # the minor, read off the package version below - its apt repository (pkgs.k8s.io has one per minor): written
+    # here, it would name another minor's repository than the package's
     k8s_version: "{{ k8s_package_version.split('.')[:2] | join('.') }}"
     # the exact package version: an unpinned install takes the repo's newest patch, not what ten runs
     # renovate: datasource=docker depName=registry.k8s.io/kube-apiserver versioning=semver
     k8s_package_version: "1.38.0-1.1"
     # the minor's CNI plugins and crictl, as upgrade-kubeadm.yml's minor_packages pins them: unpinned, a rebuild takes
-    # the repository's newest, which no run tested. By the minor, so that they follow k8s_package_version as well: the
-    # 1.37 repository still carries cri-tools 1.36.0-1.1, and a rebuild would install it where the upgrade leaves 1.37.0-1.2
+    # the repository's newest, which no run tested. By the minor, so that they follow k8s_package_version
     k8s_minor_packages:
       "1.36": {kubernetes-cni: "1.9.1-1.1", cri-tools: "1.36.0-1.1"}
       "1.37": {kubernetes-cni: "1.9.1-1.1", cri-tools: "1.37.0-1.2"}
@@ -86,9 +84,8 @@
       # it on ten.
       socketLB:
         hostNamespaceOnly: true
-      # the defaults of the minor first installed (1.19) kept across upgrades, as Cilium's upgrade guide asks: 1.20's
-      # own would switch envoy-xds-mode to ads - the one change it makes to ten's config besides keys of its new
-      # features
+      # the defaults of the minor first installed, as Cilium's upgrade guide asks: a later minor's own would change
+      # ten's config (envoy-xds-mode)
       upgradeCompatibility: "1.19"
     # renovate: datasource=helm depName=istiod registryUrl=https://blob.istio.io/istio-release/charts
     istio_version: "1.32.2"
@@ -261,7 +258,7 @@
           - "kubelet={{ k8s_package_version }}"
           - "kubectl={{ k8s_package_version }}"
           - "kubernetes-cni={{ k8s_cni_version }}"
-          # crictl: kubeadm does not pull it in from 1.36 on (the minor's, as upgrade-kubeadm.yml leaves a node)
+          # crictl: kubeadm does not pull it in (the minor's, as upgrade-kubeadm.yml leaves a node)
           - "cri-tools={{ k8s_cri_tools_version }}"
         state: present
         update_cache: true

@@ -311,7 +311,7 @@ if tok and tsum:
            mode and [held(0, {"skipped": True}), held(1, {"content": "eA=="}), held(1, {"skipped": True}),
                      held(1, {"content": "eA=="}, True)]) == (False, True, [True, True, False, False]))
 # the root token's read on pi1: any failure to look or read fails the play; none there is refused (never purged - the
-# root token is required on both Pis, Vault 2.x's break-glass): the step named - pi2's copied back, or
+# root token is required on both Pis, Vault's break-glass): the step named - pi2's copied back, or
 # backup-vault-keys.yml's copy / generate-root when neither holds one; nothing removes pi2's
 if tread:
     look = next((t for t in pi2_play.get("tasks") or [] if (t.get("ansible.builtin.stat") or {}).get("path")

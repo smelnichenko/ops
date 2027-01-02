@@ -8,8 +8,7 @@
 # the end of a two-hour build. An upgrade unit may move one: it moves the default with infra's chart, and production's
 # inventory is read again after its apply - so on a branch's push (ops' CI runs on pushes) a default differing from
 # production passes when it moves the default ahead of production, said: main's push judges it against production after
-# the apply; one moved back fails. Self-tested by tests/ansible/unit/branch-defaults-self. Comparing with main would
-# fail only when main already differs from production, which main's own push fails anyway. Main's push and a run
+# the apply; one moved back fails. Self-tested by tests/ansible/unit/branch-defaults-self. Main's push and a run
 # without CI: equal, or fail.
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
@@ -62,8 +61,7 @@ value = lambda found: found[1] if found else None
 def order(v):
     """A version's place among its dependency's: its numbers part by part - a pre-release as the preset reads one
     (X.Y.Z-alpha.N, -beta.N, -pre.N, -rc.N) below its release, as semver orders it (pre.5 < pre.6 < rc.0 < the release).
-    By its numbers alone 1.21.0 was (1, 21, 0), below 1.21.0-pre.5's (1, 21, 0, 5): a unit moving Cilium from its
-    pre-release to the release was judged as moving the pin BACK."""
+    By its numbers alone the release 1.21.0, (1, 21, 0), is below its pre-release 1.21.0-pre.5's (1, 21, 0, 5)."""
     m = re.fullmatch(r"v?(\d+\.\d+\.\d+)-(alpha|beta|pre|rc)\.(\d+)", str(v))
     return (numbers(m.group(1)), 0, (m.group(2), int(m.group(3)))) if m else (numbers(v), 1, ())
 

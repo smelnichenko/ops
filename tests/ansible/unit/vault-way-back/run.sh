@@ -3,9 +3,9 @@
 # play's order, or the one given) and the version from its name, its refusals before anything stops (no export, the
 # unit not reverted, not confirmed by name, the old binary gone, an export that is no Vault's), the import against a
 # stubbed consul (vault/ emptied, the export imported, the keys counted against the export's), and the order; then what
-# upgrade-vault.yml does before any version move (the root token working on each Pi - 2.x's break-glass -, both backups
-# kept on the active Pi, none fetched off it), backup-vault-keys.yml requiring the root token, and the copy's rehearsal (the Vagrant guard, its
-# phases, its task's sequence and cleanup).
+# upgrade-vault.yml does before any version move (the root token working on each Pi - the break-glass -, both backups
+# kept on the active Pi, none fetched off it), backup-vault-keys.yml requiring the root token, and the copy's rehearsal
+# (the Vagrant guard, its phases, its task's sequence and cleanup).
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 PY=python3

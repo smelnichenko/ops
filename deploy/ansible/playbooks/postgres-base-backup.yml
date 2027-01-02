@@ -23,8 +23,8 @@
         cnpg_backup: "upgrade-base-backup-{{ lookup('ansible.builtin.pipe', 'date +%s') }}"
 
     # the backup is the plugin's (tasks/cnpg-backup.yml: method plugin): a cluster archiving otherwise - CNPG's in-tree
-    # barmanObjectStore (removed in 1.32), or no plugin entry that archives - refused before anything is asked of it,
-    # never a Backup that fails or a 5-minute wait on a condition no archiver sets.
+    # barmanObjectStore, or no plugin entry that archives - refused before anything is asked of it, never a Backup that
+    # fails or a 5-minute wait on a condition no archiver sets.
     # shell, not command: the command module strips the filter's double quotes
     - name: The cluster archives through the Barman Cloud plugin (its spec.plugins entry, the WAL archiver)
       ansible.builtin.shell: >-

@@ -11,11 +11,11 @@
 #      table still there with no fewer rows than before (the apps write all along: more is expected)
 #   6. every app that writes to the store at its count, all available
 # No write freeze and no volume snapshot: the apps run through the unit; what goes wrong is fixed forward, or restored
-# from the store's backup (Scylla Manager's daily one, its restore proven on the copy).
+# from the store's backup (Scylla Manager's daily one).
 # Started at any hour: a store backup that runs is waited for until it has ended, nothing else. The waits print when
 # they end (each up to 30 minutes).
 #
-# Usage: task --yes deploy:store-unit UNIT=scylladb-2026.4 UNIT_PRS=infra#90,platform#91
+# Usage: task --yes deploy:store-unit UNIT=<name> UNIT_PRS=infra#<n>,platform#<n>
 - name: A store unit - its pull requests ready, production well, the unit merged, its store checked
   hosts: localhost
   gather_facts: false
