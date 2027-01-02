@@ -26,6 +26,14 @@
     replace: 'shutdownGracePeriodCriticalPods: 30s'
   register: _kubelet_grace_critical
 
+- name: The directory of logind's drop-ins in /etc
+  ansible.builtin.file:
+    path: /etc/systemd/logind.conf.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
 # unattended-upgrades (tasks/auto-upgrades.yml) ships a logind drop-in, InhibitDelayMaxSec=30: it sorts after the kubelet's
 # 99-kubelet.conf (180 s) and wins, and the kubelet's graceful shutdown would get 30 s on every reboot. Masked whether the
 # package is there yet or not - a file of the same name in /etc replaces /usr/lib's, so its drop-in is never in effect
