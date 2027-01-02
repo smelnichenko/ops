@@ -1,6 +1,6 @@
 #!/bin/bash
 # scripts/vagrant-gitops-mirror.py's overlay: the address rewrite's digit guard (192.168.11.20 is not ten's .11.2 with a
-# 0 after it); overlay_infra dropping what the copy leaves out and pointing every app at the copy's Forgejo (repo URL,
+# 0 after it); overlay_infra dropping what the copy's set leaves out and pointing every app at the copy's Forgejo (repo URL,
 # the Vagrant value files) - and leaving production's sync waves as infra holds them; a change that touches what the
 # overlay drops or replaces refused (it would pass untested), main never; the overlay read from the repo's own
 # directory.
@@ -33,7 +33,9 @@ repo = tempfile.mkdtemp()
 atexit.register(shutil.rmtree, repo, True)
 apps = os.path.join(repo, "clusters/production/argocd/apps")
 os.makedirs(apps)
-for rel in m.INFRA_DROP:
+DROPS = ["clusters/production/argocd/apps/development.yaml", "clusters/production/argocd/development",
+         "clusters/production/schnappy-test-apps"]
+for rel in DROPS:
     full = os.path.join(repo, rel)
     if rel.endswith(".yaml"):
         open(full, "w").write(APP)
@@ -44,13 +46,13 @@ HELM_APP = APP + ("  sources:\n    - repoURL: https://charts.jetstack.io\n      
                   "    - repoURL: https://git.pmon.dev/schnappy/infra.git\n      targetRevision: main\n      ref: values\n")
 open(os.path.join(apps, "cert-manager.yaml"), "w").write(HELM_APP)
 try:
-    m.overlay_infra(repo, "192.168.56.50:3000")
+    m.overlay_infra(repo, "192.168.56.50:3000", DROPS)
     stopped = None
 except SystemExit as e:
     stopped = str(e.code)
 check("overlay_infra: runs through", stopped, None)
 got = open(os.path.join(repo, "clusters/production/argocd/apps/cert-manager.yaml")).read()
-check("overlay_infra: the drop list gone", [r for r in m.INFRA_DROP if os.path.exists(os.path.join(repo, r))], [])
+check("overlay_infra: the drop list gone", [r for r in DROPS if os.path.exists(os.path.join(repo, r))], [])
 check("overlay_infra: the app's sync wave as infra holds it (a change's wave reaches the copy)",
       'argocd.argoproj.io/sync-wave: "7"' in got, True)
 check("overlay_infra: the app's repo URL the copy's Forgejo, none of production's left",
@@ -73,6 +75,10 @@ def git(*a):
 git("init", "-q", "-b", "main")
 open(os.path.join(g, "clusters/production/argocd/apps/woodpecker.yaml"), "w").write(APP)
 open(os.path.join(g, "clusters/production/argocd/apps/velero.yaml"), "w").write(APP)
+# the development subset: its Application and one app in its folder
+os.makedirs(os.path.join(g, "clusters/production/argocd/development"))
+open(os.path.join(g, "clusters/production/argocd/apps/development.yaml"), "w").write(APP.replace("cert-manager", "development"))
+open(os.path.join(g, "clusters/production/argocd/development/paca.yaml"), "w").write(APP.replace("cert-manager", "paca"))
 git("add", "-A"); git("commit", "-q", "-m", "main")
 # production's main: origin's (a change is judged against it, never against a local main)
 git("update-ref", "refs/remotes/origin/main", "main")
@@ -84,7 +90,7 @@ open(os.path.join(g, "clusters/production/argocd/apps/woodpecker.yaml"), "a").wr
 git("commit", "-q", "-am", "masked")
 def refused(ref):
     try:
-        m.refuse_masked("infra", g, ref, m.INFRA_DROP)
+        m.refuse_masked("infra", g, ref, ["clusters/production/argocd/apps/woodpecker.yaml"])
         return None
     except SystemExit as e:
         return str(e.code)
@@ -182,9 +188,22 @@ def main_with(*argv):
         return str(e.code)
     except Exception as e:  # it went on past the refusal (the stubs do not clone): not refused
         return f"went on: {type(e).__name__}"
-r = main_with("--infra-ref", "c-masked")
-check("main(): an infra change to a dropped app refused before any API call or clone",
-      (r is not None and "REFUSED" in r, calls), (True, []))
+git("checkout", "-q", "-b", "d-change", "prod")
+open(os.path.join(g, "clusters/production/argocd/development/paca.yaml"), "a").write("# changed\n")
+git("commit", "-q", "-am", "development")
+r = main_with("--infra-ref", "d-change")
+check("main(): on a production copy, an infra change to the development subset refused before any API call or clone, "
+      "a development copy named",
+      (r is not None and "REFUSED" in r, "development/paca.yaml" in (r or ""), "SET=development" in (r or ""), calls),
+      (True, True, True, []))
+calls.clear()
+r = main_with("--infra-ref", "d-change", "--set", "development")
+check("main(): on a development copy, the same change mirrored (past the refusals, to the API)",
+      (r is None or "REFUSED" not in r, bool(calls)), (True, True))
+calls.clear()
+r = main_with("--infra-ref", "c-ok", "--set", "production")
+check("main(): on a production copy, a change outside the development subset mirrored", (r is None or "REFUSED" not in r, bool(calls)),
+      (True, True))
 calls.clear()
 r = main_with("--platform-ref", "p-masked")
 check("main(): a platform change to its dropped file (platform's drop list) refused - before infra is touched",

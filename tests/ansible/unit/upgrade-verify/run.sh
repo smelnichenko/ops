@@ -169,38 +169,6 @@ held = [re.fullmatch(r"\d\d:\d\d:\d\d quiet - (\d+) of 25 min held", l) for l in
 check("a quiet hold of 25 min: its start said with its time, then one line every 10 minutes - how far, never past the hold",
       (rc, bool(re.fullmatch(r"SETTLED at \d\d:\d\d:\d\d - the hold: 25 min", lines[0])), [int(m.group(1)) for m in held if m],
        lines[-1], len(lines)), (0, True, [12, 21], "SETTLED AND QUIET for 25 min", 4))
-# what the copy leaves out (vagrant-gitops-mirror.py's INFRA_DROP) proven here alone: each named at the hold's end, before
-# the verdict line; an app the copy runs, or one production lacks, unnamed
-W_APPS = OK_APPS + [app("woodpecker", sources=[("https://git.pmon.dev/schnappy/infra.git", "main")], revisions=["a" * 40], single=True),
-                    app("schnappy-sonarqube", op="Succeeded", sources=[("https://git.pmon.dev/schnappy/platform.git", "main"),
-                                                                       ("https://git.pmon.dev/schnappy/infra.git", "main")],
-                        revisions=["b" * 40, "c" * 40]),
-                    app("schnappy-test-apps"), app("pr-12-site"), app("pr-13-site"), app("schnappy-testing")]
-W_APPS[-3]["metadata"]["ownerReferences"] = [{"kind": "ApplicationSet", "name": "schnappy-pr-envs"}]
-W_APPS[-2]["metadata"]["ownerReferences"] = [{"kind": "ApplicationSet", "name": "someone-elses"}]
-rc, out = run(W_APPS, OK_PODS, hold="2")
-lines = out.strip().splitlines()
-proven = [l for l in lines if l.startswith("PROVEN IN PRODUCTION ALONE")]
-P = "PROVEN IN PRODUCTION ALONE (the copy leaves it out): "
-check("the apps the copy leaves out named at the hold's end with their state - by a dropped app file's stem (woodpecker) "
-      "or a name starting with one (schnappy-test-apps), a dropped directory, a dropped ApplicationSet's own; a multi-source app's revisions; the copy's own, "
-      "another set's and a name only like one unnamed; the verdict still the last line", (rc, proven, lines[-1]),
-      (0, [P + "pr-12-site - Synced/Healthy at ?, its last sync Succeeded",
-           P + "schnappy-sonarqube - Synced/Healthy at bbbbbbbb,cccccccc, its last sync Succeeded",
-           P + "schnappy-test-apps - Synced/Healthy at ?, its last sync Succeeded",
-           P + "woodpecker - Synced/Healthy at aaaaaaaa, its last sync Succeeded"],
-       "SETTLED AND QUIET for 2 min"))
-# an app left out not healthy (the test environment's, which the looks leave unjudged), one with no last sync, a short
-# revision: each said as it is - never "proven"
-NP_APPS = OK_APPS + [app("schnappy-test-apps"), app("schnappy-sonarqube", op=None),
-                     app("woodpecker", sources=[("https://git.pmon.dev/schnappy/infra.git", "main")], revisions=["abc"], single=True)]
-NP_FINAL = OK_APPS + [app("schnappy-test-apps", health="Degraded")] + NP_APPS[-2:]
-rc, out = run(NP_APPS, OK_PODS, hold="2", final_apps=NP_FINAL)
-said = [l for l in out.strip().splitlines() if "(the copy leaves it out)" in l]
-check("  an app left out not healthy: NOT PROVEN, its state said; no last sync: none; a short revision as it is",
-      said, ["PROVEN IN PRODUCTION ALONE (the copy leaves it out): schnappy-sonarqube - Synced/Healthy at ?, its last sync none",
-             "NOT PROVEN IN PRODUCTION (the copy leaves it out): schnappy-test-apps - Synced/Degraded at ?, its last sync Succeeded",
-             "PROVEN IN PRODUCTION ALONE (the copy leaves it out): woodpecker - Synced/Healthy at abc, its last sync Succeeded"])
 # a Job made during the hold that failed for good (a CronJob's run on a moved image - no pod, a warning alert): not quiet,
 # named; made before the hold, in a preview, still retrying, or succeeding on a retry: none of the hold's failures
 def job(ns, name, created="2099-01-01T00:00:00Z", failed=1, succeeded=0, gave_up=True):
@@ -274,11 +242,6 @@ rc, out = run(OK_APPS, OK_PODS, hold="2", jobs=[job("pr-12", "pr-12-k6-smoke", f
                                                     failed=0, succeeded=1, gave_up=False)])
 check("  a preview's k6 run, one made before the hold: none judged, Mimir never asked",
       (rc, out.strip().splitlines()[-1], os.path.exists(os.path.join(W, "mimir-q"))), (0, "SETTLED AND QUIET for 2 min", False))
-rc, out = run(W_APPS, OK_PODS, hold="2", final_apps="not json")
-lines = out.strip().splitlines()
-check("  the apps left out not read at the end: said so - nothing named, the verdict (the looks') still the last line",
-      (rc, [l for l in lines if "(the copy leaves it out)" in l], "the apps the copy leaves out: not read here - the looks above judged them" in lines, lines[-1]),
-      (0, [], True, "SETTLED AND QUIET for 2 min"))
 rc, out = run(OK_APPS, OK_PODS, alerts=CRIT, alert_after=1, alert_until=3, streak="3", hold="15")
 check("one firing 2 looks, then gone (a rollout's minutes): quiet", (rc, out.strip().splitlines()[-1]), (0, "SETTLED AND QUIET for 15 min"))
 rc, out = run(OK_APPS, OK_PODS, alerts=CRIT, alert_looks=(1, 2, 4, 5), streak="3", hold="15")

@@ -12,9 +12,10 @@ to the Vagrant Forgejo (through the Pis' VIP) under the `schnappy` org:
   infra overlay
     - repo URLs https://git.pmon.dev/schnappy/<repo>.git -> the Vagrant Forgejo (application images still come from
       git.pmon.dev's registry);
-    - left out (ten's pods use ~30 GB, the copy's node has 20): the schnappy-test environment,
-      SonarQube; and what cannot run outside production: Woodpecker (OAuth against git.pmon.dev) and the
-      PR-environment generator (git.pmon.dev's API);
+    - the set (--set): production leaves out the development subset - infra's development Application, its folder
+      (clusters/production/argocd/development) and the directories its environments are generated from; development
+      leaves out nothing, the copy then holds all of ten. On the production set a change touching development is
+      refused: it is proven on a development copy;
     - after every `$values/<dir>/<name>.yaml` value file, `$values/<dir>/<name>.vagrant.yaml` with
       ignoreMissingValueFiles: true; those files come from tests/ansible/copy/vagrant-overlay/infra/.
   platform overlay
@@ -27,12 +28,13 @@ A change is a branch of infra and/or platform (task test:copy:change); mirrored 
 Argo in Vagrant syncs it exactly as Argo on ten would sync it once merged.
 
 Usage: scripts/vagrant-gitops-mirror.py [--infra ../infra] [--platform ../platform] [--forgejo 192.168.56.50:3000]
-                                        [--infra-ref main] [--platform-ref main]
+                                        [--infra-ref main] [--platform-ref main] [--set production|development]
 Env:   VAGRANT_FORGEJO_ADMIN_USER / VAGRANT_FORGEJO_ADMIN_PASSWORD (default: the Vagrant inventory's). Deliberately
        not FORGEJO_ADMIN_*: the Taskfile loads ops/.env, whose FORGEJO_ADMIN_* are PRODUCTION's credentials.
 """
 import argparse
 import base64
+import fnmatch
 import ipaddress
 import json
 import os
@@ -51,17 +53,11 @@ WORK = os.path.join(OPS, ".copy")
 OVERLAY = os.path.join(OPS, "tests", "ansible", "copy", "vagrant-overlay")
 PROD_GIT = "https://git.pmon.dev/schnappy/"
 
-# infra paths the Vagrant copy leaves out (relative to the repo root)
-INFRA_DROP = [
-    "clusters/production/argocd/apps/schnappy-sonarqube.yaml",
-    "clusters/production/argocd/apps/schnappy-test.yaml",
-    "clusters/production/argocd/apps/schnappy-pr-envs.yaml",
-    "clusters/production/argocd/apps/woodpecker.yaml",
-    "clusters/production/schnappy-test",
-    "clusters/production/schnappy-test-apps",
-    "clusters/production/schnappy-test-data",
-    "clusters/production/schnappy-test-mesh",
-]
+# infra's development subset: its Application and its folder
+DEVELOPMENT_APP = "clusters/production/argocd/apps/development.yaml"
+DEVELOPMENT_DIR = "clusters/production/argocd/development"
+APPS_DIR = "clusters/production/argocd/apps"
+SETS = ("production", "development")
 
 YAML = (".yaml", ".yml")
 
@@ -144,8 +140,8 @@ def add_vagrant_value_files(text):
     return "\n".join(out)
 
 
-def overlay_infra(repo, forgejo):
-    drop(repo, "infra", INFRA_DROP)
+def overlay_infra(repo, forgejo, drops):
+    drop(repo, "infra", drops)
     point_apps_at_copy(repo, forgejo)
 
 
@@ -183,15 +179,19 @@ def at(src, rev, path):
     return yaml.safe_load(r.stdout) if r.returncode == 0 else None
 
 
-def refuse_masked(name, src, ref, drops, base="origin/main"):
+def refuse_masked(name, src, ref, drops, development=(), base="origin/main"):
     """A change's ref (not main): refused when it touches what the overlay drops or replaces - a path (a rename read as
-    the old path gone and the new one added), or a key of a values file the overlay's <name>.vagrant.yaml sets too.
-    Judged against production's main (origin's): a local main behind it reads production's own commits as the
-    change's."""
+    the old path gone and the new one added), or a key of a values file the overlay's <name>.vagrant.yaml sets too -
+    or, on a production copy, what only the development subset holds (development: those paths). Judged against
+    production's main (origin's): a local main behind it reads production's own commits as the change's."""
     if ref == "main":
         return
     changed = subprocess.run(["git", "-C", src, "diff", "--no-renames", "--name-only", f"{base}...{ref}"],
                              capture_output=True, text=True, check=True).stdout.split()
+    theirs = masked(changed, development, set())
+    if theirs:
+        sys.exit(f"REFUSED: {name} {ref} changes the development subset, which a production copy leaves out - prove it "
+                 "on a development copy (SET=development):\n  " + "\n  ".join(theirs))
     over = os.path.join(OVERLAY, name)
     # every overlay file is written over the repo's at its path, there or not
     replaced = {os.path.relpath(os.path.join(r, f), over) for r, _, fs in os.walk(over) for f in fs}
@@ -222,36 +222,66 @@ def source_paths(source):
                   if v.startswith("$values/")}
 
 
+def docs(src, ref, f):
+    """A file's YAML documents at ref (none where it is not there)."""
+    r = subprocess.run(["git", "-C", src, "show", f"{ref}:{f}"], capture_output=True, text=True)
+    return [d for d in yaml.safe_load_all(r.stdout) if isinstance(d, dict)] if r.returncode == 0 else []
+
+
+def tree(src, ref, path, entries=False):
+    """The files under path at ref - or, entries, its own entries (files and directories)."""
+    cmd = ["ls-tree", "--name-only", ref, "--", path + "/"] if entries else ["ls-tree", "-r", "--name-only", ref, "--", path]
+    return subprocess.run(["git", "-C", src] + cmd, capture_output=True, text=True, check=True).stdout.split()
+
+
 def rendered(src, ref, files):
     """(repo, path) the Argo apps and sets in files render at ref: each source's (source_paths)."""
     out = set()
     for f in files:
-        r = subprocess.run(["git", "-C", src, "show", f"{ref}:{f}"], capture_output=True, text=True)
-        docs = list(yaml.safe_load_all(r.stdout)) if r.returncode == 0 else []
-        for spec in ((d.get("spec") or {}) for d in docs if isinstance(d, dict)):
+        for spec in ((d.get("spec") or {}) for d in docs(src, ref, f)):
             for source in app_sources(spec) + app_sources((spec.get("template") or {}).get("spec") or {}):
                 out |= source_paths(source)
     return out
 
 
-def left_out_paths(src, ref):
-    """What only the apps INFRA_DROP leaves out render - no app the copy keeps renders it: a change there runs on no
-    copy, and production's verify proves it alone (Woodpecker's Postgres digest
-    and SonarQube's images read as proven on the copy, their paths in no list)."""
-    files = subprocess.run(["git", "-C", src, "ls-tree", "-r", "--name-only", ref, "--", "clusters/production/argocd"],
-                           capture_output=True, text=True, check=True).stdout.split()
-    files = [f for f in files if f.endswith(YAML)]
-    dropped = [f for f in files if f in INFRA_DROP]
-    return rendered(src, ref, dropped) - rendered(src, ref, [f for f in files if f not in INFRA_DROP])
+def generated_dirs(src, ref):
+    """The directories the ApplicationSets in apps/ generate an Application from (their git directories generators)."""
+    dirs = tree(src, ref, "clusters/production", entries=True)
+    out = set()
+    for f in (f for f in tree(src, ref, APPS_DIR) if f.endswith(YAML)):
+        for d in (d for d in docs(src, ref, f) if d.get("kind") == "ApplicationSet"):
+            for g in (d.get("spec") or {}).get("generators") or []:
+                for e in ((g.get("git") or {}).get("directories") or []):
+                    if not e.get("exclude"):
+                        out |= {p for p in dirs if fnmatch.fnmatchcase(p, e["path"])}
+    return out
 
 
-def left_out(name, src, ref, paths, base="origin/main"):
-    """A change's files under what only the left-out apps render ("<repo>/<path>"): said, and handed to the review."""
-    if ref == "main":
-        return []
-    changed = subprocess.run(["git", "-C", src, "diff", "--no-renames", "--name-only", f"{base}...{ref}"],
-                             capture_output=True, text=True, check=True).stdout.split()
-    return [f"{name}/{c}" for c in changed if any(r == name and (c == p or c.startswith(p + "/")) for r, p in paths)]
+def development_paths(src, ref):
+    """infra's development subset at ref: its Application, its folder, and the generated directories of its
+    environments (clusters/production/<name>-*, <name> an object of the folder: schnappy-test's -apps, -data, -mesh)."""
+    files = [f for f in tree(src, ref, DEVELOPMENT_DIR) if f.endswith(YAML)]
+    if DEVELOPMENT_APP not in tree(src, ref, APPS_DIR) or not files:
+        sys.exit(f"infra {ref}: no development subset ({DEVELOPMENT_APP}, {DEVELOPMENT_DIR}/) - nothing to leave out")
+    names = {(d.get("metadata") or {}).get("name") for f in files for d in docs(src, ref, f)} - {None}
+    envs = [p for p in generated_dirs(src, ref) if any(os.path.basename(p).startswith(n + "-") for n in names)]
+    return [DEVELOPMENT_APP, DEVELOPMENT_DIR] + sorted(envs)
+
+
+def development_names(src, ref):
+    """The development subset's Argo objects at ref, by name: the development Application, the objects of its folder,
+    and the Applications its environments' directories generate (named for the directory)."""
+    paths = development_paths(src, ref)
+    names = {(d.get("metadata") or {}).get("name") for f in tree(src, ref, DEVELOPMENT_DIR) if f.endswith(YAML)
+             for d in docs(src, ref, f)} | {(d.get("metadata") or {}).get("name") for d in docs(src, ref, DEVELOPMENT_APP)}
+    return sorted((names - {None}) | {os.path.basename(p) for p in paths if p not in (DEVELOPMENT_APP, DEVELOPMENT_DIR)})
+
+
+def development_only(src, ref, paths):
+    """(repo, path) only the development subset renders at ref - no production app renders it - with its paths."""
+    files = [f for f in tree(src, ref, "clusters/production/argocd") if f.endswith(YAML)]
+    dev = [f for f in files if any(f == p or f.startswith(p + "/") for p in paths)]
+    return {("infra", p) for p in paths} | (rendered(src, ref, dev) - rendered(src, ref, [f for f in files if f not in dev]))
 
 
 def point_apps_at_copy(repo, forgejo):
@@ -355,7 +385,15 @@ def main():
     ap.add_argument("--forgejo", default=f"{copy['keepalived_vip']}:3000")
     ap.add_argument("--infra-ref", default="main", help="infra branch to mirror (a change's)")
     ap.add_argument("--platform-ref", default="main", help="platform branch to mirror (a change's)")
+    ap.add_argument("--set", choices=SETS, default="production",
+                    help="production: the development subset left out; development: all of ten")
+    ap.add_argument("--development-names", action="store_true",
+                    help="print the development subset's Argo object names at --infra-ref (production's inventory "
+                         "leaves them out), nothing mirrored")
     a = ap.parse_args()
+    if a.development_names:
+        print(" ".join(development_names(os.path.abspath(a.infra), a.infra_ref)))
+        return
     # the mirror pushes and rewrites repos: only ever into the Vagrant Forgejo (192.168.56.0/24), never production's
     host = a.forgejo.rsplit(":", 1)[0]
     try:
@@ -367,21 +405,16 @@ def main():
     user = os.environ.get("VAGRANT_FORGEJO_ADMIN_USER", copy["forgejo_admin_user"])
     password = os.environ.get("VAGRANT_FORGEJO_ADMIN_PASSWORD", copy["forgejo_admin_password"])
 
+    infra_drop, only = [], set()
+    if a.set == "production":
+        infra_drop = development_paths(os.path.abspath(a.infra), a.infra_ref)
+        only = development_only(os.path.abspath(a.infra), a.infra_ref, infra_drop)
     # both refs judged before anything is pushed: a refused platform change would leave infra's already mirrored
-    refuse_masked("infra", os.path.abspath(a.infra), a.infra_ref, INFRA_DROP)
-    refuse_masked("platform", os.path.abspath(a.platform), a.platform_ref, PLATFORM_DROP)
-    # what the change does where only the left-out apps render: mirrored, run on no copy - said, and written for the
-    # runner to hand to the review (.copy/left-out.txt, "<repo>/<path>" a line - empty for none)
-    alone = []
-    if (a.infra_ref, a.platform_ref) != ("main", "main"):  # main alone mirrors no change: nothing read
-        paths = left_out_paths(os.path.abspath(a.infra), a.infra_ref)
-        alone = (left_out("infra", os.path.abspath(a.infra), a.infra_ref, paths)
-                 + left_out("platform", os.path.abspath(a.platform), a.platform_ref, paths))
-    os.makedirs(WORK, exist_ok=True)
-    with open(os.path.join(WORK, "left-out.txt"), "w") as f:
-        for p in alone:
-            print(f"PROVEN IN PRODUCTION ALONE (the copy leaves its app out - the verify judges it): {p}")
-            f.write(p + "\n")
+    refuse_masked("infra", os.path.abspath(a.infra), a.infra_ref, [],
+                  development=[p for r, p in only if r == "infra"])
+    refuse_masked("platform", os.path.abspath(a.platform), a.platform_ref, PLATFORM_DROP,
+                  development=[p for r, p in only if r == "platform"])
+    print(f"the copy's set: {a.set}" + (f" - left out: {', '.join(infra_drop)}" if infra_drop else " - all of ten"))
     api(a.forgejo, user, password, "POST", "/orgs", {"username": "schnappy", "visibility": "public"}, ok=(201, 422))
     os.makedirs(WORK, exist_ok=True)
     work = tempfile.mkdtemp(prefix="gitops-mirror-", dir=WORK)
@@ -396,7 +429,7 @@ def main():
                                   capture_output=True, text=True, check=True).stdout.strip()
             refuse_links(name, repo)
             if name == "infra":
-                overlay_infra(repo, a.forgejo)
+                overlay_infra(repo, a.forgejo, infra_drop)
             else:
                 drop(repo, "platform", PLATFORM_DROP)
             copy_overlay(name, repo)

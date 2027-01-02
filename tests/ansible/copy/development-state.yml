@@ -1,0 +1,70 @@
+---
+# The development subset's objects that exist on ten but in no git repo, made in the Vagrant copy the way production
+# made them: infra's own one-time scripts, as the mirrored ref holds them, run on the copy's node.
+#
+#   paca-secrets, paca-rustfs (paca) - clusters/production/paca/paca-once.sh: random values, DATABASE_URL from
+#     CloudNativePG's paca-postgres-app, so it runs once Paca's database is up (the development mirror before it).
+#   agentmemory-llm, agentmemory-keys (schnappy-production) - clusters/production/agentmemory/agentmemory-once.sh. Its
+#     Claude token is a stand-in: the copy never holds the operator's token, and agentmemory's model calls fail there.
+#
+# Usage: ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/copy/development-state.yml -e infra_ref=<ref>
+- name: The development subset's state that is in no git repo
+  hosts: target
+  become: true
+  gather_facts: false
+  vars:
+    kubeconfig: /etc/kubernetes/admin.conf
+    infra_ref: main
+    infra_dir: "{{ playbook_dir }}/../../../../infra"
+    scripts:
+      - clusters/production/paca/paca-once.sh
+      - clusters/production/agentmemory/agentmemory-once.sh
+  tasks:
+    - name: Vagrant VMs only (fails closed on any other host)
+      ansible.builtin.import_tasks: ../vagrant-only.yml
+      tags: [always]
+
+    - name: The one-time scripts as the mirrored infra ref holds them
+      ansible.builtin.command: git -C {{ infra_dir }} show {{ infra_ref }}:{{ item }}
+      delegate_to: localhost
+      become: false
+      register: _scripts
+      changed_when: false
+      loop: "{{ scripts }}"
+
+    - name: On the copy's node
+      ansible.builtin.copy:
+        content: "{{ item.stdout }}\n"
+        dest: "/root/{{ item.item | basename }}"
+        mode: "0700"
+      loop: "{{ _scripts.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+
+    - name: Paca's database up - CloudNativePG's paca-postgres-app made
+      kubernetes.core.k8s_info:
+        kubeconfig: "{{ kubeconfig }}"
+        kind: Secret
+        namespace: paca
+        name: paca-postgres-app
+      register: _paca_app
+      no_log: true
+      until: _paca_app.resources | length > 0
+      retries: 120
+      delay: 10
+
+    - name: Paca's Secrets (paca-once.sh)
+      ansible.builtin.command: /root/paca-once.sh
+      environment:
+        KUBECONFIG: "{{ kubeconfig }}"
+      register: _paca_once
+      changed_when: "'made' in _paca_once.stdout"
+
+    - name: agentmemory's Secrets (agentmemory-once.sh), a stand-in Claude token on its stdin
+      ansible.builtin.command: /root/agentmemory-once.sh
+      args:
+        stdin: "copy-stand-in-not-a-token"
+      environment:
+        KUBECONFIG: "{{ kubeconfig }}"
+      register: _agentmemory_once
+      changed_when: "'made' in _agentmemory_once.stdout"

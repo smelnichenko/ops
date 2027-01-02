@@ -11,13 +11,56 @@
 # INVENTORY_EXCLUDE_NAMESPACES="<ns> ...": the Helm releases and images of those namespaces left out - production's
 # test environment (schnappy-test), which the Vagrant copy does not have and whose own steps move it apart from
 # production. INVENTORY_ONLY_NAMESPACES="<ns> ...": only those namespaces' Helm releases and images (the part left
-# out, listed apart).
+# out, listed apart). INVENTORY_EXCLUDE_APPS="<app> ...": those Argo Applications and ApplicationSets left out with
+# their tree - what they track (argocd.argoproj.io/tracking-id), what the sets among them generate: their charts, the
+# images only they list (status.summary.images, none a kept Application's), and the namespaces only they deploy into
+# (left out as INVENTORY_EXCLUDE_NAMESPACES leaves them).
 set -euo pipefail
 export INVENTORY_EXCLUDE_NAMESPACES="${INVENTORY_EXCLUDE_NAMESPACES:-}"
 export INVENTORY_ONLY_NAMESPACES="${INVENTORY_ONLY_NAMESPACES:-}"
+export INVENTORY_EXCLUDE_APPS="${INVENTORY_EXCLUDE_APPS:-}"
+
+# the Applications and ApplicationSets (one List on stdin): "charts" prints the kept ones' argo-chart lines, "images"
+# the images only the left-out tree lists, "namespaces" the namespaces only it deploys into - one a line
+tree_py='import json,os,sys
+items=json.load(sys.stdin)["items"]
+out=set(os.environ["INVENTORY_EXCLUDE_APPS"].split())
+parent=lambda o:((o["metadata"].get("annotations") or {}).get("argocd.argoproj.io/tracking-id") or ":").split(":")[0]
+sets=lambda o:[r["name"] for r in o["metadata"].get("ownerReferences") or [] if r.get("kind")=="ApplicationSet"]
+while True:
+    more={o["metadata"]["name"] for o in items if o["metadata"]["name"] not in out
+          and (parent(o) in out or any(s in out for s in sets(o)))}
+    if not more: break
+    out|=more
+apps=[o for o in items if o["kind"]=="Application"]
+gone=lambda a:a["metadata"]["name"] in out
+of=lambda keep,f:{x for a in apps if gone(a)!=keep for x in f(a)}
+if sys.argv[1]=="charts":
+    for a in apps:
+        if gone(a): continue
+        for s in a["spec"].get("sources") or [a["spec"].get("source",{})]:
+            if s.get("chart"): print("argo-chart", a["metadata"]["name"], s["chart"]+"@"+str(s.get("targetRevision")))
+elif sys.argv[1]=="images":
+    f=lambda a:((a.get("status") or {}).get("summary") or {}).get("images") or []
+    print("\n".join(sorted(of(False,f)-of(True,f))))
+else:
+    f=lambda a:[(a["spec"].get("destination") or {}).get("namespace")] if (a["spec"].get("destination") or {}).get("namespace") else []
+    print("\n".join(sorted(of(False,f)-of(True,f))))'
 
 export KUBECONFIG="${KUBECONFIG:-/etc/kubernetes/admin.conf}"
 [ -r "$KUBECONFIG" ] || KUBECONFIG="$HOME/.kube/config"
+
+# the left-out tree read first: every section below leaves its namespaces out; the Argo section its charts, the image
+# section its images
+export INVENTORY_EXCLUDED_IMAGES=""
+argo_items='{"items": []}'
+if kubectl get crd applications.argoproj.io >/dev/null 2>&1; then
+  argo_items=$(kubectl get applications.argoproj.io,applicationsets.argoproj.io -A -o json)
+  if [ -n "$INVENTORY_EXCLUDE_APPS" ]; then
+    INVENTORY_EXCLUDED_IMAGES=$(python3 -c "$tree_py" images <<< "$argo_items")
+    INVENTORY_EXCLUDE_NAMESPACES="$INVENTORY_EXCLUDE_NAMESPACES $(python3 -c "$tree_py" namespaces <<< "$argo_items" | tr '\n' ' ')"
+  fi
+fi
 
 {
   echo "os debian $(cat /etc/debian_version)"
@@ -43,13 +86,7 @@ for r in json.load(sys.stdin):
     print("helm", r["namespace"]+"/"+r["name"], r["chart"], r["app_version"])'
 
   # Argo CD Applications that render an upstream chart (they are not Helm releases)
-  if kubectl get crd applications.argoproj.io >/dev/null 2>&1; then
-    kubectl get applications.argoproj.io -A -o json \
-      | python3 -c 'import json,sys
-for a in json.load(sys.stdin)["items"]:
-    for s in a["spec"].get("sources") or [a["spec"].get("source",{})]:
-        if s.get("chart"): print("argo-chart", a["metadata"]["name"], s["chart"]+"@"+str(s.get("targetRevision")))'
-  fi
+  python3 -c "$tree_py" charts <<< "$argo_items"
 
   # every container image that runs or is set to run (the tag is the version): pods not finished,
   # each CronJob's template, each Job no CronJob owns. A finished pod runs nothing, like a removed package: a CronJob
@@ -63,6 +100,7 @@ for a in json.load(sys.stdin)["items"]:
   kubectl get pods,cronjobs,jobs -A -o json \
     | python3 -c 'import json,os,sys
 ex,only=os.environ["INVENTORY_EXCLUDE_NAMESPACES"].split(),os.environ["INVENTORY_ONLY_NAMESPACES"].split()
+xi=set(os.environ["INVENTORY_EXCLUDED_IMAGES"].split())
 seen=set()
 for o in json.load(sys.stdin)["items"]:
     meta=o["metadata"]
@@ -79,6 +117,7 @@ for o in json.load(sys.stdin)["items"]:
         if "velero.io/repo-name" in (meta.get("labels") or {}): continue
         spec=o["spec"]["template"]["spec"]
     for c in spec.get("containers",[])+spec.get("initContainers",[]):
+        if c["image"] in xi: continue
         img,_,digest=c["image"].partition("@")
         name,tag=(img.rsplit(":",1) if ":" in img.split("/")[-1] else (img,"latest"))  # a registry port is no tag
         if img not in seen:

@@ -1,8 +1,9 @@
 #!/bin/bash
 # scripts/production-inventory.sh in a copy of its tree, ssh a stub playing ten and the Pis: production's inventory read
-# (the test environment and the open preview environments left out - asked of ten by name), sorted, the Pis' pins
-# written; refused, both files left as they were: ten listing no namespace, ten's or a Pi's inventory empty, a Pi
-# service stale, not running or of no known version, the pins not written (two Pis at two versions).
+# in two parts - production's (the development subset's names and the open preview environments left out, asked of ten
+# by name) and the development subset's (what ten's whole read holds beyond it) - sorted, the Pis' pins written;
+# refused, the files left as they were: ten listing no namespace, ten's or a Pi's inventory empty, a Pi service stale,
+# not running or of no known version, the pins not written (two Pis at two versions).
 set -u
 ROOT=$(cd "$(dirname "$0")/../../../.." && pwd)
 T=$(mktemp -d)
@@ -34,7 +35,10 @@ while [ "${1#-}" != "$1" ]; do shift 2; done
 host=$1 cmd=$2
 case "$host:$cmd" in
   *192.168.11.2:kubectl\ get\ namespaces*) printf '%s' "$NAMESPACES" ;;
-  *192.168.11.2:INVENTORY_EXCLUDE_NAMESPACES=*) cat > /dev/null; echo "$cmd" > "$STUB_DIR/excluded"; printf '%s' "$TEN" ;;
+  *192.168.11.2:INVENTORY_EXCLUDE_NAMESPACES=*INVENTORY_EXCLUDE_APPS=*)
+    cat > /dev/null; echo "$cmd" > "$STUB_DIR/excluded"; printf '%s' "$TEN" ;;
+  *192.168.11.2:INVENTORY_EXCLUDE_NAMESPACES=*)
+    cat > /dev/null; echo "$cmd" > "$STUB_DIR/whole"; printf '%s' "${TEN_ALL-$TEN}" ;;
   *192.168.11.4:*) cat > /dev/null; printf '%s' "${PI_LINES//@/pi1}" ;;
   *192.168.11.6:*) cat > /dev/null; [ -n "${PI2_EMPTY:-}" ] || printf '%s' "${PI_LINES//@/pi2}${PI2_EXTRA:-}" ;;
   *) echo "ssh stub: $*" >&2; exit 9 ;;
@@ -43,23 +47,31 @@ STUB
 chmod +x "$T/bin/ssh"
 pi_lines=""
 for kv in $own; do pi_lines+="pi @ ${kv%%=*} ${kv#*=}"$'\n'; done
-export STUB_DIR=$T PATH="$T/bin:$PATH"
+export STUB_DIR=$T PATH="$T/bin:$PATH" INVENTORY_DEVELOPMENT_NAMES="paca woodpecker"
 fails=0
 check() {  # check <name> <got> <want>
   if [ "$2" = "$3" ]; then echo "PASS $1"; else echo "FAIL $1"; echo "    got:  $2"; echo "    want: $3"; fails=$((fails + 1)); fi
 }
 INV=$T/tests/ansible/copy/prod-inventory.txt PINS=$T/tests/ansible/copy/pi-versions.yml
-reset_files() { echo "OLD INVENTORY" > "$INV"; echo "# old pins" > "$PINS"; }
+DEV=$T/tests/ansible/copy/prod-inventory-development.txt
+reset_files() { echo "OLD INVENTORY" > "$INV"; echo "# old pins" > "$PINS"; echo "OLD DEVELOPMENT" > "$DEV"; }
 run() { out=$(bash "$T/scripts/production-inventory.sh" 2>&1); }
-unchanged() { [ "$(cat "$INV")" = "OLD INVENTORY" ] && [ "$(cat "$PINS")" = "# old pins" ] && echo unchanged || echo changed; }
+unchanged() { [ "$(cat "$INV")" = "OLD INVENTORY" ] && [ "$(cat "$PINS")" = "# old pins" ] && [ "$(cat "$DEV")" = "OLD DEVELOPMENT" ] \
+  && echo unchanged || echo changed; }
 reset_files
 NAMESPACES=$'namespace/default\nnamespace/schnappy-test\nnamespace/schnappy-pr-12\nnamespace/schnappy-pr-x\n' \
-  TEN=$'image b/two 2\nimage a/one 1\n' PI_LINES=$pi_lines run; rc=$?
+  TEN=$'image b/two 2\nimage a/one 1\n' TEN_ALL=$'image b/two 2\nimage c/paca 3\nimage a/one 1\n' PI_LINES=$pi_lines run; rc=$?
 check "production read: ten's and both Pis' lines, sorted; nothing to pin" \
   "$rc $(head -2 "$INV" | tr '\n' ' ')$(grep -c '^pi pi[12] ' "$INV") $(grep -v '^#' "$PINS")" \
   "0 image a/one 1 image b/two 2 $((2 * $(wc -w <<< "$own"))) {}"
-check "  the test environment and the open preview environments left out - only schnappy-pr-<number>" \
-  "$(cat "$T/excluded")" "INVENTORY_EXCLUDE_NAMESPACES='schnappy-test schnappy-pr-12' bash -s"
+check "  production's part: the development subset's names and the open preview environments left out - only schnappy-pr-<number>" \
+  "$(cat "$T/excluded")" "INVENTORY_EXCLUDE_NAMESPACES='schnappy-pr-12' INVENTORY_EXCLUDE_APPS='paca woodpecker' bash -s"
+check "  the development subset's part: what ten's whole read (the previews left out) holds beyond production's, no Pi line" \
+  "$(cat "$T/whole") | $(cat "$DEV")" "INVENTORY_EXCLUDE_NAMESPACES='schnappy-pr-12' bash -s | image c/paca 3"
+reset_files
+INVENTORY_DEVELOPMENT_NAMES="" NAMESPACES=$'namespace/default\n' TEN=$'image a/one 1\n' PI_LINES=$pi_lines run; rc=$?
+check "no development subset named (infra read none): refused, the files as they were" \
+  "$([ "$rc" -ne 0 ] && echo refused) $(unchanged)" "refused unchanged"
 reset_files
 NAMESPACES="" TEN=$'image a/one 1\n' PI_LINES=$pi_lines run; rc=$?
 check "ten listing no namespace (ssh failed): refused, both files as they were" "$rc $(unchanged)" "1 unchanged"

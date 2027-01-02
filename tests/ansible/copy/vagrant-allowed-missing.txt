@@ -1,19 +1,14 @@
-# Inventory lines of production (tests/ansible/copy/prod-inventory.txt) the Vagrant copy does not have, and why.
-# scripts/inventory-diff.sh accepts these as missing (never as different); anything else missing or extra fails. The
-# left-out components by name (` *`: any version - production upgrades them without the copy noticing); `? ` a line
-# production too has only for a while.
+# Inventory lines of production (the copy's set's: scripts/copy-set-inventory.sh) the Vagrant copy does not have, and
+# why. scripts/inventory-diff.sh accepts these as missing (never as different); anything else missing or extra fails.
+# The left-out components by name (` *`: any version - production upgrades them without the copy noticing); `? ` a
+# line production too has only for a while.
 #
-# left out of the Vagrant copy (the VM's memory; or production-only by nature)
-argo-chart woodpecker *
-image docker.io/woodpeckerci/woodpecker-agent *
-image docker.io/woodpeckerci/woodpecker-server *
-image sonarqube *
 # the nightly Hyperfoil load test (off in Vagrant: its image is a floating :latest, so the kubelet pulls it from
 # production's registry on every run, and an isolated copy can never run it)
 image git.pmon.dev/schnappy/hyperfoil latest
 # the k6 smoke's PostSync Job (curl waits for the app, then k6), kept 24 h after each sync (ttlSecondsAfterFinished):
 # production and the copy each have it or not by when they last synced - either way not judged; SonarQube's setup Job
-# runs the same curl (SonarQube is left out) - by name, any version: a unit moving curl leaves no stale tag here
+# runs the same curl - by name, any version: a unit moving curl leaves no stale tag here
 ? image curlimages/curl *
 ? image grafana/k6 *
 # Nexus runs on the Pis in production only (the Vagrant copy builds no Nexus)

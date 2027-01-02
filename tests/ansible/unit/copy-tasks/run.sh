@@ -49,19 +49,31 @@ SETTLE = r"copy/argo-settled\.yml"
 CHECKS = r"^\{\{if eq \.CHECK \"no\"\}\}_copy:checks-at-the-end\{\{else\}\}test:copy:check\{\{end\}\}$"
 argo, change, check_, playbook = cmds("test:copy:argo"), cmds("test:copy:change"), cmds("test:copy:check"), \
     cmds("test:copy:playbook")
-# test:copy:argo: main checked first, mirrored as main, the refs recorded, the build's settle
-check("test:copy:argo: main checked, mirrored, recorded as main main, the build's settle (apps recorded), the inventory "
-      "judged against production's, then kept as the baseline a change is judged from",
-      (ordered(argo, r"copy-main-current\.sh \.\./infra \.\./platform$", r"--infra-ref main --platform-ref main",
-               r"copy-refs\.sh set main main$", SETTLE, r"^scripts/inventory-diff\.sh tests/ansible/copy/prod-inventory\.txt "
+# test:copy:argo: its refs (main unless given) checked first, mirrored as the production set, the set and the refs
+# recorded, the build's settle
+REFS = r"\{\{\.INFRA_REF\}\} \{\{\.PLATFORM_REF\}\}"
+check("test:copy:argo: its refs checked, mirrored as the production set, the set recorded, the refs recorded, the build's "
+      "settle (apps recorded), the inventory judged against production's, then kept as the baseline a change is judged "
+      "from; its refs main unless given",
+      (ordered(argo, r"copy-main-current\.sh \.\./infra:\{\{\.INFRA_REF\}\} \.\./platform:\{\{\.PLATFORM_REF\}\}$",
+               r"--set production --infra-ref \{\{\.INFRA_REF\}\} --platform-ref \{\{\.PLATFORM_REF\}\}$",
+               r"^echo production > \.copy/copy-set$", r"copy-refs\.sh set " + REFS + "$", SETTLE,
+               r"^scripts/inventory-diff\.sh tests/ansible/copy/prod-inventory\.txt "
                r"\.copy/vagrant-inventory\.txt", r"^cp \.copy/vagrant-inventory\.txt \.copy/vagrant-inventory-build\.txt$"),
        argo[index(argo, SETTLE)][1].endswith(
-           "-e expect_mirror=true -e record_apps=true -e restart_stage=build-$(date +%Y%m%d%H%M%S) {{.COPY_SETTLE}}")),
-      (True, True))
+           "-e expect_mirror=true -e record_apps=true -e restart_stage=build-$(date +%Y%m%d%H%M%S) {{.COPY_SETTLE}}"),
+       [T["test:copy:argo"]["vars"][v] for v in ("INFRA_REF", "PLATFORM_REF")]),
+      (True, True, ['{{.INFRA_REF | default "main"}}', '{{.PLATFORM_REF | default "main"}}']))
 build = cmds("test:copy:build")
-check("test:copy:build: main checked, then the record of what the copy ran cleared, then production read",
-      ordered(build, r"^scripts/copy-main-current\.sh \.\./infra \.\./platform$", r"^scripts/copy-refs\.sh reset$",
-              r"^test:copy:inventory$"), True)
+check("test:copy:build: the set refused unless production or development, its refs checked, then the record of what "
+      "the copy ran cleared, then production read; the development subset on it last, for SET=development alone",
+      (ordered(build, r"^case \"\{\{\.SET\}\}\" in production\|development\)",
+               r"^scripts/copy-main-current\.sh \.\./infra:\{\{\.INFRA_REF\}\} \.\./platform:\{\{\.PLATFORM_REF\}\}$",
+               r"^scripts/copy-refs\.sh reset$", r"^test:copy:inventory$", r"^test:copy:argo$",
+               r"^scripts/copy-snapshot\.sh proven$",
+               r'^\[ "\{\{\.SET\}\}" = production \] \|\| task test:copy:development INFRA_REF=\{\{\.INFRA_REF\}\} '
+               r"PLATFORM_REF=\{\{\.PLATFORM_REF\}\}$"),
+       T["test:copy:build"]["vars"]["SET"]), (True, '{{.SET | default "production"}}'))
 # test:copy:change
 s = change[index(change, SETTLE)][1]
 check("test:copy:change: the refs checked against origin/main, recorded, the mirror, the leftovers a moved chart "
@@ -106,7 +118,7 @@ check("test:copy:check: the lock, then settled (pushed commits, recorded apps, i
       ([f in c0 for f in ("-e expect_mirror=true", "-e expect_apps=true", "-e restart_stage=check-$(date +%Y%m%d%H%M%S)")],
        ordered(check_, r"^scripts/copy-lock\.sh$", SETTLE, r"^COPY_SCRAPE_POOLS_GONE='\{\{\.SCRAPE_POOLS_GONE\}\}' scripts/copy-checks\.sh "
                                r"'\{\{\.INFRA_REF\}\}' '\{\{\.PLATFORM_REF\}\}'$", r"vagrant-inventory\.sh$",
-               r"copy-change-inventory\.sh tests/ansible/copy/prod-inventory\.txt \.copy/vagrant-inventory-build\.txt "
+               r"copy-change-inventory\.sh \"\$\(scripts/copy-set-inventory\.sh\)\" \.copy/vagrant-inventory-build\.txt "
                r"\\? \.copy/vagrant-inventory-after-change\.txt \.copy/vagrant-inventory\.txt \{\{\.ALLOWED_MISSING\}\}")),
       ([True] * 3, True))
 # the serial checks, each exactly its playbook on the copy - none in check mode, none tolerated, in this order
@@ -149,9 +161,9 @@ check("  run on its own: the refs and the change from copy-refs.sh, a caller's g
        "{{.INFRA_REF | default .COPY_INFRA_REF}}", "{{.PLATFORM_REF | default .COPY_PLATFORM_REF}}",
        "{{.CHANGE | default .COPY_CHANGE}}"))
 last = check_[-1][1]
-check("  the inventory: a change's judged by copy-change-inventory.sh, else production's exactly",
+check("  the inventory: a change's judged by copy-change-inventory.sh, else production's for the copy's set exactly",
       bool(re.search(r'if \[ "\{\{\.CHANGE\}\}" = yes \]; then scripts/copy-change-inventory\.sh .* else '
-                     r'scripts/inventory-diff\.sh tests/ansible/copy/prod-inventory\.txt \.copy/vagrant-inventory\.txt', last)),
+                     r'scripts/inventory-diff\.sh "\$\(scripts/copy-set-inventory\.sh\)" \.copy/vagrant-inventory\.txt', last)),
       True)
 
 # scripts/copy-refs.sh
@@ -212,6 +224,8 @@ check("  usage refused (exit 2), the record unchanged", (refs("set", "a"), refs(
 # verify gets them - the seed command itself run against stubs: the values passed, `-` an empty setting, a failed
 # lookup stops it before the playbook
 SEED = next(c["cmd"] for c in T["test:copy:argo"]["cmds"] if isinstance(c, dict) and "survival-check.yml -e mode=seed" in str(c.get("cmd")))
+# rendered with the task's refs as a build from main has them
+SEED = SEED.replace("{{.INFRA_REF}}", "main").replace("{{.PLATFORM_REF}}", "main")
 SW = tempfile.mkdtemp()
 atexit.register(shutil.rmtree, SW, True)
 os.makedirs(f"{SW}/scripts"); os.makedirs(f"{SW}/deploy/ansible/venv/bin")

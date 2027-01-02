@@ -31,15 +31,16 @@
   "cmds": [
    "scripts/copy-lock.sh",
    "scripts/copy-host-guard.sh watch",
-   "scripts/copy-main-current.sh ../infra ../platform",
+   "scripts/copy-main-current.sh ../infra:{{.INFRA_REF}} ../platform:{{.PLATFORM_REF}}",
    "cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/copy/vms-ready.yml",
    "env -i HOME=\"$HOME\" PATH=\"$PATH\" bash -c 'set -a && . tests/ansible/copy/vagrant-secrets.env && set +a && cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml playbooks/seed-vault-secrets.yml'",
    "cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml playbooks/setup-vault-cleanup-policy.yml",
-   "env -i HOME=\"$HOME\" PATH=\"$PATH\" scripts/vagrant-gitops-mirror.py --infra-ref main --platform-ref main",
-   "scripts/copy-refs.sh set main main",
+   "env -i HOME=\"$HOME\" PATH=\"$PATH\" scripts/vagrant-gitops-mirror.py --set production --infra-ref {{.INFRA_REF}} --platform-ref {{.PLATFORM_REF}}",
+   "echo production > .copy/copy-set",
+   "scripts/copy-refs.sh set {{.INFRA_REF}} {{.PLATFORM_REF}}",
    "for r in infra platform; do echo \"$r $(git -C ../$r rev-parse main)\"; done > .copy/copy-built",
    "cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml playbooks/setup-argocd-reader.yml -e reader_repos_file=../../../tests/ansible/copy/vagrant-argocd-reader-repos.yml",
-   "scripts/vagrant-preload-images.sh ../infra ../platform main main",
+   "scripts/vagrant-preload-images.sh ../infra ../platform {{.INFRA_REF}} {{.PLATFORM_REF}}",
    "scripts/vagrant-preload-floating.sh",
    "cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/copy/isolate-cluster.yml",
    "cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/copy/production-state.yml",
@@ -49,29 +50,34 @@
    "cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/copy/argo-settled.yml -e expect_mirror=true -e record_apps=true -e restart_stage=build-$(date +%Y%m%d%H%M%S) {{.COPY_SETTLE}}",
    "cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml playbooks/setup-velero.yml",
    "cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/copy/data-check.yml -e mode=seed",
-   "set -euo pipefail ch=$(scripts/clickhouse-expected.sh main main) # its own assignment: inside the here-string a failure went unseen read -r compat users <<< \"$ch\" [ \"$compat\" != - ] || compat=\"\" cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/copy/survival-check.yml -e mode=seed -e \"clickhouse_compat=$compat\" -e \"clickhouse_users=$users\"",
+   "set -euo pipefail ch=$(scripts/clickhouse-expected.sh {{.INFRA_REF}} {{.PLATFORM_REF}}) # its own assignment: inside the here-string a failure went unseen read -r compat users <<< \"$ch\" [ \"$compat\" != - ] || compat=\"\" cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/copy/survival-check.yml -e mode=seed -e \"clickhouse_compat=$compat\" -e \"clickhouse_users=$users\"",
    "cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/copy/metrics-check.yml -e record_scrape_pools=true",
    "cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml playbooks/kafka-backup-check.yml",
-   "scripts/vagrant-smoke.sh main main",
+   "scripts/vagrant-smoke.sh {{.INFRA_REF}} {{.PLATFORM_REF}}",
    "scripts/vagrant-inventory.sh",
    "scripts/inventory-diff.sh tests/ansible/copy/prod-inventory.txt .copy/vagrant-inventory.txt {{.ALLOWED_MISSING}}",
    "cp .copy/vagrant-inventory.txt .copy/vagrant-inventory-build.txt",
    "scripts/copy-snapshot.sh layered"
   ],
   "vars": {
-   "ALLOWED_MISSING": "tests/ansible/copy/vagrant-allowed-missing.txt"
+   "ALLOWED_MISSING": "tests/ansible/copy/vagrant-allowed-missing.txt",
+   "INFRA_REF": "{{.INFRA_REF | default \"main\"}}",
+   "PLATFORM_REF": "{{.PLATFORM_REF | default \"main\"}}"
   }
  },
  "test:copy:build": {
   "cmds": [
    "scripts/copy-lock.sh",
-   "scripts/copy-main-current.sh ../infra ../platform",
+   "case \"{{.SET}}\" in production|development) ;; *) echo \"SET={{.SET}}: production or development\"; exit 2 ;; esac",
+   "scripts/copy-main-current.sh ../infra:{{.INFRA_REF}} ../platform:{{.PLATFORM_REF}}",
    "scripts/copy-refs.sh reset",
    {
     "task": "test:copy:inventory",
-    "vars": {}
+    "vars": {
+     "INFRA_REF": "{{.INFRA_REF}}"
+    }
    },
-   "git status --short -- tests/ansible/copy/prod-inventory.txt tests/ansible/copy/pi-versions.yml",
+   "git status --short -- tests/ansible/copy/prod-inventory.txt tests/ansible/copy/prod-inventory-development.txt tests/ansible/copy/pi-versions.yml",
    {
     "task": "_copy:base",
     "vars": {}
@@ -83,11 +89,19 @@
    "[ -z \"${COPY_FINGERPRINT:-}\" ] || (cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/copy/base-fingerprint.yml -e \"label=$COPY_FINGERPRINT\")",
    {
     "task": "test:copy:argo",
-    "vars": {}
+    "vars": {
+     "INFRA_REF": "{{.INFRA_REF}}",
+     "PLATFORM_REF": "{{.PLATFORM_REF}}"
+    }
    },
-   "scripts/copy-snapshot.sh proven"
+   "scripts/copy-snapshot.sh proven",
+   "[ \"{{.SET}}\" = production ] || task test:copy:development INFRA_REF={{.INFRA_REF}} PLATFORM_REF={{.PLATFORM_REF}}"
   ],
-  "vars": {}
+  "vars": {
+   "SET": "{{.SET | default \"production\"}}",
+   "INFRA_REF": "{{.INFRA_REF | default \"main\"}}",
+   "PLATFORM_REF": "{{.PLATFORM_REF | default \"main\"}}"
+  }
  },
  "test:copy:change": {
   "cmds": [
@@ -98,7 +112,7 @@
    "cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/copy/vms-ready.yml",
    "scripts/vagrant-preload-images.sh ../infra ../platform {{.INFRA_REF}} {{.PLATFORM_REF}}",
    "scripts/copy-refs.sh set '{{.INFRA_REF}}' '{{.PLATFORM_REF}}'",
-   "env -i HOME=\"$HOME\" PATH=\"$PATH\" scripts/vagrant-gitops-mirror.py --infra-ref {{.INFRA_REF}} --platform-ref {{.PLATFORM_REF}}",
+   "env -i HOME=\"$HOME\" PATH=\"$PATH\" scripts/vagrant-gitops-mirror.py --set \"$(cat .copy/copy-set)\" --infra-ref {{.INFRA_REF}} --platform-ref {{.PLATFORM_REF}}",
    "scripts/upgrade-leftovers.py --on copy --base main --head {{.INFRA_REF}}",
    "cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/copy/argo-settled.yml -e expect_mirror=true {{if eq .APPS_CHANGED \"true\"}}-e record_apps=true{{else}}-e expect_apps=true{{end}} -e restart_stage=change-$(date +%Y%m%d%H%M%S) {{.COPY_SETTLE}}",
    "scripts/vagrant-inventory.sh && cp .copy/vagrant-inventory.txt .copy/vagrant-inventory-after-change.txt",
@@ -139,7 +153,7 @@
     "vars": {}
    },
    "scripts/vagrant-inventory.sh",
-   "if [ \"{{.CHANGE}}\" = yes ]; then scripts/copy-change-inventory.sh tests/ansible/copy/prod-inventory.txt .copy/vagrant-inventory-build.txt \\ .copy/vagrant-inventory-after-change.txt .copy/vagrant-inventory.txt {{.ALLOWED_MISSING}} ${COPY_UNIT_MOVES:-} else scripts/inventory-diff.sh tests/ansible/copy/prod-inventory.txt .copy/vagrant-inventory.txt {{.ALLOWED_MISSING}} fi"
+   "if [ \"{{.CHANGE}}\" = yes ]; then scripts/copy-change-inventory.sh \"$(scripts/copy-set-inventory.sh)\" .copy/vagrant-inventory-build.txt \\ .copy/vagrant-inventory-after-change.txt .copy/vagrant-inventory.txt {{.ALLOWED_MISSING}} ${COPY_UNIT_MOVES:-} else scripts/inventory-diff.sh \"$(scripts/copy-set-inventory.sh)\" .copy/vagrant-inventory.txt {{.ALLOWED_MISSING}} fi"
   ],
   "vars": {
    "COPY_INFRA_REF": {
@@ -186,6 +200,7 @@
  "test:copy:ready": {
   "cmds": [
    "scripts/copy-lock.sh",
+   "case \"{{.SET}}\" in production|development) ;; *) echo \"SET={{.SET}}: production or development\"; exit 2 ;; esac",
    "scripts/copy-main-current.sh ../infra ../platform",
    "scripts/copy-refs.sh reset",
    {
@@ -193,9 +208,12 @@
     "vars": {}
    },
    "git status --short -- tests/ansible/copy/prod-inventory.txt tests/ansible/copy/pi-versions.yml",
-   "set -euo pipefail # the copy that proved the last unit follows production, where it can (scripts/copy-follow.sh): no build if scripts/copy-follow.sh check; then if task test:copy:follow; then exit 0; fi echo \"the follow failed - the copy is reverted or built\" fi scripts/copy-follow.sh unproven # the factory's boxes give the copy the machine's memory: paused before the reverted base boots task factory:pause rc=0 scripts/copy-snapshot.sh revert || rc=$? case \"$rc\" in # a reverted base that does not come up - its cold boot, the VMs' readiness, the Argo layer - is forgotten: # the next run builds, never the same base again for a day 0) if ! { vagrant up --no-provision \\ && (cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/copy/vms-ready.yml) \\ && { [ -z \"${COPY_FINGERPRINT:-}\" ] || (cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/copy/base-fingerprint.yml -e \"label=$COPY_FINGERPRINT\"); } \\ && task test:copy:argo; }; then scripts/copy-snapshot.sh forget \"the reverted base did not come up\" exit 1 fi ;; 3) task test:copy:build ;; *) exit \"$rc\" ;; esac"
+   "set -euo pipefail # the copy that proved the last unit follows production, where it can (scripts/copy-follow.sh): no build. A # development copy never follows into a production one: its development subset stays (nothing prunes) if [ \"{{.SET}}\" = production ] && [ \"$(cat .copy/copy-set 2> /dev/null || echo production)\" = development ]; then echo \"a development copy running, a production copy asked - reverted or built\" elif scripts/copy-follow.sh check; then if task test:copy:follow; then exit 0; fi echo \"the follow failed - the copy is reverted or built\" fi scripts/copy-follow.sh unproven # the factory's boxes give the copy the machine's memory: paused before the reverted base boots task factory:pause rc=0 scripts/copy-snapshot.sh revert || rc=$? case \"$rc\" in # a reverted base that does not come up - its cold boot, the VMs' readiness, the Argo layer - is forgotten: # the next run builds, never the same base again for a day 0) if ! { vagrant up --no-provision \\ && (cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/copy/vms-ready.yml) \\ && { [ -z \"${COPY_FINGERPRINT:-}\" ] || (cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/copy/base-fingerprint.yml -e \"label=$COPY_FINGERPRINT\"); } \\ && task test:copy:argo; }; then scripts/copy-snapshot.sh forget \"the reverted base did not come up\" exit 1 fi ;; 3) task test:copy:build ;; *) exit \"$rc\" ;; esac",
+   "[ \"{{.SET}}\" = production ] || [ \"$(cat .copy/copy-set)\" = development ] || task test:copy:development"
   ],
-  "vars": {}
+  "vars": {
+   "SET": "{{.SET | default \"production\"}}"
+  }
  },
  "test:copy:drop": {
   "cmds": [
@@ -252,7 +270,7 @@
     }
    },
    "scripts/vagrant-inventory.sh",
-   "scripts/inventory-diff.sh tests/ansible/copy/prod-inventory.txt .copy/vagrant-inventory.txt {{.ALLOWED_MISSING}}",
+   "scripts/inventory-diff.sh \"$(scripts/copy-set-inventory.sh)\" .copy/vagrant-inventory.txt {{.ALLOWED_MISSING}}",
    "cp .copy/vagrant-inventory.txt .copy/vagrant-inventory-build.txt",
    "for r in infra platform; do echo \"$r $(git -C ../$r rev-parse main)\"; done > .copy/copy-built",
    "scripts/copy-refs.sh reset && scripts/copy-refs.sh set main main",
@@ -261,6 +279,28 @@
   ],
   "vars": {
    "ALLOWED_MISSING": "tests/ansible/copy/vagrant-allowed-missing.txt"
+  }
+ },
+ "test:copy:development": {
+  "cmds": [
+   "scripts/copy-lock.sh",
+   "scripts/copy-host-guard.sh watch",
+   "scripts/copy-snapshot.sh unused",
+   "scripts/copy-main-current.sh ../infra:{{.INFRA_REF}} ../platform:{{.PLATFORM_REF}}",
+   "cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/copy/vms-ready.yml",
+   "scripts/vagrant-preload-images.sh ../infra ../platform {{.INFRA_REF}} {{.PLATFORM_REF}}",
+   "scripts/copy-refs.sh set {{.INFRA_REF}} {{.PLATFORM_REF}}",
+   "env -i HOME=\"$HOME\" PATH=\"$PATH\" scripts/vagrant-gitops-mirror.py --set development --infra-ref {{.INFRA_REF}} --platform-ref {{.PLATFORM_REF}}",
+   "echo development > .copy/copy-set",
+   "cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/copy/development-state.yml -e infra_ref={{.INFRA_REF}}",
+   "cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/copy/argo-settled.yml -e expect_mirror=true -e record_apps=true -e restart_stage=development-$(date +%Y%m%d%H%M%S) {{.COPY_SETTLE}}",
+   "scripts/vagrant-inventory.sh",
+   "scripts/inventory-diff.sh \"$(scripts/copy-set-inventory.sh)\" .copy/vagrant-inventory.txt tests/ansible/copy/vagrant-allowed-missing.txt",
+   "cp .copy/vagrant-inventory.txt .copy/vagrant-inventory-build.txt"
+  ],
+  "vars": {
+   "INFRA_REF": "{{.INFRA_REF | default \"main\"}}",
+   "PLATFORM_REF": "{{.PLATFORM_REF | default \"main\"}}"
   }
  }
 }
