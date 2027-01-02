@@ -8,19 +8,19 @@
 # The images are production's own (its values' tags).
 app:
   replicas: 1                        # ten: 2
-  javaOpts: -Xmx1g -XX:+UseZGC -XX:+UseStringDeduplication   # ten: -Xmx2g
+  javaOpts: -Xmx1g -XX:+UseZGC -XX:+UseStringDeduplication -Xlog:gc:stdout:uptime,level,tags -XX:NativeMemoryTracking=summary   # ten: -Xmx2g
   resources:
     requests: { memory: 384Mi }      # ten: 3Gi (per replica, 2 replicas)
 chatService:
-  javaOpts: -Xmx512m -XX:+UseZGC     # ten: -Xmx1g
+  javaOpts: -Xmx512m -XX:+UseZGC -Xlog:gc:stdout:uptime,level,tags -XX:NativeMemoryTracking=summary   # ten: -Xmx1g
   resources:
     requests: { memory: 384Mi }      # ten: 1536Mi
 chessService:
-  javaOpts: -Xmx512m -XX:+UseZGC     # ten: -Xmx1g
+  javaOpts: -Xmx512m -XX:+UseZGC -Xlog:gc:stdout:uptime,level,tags -XX:NativeMemoryTracking=summary   # ten: -Xmx1g
   resources:
     requests: { memory: 384Mi }      # ten: 1536Mi
 admin:
-  javaOpts: -Xmx512m -XX:+UseZGC     # ten: -Xmx1g
+  javaOpts: -Xmx512m -XX:+UseZGC -Xlog:gc:stdout:uptime,level,tags -XX:NativeMemoryTracking=summary   # ten: -Xmx1g
   resources:
     requests: { memory: 256Mi }      # ten: 512Mi
 
@@ -40,7 +40,7 @@ masiService:
   credentials:
     existingSecret: ""               # ten: schnappy-production-masi-credentials
   replicas: 1                        # ten: 2
-  javaOpts: -Xmx512m -XX:+UseZGC -Djdk.virtualThreadScheduler.parallelism=2 -XX:+ExitOnOutOfMemoryError -XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=/tmp   # ten: -Xmx3g
+  javaOpts: -Xmx512m -XX:+UseZGC -Djdk.virtualThreadScheduler.parallelism=2 -XX:+ExitOnOutOfMemoryError -XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=/tmp -Xlog:gc:stdout:uptime,level,tags -XX:NativeMemoryTracking=summary   # ten: -Xmx3g
   resources:
     requests: { memory: 384Mi }      # ten: 2Gi (per replica, 2 replicas)
   browser:
