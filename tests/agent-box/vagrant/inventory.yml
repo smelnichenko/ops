@@ -8,6 +8,9 @@ agent_hosts:
     # themselves are in boxes.yml, and toll's address is only known once the VM is up: run.sh gives both to the plays.
     agent_box_readonly_mounts:
       - /srv/recordings
+    # the factory's pause: a user of its own, made by run.sh, with no sudo of its own - the rule must give it the
+    # script and nothing else (vagrant has every right, so it would prove nothing)
+    agent_box_pause_user: pauser
   hosts:
     agent-box-test:
       agent_box_memory_max: 512M

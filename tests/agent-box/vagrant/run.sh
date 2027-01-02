@@ -163,6 +163,9 @@ say "the verification on the unconfigured host: fails with a clear error"
 verify && die "the verification passed without the accounts"
 grep -q "The account agent does not exist on this host" "$out" || die "the verification does not say the account is missing"
 
+# the factory's pause is given to a user of its own (inventory.yml, agent_box_pause_user)
+guest 'sudo useradd -m -s /bin/bash pauser' || die "the pause's user"
+
 say "the setup: creates each box's account with its slice limits, and its verification passes"
 apply || die "the run"
 verify || die "the verification after the run"
@@ -414,6 +417,27 @@ apply || die "the second run"
 grep -q "changed=[1-9]" "$out" && die "the second run changed something"
 check || die "check mode on the configured host"
 grep -q "changed=[1-9]" "$out" && die "check mode on the configured host reports changes"
+
+say "the factory's pause: its user stops and starts both boxes' Docker through the script - no password, nothing else"
+as_pauser() { guest "sudo -u pauser $*"; }
+guest 'sudo /usr/sbin/visudo -cf /etc/sudoers.d/agent-box-pause' >/dev/null || die "the pause's sudo rule does not parse"
+as_pauser sudo -n true >/dev/null 2>&1 && die "the pause's user may run anything as root"
+as_pauser sudo -n /usr/local/lib/agent-box/box-docker purge >/dev/null 2>&1 && die "the script ran with another word than stop, start or status"
+as_pauser sudo -n /usr/local/lib/agent-box/box-docker status >"$out" 2>&1 || die "the pause's status"
+grep -qx 'agent: running' "$out" && grep -qx 'agent2: running' "$out" || die "the status does not say both boxes' Docker runs"
+as_pauser sudo -n /usr/local/lib/agent-box/box-docker stop >"$out" 2>&1 || die "the pause"
+grep -qx 'agent: stopped (was running)' "$out" && grep -qx 'agent2: stopped (was running)' "$out" || die "the pause did not stop both"
+[ -z "$(guest 'pgrep -u agent dockerd; pgrep -u agent2 dockerd' || true)" ] || die "a box's Docker still runs after the pause"
+[ -z "$(guest 'pgrep -u agent -f paca-acp-bridge; pgrep -u agent2 -f paca-acp-bridge' || true)" ] || die "a bridge still runs after the pause"
+as_pauser sudo -n /usr/local/lib/agent-box/box-docker stop >"$out" 2>&1 || die "a second pause"
+grep -q 'was running' "$out" && die "a second pause stopped something"
+as_pauser sudo -n /usr/local/lib/agent-box/box-docker start >"$out" 2>&1 || die "the resume"
+grep -qx 'agent: running (was stopped)' "$out" && grep -qx 'agent2: running (was stopped)' "$out" || die "the resume did not start both"
+for _ in $(seq 40); do [ -n "$(bridge_pid)" ] && [ -n "$(bridge_pid2)" ] && break; sleep 1; done
+[ -n "$(bridge_pid)" ] && [ -n "$(bridge_pid2)" ] || die "a box's bridge did not come back after the resume"
+as_pauser sudo -n /usr/local/lib/agent-box/box-docker start >"$out" 2>&1 || die "a second resume"
+grep -q 'was stopped' "$out" && die "a second resume started something"
+verify || die "the verification after the pause and the resume"
 
 # From here the plays run from this machine against the VM over ssh: each manual change must be detected.
 say "the plays over ssh: no changes, the verification passes, check mode as root reports no changes"

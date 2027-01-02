@@ -35,3 +35,8 @@
     agent_box_agentmemory: "{{ agent_box_box.agentmemory | default({}) }}"
     agent_box_role: "{{ agent_box_box.role | default('') }}"
     agent_box_hindsight: "{{ agent_box_box.hindsight | default({}) }}"
+
+# The factory's pause: the script and the sudo rule for the operator's user, after the boxes (the script names them).
+- name: Set up the factory's pause
+  ansible.builtin.include_tasks: pause.yml
+  when: agent_box_root and agent_box_pause_user | default('') | length > 0

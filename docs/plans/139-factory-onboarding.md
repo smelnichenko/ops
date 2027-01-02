@@ -92,6 +92,24 @@ from `.env` (every line starting with `FACTORY_<PROJECT>_`); the repository arch
 toll ports. A project set up before this mechanism - the trial - names its own boxes and keys in its entry (`boxes`,
 `env_names`).
 
+## The factory's pause
+
+aqua holds the factory's boxes (about 10.5 GB for masi's four, 2027-01-02) and the Vagrant copy (24.6 GB) only one at a
+time. `deploy/ansible/playbooks/factory-pause.yml`:
+
+- `task factory:pause`: Paca's git pause switch on for every project listed (no event of the git server starts an
+  agent), then each box's rootless Docker stopped on `agent_hosts` - its container and the agents' bridges with it.
+- `task factory:resume`: each box's Docker started, each container seen running (the bridge connects, the start script
+  stops and retries the board's conversations left running), then the switch off. `task deploy:factory` resumes too.
+- The boxes are stopped and started through a root script the `agent_box` role writes,
+  `/usr/local/lib/agent-box/box-docker stop|start|status`, with the host's boxes written into it, and a sudo rule
+  (`/etc/sudoers.d/agent-box-pause`) that lets `agent_box_pause_user` (sm on aqua) run exactly that script with those
+  three words, without a password: the pause needs no one at the keyboard.
+- The copy pauses the factory itself before its VMs start (`_copy:base` before `vagrant up`, `test:copy:ready` before
+  a reverted base boots) and resumes it when the copy is dropped (`test:copy:drop`). The copy's VMs stay up between
+  runs, so the factory stays paused while they exist.
+- A card assigned to an agent while the factory is paused fails on the board: its bridge is away.
+
 ## How it is tested
 
 A VM test of its own, `tests/factory/vagrant` (`task test:factory`): a throw-away Forgejo (production's release, behind
@@ -102,7 +120,9 @@ run against them with a `.env` of the test's: every object made, a second run wi
 hand on each side and corrected, a key removed from `.env` and issued again (the one before it refused), check mode
 on a second project making nothing, then the removal - refused while the project is listed - and nothing of the
 project left on either. The boxes made from the projects are the `agent_box` role's, tested by `task test:agent-box`
-(plan 138). No step is tried first on the real board or the real Forgejo.
+(plan 138). No step is tried first on the real board or the real Forgejo. The pause: `task test:factory` turns the
+board's switch on (a second pause changes nothing) and off; `task test:agent-box` stops and starts both test boxes'
+Docker through the script as a user of its own, whose bridges go and come back, and whom the rule gives nothing else.
 
 ## The move to masi
 

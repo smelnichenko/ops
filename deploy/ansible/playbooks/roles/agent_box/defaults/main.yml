@@ -126,3 +126,7 @@ agent_box_agentmemory_hooks_sha256: bd6ee95b8553a7e4cc1bf0ab620f0db7b688fc92927c
 # Where they are in the container: a folder for each commit, so a new pin never changes files a running session reads.
 # files/claude-hooks.jq knows a hook of ours by the part of this path before the commit.
 agent_box_agentmemory_hooks_dir: "/work/.local/share/agent-box/agentmemory-hooks/{{ agent_box_agentmemory_hooks_version }}"
+
+# The user who may pause and resume the boxes (factory-pause.yml) without a password, through the script
+# /usr/local/lib/agent-box/box-docker and the rule /etc/sudoers.d/agent-box-pause; empty: no script, no rule.
+agent_box_pause_user: ""

@@ -52,3 +52,28 @@
       ("{{ (agent_box_tables_live.stderr | default('')) | trim | truncate(120) }}"). `task deploy:agent-box` removes it when
       a box has the account that layout was for.
     quiet: true
+
+# The factory's pause, where the inventory names its user: the script and the sudo rule as the role wrote them, root's.
+- name: Read the pause's script and sudo rule
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  loop:
+    - /usr/local/lib/agent-box/box-docker
+    - /etc/sudoers.d/agent-box-pause
+  register: agent_box_pause_files
+  when: agent_box_pause_user | default('') | length > 0
+
+- name: Check the pause's script and sudo rule
+  ansible.builtin.assert:
+    that:
+      - item.stat.exists
+      - item.stat.pw_name == 'root'
+      - item.stat.mode == ('0755' if item.item.endswith('box-docker') else '0440')
+    fail_msg: >-
+      {{ item.item }} is missing, or not root's with mode {{ '0755' if item.item.endswith('box-docker') else '0440' }}:
+      `task deploy:agent-box` writes it
+    quiet: true
+  loop: "{{ agent_box_pause_files.results | default([]) }}"
+  loop_control:
+    label: "{{ item.item }}"
+  when: agent_box_pause_user | default('') | length > 0

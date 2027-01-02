@@ -52,35 +52,8 @@
 
     # the board's admin, whose password Paca's chart keeps in the cluster (the secret paca-secrets); the test gives
     # its own board's (factory_paca_admin_password)
-    # read by the operator's kubectl on this machine (its own kubeconfig): the controller's venv has no kubernetes
-    # library for k8s_info
-    - name: The board admin's password, from the cluster
-      ansible.builtin.command:
-        argv: [kubectl, -n, paca, get, secret, paca-secrets, -o, "jsonpath={.data.ADMIN_PASSWORD}"]
-      register: factory_paca_secret
-      when: factory_paca_admin_password is not defined
-      changed_when: false
-      check_mode: false
-      no_log: true
-
-    - name: Sign in to the board as its admin
-      ansible.builtin.uri:
-        follow_redirects: none
-        url: "{{ factory_paca_url }}/api/v1/auth/login"
-        method: POST
-        body_format: json
-        body:
-          username: admin
-          password: >-
-            {{ factory_paca_admin_password | default(factory_paca_secret.stdout | b64decode) }}
-      register: factory_paca_login
-      check_mode: false
-      no_log: true
-
-    - name: The board admin's session
-      ansible.builtin.set_fact:
-        factory_paca_cookie: "{{ factory_paca_login.cookies_string }}"
-      no_log: true
+    - name: Sign in to the board as its admin (its password from the cluster's secret)
+      ansible.builtin.include_tasks: tasks/factory-paca-login.yml
 
     # Paca's Gitea/Forgejo plugin links the repositories: installed from Paca's marketplace when the board lacks it,
     # enabled, and our git server among the hosts it may reach (its manifest's allowedOutboundDomains: a self-hosted

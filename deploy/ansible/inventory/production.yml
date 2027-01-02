@@ -82,6 +82,9 @@ all:
       agent_box_memory_max: 12G
       agent_box_toll_address: 192.168.11.3
       agent_box_readonly_mounts: []
+      # who pauses and resumes the factory here (factory-pause.yml, the Vagrant copy before it starts its VMs): the
+      # operator's user, through the role's script and its sudo rule, without a password
+      agent_box_pause_user: sm
 
     # the second copy of the Pi backup store (setup-karabas-backup-copy.yml): a ZFS dataset on karabas's raidz2
     karabas:
