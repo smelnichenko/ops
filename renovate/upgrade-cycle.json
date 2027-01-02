@@ -45,11 +45,17 @@
     "argocd",
     "helmv3",
     "helm-values",
+    "kustomize",
     "custom.regex"
   ],
   "argocd": {
     "managerFilePatterns": [
-      "/^clusters/production/argocd/apps/.+\\.ya?ml$/"
+      "/^clusters/production/argocd/(apps|development)/.+\\.ya?ml$/"
+    ]
+  },
+  "kustomize": {
+    "managerFilePatterns": [
+      "/^clusters/production/.+/kustomization\\.ya?ml$/"
     ]
   },
   "customManagers": [

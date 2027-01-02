@@ -327,6 +327,8 @@
               server.insecure: true  # TLS terminated at Traefik
             cm:
               url: "https://{{ argocd_host }}"
+              # a Kustomize source may render a Helm chart (infra's clusters/production/paca/kustomization.yaml)
+              kustomize.buildOptions: --enable-helm
               resource.customizations.ignoreDifferences.apps_StatefulSet: |
                 jqPathExpressions:
                   - .spec.persistentVolumeClaimRetentionPolicy
