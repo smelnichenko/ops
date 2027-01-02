@@ -26,7 +26,8 @@ def api(*a, **k):
 m.api = api
 def main_with(forgejo):
     calls.clear()
-    sys.argv = ["mirror", "--forgejo", forgejo]
+    # the development set: no subset read from an infra beside this checkout (a test tree has none)
+    sys.argv = ["mirror", "--forgejo", forgejo, "--set", "development"]
     try:
         m.main()
         return "returned"
@@ -43,7 +44,7 @@ import yaml  # noqa: E402
 inv = yaml.safe_load(open(os.path.join(ops, "deploy", "ansible", "inventory", "vagrant.yml")))["all"]["vars"]
 seen = []
 m.api = lambda host, user, password, *a, **k: seen.append((host, user, password)) or (_ for _ in ()).throw(Stop())
-sys.argv = ["mirror"]
+sys.argv = ["mirror", "--set", "development"]
 try:
     m.main()
 except Stop:
