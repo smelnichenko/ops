@@ -402,6 +402,9 @@ tasks:
           [ -z "$left" ] || { echo "VMs not destroyed: $left"; exit 1; }
       # what builds this base hashed now (a file changed while it builds is none it was built from), the host's disk
       - cmd: scripts/copy-snapshot.sh begin
+      # the factory's boxes give the copy the machine's memory (factory-pause.yml): paused here, resumed when the copy
+      # is dropped (test:copy:drop)
+      - task: factory:pause
       - cmd: vagrant up
       # the Pis at production's versions (pi-versions.yml: what the Pis run, where the playbooks pin another)
       - task: _vagrant:pi-stack
@@ -471,6 +474,8 @@ tasks:
             echo "the follow failed - the copy is reverted or built"
           fi
           scripts/copy-follow.sh unproven
+          # the factory's boxes give the copy the machine's memory: paused before the reverted base boots
+          task factory:pause
           rc=0
           scripts/copy-snapshot.sh revert || rc=$?
           case "$rc" in
@@ -520,6 +525,8 @@ tasks:
     cmds:
       - cmd: scripts/copy-lock.sh
       - cmd: scripts/copy-snapshot.sh drop
+      # the copy's VMs gone: the factory's boxes take their memory back
+      - task: factory:resume
 
   test:copy:argo:
     desc: On the built VMs, add the Argo layer as on ten - seed Vault, mirror infra/platform main, preload app images, install Argo CD - and wait until every app is green; seed the data the checks read, record the scrape pools; the copy's inventory against production's
@@ -1478,6 +1485,20 @@ tasks:
     cmds:
       - mkdir -p "{{.ROOT_DIR}}/.copy" && echo "the log of this run - {{.LOG}}"
       - venv/bin/ansible-playbook -i inventory/production.yml playbooks/setup-factory.yml --ask-become-pass --diff {{.CLI_ARGS}}
+
+  factory:pause:
+    desc: "The software factory paused (factory-pause.yml): the board's git pause switch on for every project, then each box's rootless Docker stopped on agent_hosts - its container and the agents' bridges with it - which frees the memory the boxes hold. No password (the role's script and sudo rule). A card assigned while paused fails: its bridge is away. The Vagrant copy pauses it itself before it starts its VMs"
+    dir: deploy/ansible
+    deps: [deploy:install]
+    cmds:
+      - venv/bin/ansible-playbook -i inventory/production.yml playbooks/factory-pause.yml -e factory_pause=true {{.CLI_ARGS}}
+
+  factory:resume:
+    desc: "The software factory resumed: each box's Docker started on agent_hosts and its container seen running (the bridges connect, the board's stale conversations retried), then the board's pause switch off. The Vagrant copy resumes it when it is dropped; task deploy:factory resumes it too"
+    dir: deploy/ansible
+    deps: [deploy:install]
+    cmds:
+      - venv/bin/ansible-playbook -i inventory/production.yml playbooks/factory-pause.yml -e factory_pause=false {{.CLI_ARGS}}
 
   deploy:factory:check:
     desc: "Check mode of deploy:factory: what it would change on the board and the git server (the boxes: deploy:agent-box:check)"

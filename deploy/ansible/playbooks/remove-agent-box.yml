@@ -48,6 +48,8 @@
         state: absent
       loop:
         - /usr/local/lib/toll
+        - /usr/local/lib/agent-box
+        - /etc/sudoers.d/agent-box-pause
         - /etc/toll
         - /etc/agent-box
         - /var/lib/agent-box

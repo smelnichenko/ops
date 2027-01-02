@@ -1,0 +1,137 @@
+---
+# The software factory paused or resumed (factory_pause: true or false), so that the Vagrant copy can have the
+# machine's memory the boxes hold (aqua: about 10.5 GB for masi's four, 2027-01-02).
+#
+# Pausing: the board first - Paca's git pause switch on for every project of vars/factory.yml, so that no event of the
+# git server (a new pull request, a review, a comment) starts an agent - then each box's rootless Docker stopped on the
+# machines of agent_hosts, its container and the agents' bridges with it. Resuming: the other way round - each box's
+# Docker started (the container comes back by its restart policy, the bridges connect, and the start script stops and
+# retries the board's conversations left running), each container seen running, then the board's switch off.
+#
+# A card assigned to an agent while the factory is paused fails on the board: the bridge is away. `task deploy:factory`
+# resumes too (it sets the switch off and starts every box's Docker).
+#
+# Usage: task factory:pause, task factory:resume (the copy pauses it itself before it starts its VMs, and resumes it
+# when the copy is dropped)
+- name: The board's pause switch on for every project of the factory, when pausing
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars_files:
+    - ../vars/factory.yml
+    - ../vars/agent-box.yml
+  tasks:
+    - name: Fail without a decision
+      ansible.builtin.assert:
+        that:
+          - factory_pause is defined
+          - factory_pause | string | lower in ['true', 'false']
+        fail_msg: "REFUSED: give factory_pause=true (pause) or factory_pause=false (resume)"
+        quiet: true
+
+    - name: Sign in to the board as its admin
+      ansible.builtin.include_tasks: tasks/factory-paca-login.yml
+      when: factory_pause | bool
+
+    - name: The board's projects
+      ansible.builtin.uri:
+        follow_redirects: none
+        url: "{{ factory_paca_url }}/api/v1/projects?page_size=100"
+        headers:
+          Cookie: "{{ factory_paca_cookie }}"
+      register: factory_pause_projects
+      check_mode: false
+      when: factory_pause | bool
+
+    - name: Each project's git settings
+      ansible.builtin.uri:
+        follow_redirects: none
+        url: "{{ factory_paca_url }}/api/v1/projects/{{ item.id }}/git/settings"
+        headers:
+          Cookie: "{{ factory_paca_cookie }}"
+      loop: >-
+        {{ factory_pause_projects.json.data['items']
+        | selectattr('name', 'in', factory_projects_present | map(attribute='board') | list) | list }}
+      loop_control:
+        label: "{{ item.name }}"
+      register: factory_pause_settings
+      check_mode: false
+      when: factory_pause | bool
+
+    - name: "The board's pause switch: on"
+      ansible.builtin.uri:
+        follow_redirects: none
+        url: "{{ factory_paca_url }}/api/v1/projects/{{ item.item.id }}/git/settings"
+        method: PUT
+        headers:
+          Cookie: "{{ factory_paca_cookie }}"
+        body_format: json
+        body: "{{ item.json.data | combine({'paused': true}) }}"
+      loop: "{{ factory_pause_settings.results | default([]) }}"
+      loop_control:
+        label: "{{ item.item.name }}"
+      when: factory_pause | bool and not item.json.data.paused
+      changed_when: true
+
+- name: Each box's rootless Docker, its container with it
+  hosts: agent_hosts
+  gather_facts: false
+  tasks:
+    # the role's script, through its sudo rule: no password, nothing but the word passed
+    - name: "Each box's Docker {{ 'stopped' if factory_pause | bool else 'started, its container running again' }}"
+      ansible.builtin.command:
+        argv: [sudo, -n, /usr/local/lib/agent-box/box-docker, "{{ 'stop' if factory_pause | bool else 'start' }}"]
+      register: factory_pause_boxes
+      changed_when: "'(was ' in factory_pause_boxes.stdout"
+
+- name: The board's pause switch off, once the boxes run
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars_files:
+    - ../vars/factory.yml
+    - ../vars/agent-box.yml
+  tasks:
+    - name: Sign in to the board as its admin
+      ansible.builtin.include_tasks: tasks/factory-paca-login.yml
+      when: not factory_pause | bool
+
+    - name: The board's projects
+      ansible.builtin.uri:
+        follow_redirects: none
+        url: "{{ factory_paca_url }}/api/v1/projects?page_size=100"
+        headers:
+          Cookie: "{{ factory_paca_cookie }}"
+      register: factory_resume_projects
+      check_mode: false
+      when: not factory_pause | bool
+
+    - name: Each project's git settings
+      ansible.builtin.uri:
+        follow_redirects: none
+        url: "{{ factory_paca_url }}/api/v1/projects/{{ item.id }}/git/settings"
+        headers:
+          Cookie: "{{ factory_paca_cookie }}"
+      loop: >-
+        {{ factory_resume_projects.json.data['items']
+        | selectattr('name', 'in', factory_projects_present | map(attribute='board') | list) | list }}
+      loop_control:
+        label: "{{ item.name }}"
+      register: factory_resume_settings
+      check_mode: false
+      when: not factory_pause | bool
+
+    - name: "The board's pause switch: off"
+      ansible.builtin.uri:
+        follow_redirects: none
+        url: "{{ factory_paca_url }}/api/v1/projects/{{ item.item.id }}/git/settings"
+        method: PUT
+        headers:
+          Cookie: "{{ factory_paca_cookie }}"
+        body_format: json
+        body: "{{ item.json.data | combine({'paused': false}) }}"
+      loop: "{{ factory_resume_settings.results | default([]) }}"
+      loop_control:
+        label: "{{ item.item.name }}"
+      when: not factory_pause | bool and item.json.data.paused
+      changed_when: true

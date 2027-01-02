@@ -173,6 +173,16 @@ new_key=$(envval FACTORY_DEMO_SPEC_PACA_KEY)
 [ "$(curl -s -o /dev/null -w '%{http_code}' -H "X-API-Key: $new_key" "$paca/api/v1/agents/me/projects")" = 200 ] || die "the new key is not taken"
 [ "$(curl -s -o /dev/null -w '%{http_code}' -H "X-API-Key: $old_key" "$paca/api/v1/agents/me/projects")" = 401 ] || die "the old key still works"
 
+say "the factory's pause on the board: the switch on, a second pause changes nothing, then off"
+pause() { play "$ops/deploy/ansible/playbooks/factory-pause.yml" -e "factory_pause=$1"; }
+switch() { board "projects/$pid/git/settings" | jget "d['data']['paused']"; }
+pause true || die "the pause"
+[ "$(switch)" = True ] || die "the pause did not turn the board's switch on"
+pause true || die "a second pause"
+grep -q "changed=0 " "$out" || die "a second pause changed something"
+pause false || die "the resume"
+[ "$(switch)" = False ] || die "the resume did not turn the board's switch off"
+
 say "check mode on a second project: reports what it would make, makes nothing"
 python3 -I - "$ctl/vars.json" <<'PY'
 import json, sys
