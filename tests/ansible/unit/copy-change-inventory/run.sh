@@ -59,8 +59,7 @@ done
 run "$W/prod" "$W/build" "$W/changed"; rc=$?
 check "fewer than four inventories: usage (exit 2)" "$rc" 2
 # the unit's moves (a sixth argument): every production line of a package at its old version on
-# the copy at the new one after the change - "moved nothing" passed a unit whose version never reached the copy (the
-# observability review, 2026-11-25)
+# the copy at the new one after the change
 # the moves' names: the harness's own (the real file's read below)
 printf '%s\n' '# a comment' 'ci/tool - the CI'"'"'s own image, outside production' > "$W/names"
 export COPY_MOVES_NAMES=$W/names
@@ -84,8 +83,7 @@ check "  a version inside a longer one (2.0 in 12.2.0) never matched" "$rc" 0
 run "$W/prod" "$W/build" "$W/changed" "$W/changed" "$W/allowed" "$W/none"; rc=$?
 check "  the moves file not readable: refused" "$rc $(grep -c 'not readable' <<< "$out")" "1 1"
 # a line carrying the version twice (a chart named for its version, its app version the same - Cilium's): moved in
-# any of its places is moved - both (the chart and its app), or the chart alone; in none - named with both moved (the
-# first place alone was required, 2026-11-27: wave-patches' try 3 failed with Cilium on 1.20.5 in both)
+# any of its places is moved - both (the chart and its app), or the chart alone; in none - named with both moved
 printf '%s\n' 'helm kube-system/cilium cilium-1.20.4 1.20.4' 'image b/redis 8.1' > "$W/prod2"
 printf '%s\n' 'cilium 1.20.4 1.20.5' > "$W/moves2"
 printf '%s\n' 'helm kube-system/cilium cilium-1.20.5 1.20.5' 'image b/redis 8.1' > "$W/both"
@@ -97,8 +95,7 @@ check "a version in two places of a line: moved in both - passed; the chart alon
   "$rc_both $rc_chart $rc_none $(grep -c "^  NOT MOVED cilium 1.20.4 -> 1.20.5: the copy lacks 'helm kube-system/cilium cilium-1.20.5 1.20.5'$" <<< "$out")" \
   "0 0 1 1"
 
-# a move production names nowhere: refused unless moves-names.txt names it (the wave-patches review, 2026-11-27:
-# forgejo/forgejo, prom/node-exporter and renovate/renovate required nothing)
+# a move production names nowhere: refused unless moves-names.txt names it
 printf '%s\n' 'x/unnamed 1.0 2.0' > "$W/moves-unnamed"
 run "$W/prod" "$W/build" "$W/changed" "$W/changed" "$W/allowed" "$W/moves-unnamed"; rc=$?
 check "a move no production line names, at any version, and no entry for it: failed, said" \

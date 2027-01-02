@@ -1,8 +1,8 @@
 ---
-# Removes the factory's agent boxes (vars/agent-box.yml) from a machine they no longer run on - karabas after the boxes
-# moved to aqua (2027-01-01): for each box its account with its home (workspace, rootless Docker and its images), its
-# lingering, subordinate IDs and slice limits, its toll, its firewall rules and their unit, its files; then what the
-# boxes shared (the user toll, toll's program, the folders). Nothing else on the machine is touched.
+# Removes the factory's agent boxes (vars/agent-box.yml) from a machine they do not run on: for each box its account
+# with its home (workspace, rootless Docker and its images), its lingering, subordinate IDs and slice limits, its toll,
+# its firewall rules and their unit, its files; then what the boxes shared (the user toll, toll's program, the
+# folders). Nothing else on the machine is touched.
 #
 # Refused for a machine of agent_hosts: the boxes belong there (setup-agent-box.yml).
 #

@@ -10,7 +10,7 @@ W=$(mktemp -d)
 trap 'rm -rf "$W"' EXIT
 mkdir -p "$W/bin" "$W/keep"
 # as dpkg-query answers on production (containerd.io never installed there): the known package's line, an error for
-# the other and exit 1 (2026-10-10: pipefail ended the task silently on it)
+# the other and exit 1
 cat > "$W/bin/dpkg-query" <<'STUB'
 #!/bin/bash
 # DPKG=locked: dpkg's database unreadable (exit 2, its own message); DPKG=swapped: the Debian package removed, its config

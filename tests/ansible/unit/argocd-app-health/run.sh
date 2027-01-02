@@ -2,9 +2,7 @@
 # setup-argocd.yml's health check for a child Application (the root app-of-apps' sync waves wait on it), run with lua
 # against Applications shaped as Argo writes them: Progressing while the child's status was compared to another spec (a
 # targetRevision the root just moved - a single source, or a multi-source app whose comparedTo carries an empty source
-# beside its sources), while its sync runs, or while it is OutOfSync with automated sync to come; then its own health
-# (the istio-1.32 review, 2026-11-29: istio-base moved to 1.32 still read Healthy, and istiod's wave went on). Production's
-# 31 Applications read as their own health with it (2026-11-29).
+# beside its sources), while its sync runs, or while it is OutOfSync with automated sync to come; then its own health.
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 command -v lua > /dev/null || { echo "argocd-app-health: SKIPPED here: no lua - the CI image has it"; exit 0; }

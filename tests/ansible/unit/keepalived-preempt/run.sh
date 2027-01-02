@@ -1,13 +1,11 @@
 #!/bin/bash
-# setup-keepalived.yml: both Pis at one priority with preempting allowed - with pi1 at 150 and nopreempt a failing check
-# moved nothing (a BACKUP with nopreempt accepts any non-zero advert: the copy, 2026-11-16) - damped (preempt_delay 30,
-# Forgejo's check lighter than the services'); a config keepalived has not loaded reloaded one Pi at a time, the VIP's
-# holder last (both at once moved the VIP 5 times in 8): pending when this run wrote it or its checksum is not the one
-# recorded at the last reload, never where keepalived started now; a config keepalived's --config-test refuses never
-# written; before any reload both Pis in the play, the holder read (once again in an election); the holder's reload
-# after the other Pi is ready to take the VIP (keepalived running, not holding it, its checks passing - the task's own
-# script run against stubs) and the holder read again unchanged; keepalived never restarted (its stop drop-in releases
-# Nexus).
+# setup-keepalived.yml: both Pis at one priority with preempting allowed, damped (preempt_delay 30, Forgejo's check
+# lighter than the services'); a config keepalived has not loaded reloaded one Pi at a time, the VIP's holder last:
+# pending when this run wrote it or its checksum is not the one recorded at the last reload, never where keepalived
+# started now; a config keepalived's --config-test refuses never written; before any reload both Pis in the play, the
+# holder read (once again in an election); the holder's reload after the other Pi is ready to take the VIP (keepalived
+# running, not holding it, its checks passing - the task's own script run against stubs) and the holder read again
+# unchanged; keepalived never restarted (its stop drop-in releases Nexus).
 # The playbook's own Jinja rendered for each case (the pending truth table, a Pi out of the play), not its text matched.
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1

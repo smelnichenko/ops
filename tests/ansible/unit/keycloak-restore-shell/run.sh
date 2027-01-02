@@ -1,9 +1,8 @@
 #!/bin/bash
 # tasks/patroni-keycloak-restore.yml's restore task as the file holds it, run by ansible-playbook on localhost (Ansible
 # parses and passes the script; its dump directory moved here, psql a stub): psql gets the password through .pgpass,
-# escaped as .pgpass wants (\ and :), and never prompts - a password it does not get fails at once (-w). In the full
-# run of 2026-10-07 the .pgpass was empty (a comment's backslash had the printf joined into it) and psql waited at a
-# password prompt on Ansible's terminal for good. The dump, restored, is kept aside root-only and the waiting one gone.
+# escaped as .pgpass wants (\ and :), and never prompts - a password it does not get fails at once (-w). The dump,
+# restored, is kept aside root-only and the waiting one gone.
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 AP=$(command -v ansible-playbook || echo deploy/ansible/venv/bin/ansible-playbook)

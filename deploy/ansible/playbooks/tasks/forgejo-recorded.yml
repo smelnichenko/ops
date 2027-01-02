@@ -2,7 +2,7 @@
 # Forgejo's unit and config as it runs them, recorded once it restarted on them: the handlers that listen to Restart
 # Forgejo (setup-pi-services', setup-patroni's) include this after the restart - a restart that failed or was refused
 # leaves the record as it was, and the next setup-pi-services finds the restart pending (tasks/restart-pending.yml, by
-# content) and makes it. A handler fired once used to be all: a re-run, the files unchanged, left the old process.
+# content) and makes it.
 - name: Forgejo's unit and config, as it now runs them
   ansible.builtin.include_tasks: restart-pending.yml
   vars:

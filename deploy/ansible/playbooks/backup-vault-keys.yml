@@ -1,13 +1,12 @@
 ---
-# Offsite backup of Vault recovery material (architecture review, item L4).
+# Offsite backup of Vault recovery material.
 #
 # The Shamir unseal keys + root token are written once at init to
 # /etc/vault-unseal/ on the Pis and never rotate — but they live ONLY there, so
 # losing both Pis makes a restored Vault unrecoverable. This pulls a current copy
 # to the controller (off the Pis) with tight perms, into the same gitignored
 # vars/ area as the sealed-secrets key backup. From there, move it to TRUE
-# offsite custody (password manager / encrypted USB) — that step stays manual on
-# purpose, since only the operator should choose the final resting place.
+# offsite custody (password manager / encrypted USB) — that step stays manual.
 #
 # Read-only on the Pi (just a fetch); safe to run any time. Re-run only after a
 # Vault re-initialisation, since the keys change nowhere else.
@@ -18,8 +17,7 @@
   vars:
     vault_recovery_dir: "{{ playbook_dir }}/../vars/vault-recovery"
   tasks:
-    # on the Pi holding the VIP, whichever serves now (pinned to pi1, the play failed while pi1 was down; the root
-    # token is on both Pis - setup-vault-pi)
+    # on the Pi holding the VIP, whichever serves now (the root token is on both Pis - setup-vault-pi)
     - name: Only the Pi holding the VIP goes on
       ansible.builtin.import_tasks: tasks/vip-holder-only.yml
 
@@ -34,10 +32,10 @@
         - /etc/vault-unseal/root-token
       no_log: true
 
-    # the root token required as the unseal keys are (since 2026-11-27, the operator's choice): Vault 2.x needs a token
-    # for sys/rekey and sys/generate-root besides the key shares, so the keys alone no longer recover a Vault that lost
-    # its token - upgrade-vault.yml refuses without a working one. Both locked down, nothing excused - a failed chmod
-    # would leave them readable. In check mode the fetch brings nothing: what is there is locked down, absence said
+    # the root token is required as the unseal keys are: Vault 2.x needs a token for sys/rekey and sys/generate-root
+    # besides the key shares, so the keys alone do not recover a Vault that lost its token - upgrade-vault.yml refuses
+    # without a working one. Both locked down, nothing excused - a failed chmod would leave them readable. In check
+    # mode the fetch brings nothing: what is there is locked down, absence said
     - name: The local backup's files
       ansible.builtin.stat:
         path: "{{ vault_recovery_dir }}/{{ item }}"

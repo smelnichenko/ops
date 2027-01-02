@@ -1,9 +1,9 @@
 #!/bin/bash
 # setup-gluster.yml's check of the backup volumes' mounts, as the playbook holds it (in the play that mounts them, its
 # list the play's own), findmnt a stub: each volume mounted at its own mount point from itself passes; one not mounted,
-# or mounted from another volume, fails naming it (one line matching any volume passed: two of three unmounted passed).
-# Skipped in a preview: it checks what the play did. A hung client (a stat stuck in the kernel: no signal ends it, and
-# timeout waits for its child) bounded all the same: the stat not waited on, its answer polled until a deadline.
+# or mounted from another volume, fails naming it. Skipped in a preview: it checks what the play did. A hung client (a
+# stat stuck in the kernel: no signal ends it, and timeout waits for its child) bounded all the same: the stat not
+# waited on, its answer polled until a deadline.
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 PY=python3
@@ -160,8 +160,7 @@ for pname, touching in TOUCH.items():
     check(f"{pname}: a mounted volume whose client hung: refused at its deadline, named - never held",
           (rc != 0, bool(points) and points[0] in out and "HUNG" in out, prompt), (True, True, True))
 # a mounted volume's root left as its own plays keep it: the mount points made only for the volumes about to be mounted
-# here (the mount module makes a missing one itself), after what another source mounted there is unmounted - every run
-# set the git mirror's root (setup-vault-pi's, 0750) to 0755, and setup-vault-pi set it back (full runs 2140 to 1217)
+# here (the mount module makes a missing one itself), after what another source mounted there is unmounted
 # each answer check bounded by Ansible as well as by its own deadline: a stat in the kernel holds its shell, and the
 # task's timeout is the outer bound
 shell_cmd = lambda t: (lambda sh: sh.get("cmd", "") if isinstance(sh, dict) else str(sh or ""))(  # noqa: E731
@@ -175,14 +174,14 @@ check("the mount points made for the volumes about to be mounted alone, after th
        mp is not None and names.index("Unmount what another source has mounted there") < names.index("Create mount points")
        < names.index("Mount backup volumes")), (True, True))
 # no play before the mount play's answer check reaches inside a mounted backup volume (a lookup there held for good
-# by a hung client - the old MinIO symlinks' cleanup did): the mounts from the play's own list
+# by a hung client): the mounts from the play's own list
 mounts = [v["mount"] for v in vols]
 before = plays[:plays.index(mounting)]
 inside = [t.get("name") for p in before for t in flat(p.get("tasks")) for m in mounts
           if m + "/" in str(t.get("ansible.builtin.shell", "")) + str(t.get("ansible.builtin.command", ""))]
 check("no task before the answer check reaches inside a backup volume's mount", inside, [])
 # nor walks into one, or into the repos' volume, from a directory above it: a find from there descends into every mount
-# under it unless it prunes it (-not -path still descends - Forgejo's UID alignment walked repos/ and data/ so)
+# under it unless it prunes it (-not -path still descends)
 gmounts = mounts + sorted({str((p.get("vars") or {}).get("gluster_mount")) for p in plays
                            if (p.get("vars") or {}).get("gluster_mount")})
 walks = sorted({(t.get("name"), m) for p in before for t in flat(p.get("tasks")) for m in gmounts
@@ -219,14 +218,13 @@ if own and left and start:
           list(render(start["loop"], gluster_services_to_start=["versitygw"], _left_stopped=["forgejo", "versitygw"])),
           ["versitygw", "forgejo"])
 # the volumes Forgejo and Nexus write have their root's owner kept by Gluster (storage.owner-uid/gid): a heal or a
-# remount set it back to the arbiter brick's root:root otherwise - forgejo-repos had none (a re-run after a full run
-# found its root changed, 2026-10-08)
+# remount sets it back to the arbiter brick's root:root otherwise
 own = next((t for p in plays for t in p.get("tasks") or [] if "storage.owner-uid" in str(t)), None)
 items = {(x["name"], str(x.get("uid")), str(x.get("gid"))) for x in (own or {}).get("loop") or []}
 check("the owner kept by Gluster on forgejo-repos and forgejo-data (900), nexus-data (901)",
       {("forgejo-repos", "900", "900"), ("forgejo-data", "900", "900"), ("nexus-data", "901", "901")} <= items, True)
 # Forgejo's data re-owned where its UID was just aligned too (the alignment prunes the mounted volumes: their content
-# left the old UID's - Forgejo then read none of it), as where the volume was remounted or new
+# left the old UID's), as where the volume was remounted or new
 ptasks_all = [t for p in plays for t in flat(p.get("tasks"))]
 fix = next((t for t in ptasks_all if t.get("name") == "Fix Forgejo data ownership (heal/ownership can lag on a new volume)"),
            None)
@@ -236,9 +234,8 @@ w = lambda changed: condition((fix or {}).get("when", "false"), backup_remount=[
                               hostvars={"pi1": {"gluster_new_volumes": []}}, **{areg: {"changed": changed}})
 check("Forgejo's data re-owned after its UID's alignment; not without it (nothing remounted, nothing new)",
       [w(True), w(False)], [True, False])
-# and the git mirror's volume by its user (the daily sync writes there as it - root:root 0755 on production, read
-# 2026-10-08, every repository refused), its ids read on each Pi and required the same on both (another user's uid on
-# one Pi would own the mirror there)
+# and the git mirror's volume by its user (the daily sync writes there as it), its ids read on each Pi and required the
+# same on both (another user's uid on one Pi would own the mirror there)
 ptasks = [t for p in plays for t in p.get("tasks") or []]
 mirror = next((x for x in (own or {}).get("loop") or [] if x.get("name") == "backup-git-mirror"), {})
 ids = next((t for t in ptasks if "offsite_backup_user" in str(t.get("ansible.builtin.command", ""))

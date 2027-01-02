@@ -1,9 +1,8 @@
 #!/bin/bash
 # tasks/patroni-keycloak-restore.yml's order as it holds it, run by ansible-playbook on local hosts (pi1 the leader,
 # pi2), its effects logged: Keycloak stopped and started on both Pis, the restore - the database's table counts
-# answered per case. The tables were counted once, before Keycloak was stopped: a Keycloak running on the empty
-# database could build its schema in between, the dump (one transaction) then failed on it and every later run refused
-# the database in use. Now counted again with Keycloak stopped; a database in use before is refused without a stop.
+# answered per case. The tables counted before Keycloak is stopped and again with it stopped (a Keycloak running on the
+# empty database could build its schema in between); a database in use before is refused without a stop.
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 AP=$(command -v ansible-playbook || echo deploy/ansible/venv/bin/ansible-playbook)

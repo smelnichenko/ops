@@ -1,8 +1,7 @@
 #!/bin/bash
 # tasks/vault-unseal.yml's check that Vault's certificate names 127.0.0.1 (the unseal script reaches Vault there, the
 # certificate checked), as the task holds it, openssl a stub answering the certificate's subjectAltName: 127.0.0.1 at
-# the end of the list or before another name passes; 127.0.0.10 or 127.0.0.100 alone does not (an unanchored grep
-# passed them - every unseal then failed at the address, both Pis sealed after a power cut).
+# the end of the list or before another name passes; 127.0.0.10 or 127.0.0.100 alone does not.
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 PY=python3

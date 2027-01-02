@@ -3,11 +3,10 @@
 # operation running, its last sync not failed, its sync status computed against its current spec, and every pod ready
 # (a node-shutdown leftover excepted), all held for stable_polls polls in a row with no container restarting in
 # between. Checked together: right after a restart Argo still shows the health it had before the shutdown, so its apps
-# look green while their pods are still starting (2026-10-02: a wait that checked the apps first passed on its first
-# try). A failed kubectl call is not green. On timeout it prints every app and pod that is not green, then fails.
+# look green while their pods are still starting. A failed kubectl call is not green. On timeout it prints every app
+# and pod that is not green, then fails.
 #
-# One green poll ended the wait, a failed sync passed, restarts were not looked at, and a failed pod query counted as
-# every pod ready. stable_polls 4 holds green for 30 s; test:copy:check's first wait takes 1 (the change already
+# stable_polls 4 holds green for 30 s; test:copy:check's first wait takes 1 (the change already
 # settled), the build's and a change's deciding waits 2 polls 5 s apart (Taskfile's COPY_SETTLE).
 #
 # With -e expect_mirror=true (after a mirror push) every app source from the mirrored repos must also be synced to the
@@ -25,7 +24,7 @@
 # recorded before it fails it: a crash loop slower than the quiet window settles once between restarts (the history in
 # /var/lib/vagrant-copy on the node). Each stage a label of its own (build-, change-, check-<time>): a label used again
 # compares with the stage before its first use, and records no new restart - with the same two labels every time no
-# crash loop was ever caught.
+# crash loop is ever caught.
 #
 # Usage: ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/copy/argo-settled.yml [-e settle_minutes=40]
 #        [-e expect_mirror=true] [-e allow_out_of_sync=<app>] [-e stable_polls=1] [-e restart_quiet=120]

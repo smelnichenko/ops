@@ -3,10 +3,10 @@
 # and Vault's TLS directory moved here, the CSR on stdin as the task gives it, the names its own task renders for pi2):
 # a CSR asking for CA:TRUE and a name of its own gets a server certificate - CA:FALSE, serverAuth, exactly the
 # playbook's names, the VIP's and loopback among them - which verifies against the CA; the CA's serial file lands
-# beside its key, not in Vault's directory. Copied, the request's extensions made a CA certificate (the CA External
-# Secrets trusts). Vault's own user owns only its data: nothing under /etc/vault.d is its to change. The CA is the
-# playbook's own command's, and the chain verifies X.509-strict, as Python 3.13 verifies by default (the uri checks on
-# the Pis): the playbook's CA without keyUsage failed every one of them (full run 2026-10-07 16:13).
+# beside its key, not in Vault's directory. Copied, the request's extensions would make a CA certificate (the CA
+# External Secrets trusts). Vault's own user owns only its data: nothing under /etc/vault.d is its to change. The CA is
+# the playbook's own command's, and the chain verifies X.509-strict, as Python 3.13 verifies by default (the uri checks
+# on the Pis).
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 PY=python3
@@ -121,8 +121,8 @@ node_ip = next(p for p in plays if "node_ip" in (p.get("vars") or {}))["vars"]["
 check("the node's address the inventory's (a forged default-IPv4 fact ignored)",
       render(node_ip, ansible_host="192.168.11.6", ansible_default_ipv4={"address": "6.6.6.6"}) == "192.168.11.6",
       node_ip)
-# Vault's own user owns its data only: the config, the TLS directory and its files are root's (a compromised Vault
-# swapped the CA its unseal script trusts, or its own config); the CA's directory is root-only
+# Vault's own user owns its data only: the config, the TLS directory and its files are root's (a compromised Vault would
+# swap the CA its unseal script trusts, or its own config); the CA's directory is root-only
 owned = []
 def walk(ts):
     for t in ts or []:
@@ -178,8 +178,8 @@ if other:
     got = (r.returncode != 0, "REFUSED" in r.stdout + r.stderr, os.path.exists(os.path.join(tls, "ca-key.pem")))
     check("one there: refused, left as it is", got == (True, True, True), got)
 # a preview on a host without Vault: the download is check mode's (nothing fetched), so what reads the zip after it is
-# skipped - the unzip failed on a file the preview never wrote. The private directory it goes to is made and removed
-# in a preview too (check_mode: false): the removal deletes that directory alone
+# skipped. The private directory it goes to is made and removed in a preview too (check_mode: false): the removal
+# deletes that directory alone
 inst = next((t for t in tasks if t.get("name") == "Install Vault binary"), None)
 block = (inst or {}).get("block", [])
 private = [x for x in block if "_vault_tmp" in str(x.get("register", "")) + str(x.get("ansible.builtin.file", ""))]

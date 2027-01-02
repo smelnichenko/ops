@@ -1,14 +1,14 @@
 ---
-# Forgejo's and Keycloak's own roles owning their databases (files/app-db-owner.sql): made where missing, their passwords
-# set, everything in each database given to its role - the services log in as themselves, never as the superuser whose
-# password also opens every other database (found 2026-11-15: both logged in as postgres). Run again: nothing to give,
-# the passwords set again. On the host whose Postgres takes writes (the Patroni leader; a first install's own), as
-# postgres over its socket. The password goes in on stdin and is made a SCRAM verifier here (setup-pgbouncer.yml's way):
-# psql reads the verifier from its environment (\getenv) - no password on a command line, in the SQL, or in the server's
-# log when a statement fails. Each ALTER waits 3 s for its table at most (lock_timeout: one behind the nightly dump or a
-# long query would hold every query on that table behind it, on both Pis) - the run is tried again, the SQL going on
-# where it stopped. app_db_roles: the roles and their passwords (the copy's probe gives its own; Forgejo's and
-# Keycloak's by default); app_db_owner_sql: the SQL's path (the playbook's files/ by default).
+# Forgejo's and Keycloak's own roles owning their databases (files/app-db-owner.sql): made where missing, their
+# passwords set, everything in each database given to its role - the services log in as themselves, never as the
+# superuser whose password also opens every other database. Run again: nothing to give, the passwords set again. On the
+# host whose Postgres takes writes (the Patroni leader; a first install's own), as postgres over its socket. The
+# password goes in on stdin and is made a SCRAM verifier here (setup-pgbouncer.yml's way): psql reads the verifier from
+# its environment (\getenv) - no password on a command line, in the SQL, or in the server's log when a statement fails.
+# Each ALTER waits 3 s for its table at most (lock_timeout: one behind the nightly dump or a long query would hold every
+# query on that table behind it, on both Pis) - the run is tried again, the SQL going on where it stopped. app_db_roles:
+# the roles and their passwords (the copy's probe gives its own; Forgejo's and Keycloak's by default); app_db_owner_sql:
+# the SQL's path (the playbook's files/ by default).
 - name: The roles this run gives their databases
   ansible.builtin.set_fact:
     _app_db_roles: >-

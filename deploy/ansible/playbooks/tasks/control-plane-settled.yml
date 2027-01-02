@@ -2,10 +2,10 @@
 # A control plane that has settled after a restart of its static pods - the new kubelet's (their spec hash changes
 # with its version) or one pod's (etcd's takes the API server down with it: one control-plane node). The pods' status
 # can still be the one from before while the API server is going down, and the next caller then meets an API server
-# whose RBAC caches are empty - "clusterrole cluster-admin not found" (Vagrant full run, 1.35.9, 2026-10-04). Settled
-# only once the kubelet has been up for a minute, every control-plane component has been running for 30 s and the API
-# server answers ready on every check, RBAC included. Up to 5 minutes, as kubeadm gets for a static pod's restart
-# (upgrade-kubeadm.yml's _restart_wait: this node took 2 min 2 s to bring etcd back). Expects: kubectl.
+# whose RBAC caches are empty - "clusterrole cluster-admin not found". Settled only once the kubelet has been up for
+# a minute, every control-plane component has been running for 30 s and the API server answers ready on every check,
+# RBAC included. Up to 5 minutes, as kubeadm gets for a static pod's restart (upgrade-kubeadm.yml's _restart_wait:
+# this node takes 2 min 2 s to bring etcd back). Expects: kubectl.
 # Included by upgrade-kubeadm.yml (after the kubelet's restart) and tasks/etcd-floor-move.yml (after etcd's).
 - name: The control plane has settled
   ansible.builtin.shell: |

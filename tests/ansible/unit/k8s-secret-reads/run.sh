@@ -1,9 +1,9 @@
 #!/bin/bash
 # A Kubernetes Secret's data never in Ansible's output: every task that reads one (k8s_info of kind Secret, registered),
 # writes one (k8s of kind Secret - its arguments hold the data) or prints one (kubectl get secret with an output other
-# than its name) is no_log. Ansible prints a task's result at -v and on a failure: a Keycloak diagnosis printed the
-# Secret's whole data, a CI diagnosis the registry's credentials. A read that prints only what is public - a
-# certificate - is named below with its reason, and each one named must still be such a task (none left behind).
+# than its name) is no_log. Ansible prints a task's result at -v and on a failure. A read that prints only what is
+# public - a certificate - is named below with its reason, and each one named must still be such a task (none left
+# behind).
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 PY=python3
@@ -107,8 +107,8 @@ for f in files():
             found.append((f, t.get("name"), what, t.get("no_log")))
             if what != "writes a Secret" and t.get("register"):
                 secret_regs.add(t["register"])
-    # what such a read registered is printed by no message: an assert's fail_msg, a fail's, a debug's - no_log hid the
-    # task's own output, the message printed the value (test-eso's said the Secret's API_KEY on a mismatch)
+    # what such a read registered is printed by no message: an assert's fail_msg, a fail's, a debug's (no_log hides the
+    # task's own output, not a message printing the value)
     for t in ts:
         for mod, val in actions(t):
             if str(mod).split(".")[-1] in MSG and isinstance(val, dict):
@@ -120,7 +120,7 @@ for f in files():
                             printed.append(f"{f}: {t.get('name')}: {r}")
 check("no message prints what a Secret's read registered", sorted(set(printed)), [])
 # each named-public read held to its reason on every line that reads a Secret as the lint reads one - a read spelt
-# otherwise (flags before the resource) added beside it passed the predicates' own filter
+# otherwise (flags before the resource) added beside it would pass the predicates' own filter
 public_texts = {}
 for f in files():
     for t in tasks(load(f)):

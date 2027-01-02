@@ -1,10 +1,9 @@
 #!/bin/bash
 # The kubelet's shutdown grace compared by value, not text (and its image GC thresholds, set in its file and the
-# kubelet-config ConfigMap, a number compared as one; and its seccomp default): kubeadm writes 180s back as 3m0s (the
-# full run's step 13 failed on it, 2026-10-06). upgrade-kubeadm's two checks (the ConfigMap before, the kubelet's file
-# after: every setting node-config keeps) and node-config's ConfigMap patch, each run as the playbook holds it, on both
-# spellings, on 0s and on a setting missing or wrong - the two checks judged by their own failed_when, evaluated by
-# Ansible's templar over the registered result.
+# kubelet-config ConfigMap, a number compared as one; and its seccomp default): kubeadm writes 180s back as 3m0s.
+# upgrade-kubeadm's two checks (the ConfigMap before, the kubelet's file after: every setting node-config keeps) and
+# node-config's ConfigMap patch, each run as the playbook holds it, on both spellings, on 0s and on a setting missing or
+# wrong - the two checks judged by their own failed_when, evaluated by Ansible's templar over the registered result.
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 PY=python3
@@ -79,7 +78,7 @@ check("node-config: image GC high 70 / low 60 (below the 80% disk alert, low und
 check("node-config: the pod limit over the kubelet's 110, under the node's /24 with room to spare", 110 < gc["maxPods"] <= 240, True)
 # the whole command as the playbook holds it, run with a kubectl stub answering the ConfigMap as the test's JSON
 sc = next(x for x in t if "_kubelet_seccomp" in (x.get("ansible.builtin.set_fact") or {}))["ansible.builtin.set_fact"]["_kubelet_seccomp"]
-# a string: a YAML true reached the patch as Python's True and was compared as "True" - never the true kubeadm writes
+# a string: a YAML true reaches the patch as Python's True and is compared as "True" - never the true kubeadm writes
 # back, so every run would patch the ConfigMap again
 check("node-config: the seccomp default on, a string (the patch compares text)", sc, {"seccompDefault": "true"})
 # upgrade-kubeadm's checks want what node-config keeps - the grace its replace tasks write, the image GC, the seccomp default
@@ -166,7 +165,7 @@ check("node-config: the kubelet restarted for a changed threshold or seccomp def
        restarts(_kubelet_grace=False, _kubelet_grace_critical=False, _kubelet_limits_file=False, _kubelet_seccomp_file=True),
        restarts(_kubelet_grace=False, _kubelet_grace_critical=False, _kubelet_limits_file=False, _kubelet_seccomp_file=False)],
       [True, True, False])
-# the patch applied only when there is one: an empty one (the ConfigMap right already) went to `kubectl patch -p ''`
+# the patch applied only when there is one: an empty one (the ConfigMap right already) would go to `kubectl patch -p ''`
 apply = next(x for x in t if x.get("name", "").startswith("Keep the shutdown grace, image GC, pod limit and seccomp default across kubeadm upgrades"))
 applies = lambda out: condition(apply["when"], _kubelet_config_patch={"stdout": out})
 check("node-config: the ConfigMap right already - nothing applied", applies(""), False)

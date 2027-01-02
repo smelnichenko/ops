@@ -1,8 +1,6 @@
 #!/bin/bash
-# ops' own CI runs nothing as root (operator 2026-11-20: no CI as root): every clone
-# and step in .woodpecker/*.yaml sets a security context that is non-root - runAsNonRoot and a uid other than 0, with no
-# exception (Kaniko's image builds ran as root; rootless BuildKit replaced them, plan 133); and run inside Woodpecker,
-# this very step is not uid 0.
+# ops' own CI runs nothing as root: every clone and step in .woodpecker/*.yaml sets a security context that is non-root
+# (runAsNonRoot and a uid other than 0), with no exception; and run inside Woodpecker, this very step is not uid 0.
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 fails=0

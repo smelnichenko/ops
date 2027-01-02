@@ -2,7 +2,7 @@
 """The mesh refuses what its policies forbid - asked from the refused side, in schnappy-production.
 
 The mesh's other checks see it serve: k6, the data checks and mesh-policy-audit pass as well when a new Istio stops
-enforcing anything, all traffic flowing (the istio-1.32 review, 2026-11-29). Four requests to chat's port, each from a
+enforcing anything, all traffic flowing. Four requests to chat's port, each from a
 throwaway pod of its own in the namespace (every pod there reaches chat's 8080 by its NetworkPolicies - the default-deny
 admits the namespace's own pods - so a refusal here is Istio's):
 

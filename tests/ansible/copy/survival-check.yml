@@ -10,14 +10,14 @@
 #   -e mode=verify  after a change: the rows (count and md5 computed here), ClickHouse's compatibility setting
 #                   (-e clickhouse_compat; empty = not set) and its users (-e clickhouse_users) as the platform ref
 #                   under test sets them (scripts/copy-checks.sh reads its clickhouse-users.xml), every dashboard UID of
-#                   the seed and the seeded dashboard's content, every Grafana datasource healthy (a plugin Grafana 13
-#                   failed to load broke the Mimir one), the trace by its ID, a fresh span counted in Mimir's span
-#                   metrics (Tempo's metrics generator), Mimir's `up` series at the seed's time - as many as then -
-#                   and, from 4 h after the seed, a stored block covering that time in the store-gateway's list (before
-#                   that the ingester answers the query from its own data: tasks/mimir-blocks.yml).
+#                   the seed and the seeded dashboard's content, every Grafana datasource healthy, the trace by its ID,
+#                   a fresh span counted in Mimir's span metrics (Tempo's metrics generator), Mimir's `up` series at the
+#                   seed's time - as many as then - and, from 4 h after the seed, a stored block covering that time in
+#                   the store-gateway's list (before that the ingester answers the query from its own data:
+#                   tasks/mimir-blocks.yml).
 #
-# Why: the one-way upgrades were green on "new data arrives" alone (the metrics check counts ClickHouse rows of the last two
-# minutes): losing or detaching every old part, the dashboards, the old blocks or the pin would all have passed.
+# Why: "new data arrives" alone (the metrics check counts ClickHouse rows of the last two minutes) is green after a
+# one-way upgrade that loses or detaches every old part, the dashboards, the old blocks or the pin.
 #
 # Usage: ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/copy/survival-check.yml -e mode=seed|verify
 #        [-e clickhouse_compat=25.8 -e clickhouse_users=schnappy]
@@ -39,7 +39,7 @@
     span_id: 5eedc0de5eedc0de
     clickhouse_compat: ""
     # what the pin holds, beyond the session's setting: the MergeTree format settings whose defaults moved after the
-    # pinned version, at the pinned version's values - measured with the real images (2026-10-06: 26.8 pinned to 25.8).
+    # pinned version, at the pinned version's values - measured with the real images (26.8 pinned to 25.8).
     # Each one the server has must hold that value.
     clickhouse_format_pins:
       "25.8":
@@ -84,7 +84,7 @@
       changed_when: true
       when: mode == 'seed'
 
-    # a compatibility version without its table would assert no pin at all (it was masked by a default, nothing said)
+    # a compatibility version without its table would assert no pin at all
     - name: ClickHouse - the compatibility version has its format pins here
       ansible.builtin.assert:
         that: clickhouse_compat | length == 0 or clickhouse_compat in clickhouse_format_pins
@@ -112,7 +112,7 @@
         _formats: "{{ (_ch.stdout_lines[3] | default('formats=')) | regex_replace('^formats=', '') | split(',')
                       | reject('equalto', '') | list }}"
         # a server newer than its pin must have every pinned setting (one renamed or misspelled, or a query returning
-        # nothing, made the check vacuous); at the pin's own version none of them exists yet
+        # nothing, would make the check vacuous); at the pin's own version none of them exists yet
         _newer: >-
           {{ clickhouse_compat | length > 0 and _pins | length > 0
              and ((_ch.stdout_lines[1] | default('')).split() | last | default('0')) is version(clickhouse_compat ~ '.999', '>') }}
@@ -188,10 +188,10 @@
     # Grafana 13 moved how plugins and datasources load: each datasource answers its own health check - the
     # ClickHouse plugin (installed at start), Mimir, Tempo
     # the datasources the chart provisions (its ConfigMap) - each must be there and healthy: Grafana listing one less (a
-    # new version failing to register it) passed a check of only what it listed (the observability review, 2026-11-25).
-    # Read whole (-o json) and parsed on the controller: a ConfigMap that does not parse, or lists none, fails here. Never a
-    # jsonpath on the key: its dot needs a backslash, which the command module's split took off - kubectl then read a key
-    # that is not there, answered nothing with rc 0, and the copy run of 2026-11-25 stopped "COPY NOT READY" on it
+    # new version failing to register it) passes a check of only what it lists. Read whole (-o json) and parsed on the
+    # controller: a ConfigMap that does not parse, or lists none, fails here. Never a jsonpath on the key: its dot needs
+    # a backslash, which the command module's split takes off - kubectl then reads a key that is not there and answers
+    # nothing with rc 0
     - name: Grafana - the datasources provisioned (its ConfigMap)
       check_mode: false
       ansible.builtin.command: "{{ kubectl }} get configmap schnappy-grafana-datasources -o json"

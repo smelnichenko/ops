@@ -135,7 +135,7 @@
     # an agent that runs over its bridge, so they live here. Written only for a box with agentmemory set; a CLAUDE.md
     # of a box without it is left as it is.
     # Written by root, owned by the account: a file Ansible copies cannot be handed to an unprivileged user on a host
-    # without ACL tools (the VM test; karabas has them, which hid it).
+    # without ACL tools.
     - name: The memory's rules in Claude Code's user-level CLAUDE.md
       become: true
       become_user: root

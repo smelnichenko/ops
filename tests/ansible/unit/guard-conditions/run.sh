@@ -80,7 +80,7 @@ check("E04 the live config differing: failed; the same: on",
       (condition(cd["failed_when"], _config_diff={"rc": 1}), condition(cd["failed_when"], _config_diff={"rc": 0})), (True, False))
 # E06: the data tier waited for one workload at a time - each restarted, then off the old sidecar AND ready, in a
 # bounded loop that stops the run before the apps (its behaviour: restart-mesh-order's one-at-a-time, slow and
-# never-ready cases - the wait gone there, 10 checks red)
+# never-ready cases)
 dl = next(t for t in tasks("deploy/ansible/playbooks/restart-mesh-workloads.yml") if t.get("register") == "_data")
 cmd = dl["ansible.builtin.shell"]["cmd"]
 check("E06 the data tier's loop: off the old sidecar and ready before the next, bounded, failing before the apps",
@@ -144,8 +144,7 @@ check("L03 the seed, its canary read: on; after a change, every UID and the cana
 check("L03 the canary gone, or another dashboard gone: failed",
       (grafana("verify", UIDS[:2], "-"), grafana("verify", UIDS[1:], C)), (True, True))
 check("L03 the canary not said (one line): failed", grafana("verify", UIDS, ""), True)
-# L04/L05: Grafana's datasources - each the chart provisions there and healthy, in the copy's check and production's (the
-# observability review, 2026-11-25: a check of only what Grafana listed passed one a new version failed to register).
+# L04/L05: Grafana's datasources - each the chart provisions there and healthy, in the copy's check and production's.
 # The task's script run as Ansible renders it, kubectl a stub answering Grafana's API
 import subprocess, tempfile
 STUB = """#!/bin/bash
@@ -193,22 +192,21 @@ for path in ("tests/ansible/copy/survival-check.yml", "deploy/ansible/playbooks/
            condition(rd["failed_when"], _ds_provisioned={"rc": 1, "stdout": CM})), (False, True, True))
     check(f"L05 {name}: a ConfigMap without the provisioning key: failed",
           condition(rd["failed_when"], _ds_provisioned={"rc": 0, "stdout": json.dumps({"data": {}})}), True)
-    # split as the command module splits it: a backslash outside quotes is consumed there, which turned the old
-    # jsonpath's escaped dot into a nested path that reads nothing (the copy run of 2026-11-25)
+    # split as the command module splits it: a backslash outside quotes is consumed there (a jsonpath's escaped dot
+    # becomes a nested path that reads nothing)
     argv = shlex.split(render(rd["ansible.builtin.command"], kubectl="kubectl"))
     check(f"L05 {name}: the ConfigMap read whole, as kubectl receives it", argv[-5:],
           ["get", "configmap", "schnappy-grafana-datasources", "-o", "json"])
-# L06: the copy's Prometheus reconciled and available AT ITS GENERATION - a condition the old operator left (its
-# observedGeneration behind the object's) satisfied the check (the observability review, 2026-11-25)
+# L06: the copy's Prometheus reconciled and available AT ITS GENERATION: a condition the old operator left (its
+# observedGeneration behind the object's) is none
 mc = "tests/ansible/copy/metrics-check.yml"
 pr = task(mc, "Prometheus is reconciled by the operator and available")
 check("L06 Reconciled and Available at the object's generation: done; either behind it, or either not True: not done",
       tuple(condition(pr["until"], _prom={"stdout": o}) for o in
             ("7/True/7/True/7", "8/True/7/True/8", "8/True/8/True/7", "7/False/7/True/7", "7/True/7/False/7", "True/True")),
       (True, False, False, False, False, False))
-# L07: every rule group the PrometheusRule objects define loaded, as many rules, each healthy - the copy read only its
-# targets, and with the operator's admission webhooks off a group a new operator or chart drops or breaks went unseen
-# (the same review). The task's script run as Ansible renders it, kubectl a stub
+# L07: every rule group the PrometheusRule objects define loaded, as many rules, each healthy. The task's script run as
+# Ansible renders it, kubectl a stub
 PRULES = {"items": [
     {"metadata": {"namespace": "schnappy-infra", "name": "schnappy-alerts", "uid": "11111111-2222-3333-4444-555555555555"},
      "spec": {"groups": [{"name": "infra-a", "rules": [{"alert": "A1"}, {"alert": "A2"}]}, {"name": "infra-b", "rules": [{"alert": "B1"}]}]}},

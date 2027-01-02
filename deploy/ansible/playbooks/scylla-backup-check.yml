@@ -8,9 +8,9 @@
 # environment's cluster has no backup task (no store credentials): skipped; any other registered cluster without one
 # fails. A preview reads only - a backup run writes to the store.
 #
-# Why: every pod can be green while Scylla Manager cannot reach an agent or the store, or while the operator no longer
-# syncs its tasks into Manager (a task Manager lists can be one registered before the change - the data-operators
-# review, 2026-11-29); nothing after such a change ran a backup or a repair until the next scheduled one.
+# Why: every pod can be green while Scylla Manager cannot reach an agent or the store, or while the operator does not
+# sync its tasks into Manager (a task Manager lists can be one registered before the change); nothing after such a
+# change runs a backup or a repair until the next scheduled one.
 #
 # Usage: task check:production:scylla-backup -- <-e vars>   (production; the copy: task test:copy:check runs it)
 - name: Scylla Manager backs up
@@ -131,7 +131,7 @@
       loop: "{{ _operator.stdout_lines }}"
       changed_when: true
       # a scheduled run of it in progress refuses the start: production's daily backup takes ~30 s, its weekly repair
-      # ~2 s (read 2026-11-29) - and units apply at any hour
+      # ~2 s - and units apply at any hour
       register: _start
       retries: 6
       delay: "{{ start_delay | default(15) }}"

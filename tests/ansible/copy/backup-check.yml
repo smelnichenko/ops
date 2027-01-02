@@ -2,7 +2,7 @@
 # Velero still backs up: one backup made from production's own daily schedule (namespace schnappy-production, its
 # template as it stands), into the Vagrant backup store, must end Completed with no errors and something backed up, and
 # with no pod volume backup at all: the schedule leaves pods out (excludedResources: pods), the whole namespace's
-# manifests backed up - Velero reads no volume (a pod replaced while the daily run read its emptyDirs failed it -
+# manifests backed up - Velero reads no volume (a pod replaced while the daily run reads its emptyDirs fails it -
 # VeleroDailyBackupMissing).
 # The backup is deleted afterwards (its data too). Postgres, Kafka and ScyllaDB are proven by data-check.yml; the
 # file-system path (node-agent, kopia, the Pi store) by restore-check.yml's own backup.
@@ -19,8 +19,7 @@
     kubeconfig: /etc/kubernetes/admin.conf
     # the weekly is checked too (-e schedule=velero-full-weekly): cluster-wide, its manifests
     schedule: velero-schnappy-daily
-    # every resource fully qualified: `backup` alone is CNPG's Backup (postgresql.cnpg.io) - the first run of this
-    # check polled CNPG for Velero's backup for 10 minutes (2026-10-03)
+    # every resource fully qualified: `backup` alone is CNPG's Backup (postgresql.cnpg.io)
     kubectl: "kubectl --kubeconfig {{ kubeconfig }} -n velero"
   tasks:
     - name: Vagrant VMs only (fails closed on any other host)

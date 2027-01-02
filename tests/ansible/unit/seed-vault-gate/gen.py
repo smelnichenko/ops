@@ -50,8 +50,8 @@ def dump(name, play):
 
 
 # ---- gate.yml -----------------------------------------------------------------
-# masi's key is required (2026-10-18): the exact required-env assert, run for MASI_ANTHROPIC_API_KEY alone (the other
-# names are not set here), then - only past it - the write's stand-in rendering the real data map and the exact summary.
+# masi's key is required: the exact required-env assert, run for MASI_ANTHROPIC_API_KEY alone (the other names are not
+# set here), then - only past it - the write's stand-in rendering the real data map and the exact summary.
 KEY = "MASI_ANTHROPIC_API_KEY"
 validate = find("validate required env-sourced secrets")
 write_task = find("seed masi ai secret")

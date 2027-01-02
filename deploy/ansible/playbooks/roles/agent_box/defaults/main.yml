@@ -94,10 +94,10 @@ agent_box_image_registry: "{{ agent_box_image.split('/')[0] }}"
 # checked against the SHA-256 below before they are put in place.
 #
 # The commit is upstream's (rohitg00/agentmemory) that our fork's main carries: the fork changes nothing under plugin/,
-# so the files there are the fork's own, byte for byte (the SHA-256 was taken from the fork's main, 1952583). They come
-# from upstream's public repository because a box holds no key that reads ours. Once the fork changes a hook, name the
-# fork here (https://git.pmon.dev/schnappy/agentmemory/raw/commit/<commit>/plugin: toll puts the box's git key in, and
-# the box's account on the git server then needs to read that repository).
+# so the files there are the fork's own, byte for byte. They come from upstream's public repository because a box
+# holds no key that reads ours. Once the fork changes a hook, name the fork here
+# (https://git.pmon.dev/schnappy/agentmemory/raw/commit/<commit>/plugin: toll puts the box's git key in, and the box's
+# account on the git server then needs to read that repository).
 # the hooks' version: the commit they are taken at
 agent_box_agentmemory_hooks_version: 92a09b384ff33960ddc8f0c1697c953c0b20b10f
 agent_box_agentmemory_hooks_url: >-

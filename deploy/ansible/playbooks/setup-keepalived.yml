@@ -25,11 +25,10 @@
     vrrp_router_id: 51
     vrrp_password: "{{ keepalived_vrrp_password }}"
     # Both Pis equal, preempting allowed: the holder keeps the VIP while its checks pass (an equal priority never
-    # preempts), a failing check (weight -50) drops it under the other's and the other takes it. With pi1 at 150 and
-    # nopreempt the checks moved nothing: a BACKUP with nopreempt accepts any non-zero advert (the copy, 2026-11-16: the
-    # holder's priority 100 -> 50 for a minute, the VIP stayed - keepalived's vrrp.c); operator, 2026-11-16: switch.
-    # Two masters at once (a partition healed, both timers out together at a boot or reload) settle on the higher
-    # address - pi2 - whoever held it before
+    # preempts), a failing check (weight -50) drops it under the other's and the other takes it. With nopreempt the
+    # checks would move nothing: a BACKUP with nopreempt accepts any non-zero advert (keepalived's vrrp.c). Two masters
+    # at once (a partition healed, both timers out together at a boot or reload) settle on the higher address - pi2 -
+    # whoever held it before
     vrrp_priority: 100
     # Both start as BACKUP: the first up takes the VIP, the other never preempts it at an equal priority
     vrrp_state: BACKUP
@@ -38,7 +37,7 @@
     peer_other_ip: "{{ hostvars['pi2']['ansible_host'] if inventory_hostname == 'pi1' else hostvars['pi1']['ansible_host'] }}"
 
   tasks:
-    # an empty one (a key missing from .env) wrote `auth_pass` empty
+    # an empty one (a key missing from .env) would write `auth_pass` empty
     - name: The VRRP password is there
       ansible.builtin.assert:
         that: vrrp_password | default('') | length > 0
@@ -63,8 +62,8 @@
         that: vrrp_interface | length > 0
         fail_msg: "Could not find an interface with IP {{ ansible_host }}"
 
-    # iputils-arping beside it: tasks/pi-vip-holder.yml probes for another host answering for the VIP with its -D (exit 1
-    # on a reply) whenever a Pi is unreachable - missing, every VIP-holder play failed exactly then
+    # iputils-arping beside it: tasks/pi-vip-holder.yml probes for another host answering for the VIP with its -D (exit
+    # 1 on a reply) whenever a Pi is unreachable - missing, every VIP-holder play fails exactly then
     - name: Install Keepalived and iputils' arping
       ansible.builtin.apt:
         name: [keepalived, iputils-arping]
@@ -86,7 +85,7 @@
         comment: "VRRP protocol"
 
     # Forgejo on the VIP's Pi down for more than a minute moves the VIP (a broken Forgejo there stays the other Pi's
-    # Caddy's to serve otherwise); its restarts, 3-11 s measured (2026-11-14/15), never do
+    # Caddy's to serve otherwise); its restarts, 3-11 s measured, never do
     - name: Create Forgejo's health check script
       ansible.builtin.copy:
         dest: /etc/keepalived/check_forgejo.sh
@@ -141,9 +140,9 @@
     #      unlike a recorded state file racing concurrent notify writers.
     #      Without this, a master handler stuck in its readiness wait can
     #      outlive a MASTER->BACKUP flip and start its service on the
-    #      now-passive Pi (dual-active MinIO, 2026-06-12). The ExecStopPost
+    #      now-passive Pi (dual-active MinIO). The ExecStopPost
     #      path passes --force: keepalived is gone there, so a lingering
-    #      VIP no longer implies mastership.
+    #      VIP does not imply mastership.
     # Gluster replica-3-arbiter on ten provides write-quorum: during a true
     # pi1↔pi2 partition, the side that can still reach ten gets writes; the
     # other side gets EROFS and its services crash cleanly — no corruption.
@@ -298,9 +297,9 @@
           # release, not a crash.
           systemctl reset-failed "$SVC" 2>/dev/null || true
 
-    # Remove the old hand-duplicated per-service scripts (nexus_*/minio_*),
-    # now superseded by the parameterized service_master.sh/service_backup.sh
-    # driven from the SERVICES table in notify_lib.sh.
+    # The per-service scripts (nexus_*/minio_*) are replaced by the
+    # parameterized service_master.sh/service_backup.sh driven from the
+    # SERVICES table in notify_lib.sh.
     - name: Remove superseded per-service notify scripts
       ansible.builtin.file:
         path: "/etc/keepalived/{{ item }}"
@@ -310,15 +309,14 @@
         - nexus_backup.sh
         - minio_master.sh
         - minio_backup.sh
-        # Even older combined-script names, before active_services_*.sh.
+        # the combined scripts are active_services_*.sh
         - notify_master.sh
         - notify_backup.sh
 
     # Combined master/backup helpers — keepalived's notify_* directives
     # take a single script path, but we coordinate multiple active-passive
     # services. Each combined script converges all services in PARALLEL:
-    # a slow Nexus takeover must not delay MinIO by up to 180s, which is
-    # how the 2026-06-12 stale-takeover happened.
+    # a slow Nexus takeover must not delay MinIO by up to 180s.
     - name: Create combined notify_master script
       ansible.builtin.copy:
         dest: /etc/keepalived/active_services_master.sh
@@ -362,8 +360,7 @@
           ExecStopPost=/etc/keepalived/active_services_backup.sh --force
       notify: Reload systemd
 
-    # Remove the old Nexus-only drop-in if it's still around — replaced
-    # by release-active-services.conf above.
+    # The Nexus-only drop-in is replaced by release-active-services.conf above.
     - name: Remove obsolete stop-nexus drop-in
       ansible.builtin.file:
         path: /etc/systemd/system/keepalived.service.d/stop-nexus.conf
@@ -455,14 +452,13 @@
       register: _keepalived_start
 
     # A config keepalived has not loaded is reloaded - re-read, the VRRP state kept (a restart would run the stop
-    # drop-in, releasing Nexus) - one Pi at a time, the VIP's holder last: both at once moved the VIP 5 times in 8 (the
-    # copy, 2026-11-16). Pending: the config written by this run (a hand edit or a rollback it restored), or its
-    # checksum not the one recorded at the last reload (a run cut short between the write and the reload); a keepalived
-    # this run started read the config as written - recorded, not reloaded. The config passed keepalived's own
-    # --config-test before it was written. Before any reload: both Pis in the play, the VIP held by one. The holder's
-    # reload - its one planned move at most - waits for the other Pi ready to take the VIP (keepalived running, the VIP
-    # not on it, its own checks passing: a sick standby would take it and hand it back - two Nexus moves) and the
-    # holder read again (moved meanwhile: refused).
+    # drop-in, releasing Nexus) - one Pi at a time, the VIP's holder last: both at once can move the VIP. Pending: the
+    # config written by this run (a hand edit or a rollback it restored), or its checksum not the one recorded at the
+    # last reload (a run cut short between the write and the reload); a keepalived this run started read the config as
+    # written - recorded, not reloaded. The config passed keepalived's own --config-test before it was written. Before
+    # any reload: both Pis in the play, the VIP held by one. The holder's reload - its one planned move at most - waits
+    # for the other Pi ready to take the VIP (keepalived running, the VIP not on it, its own checks passing: a sick
+    # standby would take it and hand it back - two Nexus moves) and the holder read again (moved meanwhile: refused).
     - name: Keepalived's config as written and as last loaded
       ansible.builtin.shell: |
         set -o pipefail
@@ -566,8 +562,7 @@
       retries: 12
       delay: 5
       until: _ka_peer.stdout == 'READY'
-      # not in a preview: the check scripts it runs may be this run's own, not written yet (check_forgejo.sh's first
-      # deploy: its preview failed on the script missing, 2026-11-16)
+      # not in a preview: the check scripts it runs may be this run's own, not written yet
       when: _ka_any_pending and inventory_hostname != _ka_holder and not ansible_check_mode
 
     - name: Both Pis still in the play before the holder's reload
@@ -706,16 +701,15 @@
 
 # ─── The drop-in loaded where it is pending: a daemon-reload, no restart ───────────────────────────────────────────
 # The drop-in sets ExecStopPost alone, which systemd runs at keepalived's next stop from the unit as it holds it: a
-# daemon-reload applies it (checked on a running unit, 2026-10-08: its PID kept, the new ExecStopPost run at its stop) -
-# the restart it had moved the VIP for nothing. One that sets anything else needs keepalived restarted: refused here.
-# Pending, not "changed by this run": a run cut short after writing the drop-in and before its reload left it
-# unloaded, and the next run changed nothing.
+# daemon-reload applies it (its PID kept, the new ExecStopPost run at its stop) - a restart would move the VIP for
+# nothing. One that sets anything else needs keepalived restarted: refused here. Pending, not "changed by this run": a
+# run cut short after writing the drop-in and before its reload leaves it unloaded, and the next run changes nothing.
 - name: Keepalived's drop-in loaded where pending - a daemon-reload, no restart
   hosts: pi1,pi2
   become: true
   gather_facts: false
   tasks:
-    # by content, against what systemd last loaded for keepalived (a stamp): by the clock it was wrong both ways on the
+    # by content, against what systemd last loaded for keepalived (a stamp): by the clock it is wrong both ways on the
     # Pis, which have no RTC
     - name: A drop-in pending here - other than the one systemd holds for keepalived
       ansible.builtin.include_tasks: tasks/restart-pending.yml
@@ -728,7 +722,7 @@
     # the drop-in (written above) sets ExecStopPost alone - anything else would need keepalived restarted, one Pi at a
     # time: tests/ansible/unit/keepalived-pending holds it to that
     # systemd's own word too: an upgraded package (apt) leaves the unit needing a reload while the drop-in's record
-    # says current - read again then, as for a pending drop-in (it failed every run until a hand reloaded it)
+    # says current - read again then, as for a pending drop-in
     - name: Whether systemd needs keepalived's unit read again
       ansible.builtin.command:
         argv: [systemctl, show, keepalived, -p, NeedDaemonReload, --value]
@@ -787,7 +781,6 @@
           {{ inventory_hostname }}: {{ keepalived_status.stdout }}
 
 - name: Verify VIP reachable
-  # each Pi checked (pinned to pi1, the check was skipped without a word while pi1 was down)
   hosts: pis
   become: true
   gather_facts: false

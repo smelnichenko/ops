@@ -1,10 +1,10 @@
 ---
 # Caddy's package installed at the pin (caddy_version): Cloudsmith's source there for the install alone - a permanent
-# one made every apt run on the Pis (their package upgrades, setup-pi-services, setup-nexus...) fail while Cloudsmith did
-# not answer; removed even when the install fails (setup-caddy.yml removes it on every run as well: a run killed inside
-# this block skips its always). The package's own start and restart held back (policy-rc.d 101): Caddy restarted by
-# setup-caddy.yml's turns, under the Pi restart lock. Included by setup-caddy.yml where the package is absent (before its
-# unit names the binary) and by tasks/caddy-turn.yml to move an installed one to a new pin.
+# one makes every apt run on the Pis (their package upgrades, setup-pi-services, setup-nexus...) fail while Cloudsmith
+# does not answer; removed even when the install fails (setup-caddy.yml removes it on every run as well: a run killed
+# inside this block skips its always). The package's own start and restart held back (policy-rc.d 101): Caddy restarted
+# by setup-caddy.yml's turns, under the Pi restart lock. Included by setup-caddy.yml where the package is absent (before
+# its unit names the binary) and by tasks/caddy-turn.yml to move an installed one to a new pin.
 - name: Caddy installed at the pin - its source there for the install alone
   block:
     - name: The gpg tool, for the key's check
@@ -16,7 +16,7 @@
       ansible.builtin.include_tasks: apt-key-pinned.yml
       vars:
         apt_key_url: https://dl.cloudsmith.io/public/caddy/stable/gpg.key
-        apt_key_fingerprint: 65760C51EDEA2017CEA2CA15155B6D79CA56EA34  # Caddy Web Server's (read 2026-11-16)
+        apt_key_fingerprint: 65760C51EDEA2017CEA2CA15155B6D79CA56EA34  # Caddy Web Server's
         apt_key_dest: /usr/share/keyrings/caddy-stable-archive-keyring.gpg
         apt_key_dearmor: true
 

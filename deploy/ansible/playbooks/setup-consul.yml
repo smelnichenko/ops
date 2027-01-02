@@ -38,7 +38,7 @@
         path: /usr/local/bin/consul
       register: _consul_bin
 
-    # its zip checked against its pin before it is unpacked (an unarchive straight from the URL checked nothing); where
+    # its zip checked against its pin before it is unpacked (an unarchive straight from the URL checks nothing); where
     # Consul is installed, nothing fetched
     - name: Download Consul
       ansible.builtin.get_url:
@@ -77,12 +77,12 @@
 
     # The gossip key, kept - the one the running servers use: their keyring's primary key (Consul reads `encrypt` only
     # on its first start; its keyring in the data directory wins after, so a config key it never loaded is a dead key,
-    # and a server rebuilt from an empty data directory with it could not join). Where none runs (a first install),
-    # the key the configs share; generated only where neither exists. A new key each run changed every config, and the
-    # restart that followed took all three servers down at once. Running servers on different keys - or, none
+    # and a server rebuilt from an empty data directory with it could not join). Where none runs (a first install), the
+    # key the configs share; generated only where neither exists - a new key each run would change every config, and the
+    # restart that follows would take all three servers down at once. Running servers on different keys - or, none
     # running, configs with different keys - refuse.
-    # read on every server, whatever the run's --limit: a server rebuilt alone (--limit pi2) found no key among the
-    # play's hosts and wrote `encrypt = ""` - gossip unencrypted, never joining - and still passed
+    # read on every server, whatever the run's --limit: a server rebuilt alone (--limit pi2) would otherwise find no key
+    # among the play's hosts and write `encrypt = ""` - gossip unencrypted, never joining
     - name: The key each server's running Consul uses, and the one its config has
       ansible.builtin.shell:
         executable: /bin/bash
@@ -173,9 +173,9 @@
       check_mode: false  # a read
       when: _ufw.stat.exists
 
-    # the rules below are a Pi's: one without UFW skipped them, RPC and Serf left open to the LAN - and one with UFW
-    # inactive enforces none of them where Consul runs already (open to the LAN now). A first install's is enabled later
-    # in the same deploy (setup-vault-pi): refused, it failed every fresh install
+    # the rules below are a Pi's: without UFW they are skipped, RPC and Serf left open to the LAN - and a UFW that is
+    # inactive enforces none of them where Consul runs already. A first install's is enabled later in the same deploy
+    # (setup-vault-pi), so an inactive one is refused only where Consul runs
     - name: UFW on every Pi, active where Consul runs
       ansible.builtin.assert:
         that: >-
@@ -309,8 +309,8 @@
       retries: 3
       delay: 5
 
-    # pending, not just changed by this run: a run that failed after writing them and before the restart left the new
-    # config on disk and the old one running - the next run changed nothing and restarted nothing
+    # pending, not just changed by this run: a run that fails after writing them and before the restart leaves the new
+    # config on disk and the old one running - the next run changes nothing and restarts nothing
     - name: A restart pending here - the config or unit other than the running agent loaded
       ansible.builtin.include_tasks: tasks/restart-pending.yml
       vars:
@@ -473,7 +473,7 @@
         or (_consul_health is defined and _consul_health is not skipped and _consul_health is succeeded)
 
 # ─── Verify cluster ──────────────────────────────────────────────────────────
-# each Pi's view of the membership (on pi1 alone, the play was skipped without a word while pi1 was down)
+# each Pi's view of the membership
 - name: Verify Consul cluster
   hosts: pis
   become: true

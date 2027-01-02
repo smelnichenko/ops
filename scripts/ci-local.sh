@@ -2,9 +2,8 @@
 # ci-local.sh [step...] - ops' CI steps run here as Woodpecker runs them, before a push: each step of .woodpecker/ci.yaml
 # named (by default ansible-lint and ansible-unit - what every ops change must pass), in its own image, with its commands,
 # its environment and its memory limit, as the operator's user over this tree at the path CI's clone has. Read from
-# ci.yaml itself: what runs here is what CI runs (the unit suite alone missed a playbook's 162-column line - ops#93,
-# 2026-11-28). Never beside a copy run: the suite's 8 harnesses at once are a heavy run (the host guard's kill,
-# 2026-11-18).
+# ci.yaml itself: what runs here is what CI runs. Never beside a copy run: the suite's 8 harnesses at once are a heavy
+# run.
 # Usage: scripts/ci-local.sh [step...]   (task test:ci)
 # Env:   CI_LOCAL_DOCKER, CI_LOCAL_VIRSH (the harness's stubs; default docker, virsh)
 set -euo pipefail

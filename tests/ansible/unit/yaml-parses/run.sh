@@ -1,7 +1,6 @@
 #!/bin/bash
 # Every YAML file of the repo parses (its playbooks and task files, the Vagrant tests, the CI pipelines, the Taskfile,
-# the PromQL tests): ansible-lint reads only deploy/ansible/playbooks, and a test playbook broken by a plain scalar
-# holding ": " ran nowhere until a Pi hand test.
+# the PromQL tests): ansible-lint reads only deploy/ansible/playbooks.
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 PY=python3

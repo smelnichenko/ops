@@ -1,7 +1,6 @@
 #!/bin/bash
 # Every Helm repository task runs in check mode too (check_mode: false): it only writes the node's local chart index,
-# and a step's preview (check mode) then installs against the index as it is. Skipped there, 11-cilium's preview
-# (2026-10-13) asked ten's index of April 2 for cilium 1.19.8 and failed - the real run refreshes it first.
+# and a step's preview (check mode) then installs against the index as it is.
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 PY=python3

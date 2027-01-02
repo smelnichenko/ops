@@ -1,5 +1,5 @@
 ---
-# The second copy of the Pi backup store, on karabas (the operator, 2026-12-13): every bucket the Pis' versitygw serves
+# The second copy of the Pi backup store, on karabas: every bucket the Pis' versitygw serves
 # (CNPG's base backups and WAL, Velero's, ten's etcd snapshots, Scylla's, the Pis' own tier 0) mirrored nightly into
 # the ZFS dataset karabas/backup - other disks, another machine than the Pis' Gluster - and a dated read-only snapshot
 # taken after each good run, kept copy_keep_days. files/backup-copy.sh syncs (as the unprivileged user backup-copy) and

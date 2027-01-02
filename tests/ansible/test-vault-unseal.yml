@@ -1,14 +1,13 @@
 ---
 # Test Vault auto-unseal resilience
 #
-# Simulates the cold-boot sequence that has broken vault-unseal three
-# different ways (the whole sequence happened on 2026-04-20):
-#   1. Infinite `until vault status` loop — spun forever on rc=2
-#   2. Consul race — unseal script ran before Consul leader elected
-#   3. JSON pretty-print grep — vault 1.21.3 renders `"sealed": true`
-#      with a space, grep pattern had no space, `if` block skipped
+# Simulates the cold-boot sequence, which can break vault-unseal three ways:
+#   1. Infinite `until vault status` loop — spins forever on rc=2
+#   2. Consul race — the unseal script runs before a Consul leader is elected
+#   3. JSON pretty-print grep — vault renders `"sealed": true` with a
+#      space; a grep pattern without it skips the `if` block
 #
-# The single test below catches all three regressions: it stops
+# The single test below catches all three: it stops
 # consul + vault + vault-unseal on a Pi, starts them together as
 # systemd does on boot, then asserts vault is UNSEALED within 60s.
 # A bug in any of the three layers above makes this assertion fail.
@@ -85,8 +84,7 @@
           - "'Unseal Progress' in vu_journal.stdout or 'Sealed             false' in vu_journal.stdout"
         fail_msg: |
           vault-unseal service exited cleanly but never reported an
-          unseal attempt. This was the 2026-04-20 JSON-grep bug:
-          script silently skipped the `if` block. Check
+          unseal attempt: the script skipped its `if` block. Check
           /etc/vault-unseal/unseal.sh — the sealed-check must use
           `vault status` exit code (rc=2), not a JSON grep.
 

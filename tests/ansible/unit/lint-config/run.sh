@@ -1,7 +1,7 @@
 #!/bin/bash
 # The repo's .ansible-lint, as CI's lint step applies it, on two fixture playbooks: a module argument the module does
-# not document (apt's download_only - the full run 2026-10-07 found it only at step 14) fails the lint; the same task
-# without it passes. The args rule is experimental: enabled, it only warned (warn_list's default), and a warning passed.
+# not document (apt's download_only) fails the lint; the same task without it passes. The args rule is experimental: it
+# only warns while warn_list keeps its default, and a warning passes.
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 command -v ansible-lint > /dev/null || { echo "FAIL no ansible-lint here"; echo "lint-config: 1 FAILED"; exit 1; }

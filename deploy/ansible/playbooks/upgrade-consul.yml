@@ -5,7 +5,7 @@
 # - a server does not leave the raft on it), its binary replaced, started. Before anything: three voters, one leader,
 # autopilot healthy (also checked when nothing is to do), each binary on disk the one its agent runs; a snapshot of the
 # whole state (Vault's storage, Patroni's leader keys) into /var/backups/consul-upgrade on pi1, inspected - never off
-# the Pis (the nightly tier-0 backup covers a lost Pi; the operator, 2026-11-30); the running binary kept beside the new
+# the Pis (the nightly tier-0 backup covers a lost Pi); the running binary kept beside the new
 # (/usr/local/bin/consul-<ver>). After: every server on the version, three voters, one leader, autopilot healthy - and
 # Vault (its storage) answering on both Pis. The way back: that binary and the snapshot together - an old binary may not
 # read what the new one wrote - by restore-consul.yml (task deploy:consul:way-back, rehearsed by task

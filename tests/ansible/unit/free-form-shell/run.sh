@@ -2,11 +2,9 @@
 # Every free-form task (shell, command, raw, script - Ansible's own FREEFORM_ACTIONS; the script as the module's string
 # value) reaches the shell as written: run through Ansible's own parser of free-form arguments (parse_kv), it is the
 # YAML's text exactly but for line continuations, which bash joins the same way. Every task of every play section and
-# block (tests/ansible/unit/plays.py's walk); a file Ansible cannot read fails it. A token ending in a backslash made
-# the parser join the next line into it: in the Keycloak restore a comment's `\` swallowed the printf that writes
-# .pgpass, and psql waited at a password prompt for good (full run 2026-10-07 15:11). An apostrophe in a comment broke
-# two playbooks' parsing the same way before. The dict form (cmd:) is not parsed so; a key=value the parser would take
-# as its own (chdir=, creates=) is named too.
+# block (tests/ansible/unit/plays.py's walk); a file Ansible cannot read fails it. A token ending in a backslash makes
+# the parser join the next line into it; an apostrophe in a comment breaks the parsing the same way. The dict form
+# (cmd:) is not parsed so; a key=value the parser would take as its own (chdir=, creates=) is named too.
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 PY=python3

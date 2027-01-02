@@ -41,9 +41,9 @@ all:
     k8s_upgrade_ignore_preflight_errors_override: CoreDNSUnsupportedPlugins
     # Argo CD's egress to Forgejo (setup-argocd.yml): the Pi VMs and their VIP
     forgejo_cidrs: ["192.168.56.20/32", "192.168.56.21/32", "{{ keepalived_vip }}/32"]
-    # The pmon.dev names production resolves to the Pi VIP (from ten and the Pis, 2026-10-02; every other one is ten's
-    # gateway). The Vagrant copy answers them with its own VIP: the Pis in /etc/hosts (tests/ansible/isolate-pis.yml),
-    # the cluster in CoreDNS (tests/ansible/copy/isolate-cluster.yml).
+    # The pmon.dev names production resolves to the Pi VIP (every other one is ten's gateway). The Vagrant copy
+    # answers them with its own VIP: the Pis in /etc/hosts (tests/ansible/isolate-pis.yml), the cluster in CoreDNS
+    # (tests/ansible/copy/isolate-cluster.yml).
     pi_served_names: [auth, git, vault, nexus, nexus-docker]
 
     # ── Test-only credential fixtures ──────────────────────────────────────
@@ -53,15 +53,14 @@ all:
     forgejo_admin_user: "forgejo_admin"
     forgejo_admin_password: "vagrant-forgejo-pw"
     forgejo_admin_email: "admin@pmon.dev"
-    # pinned as production pins them (.env): both Pis share one set, and setup-pi-services no longer strips the ones
-    # each Forgejo generated (a rewrite and a restart every run). Vagrant-only values (forgejo generate secret)
+    # pinned as production pins them (.env): both Pis share one set. Vagrant-only values (forgejo generate secret)
     forgejo_internal_token: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJuYmYiOjE3OTEyMDYzNzZ9.za8fkb-2uen_bmUOJBN_Dq1V2LS93TQctL-k-CTA8hQ"
     forgejo_jwt_secret: "TXXLXLM6p0RFNp0xcFVQiEbsQd7tcz8Dq5carUDyhQY"
     forgejo_secret_key: "sDzwBlVnu-9Vofiq4-v8vbkGPa5JUvxbrdjGuHyIfpB"
     # Vagrant: Forgejo through the VIP (keepalived_vip - both Pis run it), no DNS / TLS in front.
     # Override the hardcoded prod URLs from setup-pi-services.yml so the
-    # registry's WWW-Authenticate redirect points back at the same host. pi1's own address made pi1 the copy's one way
-    # in: down, Forgejo (Argo, Woodpecker, the registry) was gone while pi2 served the VIP
+    # registry's WWW-Authenticate redirect points back at the same host. Never pi1's own address: with pi1 down,
+    # Forgejo (Argo, Woodpecker, the registry) would be gone while pi2 serves the VIP
     forgejo_domain: "{{ keepalived_vip }}"
     # setup-argocd: the Vagrant Forgejo (its port, plain http), no certificate check, no ingress - the Vagrant copy's
     # own, never a playbook's argument (a production run would carry them to ten). Single sign-on configured and checked

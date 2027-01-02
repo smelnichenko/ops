@@ -1,8 +1,7 @@
 #!/bin/bash
 # A base backup after a PostgreSQL major upgrade is taken on the new major: postgres-base-backup.yml, given a major
-# (pg_major), fails unless the cluster's primary runs it - its conditions as Ansible evaluates them (an old major still
-# running made a backup the new one cannot replay, its archiving proven all the same); with none any major. The
-# Vagrant copy's check (test:copy:check) passes none: it proves the backup of whatever the copy runs.
+# (pg_major), fails unless the cluster's primary runs it - its conditions as Ansible evaluates them; with none any
+# major. The Vagrant copy's check (test:copy:check) passes none: it proves the backup of whatever the copy runs.
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 PY=python3

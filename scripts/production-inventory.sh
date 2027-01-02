@@ -25,7 +25,7 @@ work=$(mktemp -d "$ops/.copy/production-inventory.XXXX")
 trap 'rm -rf "$work"' EXIT
 
 # the namespaces the copy does not have: the test environment's, and the preview environments open now
-# (the list read first, on its own: an ssh that failed inside the pipeline read as "no preview open")
+# (the list read first, on its own: an ssh failing inside the pipeline would read as "no preview open")
 namespaces=$("${ssh_[@]}" "$ten" 'kubectl get namespaces -o name')
 [ -n "$namespaces" ] || { echo "ten listed no namespace"; exit 1; }
 previews=$(sed 's#^namespace/##' <<< "$namespaces" | { grep -E '^schnappy-pr-[0-9]+$' || true; } | tr '\n' ' ')

@@ -3,8 +3,8 @@
 # time), rendered by Ansible's templar: with a stamp, the content decides - equal is current, different is pending, a
 # file written with the clock ahead (mtime in the future) is current while its content is what was loaded; with no
 # stamp yet, the clock once - a file newer than the start is pending, an older one current; a service this run started
-# from inactive runs the files as they are - current, a stale stamp notwithstanding (it restarted a service it had just
-# started). Its second line is the content's sha256.
+# from inactive runs the files as they are - current, a stale stamp notwithstanding. Its second line is the content's
+# sha256.
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 PY=python3
@@ -41,8 +41,8 @@ def check(name, got, want):
     global fails
     fails += got != want
     print(f"{'PASS' if got == want else 'FAIL'} {name}" + ("" if got == want else f": got {got}, want {want}"))
-# every time relative to now - a fixed date aged the test out (the files are written as it runs): the files a day old,
-# the service started two days ago (before them) or twelve hours ago (after them)
+# every time relative to now (the files are written as it runs): the files a day old, the service started two days ago
+# (before them) or twelve hours ago (after them)
 day = 86400
 for f in (conf, unit):
     os.utime(f, (time.time() - day, time.time() - day))

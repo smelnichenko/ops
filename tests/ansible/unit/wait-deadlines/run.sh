@@ -1,8 +1,8 @@
 #!/bin/bash
 # A wait loop in a playbook's script (for _ in $(seq N) ... sleep) ends at its stated time, not after N tries: each
-# try can itself take its client's timeout (Keycloak's "240 s" ran up to 24 minutes - 120 tries of curl's 10 s and the
-# sleep). Each such loop also reads a deadline from /proc/uptime (a clock nothing sets back) and stops at it; the time
-# its message or comment states is that deadline's. A fixture shows the walk finds a loop without one.
+# try can itself take its client's timeout. Each such loop also reads a deadline from /proc/uptime (a clock nothing sets
+# back) and stops at it; the time its message or comment states is that deadline's. A fixture shows the walk finds a
+# loop without one.
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 PY=python3

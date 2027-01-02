@@ -14,8 +14,7 @@
 #     takes them from .env (the Vagrant copy's placeholders), a sealed Vault refuses.
 # Needs hvac (the hashi_vault modules): the CI image has it; where it is missing this says SKIPPED.
 set -u
-# its cases in four parts, a harness each (ci-bot-2, -3 and -4 run this with CI_BOT_PART): ~45 playbook runs in a
-# row were the unit step's critical path
+# its cases in four parts, a harness each (ci-bot-2, -3 and -4 run this with CI_BOT_PART)
 PART=${CI_BOT_PART:-1}
 NAME=ci-bot; [ "$PART" = 1 ] || NAME=ci-bot-$PART
 H=$(cd "$(dirname "$0")/../ci-bot" && pwd)
@@ -32,8 +31,7 @@ unset ANSIBLE_CONFIG
 W=$(mktemp -d)
 trap 'rm -rf "$W"' EXIT
 cd "$ROOT" || exit 1
-# its own limit, 30 min: 15 killed it silently in CI on a busy ten (2026-10-27, pipelines 887-888: the step 1137 s, its
-# 4 CPUs shared with a 20-core load) - locally ~5 min; Woodpecker's own limit is 60. Reached, it says so
+# its own limit, 30 min (Woodpecker's own is 60). Reached, it says so
 LIMIT=${CI_BOT_LIMIT_S:-1800}
 PYTHONDONTWRITEBYTECODE=1 timeout "$LIMIT" "$PY" -B "$H/drive.py" "$AP" "$W" "$PART" "$NAME"
 rc=$?

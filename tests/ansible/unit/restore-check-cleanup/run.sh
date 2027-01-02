@@ -2,8 +2,8 @@
 # The cleanup of a Postgres side cluster - restore-check.yml's (the recovering block's always:) - as the file holds it,
 # run by ansible-playbook on localhost, its steps stubbed and
 # logged: the side cluster removed, then its policies, and restore-check's Backup object - also when removing the side
-# cluster fails (it outlived its bound), or the Backup's removal does: a failed task in always: ended the cleanup
-# there, the rest left behind.
+# cluster fails (it outlived its bound), or the Backup's removal does: a failed task in always: ends the cleanup there,
+# the rest left behind.
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 AP=$(command -v ansible-playbook || echo deploy/ansible/venv/bin/ansible-playbook)

@@ -1,9 +1,7 @@
 #!/bin/bash
-# Forgejo's config on the Pis (setup-pi-services.yml): no sign-up, no git over SSH and no keys file for the Pis' sshd -
-# DISABLE_SSH alone left Forgejo writing it (a key added, the admin's resync) and its doctor's default checks failing on
-# it missing (Forgejo 15's source, 2026-11-15); a narrow run (deploy:pi-services -- --tags forgejo-config) reaching
-# every fact the config names; Forgejo's restart pending by content until it ran (a restart that failed or was refused
-# left the old process, a re-run notifying nothing), its record written only after it.
+# Forgejo's config on the Pis (setup-pi-services.yml): no sign-up, no git over SSH and no keys file for the Pis' sshd; a
+# narrow run (deploy:pi-services -- --tags forgejo-config) reaching every fact the config names; Forgejo's restart
+# pending by content until it ran, its record written only after it.
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 PY=python3

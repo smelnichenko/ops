@@ -390,8 +390,7 @@ rc, out = loop("plain", "--minutes", "0.02", "--restart-quiet", "0", apps=A + [b
 check("  an error one poll only (Argo retried by itself): nothing refreshed",
       [x for x in out.splitlines() if x.startswith("ANNOTATED ")], [], out)
 # Argo 3.3 never auto-syncs an app again whose last operation has no results ("Already attempted sync: sync does not
-# have any results"; the copy 2026-10-11: a status update from an older copy of the app, under load, nulled a finished
-# operation's results) - with --sync-stalled, two polls running so, that app synced by its .operation, once: never
+# have any results") - with --sync-stalled, two polls running so, that app synced by its .operation, once: never
 # pruning, its retry policy, the polled resourceVersion a precondition
 stalled = app("c")
 stalled["metadata"]["resourceVersion"] = "4711"
@@ -570,7 +569,7 @@ rc, out = run(A, [pod("db-2", "d2", 2, owner="db"), pod("web-3", "w3", 0, owner=
               "--step", "07")
 check("another workload restarting a step later: green (one step of its own)", rc, 0, out)
 
-# control-plane upgrades in a row (steps 42 and 43): every leader-elected controller restarts in both, not after
+# control-plane upgrades in a row: every leader-elected controller restarts in both, not after
 H2 = os.path.join(work, "history-control-plane.json")
 run(A, [pod("op", "o1", 0)], "--restart-history", H2, "--step", "41")
 rc, out = run(A, [pod("op", "o1", 1)], "--restart-history", H2, "--step", "42", "--restarts-expected")
@@ -633,8 +632,8 @@ for stage, expected, want in (("playbook-1", True, True), ("playbook-1", False, 
     check(f"  --restarts-expected: stage {stage or 'none'}, asked {expected}", "--restarts-expected" in argv, want)
 
 # the settle's values reach the script as given (the copy's deciding settles: the Taskfile's COPY_SETTLE) and are the
-# playbook's own by default - a wiring that dropped one ran every settle at the script's; both read from where they are
-# set, never restated here
+# playbook's own by default - a wiring that dropped one would run every settle at the script's; both read from where
+# they are set, never restated here
 import re as _re
 copy_settle = dict(_re.findall(r"-e (\w+)=(\d+)", yaml.safe_load(open("Taskfile.yml"))["vars"]["COPY_SETTLE"]))
 check("the copy's deciding settle sets all three", sorted(copy_settle), ["poll_seconds", "restart_quiet", "stable_polls"])
@@ -647,9 +646,8 @@ for given, want in (({}, defaults),
           got, want)
 
 # every settle of the copy that keeps the restart history labels its stage anew (build-, change-, check-<time>): one
-# label used again records no new restart and compares with the stage before its first use - the copy's fixed `build`
-# and `change` never caught a crash loop; test:copy:check's own settle is a stage too (a change's crash loop is caught
-# there, one stage after)
+# label used again records no new restart and compares with the stage before its first use; test:copy:check's own settle
+# is a stage too (a change's crash loop is caught there, one stage after)
 tasks_ = yaml.safe_load(open("Taskfile.yml"))["tasks"]
 labels = {}
 for name, t in tasks_.items():

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # vagrant-inventory.sh - the Vagrant copy's version inventory into .copy/vagrant-inventory.txt: the node's
 # (scripts/version-inventory.sh, the isolation probe's namespace left out - it belongs to the test, not to production)
-# and each Pi's (scripts/version-inventory-pi.sh). Any host failing fails the whole run (a loop's status used to be
-# its last host's). With VAGRANT_SSH_CONFIG set, plain ssh with that config (several callers at once); else vagrant ssh.
+# and each Pi's (scripts/version-inventory-pi.sh). Any host failing fails the whole run (a loop's own status is its
+# last host's). With VAGRANT_SSH_CONFIG set, plain ssh with that config (several callers at once); else vagrant ssh.
 set -euo pipefail
 ops=$(cd "$(dirname "$0")/.." && pwd)
 cd "$ops"

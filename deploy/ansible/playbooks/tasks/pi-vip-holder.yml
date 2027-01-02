@@ -2,7 +2,7 @@
 # The Pi holding the VIP (keepalived_vip) as pi_vip_holder: what reaches the Pis' services through the VIP (the backup
 # store, Keycloak, Forgejo) works from there, and a task pinned to the first Pi fails whenever that Pi is down while
 # the VIP serves from the other. Read once for the whole play, by its first host, every host deciding on that one
-# reading (read by each, a VIP moving between the reads let two Pis each see one holder, a different one; run_once
+# reading (read by each, a VIP moving between the reads lets two Pis each see one holder, a different one; run_once
 # cannot: with a Pi unreachable it ends the play for every host). Fails closed: no Pi
 # holding it (nothing to work from), both holding it (a split keepalived), a Pi's read failing (not "holds nothing"),
 # and - a Pi unreachable, so unread - another host answering for the VIP beside the holder (the holder's duplicate

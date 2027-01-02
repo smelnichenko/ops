@@ -1,8 +1,8 @@
 #!/bin/bash
 # The Pi holding the VIP (tasks/pi-vip-holder.yml), each Pi's `ip` stubbed (its own PATH, through its own interpreter)
-# and an unreachable Pi's ssh refused: the holder found whichever Pi it is, also while the other is down (the case a
-# task pinned to the first Pi failed); no Pi holding it and both holding it refused, saying so; an address the VIP
-# is the start of (192.168.11.50 for .5) is not it; the VIP's prefix length whatever it is (production's is /24).
+# and an unreachable Pi's ssh refused: the holder found whichever Pi it is, also while the other is down; no Pi holding
+# it and both holding it refused, saying so; an address the VIP is the start of (192.168.11.50 for .5) is not it; the
+# VIP's prefix length whatever it is (production's is /24).
 set -u
 H=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$H/../../../.." && pwd)
@@ -114,7 +114,7 @@ only() {  # name, pi1's address, pi2's address, want (the hosts that went on), [
 }
 : > "$W/ip-calls"
 only "vip-holder-only: pi1 holds it - pi1 alone goes on" 192.168.11.5/24 "" "WENT ON pi1 "
-# one reading for the whole play (each host reading the VIP itself, a move between the reads let two Pis each see a
+# one reading for the whole play (each host reading the VIP itself, a move between the reads lets two Pis each see a
 # different holder): each Pi asked once, not once for every host of the play
 check "  one reading: each Pi asked once" "$(sort "$W/ip-calls" | uniq -c | awk '{print $1}' | paste -sd,)" "1,1"
 only "  pi2 holds it - pi2 alone goes on" "" 192.168.11.5/24 "WENT ON pi2 "
@@ -153,19 +153,19 @@ PYCHK
 )
   check "$book: on the Pis, the VIP's Pi alone" "$r" True
 done
-# and nothing pins the first Pi any more: groups['pis'] | first (or [0], or groups.pis), a play or a delegation to pi1
-# by name - each failed whatever ran there while that Pi was down; the VIP's Pi (this task), or run_once on the play's
-# Pis, instead. Pinned by design, and only these: setup-vault-pi (Vault initialised on pi1, its shares and token copied
-# from there), setup-nexus (the one-time bootstrap, its sentinel on the shared volume - a re-run skips it), setup-gluster
-# (a backup volume created from one peer, its bricks on both - none made with a Pi down), setup-patroni and its
-# Keycloak restore (a first install's dump, written on pi1's own disk by the Postgres it replaces)
+# and nothing pins the first Pi: groups['pis'] | first (or [0], or groups.pis), a play or a delegation to pi1 by name -
+# each fails whatever runs there while that Pi is down; the VIP's Pi (this task), or run_once on the play's Pis,
+# instead. Pinned by design, and only these: setup-vault-pi (Vault initialised on pi1, its shares and token copied from
+# there), setup-nexus (the one-time bootstrap, its sentinel on the shared volume - a re-run skips it), setup-gluster (a
+# backup volume created from one peer, its bricks on both - none made with a Pi down), setup-patroni and its Keycloak
+# restore (a first install's dump, written on pi1's own disk by the Postgres it replaces)
 pinned=$(grep -rnE "groups(\[.pis.\]|\.pis) *(\| *first|\[0\])|^ *(hosts|delegate_to): *[\"']?pi1[\"']? *$" \
   "$ROOT/deploy/ansible" --include='*.yml' | grep -v '/venv/' \
   | grep -vE "/playbooks/(setup-vault-pi|setup-nexus|setup-gluster|setup-patroni|tasks/patroni-keycloak-restore)\.yml:")
 check "no playbook pins the first Pi (but Vault's init, Nexus's bootstrap, Gluster's volumes, Patroni's first install)" \
   "$pinned" ""
-# every verify play checks each Pi (on pi1 alone it was skipped without a word while pi1 was down) - Gluster's backup
-# volumes' aside (their creation's, above); the agent boxes' verification checks every machine of its own group
+# every verify play checks each Pi - Gluster's backup volumes' aside (their creation's, above); the agent boxes'
+# verification checks every machine of its own group
 unverified=$(python3 - "$ROOT/deploy/ansible/playbooks" <<'PYVER'
 import glob, sys, yaml
 for f in sorted(glob.glob(sys.argv[1] + "/*.yml")):
@@ -176,9 +176,8 @@ for f in sorted(glob.glob(sys.argv[1] + "/*.yml")):
 PYVER
 )
 check "every verify play on each Pi" "$unverified" ""
-# Gluster's status and heal take the volume's cluster-wide lock: a play running them on both Pis at once had one refused
-# (pi2 left setup-gluster, its backup volumes never mounted - the full run of 2026-10-16): such a play one Pi at a time,
-# and each such read asked again while the lock is held
+# Gluster's status and heal take the volume's cluster-wide lock: a play running them on both Pis at once has one
+# refused: such a play one Pi at a time, and each such read asked again while the lock is held
 locked=$(cd "$ROOT" && python3 - <<'PYGL'
 import glob, re, yaml
 for f in sorted(glob.glob("deploy/ansible/playbooks/*.yml")):

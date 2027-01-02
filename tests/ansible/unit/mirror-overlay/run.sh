@@ -1,9 +1,9 @@
 #!/bin/bash
 # scripts/vagrant-gitops-mirror.py's overlay: the address rewrite's digit guard (192.168.11.20 is not ten's .11.2 with a
 # 0 after it); overlay_infra dropping what the copy leaves out and pointing every app at the copy's Forgejo (repo URL,
-# the Vagrant value files) - and leaving production's sync waves as infra holds them (it rewrote eight to fixed values,
-# undoing a change that moved one); a change that touches what the overlay drops or replaces refused (it would pass
-# untested), main never; the overlay read from the repo's own directory.
+# the Vagrant value files) - and leaving production's sync waves as infra holds them; a change that touches what the
+# overlay drops or replaces refused (it would pass untested), main never; the overlay read from the repo's own
+# directory.
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 exec python3 - "$PWD" <<'PY_MIRROR_OVERLAY'
@@ -58,8 +58,7 @@ check("overlay_infra: the app's repo URL the copy's Forgejo, none of production'
 check("overlay_infra: the Vagrant value file after the app's, missing ones ignored",
       ("- $values/clusters/production/cert-manager/values.vagrant.yaml" in got,
        "ignoreMissingValueFiles: true" in got), (True, True))
-# the overlay the mirror copies over infra is the repo's own: a path left at the directory's old name (tests/ansible/
-# upgrade, before the directory's rename) copied nothing, every case above passing on its fixture
+# the overlay the mirror copies over infra is the repo's own
 check("the overlay it copies is the repo's (its Vagrant values among it)",
       os.path.isfile(os.path.join(m.OVERLAY, "infra/clusters/production/schnappy-production-apps/values.vagrant.yaml")),
       True)

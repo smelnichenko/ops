@@ -2,7 +2,7 @@
 # Production's LAN (ten and the Pis: its IPv4 and IPv6 prefixes, ten's addresses, the VIP) said once, in
 # deploy/ansible/vars/production-lan.yml: what production's firewalls open to (setup-nexus, setup-vault-pi) and what
 # the Vagrant copy's isolations drop (isolate-pis, isolate-cluster) - each play reads that file, and no playbook of
-# deploy/ or tests/ansible restates its prefixes (seven places did: one changed, the others left behind).
+# deploy/ or tests/ansible restates its prefixes.
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 PY=python3

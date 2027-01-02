@@ -23,8 +23,8 @@ setup_vault_eso() {
   log "Configuring ESO → Pi Vault connection..."
 
   # the first Pi whose Vault serves - unsealed (VAULT_PIS, both by default): Vault and its root token are on both
-  # (setup-vault-pi) - pinned to pi1, this step (DR step 5 too) failed while pi1 was down and pi2 served; a Pi that
-  # answers with its Vault sealed (a reboot before its unseal) is passed over too. VAULT_PI names one
+  # (setup-vault-pi); a Pi that answers with its Vault sealed (a reboot before its unseal) is passed over. VAULT_PI
+  # names one
   local VAULT_PI="${VAULT_PI:-}" pis="${VAULT_PIS:-192.168.11.4 192.168.11.6}" pi
   if [[ -z $VAULT_PI ]]; then
     for pi in $pis; do
@@ -39,8 +39,8 @@ setup_vault_eso() {
       || { err "No Pi's Vault serves ($pis: down, or sealed): Vault not reached"; return 1; }
     log "Vault through ${VAULT_PI} (the first Pi whose Vault serves)"
   fi
-  # the cluster that Vault serves (K8S_EXPECTED: another pairing): a kube context left on another wrote that one into
-  # production's Vault, and the applies below landed there
+  # the cluster that Vault serves (K8S_EXPECTED: another pairing): a kube context left on another would write that one
+  # into production's Vault, and the applies below would land there
   local K8S_EXPECTED="${K8S_EXPECTED:-https://192.168.11.2:6443}"
   local K8S_CA K8S_HOST
   K8S_CA=$(kubectl config view --minify --raw -o jsonpath='{.clusters[0].cluster.certificate-authority-data}') \
@@ -70,20 +70,19 @@ setup_vault_eso() {
   # this run's own directory, removed however the step ends
   trap 'rm -rf "$work"; trap - RETURN' RETURN
 
-  # Vault's CA read from the Pi now, never a copy kept in a world-writable directory: a planted one made the cluster
-  # trust another Vault
+  # Vault's CA read from the Pi now, never a copy kept in a world-writable directory: a planted one would make the
+  # cluster trust another Vault
   if ! ssh "sm@${VAULT_PI}" "sudo cat /etc/vault.d/tls/ca-cert.pem" > "$work/vault-ca.pem" \
       || [[ ! -s "$work/vault-ca.pem" ]]; then
     err "Cannot read Vault's CA from the Pi (/etc/vault.d/tls/ca-cert.pem)"
     return 1
   fi
 
-  # each step checked and said: bootstrap.sh runs without set -e (`all` goes on past a failed component), and a
-  # failed apply went by unnoticed - the Pi's Vault then configured for a cluster that does not trust it
+  # each step checked and said: bootstrap.sh runs without set -e, and a failed apply would go by unnoticed - the Pi's
+  # Vault then configured for a cluster that does not trust it
   local VAULT_CA_B64
   VAULT_CA_B64=$(base64 -w0 < "$work/vault-ca.pem") || { err "Cannot encode Vault's CA"; return 1; }
 
-  # Create Vault CA secret in external-secrets namespace
   if ! kubectl apply -f - <<EOF
 apiVersion: v1
 kind: Secret
@@ -214,7 +213,7 @@ eso_switch_proven() {
 # reconcile that saw it began after the annotation, so after Vault's write; a sync already running when Vault was
 # written refreshes with the version from before. ESO writes the version on a successful sync alone: one never synced
 # (a rebuilt cluster, DR step 5) has none before - any version since is its first sync. Read with a separator (empty
-# fields shifted a whitespace split); a read that fails is never "refreshed"
+# fields would shift a whitespace split); a read that fails is never "refreshed"
 eso_refreshed() {
   local es=$1 line before now ready end
   local path='{.status.syncedResourceVersion}|{.status.conditions[?(@.type=="Ready")].status}'

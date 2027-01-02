@@ -1,7 +1,7 @@
 #!/bin/bash
 # setup-vault-pi.yml's firewall for Vault's cluster port (8201: request forwarding and HA between the two Vaults): open
 # to the two Pis only. 8200 (the API) opened to both Pis too: setup-consul's step-down reads both Vaults from the Pi
-# holding the root token (today through an older LAN-wide rule, the operator's to close).
+# holding the root token.
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 PY=python3

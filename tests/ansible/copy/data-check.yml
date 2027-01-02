@@ -16,8 +16,8 @@
 #
 # Both first wait until CNPG has finished: the cluster healthy with every instance ready, each instance pod run by the
 # operator version now running (annotation cnpg.io/operatorVersion = the operator image's tag). After an operator
-# upgrade Argo is green at once while CNPG restarts the instances a minute later (Vagrant 2026-10-03, the CNPG upgrade: the
-# checks ran while it did). -e cnpg_operator_version=<v> overrides the version waited for (to prove the wait bites).
+# upgrade Argo is green at once while CNPG restarts the instances a minute later.
+# -e cnpg_operator_version=<v> overrides the version waited for (to prove the wait bites).
 #
 # Why: a CNPG operator upgrade restarts every instance in place (and the PostgreSQL 18 step rewrites the data
 # directory); the smoke test only proves the apps answer, not that the rows are still there.
@@ -244,8 +244,7 @@
       until: _kafka.rc == 0 and _kafka.stdout == 'True ' ~ _strimzi.stdout.split(':')[-1]
 
     # every KafkaTopic reconciled at its generation: Argo reads each Healthy whatever its state (setup-argocd's health
-    # check), so a topic operator that stopped reconciling under a new Strimzi went unseen (the data-operators review,
-    # 2026-11-29)
+    # check), so a topic operator that stops reconciling under a new Strimzi is seen nowhere else
     - name: Every KafkaTopic Ready, reconciled at its generation
       ansible.builtin.shell: |
         set -euo pipefail
@@ -366,9 +365,8 @@
       changed_when: false
 
     # every ScyllaCluster of the cluster, not only the app's: Manager's own backend cluster (scylla-manager) is the
-    # operator's too, and Degraded read - a certificate or a Manager sync failing under a new operator left Available
-    # and not Progressing; each pod has each operator container, at the operator's image (none found was a pass) - the
-    # data-operators review, 2026-11-29
+    # operator's too, and Degraded read - a certificate or a Manager sync failing under a new operator leaves Available
+    # and not Progressing; each pod has each operator container, at the operator's image (none found is no pass)
     - name: The operator has finished, every ScyllaCluster - each rack updated, ready, at its version; Available, not
         Progressing, not Degraded; every pod's operator containers there, at the operator's image
       ansible.builtin.shell: |

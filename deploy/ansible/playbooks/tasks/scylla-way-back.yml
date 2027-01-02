@@ -182,9 +182,9 @@
   until: _wb_op.stdout | length == 0
   when: not ansible_check_mode
 
-# selfHeal recreates what is missing but runs no hook: the schema Job stayed the old one, the rebuilt cluster empty (the
-# copy, 2026-11-22) - a sync started here runs the app's hooks, the chart's schema Job among them (prune off, as the
-# app's own policy; its sync options copied from it)
+# selfHeal recreates what is missing but runs no hook: the schema Job stays the old one, the rebuilt cluster empty - a
+# sync started here runs the app's hooks, the chart's schema Job among them (prune off, as the app's own policy; its
+# sync options copied from it)
 - name: Argo syncs the app - its hooks with it, the chart's schema Job creating the rebuilt cluster's schema
   ansible.builtin.command: >-
     {{ kubectl }} -n argocd patch applications.argoproj.io {{ argo_app }} --type merge -p
@@ -213,10 +213,10 @@
     restore_snapshot: "{{ way_back_snapshot }}"
     restore_keyspaces: "{{ way_back_keyspaces }}"
 
-# the cluster's clients: their drivers keep the address the replaced cluster's client Service had - chat retried it every
-# minute and never came back (the copy, 2026-11-22: the Service recreated with the cluster, a new ClusterIP). Each
-# deployment of the namespace whose containers name the cluster restarted, its rollout waited for (chat builds its CQL
-# session at start: ready is connected)
+# the cluster's clients: their drivers keep the address the replaced cluster's client Service had (the Service is
+# recreated with the cluster, a new ClusterIP) and never come back on their own. Each deployment of the namespace whose
+# containers name the cluster restarted, its rollout waited for (chat builds its CQL session at start: ready is
+# connected)
 - name: The cluster's clients - the deployments whose containers name it
   ansible.builtin.shell: |
     set -euo pipefail

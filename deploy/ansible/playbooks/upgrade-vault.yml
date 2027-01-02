@@ -58,7 +58,7 @@
 
     # the break-glass from 2.0 on: sys/rekey and sys/generate-root need a token besides the key shares (HashiCorp's 2.0.0
     # notes) - the root token kept on each Pi (setup-vault-pi writes it, backup-vault-keys copies it off) must work
-    # before any version move, or a lost one leaves a Vault that unseals but cannot be administered (operator 2026-11-27)
+    # before any version move, or a lost one leaves a Vault that unseals but cannot be administered
     - name: The root token works here (vault token lookup)
       ansible.builtin.shell:
         executable: /bin/bash

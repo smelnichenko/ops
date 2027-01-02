@@ -4,13 +4,12 @@
 # Provides HTTPS termination for Pi-hosted services using the cluster's
 # *.pmon.dev wildcard cert (issued + auto-renewed by cert-manager via the
 # Porkbun webhook), installed here from the pmon-dev-wildcard-tls secret.
-# Caddy serves the file cert directly and obtains no per-host certs via ACME
-# (that was a Porkbun DNS plugin's, retired 2026-06-21: it read the zone of a
-# .dev name as "dev" and every renewal failed). A per-Pi systemd timer
-# (caddy-wildcard-sync) re-pulls the wildcard from the cluster daily and restarts
-# Caddy if it changed, so the on-Pi copy tracks cert-manager renewals on its own
-# (re-running this playbook also refreshes it immediately). It pulls with a
-# least-privilege SA token that can GET only the wildcard Secret.
+# Caddy serves the file cert directly and obtains no per-host certs via ACME. A
+# per-Pi systemd timer (caddy-wildcard-sync) re-pulls the wildcard from the
+# cluster daily and restarts Caddy if it changed, so the on-Pi copy tracks
+# cert-manager renewals on its own (re-running this playbook also refreshes it
+# immediately). It pulls with a least-privilege SA token that can GET only the
+# wildcard Secret.
 # Caddy runs on both Pis — only the VIP holder serves traffic.
 #
 # Proxied services:
@@ -275,14 +274,14 @@
 
     # ── Auto-refresh: pull the renewed wildcard from the cluster on a timer ──
     # cert-manager renews the wildcard in-cluster; without this the on-Pi copy
-    # goes stale and HTTPS breaks (it did once). A least-privilege SA that can
+    # goes stale and HTTPS breaks. A least-privilege SA that can
     # GET only this one Secret backs a daily per-Pi systemd timer. Applied with
     # kubectl on the cluster host (like the cert reads above).
     # The SA token is legacy/non-expiring: an off-cluster Pi can't refresh a
     # bound token, and the SA can GET only the one Secret - the wildcard's
     # certificate AND its private key: the token is as secret as the key.
-    # on stdin: a file at a fixed /tmp name a local user created first (a directory: kubectl applies every file in it)
-    # was applied as cluster-admin
+    # on stdin: a file at a fixed /tmp name that a local user created first (a directory: kubectl applies every file in
+    # it) would be applied as cluster-admin
     - name: Apply the cert-sync RBAC (cluster host)
       ansible.builtin.command:
         argv: [kubectl, --kubeconfig, /etc/kubernetes/admin.conf, apply, -f, '-']
@@ -491,7 +490,7 @@
         state: started
         daemon_reload: true
 
-    # a run killed inside the install left Cloudsmith's source (its always skipped): gone on every run
+    # a run killed inside the install leaves Cloudsmith's source (its always skipped): gone on every run
     - name: Caddy's apt repository never left behind
       ansible.builtin.file:
         path: /etc/apt/sources.list.d/caddy-stable.list
@@ -559,7 +558,7 @@
 
 # ─── Verify ─────────────────────────────────────────────────────────────────
 - name: Verify Caddy
-  # each Pi checked (pinned to pi1, the check was skipped without a word while pi1 was down); each Pi's own Caddy
+  # each Pi checked, its own Caddy
   hosts: pis
   become: true
   gather_facts: false
@@ -598,8 +597,7 @@
       failed_when: caddy_running_version.stdout != 'v' ~ (caddy_pinned | default('not set by the play above'))
       when: not ansible_check_mode
 
-    # a run's verdicts: a preview (--check) skips the uri module, and its result then has no status - the print below
-    # failed every preview (2026-11-16)
+    # a run's verdicts: a preview (--check) skips the uri module, and its result then has no status
     - name: Test HTTPS Forgejo
       ansible.builtin.uri:
         url: https://git.pmon.dev/api/v1/version

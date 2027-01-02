@@ -1,9 +1,8 @@
 #!/bin/bash
 # Every task's module arguments are its module's own: each task of the repo's playbooks and test playbooks (dict
 # arguments, args: included) against the options and aliases its module documents, read by Ansible's own plugin loader.
-# An unsupported one fails only when the task runs: apt's download_only (dnf's, not apt's) stopped the full run of
-# 2026-10-07 two hours in, at step 14. set_fact and add_host take any key and are not checked. A module this Ansible
-# cannot load fails too (skipped, a whole collection's tasks went unchecked wherever it was missing).
+# An unsupported one fails only when the task runs. set_fact and add_host take any key and are not checked. A module
+# this Ansible cannot load fails too.
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 PY=python3

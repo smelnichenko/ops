@@ -9,19 +9,17 @@
 #
 # --fresh   only a status posted AFTER this waiter started counts. Use it for a re-run of the same commit (a PR closed
 #           and reopened, a push redelivered): without it the previous run's verdict is still the commit's status and
-#           is reported at once (2026-09-26: a re-run's waiter reported the failure it was re-run to replace).
+#           is reported at once.
 #
 # The default timeout is 3 h: with two agents a pipeline can sit in the queue for over an hour before it starts.
 #
 # A pipeline Woodpecker cannot even create (its config fetch timed out, a broken YAML) posts NOTHING on the commit. So
 # when the commit still has no status after CI_WAIT_NONE_GRACE (300 s), the waiter asks Woodpecker for an errored
-# pipeline on that commit, and ends with its error instead of sitting out the timeout (2026-09-25: every masi pipeline
-# died that way for ten hours, and each waiter reported only "timeout unknown").
+# pipeline on that commit, and ends with its error instead of sitting out the timeout.
 #
 # Only a CI's statuses count - a "ci/" context (Woodpecker's ci/woodpecker/pr/ci): Renovate's renovate/stability-days,
-# success, alone made Forgejo's combined state "success" on three heads whose pipelines had errored loading their config
-# (2026-11-19) - a waiter reading that state reported a CI that never ran. Renovate's pending status beside a finished
-# CI no longer holds the verdict either.
+# success, alone makes Forgejo's combined state "success" on a head whose pipeline errored loading its config.
+# Renovate's pending status beside a finished CI does not hold the verdict.
 #
 # Exit: 0 success, 1 failure/error, 2 timeout, 3 bad usage/unreachable token.
 # Prints one line per state change and a final "CI <state> <sha> <url>" line. Never prints the token.
@@ -47,9 +45,8 @@ token=$(sed -n 's#.*sm:\([^@]*\)@git\.pmon\.dev.*#\1#p' ~/.git-credentials 2>/de
 get() { curl -sf --max-time 20 -H "Authorization: token $token" "$api/$1"; }
 
 # The errored pipelines on a commit as JSON rows (number, errors), read-only from the Woodpecker server's database on
-# ten (no Woodpecker API token exists): its Postgres (CNPG woodpecker-postgres) since 2026-11 - the SQLite file on the
-# old PV stopped at 2026-11-01, and a lookup there found no errored pipeline ever again. The repo and sha checked to
-# their own alphabets before they reach SQL.
+# ten (no Woodpecker API token exists): its Postgres (CNPG woodpecker-postgres). The repo and sha checked to their own
+# alphabets before they reach SQL.
 pipeline_rows() {
     local repo=$1 sha=$2 since=$3
     [[ $repo =~ ^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$ && $sha =~ ^[0-9a-f]{7,64}$ && $since =~ ^[0-9]+$ ]] || return 0

@@ -87,11 +87,11 @@
       delay: 15
       until: _logs.rc == 0 and (_logs.stdout | trim | int) > 0
 
-    # the datasources the chart provisions (its ConfigMap) - each must be there and healthy: Grafana listing one less (a
-    # new version failing to register it) passed a check of only what it listed (the observability review, 2026-11-25).
-    # Read whole (-o json) and parsed on the controller: a ConfigMap that does not parse, or lists none, fails here. Never a
-    # jsonpath on the key: its dot needs a backslash, which the command module's split took off - kubectl then read a key
-    # that is not there, answered nothing with rc 0, and the copy run of 2026-11-25 stopped "COPY NOT READY" on it
+    # the datasources the chart provisions (its ConfigMap) - each must be there and healthy: a check of only what
+    # Grafana lists passes when it lists one less (a new version failing to register it). Read whole (-o json) and
+    # parsed on the controller: a ConfigMap that does not parse, or lists none, fails here. Never a jsonpath on the key:
+    # its dot needs a backslash, which the command module's split takes off - kubectl then reads a key that is not there
+    # and answers nothing with rc 0
     - name: Grafana - the datasources provisioned (its ConfigMap)
       check_mode: false
       ansible.builtin.command: "{{ kubectl }} -n schnappy-infra get configmap schnappy-grafana-datasources -o json"

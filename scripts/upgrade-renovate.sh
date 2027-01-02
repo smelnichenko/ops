@@ -5,17 +5,16 @@
 # pull request per unit, the same name in each repo. Renovate never merges (automerge off).
 #
 # The image pinned exactly; the bot's token (ops/.env RENOVATE_TOKEN) and a GitHub read token (RENOVATE_GITHUB_TOKEN,
-# only when set - an empty one sent as a token was a 401, 2026-11-14) passed by name, never on a command line; the
+# only when set - an empty one sent as a token is a 401) passed by name, never on a command line; the
 # preset's one post-upgrade command allowed from renovate/allowed-commands.json (python3, gpg and xz: the -full image -
 # from 45 the default image has no python3);
 # no bind mount - Renovate clones into its own container. Its log in .copy/. One run at a time (.upgrade-cycle/lock) -
 # but the copy proof's smoke of a unit's new image (UPGRADE_RENOVATE_IMAGE), memory-capped beside the copy's VMs.
 #
 # --apps: the app repos' Renovate instead (task upgrade:apps:run; upgrade:apps:check its --lookup) - their dependency
-# pull requests, each repo's renovate.json extending renovate/apps.json; the same bot and image, by hand (monitor's and
-# masi's weekly Woodpecker cron and its CI-secret token gone, 2026-11-16: the token could push to infra, platform and
-# ops from any pipeline). Since 2026-11-21 every app repo and the CI tool images (ci-tools, ansible-lint, sonar-scanner,
-# hyperfoil - their PRs never merge themselves but ci-tools'): the bot has write on each (it pushes renovate/* branches).
+# pull requests, each repo's renovate.json extending renovate/apps.json; the same bot and image, by hand. Every app
+# repo and the CI tool images (ci-tools, ansible-lint, sonar-scanner, hyperfoil - their PRs never merge themselves but
+# ci-tools'): the bot has write on each (it pushes renovate/* branches).
 #
 # Usage: scripts/upgrade-renovate.sh [--apps] [--lookup]   --lookup: the repos and registries read, nothing changed
 # Env:   RENOVATE_TOKEN (required), RENOVATE_GITHUB_TOKEN, UPGRADE_DOCKER (the harness's docker, default docker),
@@ -76,9 +75,9 @@ fi
 mkdir -p "$ops/.copy"
 log=$ops/.copy/renovate-$(date +%Y%m%d-%H%M%S)-$$.log
 echo "Renovate ${dry:-run} ($image) - its log: $log"
-# its log on the console as it is written (operator 2026-11-22: all of the logging visible on the
-# console the task runs in), followed until docker is gone - so all of it before what this prints next; a lookup's report (behind its marker)
-# left out, summarised below. A reader gone (a closed terminal) stops the follower, never Renovate or its log
+# its log on the console as it is written, followed until docker is gone - so all of it before what this prints next;
+# a lookup's report (behind its marker) left out, summarised below. A reader gone (a closed terminal) stops the
+# follower, never Renovate or its log
 "${UPGRADE_DOCKER:-docker}" "${args[@]}" "$image" "${cmd[@]}" > "$log" 2>&1 &
 renovate_pid=$!
 tail -n +1 -F -s 0.1 --pid="$renovate_pid" "$log" 2> /dev/null | sed -u '/^=== renovate report ===$/,$d' || true
@@ -91,14 +90,14 @@ report=$log.report.json
 sed -n '/^=== renovate report ===$/,$p' "$log" | tail -n +2 > "$report"
 sed -i '/^=== renovate report ===$/,$d' "$log"
 [ -s "$report" ] || rm -f "$report"
-# a run that logged an error or a fatal ended 0 all the same: its errors said, and the run fails
+# a run that logs an error or a fatal ends 0 all the same: its errors said, and the run fails
 if grep -qE '"level":(50|60)|^ *(ERROR|FATAL):' "$log"; then
   echo "Renovate logged errors ($log):" >&2
   grep -E '"level":(50|60)|^ *(ERROR|FATAL):' "$log" | tail -n 20 >&2
   exit 1
 fi
 # every repository read through: one skipped (no renovate.json on its main - "disabled-no-config" -, an error result)
-# left a unit's other halves missing - each repo finished, no result but done
+# leaves a unit's other halves missing - each repo finished, no result but done
 want=$(tr ',' '\n' <<< "$repos" | wc -l)
 done_n=$(grep -c 'INFO: Repository finished' "$log" || true)
 odd=$(grep -E '"result": "' "$log" | grep -v '"result": "done"' || true)

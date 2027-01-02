@@ -17,9 +17,8 @@
 # any failed, naming them. The check pays the slowest, not their sum.
 #
 # Each check runs in its own process group: an interrupt or a kill of this script stops every check still running
-# (background jobs of a non-interactive shell ignore SIGINT, and a kill reached only the script - the checks went on
-# changing the copy). Ssh to the VMs gives up on a dead connection within a minute (Vagrant's own config sets no
-# keepalive: a stalled VM held a check for hours).
+# (background jobs of a non-interactive shell ignore SIGINT, and a kill reaches only the script). Ssh to the VMs gives
+# up on a dead connection within a minute (Vagrant's own config sets no keepalive).
 #
 # Usage: scripts/copy-checks.sh <infra ref> <platform ref>
 # Env:   COPY_PLATFORM_DIR (default ../platform beside ops) - the platform repo the ref is read from;
@@ -40,18 +39,17 @@ read -r clickhouse_compat clickhouse_users <<< "$ch"
 # own_jobs, stop_groups
 source scripts/lib/process-groups.sh
 # the checks' own bound (below): above every check's own - data-check's retries alone wait up to ~3085 s (each until's
-# retries and delays, summed), its tries a few seconds each besides (the slowest check of 240 took 158 s) and what a try
-# waits by its own word (a Kafka consumer's 60 s: 4850 s in all); OpenSearch's, the browser's and Centrifugo's play since
-# 2026-11-28 - the three workloads ready (5 min each), the document's six tries, the page's twelve, Centrifugo's twelve:
-# ~6740 s - so it stops only what none of them bounds; a value that is no number would make its sleep fail at once and
-# leave no bound
+# retries and delays, summed), its tries a few seconds each besides and what a try waits by its own word (a Kafka
+# consumer's 60 s: 4850 s in all); with OpenSearch's, the browser's and Centrifugo's play - the three workloads ready
+# (5 min each), the document's six tries, the page's twelve, Centrifugo's twelve: ~6740 s - so it stops only what none
+# of them bounds; a value that is no number would make its sleep fail at once and leave no bound
 bound=${COPY_CHECKS_SECONDS:-7300}
 [[ $bound =~ ^[1-9][0-9]*$ ]] || { echo "COPY_CHECKS_SECONDS=$bound: not a whole number of seconds"; exit 1; }
-# the stop's grace too: a fraction aborted the cleanup's arithmetic - nothing KILLed, the checks left running
+# the stop's grace too: a fraction would abort the cleanup's arithmetic - nothing KILLed, the checks left running
 [[ ${STOP_GRACE:-0} =~ ^(0|[1-9][0-9]*)$ ]] || { echo "STOP_GRACE=$STOP_GRACE: not a whole number of seconds"; exit 1; }
 mkdir -p .copy
 logs=$(mktemp -d "$ops/.copy/copy-checks.XXXX")
-# done_[i]: check i's exit once judged - judged and failed in one assignment (a signal between two left a judged
+# done_[i]: check i's exit once judged - judged and failed in one assignment (a signal between two would leave a judged
 # failure out of every line)
 names=() pids=() done_=() watchdog=""
 failures() {  # failures <array>: the checks judged failed, by name
@@ -70,18 +68,18 @@ not_judged() {  # the checks not judged named, each with its log, and the failur
   done
   failures failed
   [ "${#failed[@]}" -eq 0 ] || echo "COPY CHECKS FAILED: ${failed[*]}"
-  trap '' INT TERM HUP PIPE  # deaf before an exit (a trap run inside the cleanup ended it)
+  trap '' INT TERM HUP PIPE  # deaf before an exit (a trap run inside the cleanup would end it)
   exit 1
 }
 cleanup() {
   local groups
-  # no signal cuts it short (a Ctrl-C pressed twice: the second ran the trap again inside it, its checks unwaited);
-  # a write to an output whose reader is gone (a tee the Ctrl-C ended) fails, not the cleanup (its work left behind)
+  # no signal cuts it short (a second Ctrl-C would run the trap again inside it, its checks unwaited);
+  # a write to an output whose reader is gone (a tee the Ctrl-C ended) fails, not the cleanup
   trap '' INT TERM HUP PIPE
   # every job of this script's still its child - a check or the watchdog whose PID was not kept yet (a signal between
-  # its start and its record) among them: never a PID it did not start (1 is `kill -- -1`, every process of the user;
-  # 2026-10-07 a test's PID 1 ended the operator's session), nor one the system gave to another process after the job
-  # ended. Each whole - the playbook under a check's subshell too - bounded
+  # its start and its record) among them: never a PID it did not start (1 is `kill -- -1`, every process of the user),
+  # nor one the system gave to another process after the job ended. Each whole - the playbook under a check's subshell
+  # too - bounded
   own_jobs groups
   [ "${#groups[@]}" -eq 0 ] || stop_groups "${STOP_GRACE:-60}" "${groups[@]}"
   # each job waited for but one the KILL did not end (a wait for it never ends)
@@ -107,8 +105,8 @@ trap cleanup EXIT
 trap 'on_signal 130' INT TERM
 trap 'on_signal 129' HUP
 # a write to an output whose reader is gone ends the run through the same first act: with no trap of its own, bash's
-# own handler entered the cleanup with the other signals still live - one arriving then ran its trap inside the cleanup
-# and exited it, the checks left running
+# own handler enters the cleanup with the other signals still live - one arriving then runs its trap inside the cleanup
+# and exits it, the checks left running
 trap 'on_signal 141' PIPE
 # own process groups for the jobs (job control), so a group kill reaches each check's whole tree
 set -m
@@ -130,9 +128,7 @@ start() {  # name, command... - stdin from /dev/null: under job control a job ge
 }
 # the clock read with no command substitution (here and as each check is judged): bash 5.2 runs a pending trap as it
 # parses one and fails to parse the trap there ("trap: unexpected EOF while looking for matching `)'") - the signal is
-# lost. A TERM landing as a check was judged was lost so, and the elapsed time's $(( $(date +%s) - t0 )) failed with it,
-# ending the judging loop (COPY CHECKS PASSED over the checks judged so far) or the script: exit 0, checks not judged,
-# the one still running stopped by the cleanup alone (ops CI 1445, 2026-12-11)
+# lost, and the substitution fails with it: the judging loop or the script would end with checks not judged
 t0=$EPOCHSECONDS
 start data play ../../tests/ansible/copy/data-check.yml -e mode=verify
 start survival play ../../tests/ansible/copy/survival-check.yml -e mode=verify \
@@ -146,8 +142,8 @@ start kafka play playbooks/kafka-backup-check.yml -e kafka_backup_expect_judged=
 
 # the checks' own bound: one that never ends - stopped by a signal (wait -n waits on it while any other job runs, this
 # one always: measured on bash 5.2), or a hang none of them bounds - ends them after COPY_CHECKS_SECONDS, said, those
-# left not judged. It signals this script only while it is still its parent: one killed outright (no cleanup ran)
-# left it behind, its PID free for another process by the time the bound came
+# left not judged. It signals this script only while it is still its parent: one killed outright (no cleanup run)
+# leaves it behind, its PID free for another process by the time the bound comes
 ( sleep "$bound" && read -r st < "/proc/$BASHPID/stat" && set -- ${st##*) } && [ "$2" = "$$" ] \
   && : > "$logs/timed-out" && kill -TERM $$ ) < /dev/null > /dev/null 2>&1 &
 watchdog=$!
@@ -164,7 +160,7 @@ while [ "$left" -gt 0 ]; do
     echo "COPY CHECKS: wait returned $rc with no check ended - each left read by its status where bash kept it"
     # a check stopped by a signal: wait -n waits on it while another job runs (the watchdog: it is what ends a stopped
     # check), and returns 127 for it only once none does (bash 5.2, measured); `wait <pid>` gives its stop (147) - not
-    # its end: not judged, said; the cleanup ends it (judged, it was waited for by the cleanup for ever)
+    # its end: not judged, said; the cleanup ends it (judged, the cleanup would wait for it for ever)
     stopped=" $(jobs -sp | tr '\n' ' ') "
     for i in "${!pids[@]}"; do
       [ -z "${done_[$i]:-}" ] || continue
@@ -202,8 +198,8 @@ own_jobs left_
 failures failed
 if [ "${#failed[@]}" -gt 0 ]; then
   echo "COPY CHECKS FAILED: ${failed[*]}"
-  trap '' INT TERM HUP PIPE  # deaf before an exit (a trap run inside the cleanup ended it)
+  trap '' INT TERM HUP PIPE  # deaf before an exit (a trap run inside the cleanup would end it)
   exit 1
 fi
 echo "COPY CHECKS PASSED: ${names[*]}"
-trap '' INT TERM HUP PIPE  # deaf before an exit (a trap run inside the cleanup ended it)
+trap '' INT TERM HUP PIPE  # deaf before an exit (a trap run inside the cleanup would end it)

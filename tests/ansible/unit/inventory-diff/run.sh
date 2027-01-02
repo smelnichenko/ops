@@ -47,9 +47,8 @@ image-digest git.pmon.dev/schnappy/monitor abc1234 d0d0d0d"
 case_dg "  a '? ' image's digest line extra in the copy: passes" 0 "$base_dg
 image grafana/k6 1.7.1
 image-digest grafana/k6 1.7.1 4fd3a69" "? image grafana/k6 *"
-# a tag restated by hand in the two lists (production's inventory and the copy's allow-list): Woodpecker's - one list
-# left behind passed every check that reads only one of them (the test-quality review, 2026-10-12). And every line the
-# allow-list names is one production has: a left-out line production moved past leaves the copy unjudged there
+# a tag restated by hand in the two lists (production's inventory and the copy's allow-list): Woodpecker's. And every
+# line the allow-list names is one production has: a left-out line production moved past leaves the copy unjudged there
 U=tests/ansible/copy
 # by name: a production bump of a left-out component passes; a different version of a line the copy HAS still fails;
 # `? ` read as the line
@@ -72,8 +71,7 @@ done)
 if [ -z "$stale" ]; then echo "PASS every allowed-missing line is one production has"
 else echo "FAIL allowed-missing lines production does not have: $stale"; fails=$((fails + 1)); fi
 # a Job's image either side may have ('? '): by name when its tag is a version - a unit moves it and an exact tag left here
-# fails the next run's diff (curl 8.10.1 and 8.12.1 against 8.23.0, the wave-patches review of 2026-11-28); a floating
-# tag as it is
+# fails the next run's diff; a floating tag as it is
 vpinned=$(grep -E '^\? image \S+ v?[0-9]+(\.[0-9]+)+\S*$' "$U/vagrant-allowed-missing.txt" || true)
 if [ -z "$vpinned" ]; then echo "PASS the '? ' Job images by name where their tags are versions"
 else echo "FAIL '? ' Job images at a version (the next unit moving one fails the copy's diff): $vpinned"; fails=$((fails + 1)); fi

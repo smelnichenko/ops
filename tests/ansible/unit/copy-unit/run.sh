@@ -163,8 +163,7 @@ unit ops caddy-bad 's/"2.10.0"/"2.10.2 -e x=y"/' deploy/ansible/playbooks/setup-
 unit ops renovate-image 's/44.198.3@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/44.258.1@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/' scripts/upgrade-renovate.sh
 unit ops renovate-full 's/44.198.3@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/45.6.0-full@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/' scripts/upgrade-renovate.sh
 unit ops renovate-tag 's/44.198.3@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/44.258.1/' scripts/upgrade-renovate.sh
-# Istio's version restated in setup-kubeadm.yml moves with infra's istiod chart (wave-patches, 2026-11-16): every
-# sidecar brought to it after (the istio-1.32 review, 2026-11-20)
+# Istio's version restated in setup-kubeadm.yml moves with infra's istiod chart: every sidecar brought to it after
 ISTIOD=clusters/production/argocd/apps/istiod.yaml
 unit infra istio-follow 's/targetRevision: 1.31.1/targetRevision: 1.31.4/' $ISTIOD
 unit ops istio-follow 's/"1.31.1"/"1.31.4"/' deploy/ansible/playbooks/setup-kubeadm.yml
@@ -179,15 +178,13 @@ unit infra istio-chart-only 's/targetRevision: 1.31.1/targetRevision: 1.31.4/' $
 unit infra istio-chart-bad 's/targetRevision: 1.31.1/targetRevision: 1.32/' $ISTIOD
 unit infra istio-kubeadm-alone 's/a:1/a:8/' clusters/v.yaml
 unit ops istio-kubeadm-alone 's/"1.31.1"/"1.31.4"/' deploy/ansible/playbooks/setup-kubeadm.yml
-# cut before main moves Istio (at the end, below): its tips read the old version, a move it never made (the open units
-# cut before wave-patches read 1.31.1 at their tips beside main's 1.31.4 - one planned a restart down to 1.31.1); its
-# own move in setup-kubeadm.yml the local-path provisioner's
+# cut before main moves Istio (at the end, below): its tips read the old version, a move it never made; its own move in
+# setup-kubeadm.yml the local-path provisioner's
 unit infra stale-other 's/a:1/a:9/' clusters/v.yaml
 unit ops stale-other 's/"v0.0.38"/"v0.0.39"/' deploy/ansible/playbooks/setup-kubeadm.yml
 # what the copy hands Ansible on this workstation: a version or a hash, never a template, never a connection setting
 # Gateway API's CRDs and local-path's provisioner: setup-kubeadm installs each itself (no Argo app holds them) - a unit
-# moving one is proven by its tag of the playbook, never waved through as a chart's restatement (batch-1, 2026-11-29: the
-# Gateway API step by hand)
+# moving one is proven by its tag of the playbook, never waved through as a chart's restatement
 GW_NEW=$(printf 'ab%.0s' $(seq 32))
 unit ops gateway-api-1.8 's/"v1.7.0"/"v1.8.0"/; s/4e2602c4cbe1afbc394d86f4ac6522e1a5263b01133bba1e40a6d1a549e753a1/'"$GW_NEW"'/' deploy/ansible/playbooks/setup-kubeadm.yml
 unit ops gateway-api-bad 's/"v1.7.0"/"v1.8.0 -e x=y"/' deploy/ansible/playbooks/setup-kubeadm.yml
@@ -277,8 +274,7 @@ check "Renovate's image moved to its -full variant (45's image with Python): its
 out=$(plan renovate-tag); rc=$?
 check "Renovate's image moved to a tag alone (no digest): refused, named" "$rc $(grep -c 'REFUSED.*upgrade-renovate.sh (its image not one renovate/renovate:x.y.z@sha256 pin)' <<< "$out")" "1 1"
 out=$(plan docs-only); rc=$?
-# an ops path outside deploy/ansible (here a README; the Renovate image in scripts/upgrade-renovate.sh rode a wave
-# unproven that way, skipped - its review, 2026-11-23): refused by name, never skipped
+# an ops path outside deploy/ansible (here a README): refused by name, never skipped
 check "an ops file outside deploy/ansible: refused, named - never skipped" "$rc $(grep -c 'REFUSED.*README (outside deploy/ansible: no proof on the copy)' <<< "$out")" "1 1"
 out=$(plan no-such); rc=$?
 check "no branch anywhere: refused, no such unit" "$rc $(grep -c 'no such unit' <<< "$out")" "1 1"
@@ -448,16 +444,14 @@ check "  the Pis' restore check: production's task with the proof's images, afte
   "$(grep -c '^merge infra renovate/pi-pin$' <<< "$out") $([ -n "$f" ] && grep -c pi_restore_check_pg_images "$f")" "1 1"
 out=$(prod argocd-ns); rc=$?
 check "  a unit the proof refuses: refused here the same, nothing planned" "$rc $(grep -c '^REFUSED' <<< "$out") $(grep -c -E '^(task|merge)' <<< "$out")" "1 1 0"
-# what the unit moves judged by the check after its last step that changes the copy, never earlier: an earlier step's
-# check asked for a later playbook's moves (wave-patches, 2026-11-27: cilium and kube-apiserver "NOT MOVED" at the end
-# of test:copy:change, before setup-kubeadm and upgrade-kubeadm ran); a smoke step runs no check
+# what the unit moves judged by the check after its last step that changes the copy, never earlier; a smoke step runs no
+# check
 echo "x 1 2" > "$W/moves.txt"
 rc=$(COPY_UNIT_MOVES="$W/moves.txt" runit istio-follow)
 check "run: the unit's moves handed to its last copy-changing step alone (the change's check before the restart's has none)" \
   "$rc | $(grep '^task' "$W/ran" | sed 's/ .* moves=/ moves=/' | tr '\n' '|')" \
   "0 | task moves=unset|task moves=$W/moves.txt|"
-# the copy's whole check once: every copy-changing step but the unit's last is told to run none (CHECK=no) - eleven steps
-# each followed by the whole check were eleven times its 23 minutes (wave-patches, 2026-12-25)
+# the copy's whole check once: every copy-changing step but the unit's last is told to run none (CHECK=no)
 check "  the checks once, after the last copy-changing step: the change before the restart told CHECK=no, the restart not" \
   "$(awk '/^task /{print $2 (/ CHECK=no /?" CHECK=no":"")}' "$W/ran" | tr '\n' '|')" \
   "test:copy:change CHECK=no|test:copy:playbook|"

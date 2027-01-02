@@ -1,16 +1,16 @@
 ---
 # Forgejo's orphaned package blobs - files in its package storage no package refers to (its doctor's storage-packages
-# check found 21 of 7005, 494 MiB, on 2026-11-14). A preview (--check) counts them; a run removes them only at the count
-# the preview showed, given back (-e forgejo_orphans_expected=N) - another count, or none given, removes nothing - and
-# reads again: none left, or the play fails. On the Pi holding the VIP alone: the storage is the pair's Gluster volume,
-# one Pi reads it all. A doctor output it cannot read fails the play (never taken for none).
+# check). A preview (--check) counts them; a run removes them only at the count the preview showed, given back (-e
+# forgejo_orphans_expected=N) - another count, or none given, removes nothing - and reads again: none left, or the play
+# fails. On the Pi holding the VIP alone: the storage is the pair's Gluster volume, one Pi reads it all. A doctor output
+# it cannot read fails the play (never taken for none).
 #
 # Removed with the package blobs' table locked against writes (LOCK TABLE ... IN SHARE MODE, a session of its own held
 # over the doctor's runs): Forgejo writes a blob's row and then its file - by way of a temporary file in the same
 # storage - in one transaction, so to the doctor an upload in flight is a file no row refers to (its --fix deletes it,
 # and the push fails or, its row committed after, the image's layer is gone - the storage is in no backup). The lock
 # waits out the uploads in flight and holds new ones before their file is written (pushes wait, reads go on); under it
-# the doctor counts again, removes only at the count given, and reads again. Forgejo 15's source, 2026-11-15.
+# the doctor counts again, removes only at the count given, and reads again. (Forgejo 15's source.)
 #
 # Usage: task deploy:forgejo:orphans -- --check, then task deploy:forgejo:orphans -- -e forgejo_orphans_expected=<N>
 - name: Forgejo's orphaned package blobs - counted, or removed

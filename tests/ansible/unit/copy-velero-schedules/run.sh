@@ -1,7 +1,5 @@
 #!/bin/bash
-# The copy's Velero schedules paused (its overlay over infra's velero values): a full run crossing a schedule's hour (the
-# daily 02:00 UTC, the weekly Sunday 03:00 UTC) queued its own backups behind production's full backup - Velero runs one
-# at a time - and the restore check timed out on a Queued backup (2026-10-11). backup-check.yml and restore-check.yml
+# The copy's Velero schedules paused (its overlay over infra's velero values). backup-check.yml and restore-check.yml
 # prove the backup path on the copy; backup-check reads the daily schedule's template, paused or not.
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1

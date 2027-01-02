@@ -1,12 +1,10 @@
 #!/bin/bash
 # scripts/version-inventory.sh lists the images that run or are set to run - and not the pods that come and go with a
 # CI pipeline: Woodpecker's (wp-...) and the local-path provisioner's helper pods (helper-pod-create/delete-pvc-...,
-# its busybox, about 20 s around each pipeline's workspace volume). One caught by a step's check failed it (03-istio-1.26,
-# 2026-10-13: "image busybox latest"). Nor Velero's repository maintenance Jobs (labelled velero.io/repo-name): they
-# run Velero's own image, listed by its Deployment, and the version before an upgrade stays in them for hours
-# (10-velero's done, 2026-10-13: "velero v1.18.0"). Any other Job is listed finished or not: a hook's image is a version
-# the steps move (init-users' postgres, the Scylla schema's scylla - a full run of 2026-10-13 failed when finished Jobs
-# were left out). kubectl stubbed with those; helm, dpkg-query and systemctl stubbed empty.
+# its busybox, about 20 s around each pipeline's workspace volume). Nor Velero's repository maintenance Jobs (labelled
+# velero.io/repo-name): they run Velero's own image, listed by its Deployment, and the version before an upgrade stays
+# in them for hours. Any other Job is listed finished or not: a hook's image is a version the steps move (init-users'
+# postgres, the Scylla schema's scylla). kubectl stubbed with those; helm, dpkg-query and systemctl stubbed empty.
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 W=$(mktemp -d)

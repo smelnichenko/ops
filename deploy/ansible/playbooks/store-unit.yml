@@ -10,14 +10,10 @@
 #   5. ScyllaDB checked: every node on the version the unit set, UN, one schema version, the cluster settled; every
 #      table still there with no fewer rows than before (the apps write all along: more is expected)
 #   6. every app that writes to the store at its count, all available
-# No write freeze and no volume snapshot (the owner, 2026-12-26): both stood for a merge back that was never needed, and
-# the freeze took monitor, admin, chat, chess and masi away for the unit (11:29-11:35 on 2026-12-26). The apps run
-# through the unit; what goes wrong is fixed forward, or restored from the store's backup (Scylla Manager's daily one,
-# its restore proven on the copy).
-# Started at any hour: a store backup that runs is waited for until it has ended, nothing else (the owner, 2026-12-25:
-# five hours were refused for jobs that run minutes - ClickHouse's backup 02:15,
-# 6 min; Kafka's 02:30, 4 min; ScyllaDB's 03:00, 25 s; the hyperfoil load 03:00, 4 min; ScyllaDB's weekly repair Sunday
-# 04:00, seconds - all UTC, as read that day). The waits print when they end (each up to 30 minutes).
+# No write freeze and no volume snapshot: the apps run through the unit; what goes wrong is fixed forward, or restored
+# from the store's backup (Scylla Manager's daily one, its restore proven on the copy).
+# Started at any hour: a store backup that runs is waited for until it has ended, nothing else. The waits print when
+# they end (each up to 30 minutes).
 #
 # Usage: task --yes deploy:store-unit UNIT=scylladb-2026.4 UNIT_PRS=infra#90,platform#91
 - name: A store unit - its pull requests ready, production well, the unit merged, its store checked
@@ -27,8 +23,7 @@
     store_unit_api: https://git.pmon.dev/api/v1
     store_unit_ns: schnappy-production
     store_unit_ops: "{{ playbook_dir }}/../../.."
-    # the inventory's host named target (ten). A host, not a group: production's inventory has no group of that name, and
-    # `groups['target']` stopped the first real run at its first task (2026-12-25, before anything was merged)
+    # the inventory's host named target (ten). A host, not a group: production's inventory has no group of that name
     store_unit_ten: target
     # each request bounded, on ten as the other playbooks read the cluster
     store_unit_kubectl: kubectl --kubeconfig /etc/kubernetes/admin.conf --request-timeout=60s
@@ -91,8 +86,8 @@
         UPGRADE_VERIFY_HOLD: "0"
       changed_when: false
 
-    # a backup's END is what is waited for, never the clock (the owner, 2026-12-25): a backup CronJob's run still active,
-    # or Scylla Manager's backup or repair of this cluster still running - each read again every 10 s, 30 minutes at most
+    # a backup's END is what is waited for, never the clock: a backup CronJob's run still active, or Scylla Manager's
+    # backup or repair of this cluster still running - each read again every 10 s, 30 minutes at most
     - name: No store backup running - one that runs is waited for until it has ended
       ansible.builtin.shell: |
         set -euo pipefail

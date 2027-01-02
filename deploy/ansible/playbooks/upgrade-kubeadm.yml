@@ -19,7 +19,7 @@
 # minor, its apt repository and its CNI plugins and crictl are read off it) - at the production rollout, in the same
 # change.
 #
-# Before a run to 1.37.3 or later the operator looks at the node's pods - no task here does (CHANGELOG-1.37.md, the
+# Before a run to 1.37.3 or later the node's pods are looked at by hand - no task here does (CHANGELOG-1.37.md, the
 # urgent upgrade note of v1.37.3). A pod that an earlier kubelet gave the user-namespace ID range at 4294901760 has it
 # recorded in its directory, and the new kubelet refuses to start on it ("create user namespace manager: record pod
 # mappings for existing pod ...: id 4294901760 is out of range"). The kernel maps no such range, so that pod never
@@ -43,11 +43,11 @@
     kubectl: "kubectl --kubeconfig {{ kubeconfig }}"
     target: "{{ k8s_upgrade_to | default('') }}"
     # the package revision to install (setup-kubeadm.yml's k8s_package_version, X.Y.Z-R - what a rebuild installs): the
-    # copy's proof and production's run install that one, never the repository's newest revision (the wave-patches
-    # review, 2026-11-27: a newer -1.2 would be proven while -1.1 stays pinned); none given - the newest
+    # copy's proof and production's run install that one, never the repository's newest revision (a newer -1.2 would be
+    # proven while -1.1 stays pinned); none given - the newest
     target_package: "{{ k8s_upgrade_package | default('') }}"
     target_minor: "{{ target.split('.')[:2] | join('.') }}"
-    # pkgs.k8s.io's signing key, every minor's repository (read 2026-10-09: 1.34, 1.35, 1.36)
+    # pkgs.k8s.io's signing key, every minor's repository
     k8s_apt_key_fingerprint: DE15B14486CD377B9E876E1A234654DA9A296436
     control_plane: [kube-apiserver, kube-controller-manager, kube-scheduler]
     # what node-config.yml keeps in the kubelet's file and the kubelet-config ConfigMap, as the checks below read it back
@@ -59,10 +59,9 @@
       - "seccompDefault: true"
       - "shutdownGracePeriod: 180s"
       - "shutdownGracePeriodCriticalPods: 30s"
-    # the CNI plugins and crictl each minor gets: its repository's newest when the upgrade was proven (pkgs.k8s.io,
-    # read 2026-10-05; 1.37's 2026-12-25; 1.38's 2026-12-26, with the copy's proof to come) - a newer one published later would install
-    # what no run tested. setup-kubeadm.yml's k8s_minor_packages restates them for a rebuild (k8s-package-holds holds
-    # the two equal)
+    # the CNI plugins and crictl each minor gets: the ones of its repository (pkgs.k8s.io) the upgrade is proven with -
+    # a newer one published later would install what no run tested. setup-kubeadm.yml's k8s_minor_packages restates them
+    # for a rebuild (k8s-package-holds holds the two equal)
     minor_packages:
       "1.34": [kubernetes-cni=1.7.1-1.1, cri-tools=1.34.0-1.1]
       "1.35": [kubernetes-cni=1.8.0-1.1, cri-tools=1.35.0-1.1]
@@ -78,9 +77,9 @@
     #   floor  - what must run before it (etcd.io/docs/v3.7/upgrades/upgrade_3_7: "To upgrade an existing etcd
     #            deployment to v3.7, the running cluster must be v3.6.11 or later");
     #   image  - what etcd moves to when it runs below the floor: the floor's minor at its newest patch on
-    #            registry.k8s.io (registry.k8s.io/v2/etcd/tags/list, read 2026-12-25: 3.6.18-0).
+    #            registry.k8s.io (registry.k8s.io/v2/etcd/tags/list: 3.6.18-0).
     # The step moves etcd only when both hold: its minor is below the one kubeadm brings, and it is below the floor.
-    # 1.38 has no entry: its kubeadm brings etcd 3.7.3-0 (kubernetes v1.38.0, the same constants, read 2026-12-26),
+    # 1.38 has no entry: its kubeadm brings etcd 3.7.3-0 (kubernetes v1.38.0, the same constants),
     # the minor 1.37 left the node on - no floor to reach first.
     minor_etcd:
       "1.37": {brings: "3.7.0", floor: "3.6.11", image: "registry.k8s.io/etcd:3.6.18-0"}
@@ -129,8 +128,8 @@
       ansible.builtin.set_fact:
         _proofs_only: "{{ _running.stdout | regex_replace('^v', '') is version(target, '==') }}"
 
-    # the rest of the minor's own packages, as a fresh build gets them: kubeadm 1.36 no longer pulls cri-tools in, and
-    # an upgrade left kubernetes-cni and crictl at the first minor's (a build at the targets showed 1.9.1 against 1.7.1)
+    # the rest of the minor's own packages, as a fresh build gets them: kubeadm 1.36 does not pull cri-tools in, and an
+    # upgrade without them leaves kubernetes-cni and crictl at the first minor's
     - name: The CNI plugins and crictl of the target minor - pinned
       ansible.builtin.assert:
         that: target_minor in minor_packages
@@ -240,10 +239,10 @@
               deb [signed-by=/etc/apt/keyrings/kubernetes-apt-keyring.gpg] https://pkgs.k8s.io/core:/stable:/v{{ target_minor }}/deb/ /
             mode: '0644'
 
-        # read from the repository's own index, not apt's lists: a preview (--check) switches no repository to a new minor
-        # and refreshes no lists, and finds the revision all the same. The index lists kubeadm once an architecture (amd64,
-        # arm64, ppc64le, s390x - each the same version): one line kept, and exactly one required (four copies of the pinned
-        # revision went to apt as one version, the wave-patches proof of 2026-11-28)
+        # read from the repository's own index, not apt's lists: a preview (--check) switches no repository to a new
+        # minor and refreshes no lists, and finds the revision all the same. The index lists kubeadm once an
+        # architecture (amd64, arm64, ppc64le, s390x - each the same version): one line kept, and exactly one required
+        # (else four copies of the pinned revision go to apt as one version)
         - name: The target's package revision in that repository
           check_mode: false
           ansible.builtin.shell: |
@@ -306,12 +305,13 @@
             etcd_image: "{{ _etcd_floor_image }}"
             etcd_from: "{{ _etcd.stdout }}"
 
-        # kubeadm's etcd client waits as long as kubeadm waits for any static pod to restart (upgradeManifests, its 5 m).
-        # Its own default, 2 m, is shorter than this node takes to bring etcd back: the kubelet starts the new etcd only
-        # after the old pod's volumes are unmounted, and its volume manager is stuck meanwhile on PVC reads the API server
-        # holds for its 60 s request timeout (etcd is down) - until the API server's liveness probe restarts it (80 s, then
-        # 30 s grace). Vagrant, 2026-10-06: etcd down 2 min 2 s, kubeadm's etcd client gave up, and the apply failed half-way
-        # - etcd's new manifest running, the rest at the old version (not rolled back: a re-run finished it).
+        # kubeadm's etcd client waits as long as kubeadm waits for any static pod to restart (upgradeManifests,
+        # its 5 m). Its own default, 2 m, is shorter than this node takes to bring etcd back: the kubelet starts the
+        # new etcd only after the old pod's volumes are unmounted, and its volume manager is stuck meanwhile on PVC
+        # reads the API server holds for its 60 s request timeout (etcd is down) - until the API server's liveness
+        # probe restarts it (80 s, then 30 s grace). Here etcd is down 2 min 2 s: on the default, kubeadm's etcd
+        # client gives up and the apply fails half-way - etcd's new manifest running, the rest at the old version
+        # (not rolled back: a re-run finishes it).
         - name: The upgrade's configuration - its target, phases and timeouts
           ansible.builtin.copy:
             dest: /etc/kubernetes/kubeadm-upgrade.yaml
@@ -329,7 +329,7 @@
                 kubernetesAPICall: {{ _restart_wait }}
           vars:
             # kubeadm's own upgradeManifests: the time any static pod gets to restart - etcd's takes the API server down
-            # with it (one control-plane node), so kubeadm's next API call waits as long (its default ran out once)
+            # with it (one control-plane node), so kubeadm's next API call waits as long
             _restart_wait: 5m0s
 
         - name: Kubeadm upgrade apply - without the kube-proxy addon (Cilium replaces it)
@@ -353,7 +353,7 @@
             allow_change_held_packages: true
             allow_downgrade: false
 
-        # the minor's pair too: unheld, an apt upgrade on the node moved them past its pins
+        # the minor's pair too: unheld, an apt upgrade on the node moves them past its pins
         - name: Keep the packages held
           ansible.builtin.dpkg_selections:
             name: "{{ item }}"
@@ -368,7 +368,7 @@
 
     # ── 5. proof ─────────────────────────────────────────────────────
     # a preview of a run cut short after the kubelet's restart (the cluster at the target): only the proofs are left,
-    # and check mode skips them - the preview said "upgraded" on nothing proven
+    # and check mode skips them - said here, never "upgraded" on nothing proven
     - name: Preview - only the proofs left
       when: ansible_check_mode and _proofs_only | bool
       block:
@@ -427,10 +427,10 @@
         and (_cp.stdout_lines | reject('match', '^\S+ \S+:v' ~ (target | regex_escape) ~ '$') | list | length) == 0
 
     # The new kubelet can restart the static control-plane pods a few seconds after its own restart (their spec hash
-    # changes with its version): the checks above can pass on the pods' previous status while the API server is
-    # going down, and the next caller then meets an API server whose RBAC caches are still empty - "clusterrole
-    # cluster-admin not found" (Vagrant full run, 1.35.9, 2026-10-04). Done only once the kubelet has been up for a
-    # minute, the API server has been running for 30 s and answers ready on every check, RBAC included.
+    # changes with its version): the checks above can pass on the pods' previous status while the API server is going
+    # down, and the next caller then meets an API server whose RBAC caches are still empty - "clusterrole cluster-admin
+    # not found". Done only once the kubelet has been up for a minute, the API server has been running for 30 s and
+    # answers ready on every check, RBAC included.
     - name: The control plane has settled after the kubelet's restart
       ansible.builtin.include_tasks: tasks/control-plane-settled.yml
 

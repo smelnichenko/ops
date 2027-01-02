@@ -17,8 +17,7 @@
 # and for a project taken off:
 #   archive_repository  true: its repository archived (read-only, not deleted) once the rest is off
 factory_projects:
-  # on the factory since 2027-01-01; its deploy order unchanged - a merge to main goes to test and production, as every
-  # merge does
+  # a merge to its main goes to test and production, as every merge does
   - name: masi
     repository: schnappy/masi
     board: masi
@@ -51,7 +50,7 @@ factory_boxes_absent: >-
   {{ out }}
 
 # Every project's four agents, in the order of their boxes. For each role: its agent on the board (name, handle,
-# description), its Forgejo account (its token in .env, set by the operator, one account per role for every project)
+# description), its Forgejo account (its token in .env, set by hand, one account per role for every project)
 # and that account's right on the project's repository, and the text of its role in its box's CLAUDE.md.
 #   factory-bot is admin: the Builder pushes with it, and it is the board's connection to the repository - Paca merges
 #   with it and registers its webhook, which needs admin. factory-review reads only: Forgejo refuses an approval by a
@@ -87,7 +86,7 @@ factory_roles:
     forgejo_token_env: FACTORY_INTAKE_TOKEN
 
 # Every agent's settings on the board: Claude Code through the bridge in its box, Opus 5.5 at effort high (Opus 5.6 is
-# not used), two hours a session (30 minutes were too short for a card), one session at a time
+# not used), two hours a session, one session at a time
 factory_agent_settings:
   agent_type: acp
   acp_provider: claude-code

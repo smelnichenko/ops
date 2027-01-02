@@ -5,20 +5,19 @@
 #     copy had too is no part of the change - production moved since the build (its inventory read again), and the copy
 #     no longer is it: fails, rebuild;
 #   - what the change itself moved (a difference after it, not at the build) is printed for review and passes: no
-#     expected inventory says what a change should move (the upgrade step files did; they are gone). A change applied
-#     again, or one on top of another, is judged from the build the same way;
+#     expected inventory says what a change should move. A change applied again, or one on top of another, is judged
+#     from the build the same way;
 #   - the checks after it (the copy now, against the copy right after the change settled): exactly the same - what a
 #     check left behind (a Job, a pod, an image) fails, as it does after a build.
 # Each comparison must have run: inventory-diff.sh's verdict line read, or the run fails (a crash is no "no difference").
-# Given what the change was to move (a sixth argument: "<package> <from> <to>" a line): every production line naming a package at its old version must name it at the new one
-# on the copy after the change - "moved nothing" passed a unit whose new version never reached the copy (the
-# observability review, 2026-11-25: nothing required grafana/grafana 13.3.2 running). A line the allow-list lets the
-# copy lack (a Job's image) is not required; a package production names only at another version runs nowhere at the
-# old one (a hook Job's image) - nothing to move. A package production names nowhere fails unless
-# tests/ansible/copy/moves-names.txt names it - by the lines production calls it (a Pi's service), or as checked
-# elsewhere (the runner's own image): no move passes unchecked (the wave-patches review, 2026-11-27). A digest move
-# (Renovate's digest rows, a rebuilt tag) is judged on the image-digest lines; a version move's digest line wants the
-# new version's line with any digest (the pin's digest moves with its version).
+# Given what the change was to move (a sixth argument: "<package> <from> <to>" a line): every production line naming a
+# package at its old version must name it at the new one on the copy after the change - "moved nothing" would pass a
+# unit whose new version never reached the copy. A line the allow-list lets the copy lack (a Job's image) is not
+# required; a package production names only at another version runs nowhere at the old one (a hook Job's image) -
+# nothing to move. A package production names nowhere fails unless tests/ansible/copy/moves-names.txt names it - by the
+# lines production calls it (a Pi's service), or as checked elsewhere (the runner's own image): no move passes
+# unchecked. A digest move (Renovate's digest rows, a rebuilt tag) is judged on the image-digest lines; a version move's
+# digest line wants the new version's line with any digest (the pin's digest moves with its version).
 #
 # Usage: scripts/copy-change-inventory.sh tests/ansible/copy/prod-inventory.txt .copy/vagrant-inventory-build.txt \
 #          .copy/vagrant-inventory-after-change.txt .copy/vagrant-inventory.txt tests/ansible/copy/vagrant-allowed-missing.txt \

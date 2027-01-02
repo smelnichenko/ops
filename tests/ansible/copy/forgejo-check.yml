@@ -4,7 +4,7 @@
 # forgejo-doctor.yml -e forgejo_orphans_expected=1, setup-velero.yml, this). Each Pi's Forgejo, on its own port:
 #   1. no sign-up (DISABLE_REGISTRATION) - its sign-in page served, as the control
 #   2. no git over SSH (DISABLE_SSH): a repository's page offers HTTPS alone; no keys file for the Pis' sshd, and the
-#      doctor's check of it passes (SSH_CREATE_AUTHORIZED_KEYS_FILE off - it failed on the file missing)
+#      doctor's check of it passes (SSH_CREATE_AUTHORIZED_KEYS_FILE off - on, it fails on the file missing)
 #   3. the restart left pending on the first Pi made by the narrow run, the other Pi's Forgejo not restarted; each Pi's
 #      record the files it runs
 # and on the shared storage the planted orphan found and removed, the doctor reading none. Then git.pmon.dev through
@@ -54,7 +54,7 @@
           disabled {{ 'Registration is disabled' in _signup.content }}, its form {{ 'name="retype"' in _signup.content }}
         quiet: true
 
-    # its page's clone panel, not its API: the API's ssh_url is filled whatever DISABLE_SSH says (the copy, 2026-11-15)
+    # its page's clone panel, not its API: the API's ssh_url is filled whatever DISABLE_SSH says
     - name: A repository's page (the copy's infra, public there)
       ansible.builtin.uri:
         url: "{{ _forgejo }}/schnappy/infra"

@@ -1,5 +1,5 @@
 ---
-# Plan 132: ten's volumes on one LVM thin LV, in a thin pool with room for a snapshot of them.
+# Ten's volumes on one LVM thin LV, in a thin pool with room for a snapshot of them.
 #
 # The data disk (the host's `volumes_disk`: production /dev/nvme0n1, the copy /dev/vdb) becomes one volume group,
 # `data`, holding a thin pool of 90% of it. The pool holds one thin LV, `volumes`, sized to 60% of the pool and so never
@@ -144,13 +144,13 @@
           changed_when: true
           when: not _has_pool
 
-        # set after the pool exists: lvcreate refuses --errorwhenfull for a thin pool (Debian 13's LVM, the copy 2026-11-30)
+        # set after the pool exists: lvcreate refuses --errorwhenfull for a thin pool (Debian 13's LVM)
         - name: The pool errors when full rather than queueing writes
           ansible.builtin.command:
             argv: [lvchange, --errorwhenfull, "y", "{{ volumes_vg }}/{{ volumes_pool }}"]
           register: _ewf
           changed_when: _ewf.rc == 0
-          # lvchange exits 5 when the pool has it already (a run again, the copy 2026-11-30)
+          # lvchange exits 5 when the pool has it already (a run again)
           failed_when: _ewf.rc != 0 and 'already set' not in _ewf.stderr
 
         - name: The pool's size

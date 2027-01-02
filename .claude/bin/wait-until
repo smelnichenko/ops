@@ -10,8 +10,7 @@
 #
 # The condition is polled every 15 s (WAIT_UNTIL_POLL); it is met when it exits 0. Given as ONE argument it is a shell
 # string (pipes, quotes, ;), run with bash -c. Given as SEVERAL it is a command and its arguments, run as they stand:
-# each argument stays one argument. (All arguments used to be joined into one bash -c string, so the quoting of
-# `ssh host 'a "b" | c'` was lost, the probe could never hold, and the waiter sat out its whole timeout - 2026-09-26.)
+# each argument stays one argument.
 #
 # A probe that cannot run at all - command not found (127) or not executable (126), also inside a shell string - is a
 # broken waiter, not a condition that has not held yet: it exits 3 at once. On a timeout the probe's last output is

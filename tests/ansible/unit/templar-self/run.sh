@@ -1,7 +1,7 @@
 #!/bin/bash
 # The harnesses' own instrument, tests/ansible/unit/templar.py: a when:/failed_when:/until: list holds when every entry
-# does (as Ansible reads a task's when: list and assert's that:) - not any (with any, ten harnesses stayed green); a
-# bare bool is itself; a string is a conditional, Ansible's filters and tests at hand; render keeps native types.
+# does (as Ansible reads a task's when: list and assert's that:) - not any; a bare bool is itself; a string is a
+# conditional, Ansible's filters and tests at hand; render keeps native types.
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 PY=python3

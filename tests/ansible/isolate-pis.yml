@@ -2,9 +2,8 @@
 # Isolate the Vagrant Pi VMs from production - the first step of every Vagrant flow, before anything is installed on
 # them (Taskfile _vagrant:pi-stack).
 #
-# Why: libvirt's DNS forwards to the host's LAN resolver, so the Pi VMs resolved git/auth/vault.pmon.dev to
-# production's Pi VIP, and their traffic to the production LAN was routed (found 2026-10-02, when Caddy came to the
-# upgrade-test copy; nothing had used those names yet: no webhooks, no connections, no log lines). Now:
+# Why: libvirt's DNS forwards to the host's LAN resolver, so unisolated the Pi VMs resolve git/auth/vault.pmon.dev to
+# production's Pi VIP, and their traffic to the production LAN is routed. Here:
 #   1. DNS     - the names the Pis serve (pi_served_names, inventory) resolve to the Vagrant VIP (/etc/hosts);
 #                every other pmon.dev name still resolves to production, and 2. drops it;
 #   2. network - nftables drops all traffic to the production LAN, and to production's public address (pmon.dev, read
@@ -29,8 +28,8 @@
       ansible.builtin.import_tasks: vagrant-only.yml
 
     # read once, from a public resolver (the LAN's resolves pmon.dev to production's LAN address): every A record,
-    # each a public address - else refused (public-addresses.py): an empty lookup dropped nothing, a
-    # DNS-intercepting router's LAN answer made the proof probe an address dropped already
+    # each a public address - else refused (public-addresses.py): an empty lookup drops nothing, a
+    # DNS-intercepting router's LAN answer makes the proof probe an address dropped already
     - name: Production's public addresses
       ansible.builtin.set_fact:
         production_public: "{{ lookup('ansible.builtin.pipe', 'python3 ' ~ playbook_dir ~ '/public-addresses.py pmon.dev') | split }}"
@@ -78,8 +77,8 @@
       changed_when: false
 
     # the guard drops production's IPv6 prefix too (ten's ULA), but no other IPv6 belongs here: none beyond link-local -
-    # failing closed the day a box or a libvirt network gives the VM some; an `ip` that fails is no answer (it read as
-    # "no IPv6"), a kernel with no IPv6 is
+    # failing closed the day a box or a libvirt network gives the VM some; an `ip` that fails is no answer, a kernel
+    # with no IPv6 is
     - name: No IPv6 beyond link-local
       ansible.builtin.shell:
         executable: /bin/bash

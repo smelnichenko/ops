@@ -65,7 +65,7 @@
     - not ansible_check_mode
 
 # Check mode writes neither the rules file nor the unit, so there is nothing to start: it reports what the real run
-# does. (It failed here instead, on karabas, 2026-12-25, on a host that did not have the firewall rules yet.)
+# does.
 - name: Report what check mode skips for the firewall rules
   ansible.builtin.debug:
     msg: >-

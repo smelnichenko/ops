@@ -1,6 +1,5 @@
 # A part of argocd-reader's cases: run by drive.py (exec'd in its globals - its fakes, fixtures and helpers), one part a
-# harness (argocd-reader, -2, -3, -4), so the suite runs the four side by side - one was ~70 playbook runs in a row,
-# the unit step's whole critical path (~15 min of its 15 in CI, 2026-11-28). Each part resets the fakes it reads.
+# harness (argocd-reader, -2, -3, -4), so the suite runs the four side by side. Each part resets the fakes it reads.
 r = subprocess.run([sys.executable, REPOS, INFRA, "git.pmon.dev", ORG], capture_output=True, text=True)
 check("argocd-repos: the cloned repositories (an Application's source and sources; an ApplicationSet's template), the PR "
       "generator's (its matrix list resolving '{{ .repo }}'); a chart repository left out",
@@ -149,7 +148,7 @@ for t in st["tokens"].values():
     if t["user"] == BOT:
         t["name"] = re.sub(r"\d{8}T\d{6}$", stamp(4), t["name"])
 st["seq"] += 1
-# 2 h 30 min old: the cases after it run for minutes under a loaded suite - 2.98 h aged past 3 h mid-way (as ci-bot's)
+# 2 h 30 min old: the cases after it run for minutes under a loaded suite
 young = {"id": st["seq"], "user": BOT, "name": "argocd-reader-" + stamp(2.5), "sha1": secrets.token_hex(20),
          "scopes": ["read:repository"]}
 young["token_last_eight"] = young["sha1"][-8:]

@@ -110,8 +110,8 @@
     - _patroni_here.json.role in ['primary', 'master']
     - not ansible_check_mode  # a preview switched nothing over
 
-# the database's path after a leadership change: PgBouncer caching a failed login (the Pis' own incident) leaves
-# Forgejo and Keycloak without a database while every unit is active
+# the database's path after a leadership change: PgBouncer caching a failed login leaves Forgejo and Keycloak without a
+# database while every unit is active
 - name: Forgejo's database reached on both Pis after the leadership moved
   ansible.builtin.script:
     cmd: "{{ pi_packages }} standby"

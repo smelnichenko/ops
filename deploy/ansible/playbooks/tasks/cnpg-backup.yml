@@ -2,7 +2,7 @@
 # A CNPG barman base backup of {{ cluster }} (namespace {{ pg_namespace }}) named {{ cnpg_backup }}, to the object
 # store the cluster archives to; it must complete. Through the Barman Cloud plugin (CNPG-I) the cluster archives with
 # (its spec.plugins entry, its ObjectStore): a Backup without method plugin is CNPG's in-tree barmanObjectStore, which
-# the cluster no longer has - failed at once ("the cluster has no backup section"). Used by postgres-base-backup.yml
+# the cluster does not have - it fails at once ("the cluster has no backup section"). Used by postgres-base-backup.yml
 # and the Vagrant copy's restore-check.yml.
 - name: Back the cluster up now ({{ cnpg_backup }})
   kubernetes.core.k8s:
@@ -22,9 +22,8 @@
     -o jsonpath={.status.phase}
   register: _cnpg_backup_phase
   changed_when: false
-  # its END is waited for, two hours at most: ten minutes (60 tries) gave up on a backup still running - production's
-  # database had grown to 28.8 GB (masi's house_address 25.6 GB) and its base backup takes about an hour (the daily of
-  # 2026-12-25: 56 min; the wave's own, the same day, left unread at "started")
+  # its END is waited for, two hours at most: production's database is 28.8 GB (masi's house_address 25.6 GB) and its
+  # base backup takes about an hour (56 min measured)
   retries: 720
   delay: 10
   # CNPG's ended phases (its IsDone(), as the runner's BACKUP_ENDED_PHASES) - and the two it retries for ever (as the

@@ -2,8 +2,7 @@
 # scripts/vagrant-gitops-mirror.py's left_out: what only the apps the copy leaves out (INFRA_DROP's Application files)
 # render - their sources' paths in infra or platform and their $values files, less what an app the copy keeps renders too
 # (the preview environments' ApplicationSet renders platform's helm/schnappy, as production's apps do) - and a change's
-# files there: said "PROVEN IN PRODUCTION ALONE" and written to .copy/left-out.txt for the runner to hand to the review
-# (Woodpecker's Postgres digest and SonarQube's images read as proven on the copy).
+# files there: said "PROVEN IN PRODUCTION ALONE" and written to .copy/left-out.txt for the runner to hand to the review.
 # Against an infra and a platform repository of its own, each with origin/main and a change's branch.
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1

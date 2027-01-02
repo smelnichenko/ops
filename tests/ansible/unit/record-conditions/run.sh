@@ -2,8 +2,8 @@
 # setup-consul.yml's and setup-vault-pi.yml's record of the config a service runs (tasks/restart-recorded.yml), its
 # condition as the playbook holds it, evaluated by ansible-playbook: found current, or restarted and its check
 # passed - recorded; pending and not restarted here (skipped, the check never reached) or the check failed - never
-# recorded (the next run would read the new config as loaded, and its restart was lost for good). Vault's answer is
-# its own check's, a Vault this run started current.
+# recorded (the next run would read the new config as loaded, its restart lost for good). Vault's answer is its own
+# check's, a Vault this run started current.
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 AP=$(command -v ansible-playbook || echo deploy/ansible/venv/bin/ansible-playbook)

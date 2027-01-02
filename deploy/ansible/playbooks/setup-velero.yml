@@ -19,24 +19,23 @@
     # drops - a mirror run there must read the copy's Forgejo, never production's)
     git_mirror_base: "{{ (forgejo_root_url | default('https://git.pmon.dev/')) | regex_replace('/+$', '') }}"
     # every repository of this Forgejo organisation, listed at each run (a new one mirrored the day it appears) - the
-    # code lives there; forgejo_admin/monitor, mirrored until 2026-10, was no repository production has
+    # code lives there
     git_mirror_org: schnappy
-    # the mirror's own Forgejo account - no admin (operator 2026-10-20: no admin account in any automation): a team of
-    # the organisation's gives it code read on every repository, new ones too; nothing else. The admin's credentials
-    # make the account (anew at each new token: an account of that name made by anyone else - Forgejo's sign-up was open
-    # until 2026-11-15, an admin can still make one - is never adopted with its own tokens and keys) and its team here;
-    # the sync holds the reader's token alone
+    # the mirror's own Forgejo account - no admin (no admin account in any automation): a team of the organisation's
+    # gives it code read on every repository, new ones too; nothing else. The admin's credentials make the account (anew
+    # at each new token: an account of that name made by anyone else - an admin can make one - is never adopted with its
+    # own tokens and keys) and its team here; the sync holds the reader's token alone
     git_mirror_user: git-mirror
     git_mirror_email: git-mirror@pmon.dev
     git_mirror_team: git-mirror-read
     git_mirror_dir: /var/lib/git-mirror
     git_mirror_host_alias: pi-vip
     git_mirror_known_hosts: "/var/lib/git-mirror/known_hosts"
-    # Forgejo read with a token of read:repository, read:organization and read:user alone, never the admin's password -
-    # that sat in the old mirror's origin URL, on git-remote-https's argv at each fetch (any local user reads those in
-    # /proc). The token in a file of the mirror's user's alone: a credential helper of the sync's own hands it to git
-    # (the credential protocol: no command line) - one that answers "get" alone: git's store helper erases what it holds
-    # on any 401 (a blip), and every sync after failed; the sync's API call takes it on curl's config
+    # Forgejo read with a token of read:repository, read:organization and read:user alone, never the admin's password:
+    # in an origin URL it is on git-remote-https's argv at each fetch (any local user reads those in /proc). The token
+    # in a file of the mirror's user's alone: a credential helper of the sync's own hands it to git (the credential
+    # protocol: no command line) - one that answers "get" alone: git's store helper erases what it holds on any 401 (a
+    # blip), and every sync after fails; the sync's API call takes it on curl's config
     git_mirror_token_file: "/var/lib/git-mirror/token"
     # each repository pushed to a bare one of its own on the Pi at the VIP; the run's last-success beside them
     git_mirror_pi_dir: /mnt/backups/git-mirror
@@ -54,8 +53,7 @@
     _git_mirror_key: "{{ offsite_backup_ssh_key | default(git_mirror_dir ~ '/id_ed25519') }}"
     # the sync's result for Prometheus (node_exporter's textfile collector, setup-host-hardening.yml): its last good
     # run's time and how many repositories it mirrored - OffsiteGitMirrorMissing fires when none is recent,
-    # OffsiteGitMirrorShrank when it mirrors fewer than it did (the old job failed every night unnoticed from 2026-07,
-    # its successor never deployed; seen again 2026-11-15)
+    # OffsiteGitMirrorShrank when it mirrors fewer than it did
     _git_mirror_textfile_dir: "{{ node_exporter_textfile_dir | default('/var/lib/node_exporter/textfile') }}"
     _git_mirror_prom: "{{ _git_mirror_textfile_dir }}/offsite_git_mirror.prom"
     _git_mirror_ssh_opts: >-
@@ -64,7 +62,7 @@
       -o StrictHostKeyChecking=yes -o IdentitiesOnly=yes -i {{ _git_mirror_key }}
     # whether the token in a file reads the organisation's repositories, and whose it is: "HTTP 200 <login> <admin>"
     # (kept only as the reader's, no admin's); 401/403 (or no token): "HTTP <code>"/"NO TOKEN" - a new one is made; the
-    # user API refusing a token that reads (401/403: one without read:user, the admin's of before) "HTTP 200 UNSCOPED"
+    # user API refusing a token that reads (401/403: one without read:user) "HTTP 200 UNSCOPED"
     # - a new one; anything else (Forgejo or the network down, a 5xx, no answer) proves nothing either way: printed as
     # it is, the play fails, no token made
     _git_mirror_probe: |
@@ -212,7 +210,7 @@
 
     - name: Whether the kept token reads
       ansible.builtin.set_fact:
-        # the reader's alone, no admin's: a token of anyone else's (the admin's, as this play minted before) replaced
+        # the reader's alone, no admin's: a token of anyone else's replaced
         _git_mirror_token_works: "{{ _git_mirror_read.stdout | default('') == 'HTTP 200 ' ~ git_mirror_user ~ ' false' }}"
       when: git_mirror_enabled | default(true) | bool
 
@@ -470,7 +468,7 @@
         - not ansible_check_mode
 
     # the new token proven from a file of its own, and only then put where the sync reads it: a token that does not
-    # read is deleted again, the one the sync had left as it was (a blip during a rotation left none that reads)
+    # read is deleted again, the one the sync had left as it was (else a blip during a rotation leaves none that reads)
     - name: The new token in place, proven
       when:
         - git_mirror_enabled | default(true) | bool
@@ -532,7 +530,7 @@
 
     # read back as the mirror sees it, every run: every repository it reads, none it may push to or administer - and
     # every repository the organisation has (the admin's count): a team grant lost or wrong (the org is private, 17 of
-    # its 20 repositories private, read 2026-11-15) lists the public ones alone, and the mirror would "succeed" on them
+    # its 20 repositories private) lists the public ones alone, and the mirror would "succeed" on them
     - name: What the mirror's token reaches - read, never pushed to
       ansible.builtin.shell:
         cmd: "{{ _git_mirror_reach }}"
@@ -596,8 +594,8 @@
       when: git_mirror_enabled | default(true) | bool
 
     # the key the sync pushes with: the mirror's own (made where none - no passphrase: the sync runs unattended), its
-    # public half derived from it (a missing .pub file skipped the authorization, silently), authorized for the mirror
-    # user on each Pi - the push goes to whichever holds the VIP - for the gate alone, from ten alone
+    # public half derived from it (a missing .pub file would skip the authorization, silently), authorized for the
+    # mirror user on each Pi - the push goes to whichever holds the VIP - for the gate alone, from ten alone
     - name: The mirror's push key, made where it has none
       ansible.builtin.command:
         argv: [ssh-keygen, -q, -t, ed25519, -N, "", -C, "offsite-git-mirror@{{ inventory_hostname }}", -f, "{{ _git_mirror_key }}"]
@@ -641,7 +639,7 @@
 
     # the push goes to the VIP - pi1's or pi2's address, as keepalived has it: both Pis' own host keys (read from them
     # over Ansible's checked connections) known under one alias, and checked - never "no" (a host answering at the VIP
-    # got the code)
+    # would get the code)
     - name: Each Pi's own host key
       ansible.builtin.slurp:
         src: /etc/ssh/ssh_host_ed25519_key.pub
@@ -686,9 +684,8 @@
       when: git_mirror_enabled | default(true) | bool
 
     # the Pi-side root the sync writes as the mirror's user: the backup-git-mirror volume's root - root:root 0755 as
-    # Gluster made it on production (read 2026-10-08: every repository's init and last-success refused there) - the
-    # mirror user's on each Pi where it is mounted; a bare mount point refused (the Pi's own disk). Bounded: a hung
-    # client holds no play
+    # Gluster makes it, which refuses every repository's init and last-success - the mirror user's on each Pi where it
+    # is mounted; a bare mount point refused (the Pi's own disk). Bounded: a hung client holds no play
     - name: The mirror's root on the Pis - mounted, the mirror user's
       delegate_to: "{{ item }}"
       loop: "{{ groups['pis'] }}"
@@ -709,7 +706,7 @@
       when: git_mirror_enabled | default(true) | bool
 
     # proven through each Pi, not only the one holding the VIP now: the key and the gate as the sync uses them, to each
-    # Pi's own address (its host key under the alias) - a Pi refusing it otherwise showed the night the VIP moved
+    # Pi's own address (its host key under the alias) - else a Pi refusing it shows only the night the VIP moves
     - name: The push accepted on each Pi - its gate, the volume mounted and writable
       ansible.builtin.command:
         argv: "{{ ['ssh'] + (_git_mirror_ssh_opts | split) + [_git_mirror_owner ~ '@' ~ hostvars[item].ansible_host, 'check'] }}"
@@ -741,7 +738,7 @@
         - git_mirror_enabled | default(true) | bool
         - not ansible_check_mode
 
-    # the unit before the script: a run stopped between them left production's old unit (no User=) to run the new script
+    # the unit before the script: a run stopped between them would leave an older unit (no User=) to run the new script
     # as root, its objects root's and every run after refused
     - name: Create offsite backup systemd service
       ansible.builtin.copy:

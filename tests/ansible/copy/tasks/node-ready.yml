@@ -1,10 +1,10 @@
 ---
-# The node Ready after a reboot or a kubelet restart, its kubelet reporting. Two things a plain `kubectl wait` missed:
-# the API server may still be starting (a refused connection fails it at once - the 03:12 full run, 2026-10-12), and
-# the Node object keeps the Ready it had before the restart (the node controller marks it NotReady only after its grace
-# period) - a Ready whose heartbeat is older than the kubelet's start proves nothing about the new kubelet. Asked again
-# until every node is Ready with a heartbeat after the kubelet started, within one deadline on the boot clock
-# (node_ready_seconds, 600), each read bounded.
+# The node Ready after a reboot or a kubelet restart, its kubelet reporting. Two things a plain `kubectl wait` misses:
+# the API server may still be starting (a refused connection fails it at once), and the Node object keeps the Ready it
+# had before the restart (the node controller marks it NotReady only after its grace period) - a Ready whose heartbeat
+# is older than the kubelet's start proves nothing about the new kubelet. Asked again until every node is Ready with a
+# heartbeat after the kubelet started, within one deadline on the boot clock (node_ready_seconds, 600), each read
+# bounded.
 # Tested: tests/ansible/unit/node-ready.
 - name: The node is Ready, its heartbeat after the kubelet's start (asked again while the API server starts)
   ansible.builtin.shell: |

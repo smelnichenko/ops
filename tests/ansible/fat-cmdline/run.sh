@@ -1,7 +1,7 @@
 #!/bin/bash
 # setup-pi-restore-check.yml's command-line tasks through Ansible on a real FAT filesystem, mounted as the Pis'
 # /boot/firmware is (vfat, codepage 437, shortname=mixed): the unit harness's tmpfs let Ansible's backup name (a time
-# with ':') pass, the Pi's FAT refused it (pi2, 2026-10-16). A loop mount wants a privileged container, so not CI - run
+# with ':') pass, the Pi's FAT refuses it. A loop mount wants a privileged container, so not CI - run
 # it before a change to these tasks:
 #   docker run --rm --privileged -v "$PWD:/w:ro" -w /w --entrypoint bash git.pmon.dev/schnappy/ansible-lint:latest \
 #     tests/ansible/fat-cmdline/run.sh
@@ -34,7 +34,7 @@ check "the target's command line partition FAT, as the Pis'; the controller's an
 DECOY='console=tty1 root=PARTUUID=deadbeef-02 rootwait'
 echo "$DECOY" > /boot/firmware/cmdline.txt
 F=/tgt/boot/firmware/cmdline.txt
-# pi2's line as its file holds it: 169 bytes, no newline at its end (2026-10-16)
+# pi2's line as its file holds it: 169 bytes, no newline at its end
 PI2='console=tty1 console=serial0,115200 root=PARTUUID=771933d1-02 rootfstype=ext4 fsck.repair=yes rootwait cfg80211.ieee80211_regdom=EE ds=nocloud;i=rpi-imager-1775291628561'
 mkdir -p /work && echo "cpuset cpu io pids" > /work/controllers && echo "$PI2" > /work/proc
 # the playbook's own tasks from the command line's on, its paths and validator (the target's /boot/firmware); the reads

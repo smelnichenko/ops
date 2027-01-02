@@ -26,7 +26,7 @@ BRANCH = (os.environ.get("CI_COMMIT_BRANCH") if os.environ.get("CI_PIPELINE_EVEN
 # default moves in that dependency's unit (a typo, depName=cnpg, is another dependency or none) - or why it is left by
 # hand. Read by no manager, a default stays behind when Renovate moves infra's chart: the unit's branch passes here
 # (a branch's push passes a default differing from production), ops' main fails once production's inventory is read
-# after the apply (the data operators' charts, 2026-11-17's review)
+# after the apply
 MAP = [
     (P + "setup-kubeadm.yml", "istio_version", r"argo-chart istiod istiod@(\S+)", ("helm", "istiod")),
     (P + "setup-kubeadm.yml", "gateway_api_version", r"crd gateway-api (\S+)",
@@ -71,7 +71,7 @@ def order(v):
 have = open("tests/ansible/copy/prod-inventory.txt").read().splitlines()
 texts, readings = {}, {}
 fails = 0
-# the order's own cases: semver's for a pre-release, and every other version the map is fed placed as before
+# the order's own cases: semver's for a pre-release, every other version the map is fed by its numbers
 for name, got, want in (
         ("a pre-release below its release, as semver orders them",
          sorted(["1.21.1", "1.21.0", "v1.21.0-rc.0", "1.21.0-pre.10", "1.21.0-pre.6", "1.21.0-pre.5", "1.21.0-beta.1",

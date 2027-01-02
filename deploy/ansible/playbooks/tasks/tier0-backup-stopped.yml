@@ -4,8 +4,8 @@
 # happens - then no backup holding its Consul lock (tier0-backup-lock.yml). The lock's read stays the last task: the
 # caller's restart or reboot follows it at once.
 
-# its timer stopped here first: a backup it started between the lock's read and the restart took the lock
-# through this server's agent, and the restart ended it (started again in always, where it ran)
+# its timer stopped here first: a backup it starts between the lock's read and the restart would take the lock through
+# this server's agent, and the restart would end it (started again in always, where it ran)
 - name: The tier-0 backup's timer here, before its lock is read
   ansible.builtin.systemd_service:
     name: pi-tier0-backup.timer

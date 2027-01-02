@@ -210,7 +210,7 @@ check("  usage refused (exit 2), the record unchanged", (refs("set", "a"), refs(
       open(f).read().strip()), ("rc=2", "rc=2", "rc=2", "rc=2", "fix/a@abc"))
 # the survival seed: ClickHouse's compatibility and users from scripts/clickhouse-expected.sh (platform main), as the
 # verify gets them - the seed command itself run against stubs: the values passed, `-` an empty setting, a failed
-# lookup stops it before the playbook (inside a here-string its failure went unseen)
+# lookup stops it before the playbook
 SEED = next(c["cmd"] for c in T["test:copy:argo"]["cmds"] if isinstance(c, dict) and "survival-check.yml -e mode=seed" in str(c.get("cmd")))
 SW = tempfile.mkdtemp()
 atexit.register(shutil.rmtree, SW, True)
@@ -240,14 +240,13 @@ check("the copy tasks on running VMs (argo, change, playbook, check): the host g
       [[c for _, c, _ in cmds(n)][:2] for n in ("test:copy:argo", "test:copy:change", "test:copy:playbook", "test:copy:check")],
       [["scripts/copy-lock.sh", "scripts/copy-host-guard.sh watch"]] * 4)
 # every task that boots, stops, destroys or plays on the copy's VMs (vagrant up/halt/destroy/reload/provision/ssh, the
-# Vagrant inventory, the copy's scripts) takes the copy's lock first: the copy persists between runs now (its base
+# Vagrant inventory, the copy's scripts) takes the copy's lock first: the copy persists between runs (its base
 # snapshotted, halted after a run) - a task beside a run halts it, or a revert halts the task (a nested task shares its
 # caller's lock)
 uses = sorted(n for n, v in T.items() if isinstance(v, dict) and re.search(
     r"\bvagrant (up|halt|destroy|reload|provision|ssh|resume)\b|inventory/vagrant\.yml|vagrant-[a-z-]+\.(sh|py)|copy-snapshot\.sh (save|revert|drop)",
     "\n".join(c for _, c, _ in cmds(n))))
-# the lock's path as the task's directory reads it (a task under dir: deploy/ansible ran scripts/copy-lock.sh from
-# there - "no such file", copy run 6's Kafka rehearsal, 2026-11-18) - and the file there
+# the lock's path as the task's directory reads it - and the file there
 lock_at = lambda n: os.path.relpath("scripts/copy-lock.sh", T[n].get("dir") or ".")
 check("every task on the copy's VMs takes the lock first (%d of them), by its path from the task's directory" % len(uses),
       [n for n in uses if not cmds(n) or cmds(n)[0][1] != lock_at(n)], [])

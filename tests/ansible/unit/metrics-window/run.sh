@@ -4,10 +4,9 @@
 # retried, a target a change replaced coming up - the moment they all are recorded (t0); then each target active now
 # up for 2 minutes, read from the last sample it was down and from its first (subqueries over t0 - 120 s .. now, among
 # the targets active now - a replaced pod's last failed scrape is no flap; sample times, not the subquery's steps): none
-# - up 2 minutes already - passes at once (most steps: a fixed 2-minute wait was 2 hours over a full run); one before t0
-# (the change's own recovery) waits until 2 minutes after it; one after t0 of a target there at t0 is a flap and fails at
-# once, never waited out (a window sliding with each retry let a flap age out); a target first seen after t0 (a pod the
-# settle replaced) waits its 2 minutes from its first sample, its early downs no flap. No active target fails.
+# - up 2 minutes already - passes at once; one before t0 (the change's own recovery) waits until 2 minutes after it; one
+# after t0 of a target there at t0 is a flap and fails at once, never waited out; a target first seen after t0 (a pod
+# the settle replaced) waits its 2 minutes from its first sample, its early downs no flap. No active target fails.
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 PY=python3
@@ -37,8 +36,7 @@ case "$*" in
     echo "{\"data\": {\"result\": [$r]}}" ;;
 esac
 STUB
-# the check's clock this test's own: `date +%s` answers the "now" the case was built from (the check read its own a
-# moment later - over a second on a busy CI host - and a case one second from a bound passed or failed by chance)
+# the check's clock this test's own: `date +%s` answers the "now" the case was built from
 cat > "$W/bin/date" <<'STUB'
 #!/bin/bash
 [ "${1:-}" = +%s ] && [ -n "${FAKE_NOW:-}" ] && { echo "$FAKE_NOW"; exit 0; }

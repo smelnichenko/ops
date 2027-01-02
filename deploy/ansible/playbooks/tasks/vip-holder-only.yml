@@ -1,11 +1,11 @@
 ---
 # The play goes on on the Pi holding the VIP alone (tasks/pi-vip-holder.yml): a play run once, against the Pis'
-# shared services (Vault - a standby forwards to the active one; Keycloak, Forgejo), from whichever Pi serves now -
-# pinned to pi1, it failed while pi1 was down. Every other Pi ends here. Expects the play on the pis group.
+# shared services (Vault - a standby forwards to the active one; Keycloak, Forgejo), from whichever Pi serves now.
+# Every other Pi ends here. Expects the play on the pis group.
 - name: The Pi holding the VIP
   ansible.builtin.include_tasks: pi-vip-holder.yml
 
-# a --limit leaving the holder out ended every Pi it named: the run was green and did nothing
+# a --limit leaving the holder out ends every Pi it names: the run would be green and do nothing
 - name: The Pi holding the VIP is in this run
   ansible.builtin.assert:
     that: pi_vip_holder in ansible_play_hosts_all

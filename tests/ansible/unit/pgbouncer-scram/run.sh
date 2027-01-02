@@ -2,8 +2,8 @@
 # setup-pgbouncer.yml's role task as the playbook holds it (rendered by Ansible's templar), run with psql a stub that
 # records its arguments, its environment and the SQL it is given: the password set for pgbouncer goes to Postgres as a
 # SCRAM-SHA-256 verifier made on the Pi from the password file - never the password itself (Postgres logs a failed
-# statement's text: log_min_error_statement = error on production, read 2026-10-08), on no command line; the verifier
-# checked against RFC 5802/7677 with the salt it carries (4096 iterations, StoredKey and ServerKey of that password).
+# statement's text: log_min_error_statement = error on production), on no command line; the verifier checked against RFC
+# 5802/7677 with the salt it carries (4096 iterations, StoredKey and ServerKey of that password).
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 PY=python3

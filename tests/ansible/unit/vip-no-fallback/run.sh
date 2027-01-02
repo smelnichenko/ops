@@ -1,7 +1,7 @@
 #!/bin/bash
 # The Pis' floating address comes from the inventory alone: production's and the Vagrant copy's state it, and no
-# playbook falls back to one or writes production's out - a fallback to production's address let a run against an inventory without it reach
-# production (the copy is fenced off, but the run then tests nothing it meant to).
+# playbook falls back to one or writes production's out - a fallback to production's address lets a run against an
+# inventory without it reach production (the copy is fenced off, but the run then tests nothing it meant to).
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 AI=$(command -v ansible-inventory 2>/dev/null \

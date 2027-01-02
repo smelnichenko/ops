@@ -29,9 +29,8 @@ import urllib.request
 
 UA = "renovate-checksums (ops upgrade cycle)"
 # a vendor's answer that says nothing about the file, asked again: too many requests, a server error, GitHub's 618 (its
-# release download's signed link expired before it was followed - each try asks github.com again, for a fresh one;
-# several in a day on 2026-12-01, failing ops's build-hashes step and a copy build) - and no answer at all. A 404, or a
-# redirect off https, is refused at once
+# release download's signed link expired before it was followed - each try asks github.com again, for a fresh one) -
+# and no answer at all. A 404, or a redirect off https, is refused at once
 TRANSIENT_HTTP = (429, 500, 502, 503, 504, 618)
 FETCH_ATTEMPTS = 4
 FETCH_RETRY_S = 5

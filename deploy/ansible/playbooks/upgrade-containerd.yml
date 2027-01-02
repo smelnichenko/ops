@@ -9,9 +9,8 @@
 #      against the runtime and starts the kubelet - anything less carries on;
 #      while still on Debian's containerd, its live config must be 1.7's default plus exactly the settings carried
 #      over (SystemdCgroup, the CRI registry config_path where an inventory sets one), or the run refuses: the new
-#      config is built from containerd 2's defaults, so any other setting would be lost (ten 2026-10-04: default
-#      plus SystemdCgroup only);
-#   2. Docker's apt repository (ten has it since docker-ce was installed, 2026-02);
+#      config is built from containerd 2's defaults, so any other setting would be lost;
+#   2. Docker's apt repository;
 #   3. the package downloaded (apt's lists refreshed while the kubelet still runs), the live config kept as
 #      config.toml.pre-containerd-io, the kubelet stopped (it must not act on the runtime during the swap), the
 #      containers running then kept on the node (the first run's list - kept while the kubelet stays stopped, removed
@@ -29,9 +28,6 @@
 #
 # Back to Debian's containerd, by hand: apt-mark unhold containerd.io; apt-get install containerd=<the version the
 # run printed> runc=<its version>; cp config.toml.pre-containerd-io config.toml; systemctl restart containerd kubelet.
-#
-# setup-kubeadm.yml installs Debian's containerd: it must install containerd.io at this version for a rebuild to match
-# - at the production rollout, in the same change (until then its no-downgrade check refuses a full run here).
 #
 # Usage: task deploy:containerd:upgrade -- <-e vars>   (production; the copy first: task test:copy:playbook
 #        PLAYBOOK=upgrade-containerd.yml)
@@ -181,10 +177,10 @@
       ansible.builtin.include_tasks: tasks/apt-key-pinned.yml
       vars:
         apt_key_url: https://download.docker.com/linux/debian/gpg
-        apt_key_fingerprint: 9DC858229FC7DD38854AE2D88D81803C0EBFCD88  # Docker's release key (read 2026-10-09)
+        apt_key_fingerprint: 9DC858229FC7DD38854AE2D88D81803C0EBFCD88  # Docker's release key
         apt_key_dest: /etc/apt/keyrings/docker.asc
 
-    - name: Docker's apt repository (as on ten - its docker.list, checked 2026-10-04)
+    - name: Docker's apt repository (as on ten - its docker.list)
       ansible.builtin.copy:
         dest: /etc/apt/sources.list.d/docker.list
         content: |
@@ -284,9 +280,9 @@
         state: stopped
 
     # with the kubelet stopped the set only shrinks (a Job finishing, which the check below accepts): taken before the
-    # stop, a CI pod deleted meanwhile counted as lost, one started meanwhile went unguarded. The first run's list is
-    # kept while the kubelet stays stopped - a re-run of a cut-short swap checks against it - and removed once the
-    # kubelet runs again (an hours-old list read the CI pods deleted since as lost)
+    # stop, a CI pod deleted meanwhile would count as lost, one started meanwhile go unguarded. The first run's list
+    # is kept while the kubelet stays stopped - a re-run of a cut-short swap checks against it - and removed once the
+    # kubelet runs again (an hours-old list would read the CI pods deleted since as lost)
     - name: The containers running now, kept on the node (the first run's)
       ansible.builtin.shell: |
         set -o pipefail

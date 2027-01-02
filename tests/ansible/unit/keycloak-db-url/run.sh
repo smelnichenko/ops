@@ -2,8 +2,8 @@
 # Keycloak's database URL, wherever a playbook writes it: the driver told to take any server (targetServerType=any).
 # PgBouncer hands every client the startup parameters of its pool's first server connection and never reads them
 # again; one that landed on the replica (HAProxy's servers start up, before their first check) reads in_hot_standby=on
-# for good, and Keycloak's default, targetServerType=primary, refused every connection until PgBouncer restarted - the
-# Pis' reboot left Keycloak down (Vagrant full run, 2026-10-08). HAProxy's /primary check is what picks the primary.
+# for good, and Keycloak's default, targetServerType=primary, refuses every connection until PgBouncer restarts.
+# HAProxy's /primary check is what picks the primary.
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 PY=python3
@@ -46,7 +46,7 @@ for f, found in sorted(urls.items()):
               re.findall(r"(?:^|&)targetServerType=([^&\"']*)", q), ["any"])
 # a tagged run (--tags keycloak-db-url) reaches everything the unit needs: the facts its URL is made of, the
 # credentials' check, every file it names by EnvironmentFile=, the unit, its start and its restart - one left out is
-# undefined there, or the unit names a file the run never wrote (production's Keycloak failed to start)
+# undefined there, or the unit names a file the run never wrote
 doc = load("deploy/ansible/playbooks/setup-pi-services.yml")
 def expand(ts):
     """The tasks as run: a statically imported task file's in its place, each with the import's tags."""
@@ -90,8 +90,7 @@ check("the facts the unit needs derived (its URL's among them), every task setti
        [t.get("name") for t in setters + guards if not tagged(t)]), (True, True, []))
 unit_task = next(t for t in every if (t.get("ansible.builtin.copy") or {}).get("dest") == "/etc/systemd/system/keycloak.service")
 named = re.findall(r"(?m)^EnvironmentFile=(?!-)(\S+)$", unit_task["ansible.builtin.copy"]["content"])
-# started after what its database URL goes through - PgBouncer (6432, where it runs) as Patroni and HAProxy: at a
-# boot it met no PgBouncer yet and failed its first connections
+# started after what its database URL goes through - PgBouncer (6432, where it runs) as Patroni and HAProxy
 after = " ".join(re.findall(r"(?m)^After=(.*)$", unit_task["ansible.builtin.copy"]["content"])).split()
 check("Keycloak's unit ordered after PgBouncer, Patroni and HAProxy",
       sorted({"pgbouncer.service", "patroni.service", "haproxy.service"} - set(after)), [])
@@ -108,9 +107,8 @@ check("the unit, its start, Keycloak's wait tagged; the credentials' check on ev
        "always" in (next(t for t in every if t.get("name") == "Its credentials are all there").get("tags") or [])),
       ([True] * 3, True))
 # its restart pending by content (tasks/restart-pending.yml: a restart that failed or was refused stays pending and the
-# next run makes it - a handler fired once and a re-run left the old process running), the Pi without the VIP first
-# (only the VIP's Caddy serves logins: the other's restart costs nothing, and a unit that does not start is found there),
-# never in a preview (which wrote neither file)
+# next run makes it), the Pi without the VIP first (only the VIP's Caddy serves logins: the other's restart costs
+# nothing, and a unit that does not start is found there), never in a preview (which writes neither file)
 check("no handler restarts Keycloak, nothing notifies one",
       ([t.get("name") for p in doc for t in p.get("handlers") or [] if "Keycloak" in str(t.get("name"))],
        [t.get("name") for t in every if "Keycloak" in str(t.get("notify", ""))]), ([], []))
@@ -154,8 +152,7 @@ check("both Pis still in the play before the VIP's restart: checked between the 
        [condition((both or {}).get("ansible.builtin.assert", {}).get("that", "false"), ansible_play_hosts=h,
                   ansible_play_hosts_all=["pi1", "pi2"]) for h in (["pi1", "pi2"], ["pi1"])]),
       (True, True, [True, False]))
-# setup-patroni moves its database port: the same restart, both Pis in one play (its own play is one Pi at a time -
-# it restarted pi1, the VIP's, first, with no guard, no stamp: the next setup-pi-services restarted both again)
+# setup-patroni moves its database port: the same restart, both Pis in one play (its own play is one Pi at a time)
 pat = load("deploy/ansible/playbooks/setup-patroni.yml")
 pat_every = list(tasks(pat))
 imp = [i for i, q in enumerate(pat) if any("keycloak-restart.yml" in str(t.get("ansible.builtin.import_tasks", ""))
@@ -169,8 +166,7 @@ if len(restarts) == 3:
     vip_task = next(t for t in every if "keepalived_vip" in str(t.get("ansible.builtin.command", "")))
     vip_reg = vip_task.get("register")
     # whether Keycloak serves here, read on both Pis before any restart: a Pi where it does not restarts first - its
-    # restart takes nothing down, and the other Pi's guard then finds it serving (the VIP on neither, pi1 went first and
-    # refused, its peer's Keycloak on the replica's own Postgres until restarted: a full run's build, 2026-10-08)
+    # restart takes nothing down, and the other Pi's guard then finds it serving
     sv = next((t for t in every[every.index(vip_task):every.index(restarts[0])]
                if (t.get("ansible.builtin.uri") or {}).get("url") == "http://127.0.0.1:8080/realms/master"), None)
     serves_reg = (sv or {}).get("register", "_none")
@@ -264,8 +260,7 @@ if len(restarts) == 3:
 # before the unit names the secrets file: its login - as systemd reads an EnvironmentFile (quotes, backslashes) - works
 # for Keycloak's own role in its own database, through the host its URL names, and that role can use what is there
 # (every relation its own or a role it has, CREATE on public); the file written aside, judged, put in place only after.
-# A login that does not: refused, neither the secrets Keycloak runs on nor its unit touched (pi2's Keycloak crash-looped
-# on a password it could not use, both units on disk naming it)
+# A login that does not: refused, neither the secrets Keycloak runs on nor its unit touched
 same = next((t for t in every if "systemd-run" in str(t.get("ansible.builtin.shell", ""))), None)
 aside = min((i for i, t in enumerate(every) for m, v in actions(t) if isinstance(v, dict)
              and v.get("dest") == "/etc/keycloak/secrets.env.new"), default=None)

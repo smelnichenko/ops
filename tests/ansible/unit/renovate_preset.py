@@ -132,7 +132,7 @@ def branch(pkg, kind, path="helm/schnappy/values.yaml", version="1.2.0", preset=
         return c.get("additionalBranchPrefix", "") + "own"
     major, minor = version.split(".")[:2]
     # no topic of its own: Renovate names it by the slug, prefixed for a major or a patch of a group (branchify:
-    # major-[<newMajor>-]<slug>, patch-<slug> - renovate/patch-wave-patches before the topics were set, 2026-11-16)
+    # major-[<newMajor>-]<slug>, patch-<slug>)
     slug = c["groupSlug"]
     if kind == "major" and c.get("separateMajorMinor", preset.get("separateMajorMinor", True)):
         slug = ("major-%s-" % major if c.get("separateMultipleMajor", preset.get("separateMultipleMajor")) else "major-") + slug

@@ -1,8 +1,6 @@
 #!/bin/bash
 # A file the playbooks write with no_log or diff: false holds secrets (their own word): every other task that edits it -
-# a line, a block, a replace - is no_log or diff: false. A --diff run prints a changed line with three lines around it: setup-
-# patroni's KC_DB_URL edit printed production's KC_DB_PASSWORD two lines below it (Keycloak's unit), Forgejo's HOST
-# edit app.ini's database password.
+# a line, a block, a replace - is no_log or diff: false. A --diff run prints a changed line with three lines around it.
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 PY=python3

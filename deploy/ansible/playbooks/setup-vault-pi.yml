@@ -184,12 +184,12 @@
       changed_when: false
       check_mode: false  # a read: skipped, it registered rc 0 and a preview showed Vault installed where it is not
 
-    # only where Vault is missing: a running pair is moved by upgrade-vault.yml (standby first, restarted, unsealed) -
-    # a swap here replaced the binary under the running server and restarted nothing
+    # only where Vault is missing: a running pair is moved by upgrade-vault.yml (standby first, restarted, unsealed) - a
+    # swap here would replace the binary under the running server and restart nothing
     - name: Install Vault binary
       when: current_vault_version.rc != 0
       block:
-        # a private directory: a zip swapped in at a fixed /tmp name after its check was unzipped into /usr/local/bin
+        # a private directory: a zip swapped in at a fixed /tmp name after its check would go into /usr/local/bin
         - name: A private directory for the Vault download
           ansible.builtin.tempfile:
             state: directory
@@ -202,8 +202,8 @@
             dest: "{{ _vault_tmp.path }}/vault.zip"
             checksum: "sha256:{{ vault_checksums[vault_arch] }}"
             mode: '0644'
-        # a preview's download fetched nothing: what reads the zip skipped then (it failed there). A fresh Pi's preview
-        # fails later all the same - on the CA and the CSR it would have made - no flow previews one
+        # a preview's download fetches nothing: what reads the zip is skipped then. A fresh Pi's preview fails later all
+        # the same - on the CA and the CSR it would have made - no flow previews one
         - name: Unzip Vault
           ansible.builtin.unarchive:
             src: "{{ _vault_tmp.path }}/vault.zip"
@@ -224,10 +224,9 @@
           check_mode: false
 
     # ── TLS: one CA, per-Pi certs signed by it (production's layout) ────
-    # Production's Vault certs (2026-04-04) are signed by one CA and carry the node IP, the keepalived VIP and
-    # 127.0.0.1, so ESO trusts one CA (the vault-pi-ca Secret) for both Pis and reaches Vault through the VIP. This
-    # playbook used to self-sign each Pi without the VIP - a fresh deployment (the Vagrant copy) could not
-    # reach Vault through the VIP. Every step is guarded: a Pi that already has its CA / cert (production) is untouched.
+    # The Vault certs are signed by one CA and carry the node IP, the keepalived VIP and 127.0.0.1, so ESO trusts one CA
+    # (the vault-pi-ca Secret) for both Pis and reaches Vault through the VIP. Every step is guarded: a Pi that already
+    # has its CA / cert (production) is untouched.
     - name: Stat the Vault cert (already issued?)
       ansible.builtin.stat:
         path: /etc/vault.d/tls/vault-cert.pem
@@ -302,8 +301,8 @@
       register: _vault_csr
       when: not _vault_cert.stat.exists
 
-    # the CSR on stdin (it was templated into the CA host's root shell), and its extensions the playbook's, never the
-    # request's: copied, a CSR asking CA:TRUE got a CA certificate from the CA External Secrets trusts
+    # the CSR on stdin, never templated into the CA host's root shell, and its extensions the playbook's, never the
+    # request's: copied, a CSR asking CA:TRUE would get a CA certificate from the CA External Secrets trusts
     - name: Sign the CSR with the CA on pi1 - a server certificate for the playbook's names only
       ansible.builtin.shell: |
         set -euo pipefail
@@ -363,7 +362,7 @@
 
     # ── vault.hcl ──────────────────────────────────────────────────────
     # a running Vault takes a changed config or unit by a restart - one Pi at a time, after this play (both at once
-    # sealed both: Vault down until unsealed); a Vault starting now (a first install) just starts on it
+    # seals both: Vault down until unsealed); a Vault starting now (a first install) just starts on it
     - name: Vault running before this run
       ansible.builtin.systemd:
         name: vault
@@ -397,8 +396,8 @@
 
     # ── vault.service ──────────────────────────────────────────────────
     # Wants= (soft) not Requires= (hard): vault retries consul backend
-    # internally. Hard dep caused boot-order coupling that broke reboots
-    # when consul.service hadn't activated yet (commit aec9422).
+    # internally. A hard dep couples the boot order and breaks reboots
+    # when consul.service hasn't activated yet.
     - name: Write vault.service
       ansible.builtin.copy:
         dest: /etc/systemd/system/vault.service
@@ -561,11 +560,11 @@
       changed_when: false
       failed_when: _init_status.rc not in [0, 2]
 
-    # the key shares and root token written on the Pi by the init command itself: held only in Ansible's memory, an
-    # ssh retry after init ran (ansible.cfg: retries) found it "already initialized" and the shares were gone. Kept,
-    # root-only, until the first-init steps below are done - a run cut short after init resumes from it. Each
-    # invocation writes its own file aside (an ssh retry overlapping a first one still running truncated the file that
-    # one wrote: its shares), on disk before the move (an SD card after a power cut)
+    # the key shares and root token written on the Pi by the init command itself: held only in Ansible's memory, an ssh
+    # retry after init ran (ansible.cfg: retries) finds it "already initialized" and the shares are gone. Kept,
+    # root-only, until the first-init steps below are done - a run cut short after init resumes from it. Each invocation
+    # writes its own file aside (an ssh retry overlapping a first one still running would truncate the file that one
+    # wrote: its shares), on disk before the move (an SD card after a power cut)
     - name: Initialise Vault - its keys written on the Pi as it returns them
       ansible.builtin.shell: |
         set -euo pipefail
@@ -593,7 +592,7 @@
     # a run cut short between the init and its move: Vault is initialised (the init above does not run again) and the
     # shares are only in the file aside - promoted, never left stranded; one not whole (cut short in its writing) stops
     # the run for a look by hand. An empty one beside a whole keys file is a run cut short before its init wrote - an
-    # init that had initialised Vault would have made the one after fail: removed (it stopped every good run after)
+    # init that had initialised Vault would have made the one after fail: removed (it stops every good run after)
     - name: A first init's output left aside promoted (a run cut short before its move)
       ansible.builtin.shell: |
         set -euo pipefail
@@ -679,8 +678,8 @@
           delay: 2
           until: _vault_health.status == 200
 
-        # each one checked first, enabled only when missing - a failure fails (it read "already-enabled", the keys
-        # file was then removed and the engine never enabled)
+        # each one checked first, enabled only when missing - a failure fails (passed over, the keys file is removed
+        # after and the engine never enabled)
         - name: Enable KV v2
           ansible.builtin.shell: |
             set -euo pipefail
@@ -739,7 +738,7 @@
     VAULT_CACERT: /etc/vault.d/tls/ca-cert.pem
 
   tasks:
-    # read on pi1 by this play itself, into memory, never written on the controller (a fetch left every share in its
+    # read on pi1 by this play itself, into memory, never written on the controller (a fetch leaves every share in its
     # /tmp): a run limited to pi2 skips pi1's plays, and their results with them
     - name: The unseal keys, read on pi1
       ansible.builtin.slurp:
@@ -847,10 +846,9 @@
       when: _pi2_keys_sum.rc == 0 or not ansible_check_mode
 
     # the root token on pi2 too, as the shares are (read on pi1 into memory, on stdin, only when pi2's differs, root's
-    # alone): the Vault-admin plays run on the Pi holding the VIP and read the token where they run - on pi1 alone,
-    # every one of them failed while pi1 was down. Root's own token, required on both since 2026-11-27 (Vault 2.x needs
-    # it for sys/rekey and sys/generate-root - the operator's choice): none on pi1 is refused below, its step named;
-    # any failure to look or to read fails the play (skipped, a later Vault-admin play would fail with a 403)
+    # alone): the Vault-admin plays run on the Pi holding the VIP and read the token where they run. Root's own token,
+    # required on both (Vault 2.x needs it for sys/rekey and sys/generate-root): none on pi1 is refused below, its step
+    # named; any failure to look or to read fails the play (skipped, a later Vault-admin play would fail with a 403)
     - name: Whether pi1 holds the root token
       ansible.builtin.stat:
         path: /etc/vault-unseal/root-token
@@ -976,7 +974,7 @@
     # ── Git mirror: the Pi's side ──────────────────────────────────────
     # git, for the daily mirror's pushes from ten (setup-velero). Its volume is setup-gluster's (mounted there), its
     # root and repositories the mirror's own (setup-velero, each checked mounted and bounded): made here through the
-    # mount, unbounded and unchecked, a hung client held the play and an unmounted Pi got them on its own disk
+    # mount, unbounded and unchecked, a hung client would hold the play and an unmounted Pi get them on its own disk
     - name: Install git
       ansible.builtin.apt:
         name: git
@@ -1009,7 +1007,6 @@
 
 # ─── Verify ─────────────────────────────────────────────────────────────────
 - name: Verify Vault cluster
-  # each Pi checked (pinned to pi1, the check was skipped without a word while pi1 was down)
   hosts: pis
   become: true
   gather_facts: false
@@ -1019,8 +1016,8 @@
     VAULT_CACERT: /etc/vault.d/tls/ca-cert.pem
 
   tasks:
-    # each Pi's own Vault unsealed and answering (0; 2 sealed, 1 an error): failed_when false let a sealed pi2 pass as
-    # "ready" - and the VIP's plays run there now
+    # each Pi's own Vault unsealed and answering (0; 2 sealed, 1 an error): a sealed pi2 never passes as "ready" - the
+    # VIP's plays run there too
     - name: Vault status
       ansible.builtin.command: vault status
       register: _status

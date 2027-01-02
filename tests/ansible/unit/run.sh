@@ -2,16 +2,14 @@
 # Runs every Ansible unit harness (localhost plays, no infrastructure). Each
 # harness directory carries its own run.sh; a non-zero exit fails the build.
 # Usage: tests/ansible/unit/run.sh [harness directory, default this one]
-# UNIT_JOBS harnesses run side by side, as processes (default 4 - one by one the suite outgrew Woodpecker's 60 min
-# limit, 2026-10-20; CI's step sets 8, its 8 CPUs since 2026-11-25); each one's output is printed whole, in the suite's
-# order.
+# UNIT_JOBS harnesses run side by side, as processes (default 4; CI's step sets 8); each one's output is printed whole,
+# in the suite's order.
 set -u
 # a directory that is none fails (an empty H globbed /*/run.sh)
 H=$(cd "${1:-$(dirname "$0")}" && pwd) || exit 1
 JOBS=${UNIT_JOBS:-4}
 [[ $JOBS =~ ^[1-9][0-9]*$ ]] || { echo "UNIT_JOBS=$JOBS: a positive number of harnesses at once"; exit 1; }
-# everything the runner makes lives here, removed at its end (a harness's own temp directory too: eleven left Python
-# temp directories in /tmp - RAM here - on every run)
+# everything the runner makes lives here, removed at its end (a harness's own temp directory too)
 ROOT=$(mktemp -d)
 trap 'rm -rf "$ROOT"' EXIT
 shopt -s nullglob
@@ -50,10 +48,9 @@ run_one() {
   local i=$1 r=$2 name fence scratch rc=0 t0=$SECONDS
   name=$(basename "$(dirname "$r")")
   # fenced: no harness reaches a real host - ssh, kubectl, vagrant and virsh here fail loudly (a harness's own stubs, earlier
-  # on its PATH, answer instead); one did, reading ten's clock over ssh (2026-10-07/08). Each call leaves a hit, and a
-  # harness that left one fails - also when it tolerated the call's failure (the exit 97 could pass a negative case, the
-  # FENCED line unseen). A fence of its own per harness, so the one named is the one that called; FENCE exported: a
-  # harness that rebuilds its PATH puts it first again
+  # on its PATH, answer instead). Each call leaves a hit, and a harness that left one fails - also when it tolerated the
+  # call's failure (the exit 97 could pass a negative case, the FENCED line unseen). A fence of its own per harness, so
+  # the one named is the one that called; FENCE exported: a harness that rebuilds its PATH puts it first again
   fence="$ROOT/fence-$i"; scratch="$ROOT/tmp-$i"
   mkdir -p "$fence" "$scratch"
   for tool in ssh kubectl vagrant virsh; do
@@ -63,11 +60,10 @@ run_one() {
   done
   {
     echo "== $name"
-    # each harness started as CI's container and a terminal start it: no signal blocked (a tool's shell blocks SIGCHLD -
-    # harmless to bash's traps, measured 2026-10-08, but not how CI runs them); every signal a harness's cases send at
-    # its default - an ignored one survives the exec and cannot be trapped by bash (a caller's `nohup`, or this runner's
-    # own background jobs, which ignore INT and QUIT, made a stop case pass on nothing); SIGPIPE and SIGXFSZ too: Python
-    # ignores them (a write to a closed pipe then no longer ends a shell - vagrant-smoke's heartbeat case)
+    # each harness started as CI's container and a terminal start it: no signal blocked (a tool's shell blocks SIGCHLD);
+    # every signal a harness's cases send at its default - an ignored one survives the exec and cannot be trapped by
+    # bash (a caller's `nohup`, or this runner's own background jobs, which ignore INT and QUIT); SIGPIPE and SIGXFSZ
+    # too: Python ignores them (a write to a closed pipe then no longer ends a shell - vagrant-smoke's heartbeat case)
     # (a harness that runs this runner itself - on its own directory of harnesses - is handed neither variable)
     if [ -n "$TRACE" ]; then
       FENCE=$fence PATH="$fence:$PATH" TMPDIR=$scratch env -u UNIT_CHANGED -u UNIT_RECORD \

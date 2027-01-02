@@ -6,7 +6,7 @@
 # network 192.168.56.0/24 and none in production's LAN 192.168.11.0/24; ten and the Pis are the other way round.
 #
 # A failed host is dropped from every later play of the run, imported playbooks included. Tagged `always`: a run with
-# --tags (a step's playbook lines pass theirs) skipped the guard and went on unguarded.
+# --tags (a step's playbook lines pass theirs) would otherwise skip the guard and go on unguarded.
 - name: Vagrant VMs only - this host's addresses
   ansible.builtin.command: hostname -I
   register: _vagrant_only_addresses

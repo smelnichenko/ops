@@ -25,7 +25,7 @@ SHELLS = {"sh", "bash", "zsh", "dash", "ash", "ksh"}
 SEPARATORS = {";", "&&", "||", "|", "&", "(", ")", "|&"}
 ROOT_CAPS = {"ALL", "SYS_ADMIN", "SYS_MODULE", "SYS_PTRACE", "SYS_RAWIO", "DAC_OVERRIDE", "DAC_READ_SEARCH", "SETUID",
              "SETGID", "CHOWN", "FOWNER"}
-# the options of `docker run|create` that take a value (docker run --help, 2026-11-13); every other option is a flag
+# the options of `docker run|create` that take a value (docker run --help); every other option is a flag
 RUN_VALUED = set("""--add-host --annotation --attach --blkio-weight --blkio-weight-device --cap-add --cap-drop
 --cgroup-parent --cgroupns --cidfile --cpu-period --cpu-quota --cpu-rt-period --cpu-rt-runtime --cpu-shares --cpus
 --cpuset-cpus --cpuset-mems --detach-keys --device --device-cgroup-rule --device-read-bps --device-read-iops

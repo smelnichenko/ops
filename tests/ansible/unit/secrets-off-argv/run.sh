@@ -213,7 +213,7 @@ check("a run-time token on another program's argv: named; on a builtin's, a desc
        bool(argv_reads('x --token="${TOKEN}" y')),
        bool(argv_reads('ssh -p "$port" host')),
        bool(argv_reads('docker login --password-stdin -u u < "$f"')),
-       # once missed: another header's scheme, curl's user:password, vault login's token, a URL's credentials
+       # another header's scheme, curl's user:password, vault login's token, a URL's credentials
        bool(argv_reads('curl -sf -H "Authorization: token $t" "$api"')),
        bool(argv_reads('curl -sf -u "$user:$pass" "$api"')),
        bool(argv_reads('curl -sf --user admin:"$pw" "$api"')),
@@ -222,14 +222,14 @@ check("a run-time token on another program's argv: named; on a builtin's, a desc
        bool(argv_reads('psql -U postgres -c "select 1"')),
        bool(argv_reads('vault login -method=userpass username=admin')),
        bool(argv_reads('git clone "https://git.example.org/r.git"')),
-       # once missed: Vault's token header, curl's bearer, a -token= flag, a secret store's answer as an argument -
-       # and the same read into a variable (no argv)
+       # Vault's token header, curl's bearer, a -token= flag, a secret store's answer as an argument - and the same read
+       # into a variable (no argv)
        bool(argv_reads('curl -sf -H "X-Vault-Token: $VAULT_TOKEN" "$addr/v1/x"')),
        bool(argv_reads('curl -sf --oauth2-bearer "$t" "$api"')),
        bool(argv_reads('consul acl token read -token="$CONSUL_HTTP_TOKEN"')),
        bool(argv_reads('python3 -c "x" "$(vault kv get -format=json secret/a)"')),
        bool(argv_reads('s=$(vault kv get -format=json secret/a)')),
-       # once missed (review): each named
+       # more forms, each named
        bool(argv_reads('x --client-secret "$s"')), bool(argv_reads('x --db-password="$p"')),
        bool(argv_reads('kubectl create secret generic a --from-literal=password="$p"')),
        bool(argv_reads('vault login -no-print "$T"')), bool(argv_reads('vault operator unseal "$k"')),
@@ -266,9 +266,9 @@ reads += [f"{f}: {line[:120]}" for f in sorted(glob.glob("deploy/ansible/playboo
                                                + ["bootstrap.sh"]) if os.path.isfile(f)
           for line in argv_reads(open(f, errors="replace").read())]
 # the full run's own playbooks (tests/ansible/copy: every step runs them, on a copy holding production's secrets)
-# too, the same rule: a pod's own shell (kubectl exec ... sh) passes its env var to its client's argv no more - the
-# ClickHouse client reads CLICKHOUSE_PASSWORD from its environment (24.8, 25.8, 26.8 measured 2026-10-09), Grafana's
-# curl its credentials on its stdin (-K-). None excepted.
+# too, the same rule: a pod's own shell (kubectl exec ... sh) never passes its env var to its client's argv - the
+# ClickHouse client reads CLICKHOUSE_PASSWORD from its environment (24.8, 25.8, 26.8), Grafana's curl its credentials on
+# its stdin (-K-). None excepted.
 POD_READS = set()
 pod_seen = set()
 for f in files("tests/ansible/copy"):

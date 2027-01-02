@@ -71,7 +71,7 @@ session_groups() {  # session_groups <sid> <array>
 # a signal to the job whole: its group, every group of the session it leads; by its PID while it leads no group yet -
 # only while it is this shell's child. With a variable: the time just before it was sent (uptime_cs), read the moment
 # the clock has ticked over - a process started in the same hundredth before the signal (forked during the scan) then
-# reads as started before it, not after (its lost TERM would never be sent again: the concurrency review, 2026-10-12)
+# reads as started before it, not after (its lost TERM would never be sent again)
 signal_job() {  # signal_job <signal> <pgid> [<variable>]
   local sig=$1 g=$2 x groups _sj_a _sj_b _sj_i
   session_groups "$g" groups
@@ -103,8 +103,8 @@ job_processes() {  # job_processes <pgid> <array>
 # a process's SigIgn and SigCgt masks into the variables named - empty when gone - from ONE read of
 # /proc/<pid>/status. Read line by line, each read call ended by seeking back to the line's end, and a /proc file is
 # generated anew at a seek: a line before them changing length between two reads (State: R (running) / S (sleeping),
-# a loaded host) put the next read mid-line - SigIgn missed, an ignoring process read as not ignoring, its mark lost
-# for good: it lost the TERM, ran to the grace with its handler never run, KILLed (ops CI, 2026-11-25)
+# a loaded host) puts the next read mid-line - SigIgn missed, an ignoring process read as not ignoring, its TERM lost
+# and the process KILLed at the grace with its handler never run
 sig_masks() {  # sig_masks <pid> <SigIgn variable> <SigCgt variable>
   local _sm_all=""
   read -r -d '' _sm_all 2> /dev/null < "/proc/$1/status"
@@ -123,8 +123,8 @@ term_default() {  # term_default <pid>
 
 # every process of the job of that name stopped (STOP) and waited for, one deadline for all (0.5 s on the clock):
 # until every thread of each is stopped - a fork any thread was in (go-task runs 20 and more) completes first, so a
-# look after it sees every child it has (a main thread read alone showed T with another thread's fork still running:
-# 17 in 20 - the reviews, 2026-10-11). The variable gets the wholly stopped ones: KILLed by name. One not wholly
+# look after it sees every child it has (a main thread read alone shows T with another thread's fork still running).
+# The variable gets the wholly stopped ones: KILLed by name. One not wholly
 # stopped at the deadline (a thread still in a fork, or in the kernel) stays STOP-pending, out of this look - the next
 # look waits for it again; one that never stops is KILLed at the grace's end. A process named so only after this read
 # (forked, then exec'd as the name) waits for the next look, stopped first - KILLed on a list read before its fork,

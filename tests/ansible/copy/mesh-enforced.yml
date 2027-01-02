@@ -5,7 +5,7 @@
 # range). In the copy's
 # schnappy-production, a pod with no sidecar reaching chat in plain text refused (STRICT mTLS), a sidecar of an account
 # chat's ALLOW policy does not name answered 403, /api/internal/* 403 for all but admin's account, a named account served.
-# The other checks see the mesh serve; they pass as well when it enforces nothing (the istio-1.32 review, 2026-11-29).
+# The other checks see the mesh serve; they pass as well when it enforces nothing.
 #
 # Usage: ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/copy/mesh-enforced.yml
 - name: Vagrant VMs only
@@ -64,9 +64,9 @@
         and ((_mcp_probes.stdout | from_json).data.result | map(attribute='value') | map('last') | unique | list) == ['1']
 
 # The gateway's LAN-only rules' other half: a client inside their allowed range let through. A rule refusing everyone
-# passes every pod-side check (the blackbox probes, a pod's 403); only an in-range request tells (the LAN-only review,
-# 2026-12-02). This host is 192.168.56.1, inside the copy's allowed range (production's LAN, mapped): a LAN-only host
-# answers it, and masi's LAN-only MCP path reaches masi (401 without a token), through the copy's gateway on its node.
+# passes every pod-side check (the blackbox probes, a pod's 403); only an in-range request tells. This host is
+# 192.168.56.1, inside the copy's allowed range (production's LAN, mapped): a LAN-only host answers it, and masi's
+# LAN-only MCP path reaches masi (401 without a token), through the copy's gateway on its node.
 - name: The gateway's LAN-only rules let the LAN through
   hosts: localhost
   gather_facts: false

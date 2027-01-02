@@ -45,9 +45,8 @@
     # cnpg.imageName) - the check restores the major its backup holds
     pi_restore_check_pg_images:
       "19": "ghcr.io/cloudnative-pg/postgresql:19.0-system-trixie@sha256:9bcb0686d78d4e9cd31e704c30356364d705233284e88c30f219460edf2257bf"
-    # the etcd production runs after the upgrade (its etcdutl reads the snapshot), by the digest ten's kubelet pulled
-    # 3.7.0-0 since Kubernetes 1.37.4 (2026-12-25): the snapshots are etcd 3.7's, and 3.6 does not read 3.7's data;
-    # 3.7.3-0 since Kubernetes 1.38.0 (2026-12-26), kubeadm 1.38's own
+    # the etcd production runs (its etcdutl reads the snapshot), by the digest ten's kubelet pulled: 3.7.3-0, kubeadm
+    # 1.38's own - the snapshots are etcd 3.7's, and 3.6 does not read 3.7's data
     pi_restore_check_etcd_image: "registry.k8s.io/etcd:3.7.3-0@sha256:0d27b9478551f431f82d1e0ddb6c87ad07ebae8b904c637f3a99213349523910"
     # how old each backup may be: CNPG's base backup daily at 01:30 (platform schnappy-data, "0 30 1 * * *"), this
     # check at 05:30 - an idle database can leave that day's backup's end segment unarchived, and the newest restorable
@@ -193,10 +192,10 @@
         state: started
         daemon_reload: true
 
-    # the containers' memory bound (podman --memory) and the unit's MemoryMax need the kernel's memory cgroup controller:
-    # Raspberry Pi OS boots with it off (cgroup_disable=memory) - pi1's cmdline turned it on by hand (2026-03), pi2 was
-    # reimaged without it (2026-04) and its restore containers did not start ("crun: opening file `memory.max`",
-    # 2026-10-16). Turned on at boot where the Pi's cmdline is (a VM has none), the file kept one line
+    # the containers' memory bound (podman --memory) and the unit's MemoryMax need the kernel's memory cgroup
+    # controller: Raspberry Pi OS boots with it off (cgroup_disable=memory), and without it the restore containers do
+    # not start ("crun: opening file `memory.max`"). Turned on at boot where the Pi's cmdline is (a VM has none), the
+    # file kept one line
     - name: The Pi's kernel command line
       ansible.builtin.stat:
         path: "{{ pi_cmdline_path }}"
@@ -230,9 +229,9 @@
 
     # kept as it was before this play changed it, for a hand's undo (the firmware reads cmdline.txt alone; FAT writes a
     # cp over it in place - copy it to cmdline.txt.new, sync, then mv it over): a name of its own - the boot partition
-    # is FAT, where Ansible's own backup names (a time with ':') cannot be written (pi2, 2026-10-16: the edit refused
-    # before it wrote anything). Only where a change is due; one kept from a run cut short (its line the same but for
-    # these flags) stays, one older than the line now (a new root=, a clone) is replaced - an undo to it would not boot
+    # is FAT, where Ansible's own backup names (a time with ':') cannot be written. Only where a change is due; one kept
+    # from a run cut short (its line the same but for these flags) stays, one older than the line now (a new root=, a
+    # clone) is replaced - an undo to it would not boot
     - name: The Pi's command line kept as it was (before the memory cgroup's flags)
       ansible.builtin.copy:
         src: "{{ pi_cmdline_path }}"

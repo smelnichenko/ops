@@ -1,10 +1,9 @@
 #!/bin/bash
 # No pipeline under pipefail ends in a grep that leaves at its first match (grep -q): the writer's next line is a
-# SIGPIPE, it exits 141, and pipefail turns a match into "no match" - pi-restore-check's base backup found read as none,
-# red one run in three in CI (2026-11-28; rclone, Go programs and a shell loop write a line at a time). The reader reads
-# to the end instead (grep ... > /dev/null), or reads a here-string (grep -q ... <<< "$x": no writer to kill). Read in
-# every shell script ops runs or installs - scripts/*.sh, the playbooks' files/*.sh and scripts/* - and in every shell
-# text inside a playbook or a task file.
+# SIGPIPE, it exits 141, and pipefail turns a match into "no match" (rclone, Go programs and a shell loop write a line
+# at a time). The reader reads to the end instead (grep ... > /dev/null), or reads a here-string (grep -q ... <<< "$x":
+# no writer to kill). Read in every shell script ops runs or installs - scripts/*.sh, the playbooks' files/*.sh and
+# scripts/* - and in every shell text inside a playbook or a task file.
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 PY=python3

@@ -58,10 +58,10 @@ fi
 # Istio's sidecars. A unit moving istiod's chart (infra's istiod app) is proven with every meshed pod's proxy on the
 # chart's version: production's restart-mesh-workloads.yml on the copy after Argo applied the chart (the data tier one
 # workload at a time, then the rest, until every sidecar runs that version), and task deploy:mesh:restart in production
-# (the runner's apply). Proven without it - istiod 1.32 against the 1.31 proxies alone - production's pods, the data
-# stores among them, would take the unproven proxy whenever each rescheduled, and the old proxy left in production's
-# inventory would block every later copy build (the istio-1.32 review's CRITICAL, 2026-11-20). Ops restates the version
-# (defaults-follow-production): an ops istio_version that is not the chart's, or one moving without it, is refused.
+# (the runner's apply). Proven without it, production's pods, the data stores among them, would take the unproven proxy
+# whenever each rescheduled, and the old proxy left in production's inventory would block every later copy build. Ops
+# restates the version (defaults-follow-production): an ops istio_version that is not the chart's, or one moving
+# without it, is refused.
 istio_to=""
 if [ "$infra_ref" != main ]; then
   istio_to=$(INFRA="$src/infra" BRANCH="$branch" "$py" - <<'PY'
@@ -237,8 +237,7 @@ for path in changed:
     if path == "scripts/upgrade-renovate.sh":
         # Renovate's own image (the copy runs no Renovate): the new image smoke-run here - it starts, its config
         # validator reads both presets and a lookup with it reads the three repos (task test:copy:renovate-image) - one
-        # renovate/renovate:x.y.z@sha256 pin, else
-        # refused (the wave-patches review, 2026-11-23: it rode a wave unproven)
+        # renovate/renovate:x.y.z@sha256 pin, else refused
         image = re.findall(r"(?m)^image=(\S+)$", show(BRANCH, path) or "")
         if len(image) == 1 and re.fullmatch(r"renovate/renovate:\d+\.\d+\.\d+(-full)?@sha256:[0-9a-f]{64}", image[0]):
             smokes.append(f"test:copy:renovate-image IMAGE={image[0]}")
@@ -246,8 +245,8 @@ for path in changed:
             refused.append(f"{path} (its image not one renovate/renovate:x.y.z@sha256 pin)")
         continue
     if not path.startswith("deploy/ansible/"):
-        # no proof here: refused, never skipped - the Renovate image rode a wave unproven that way (its review,
-        # 2026-11-23); anything else Renovate moves outside deploy/ansible needs a proof of its own first
+        # no proof here: refused, never skipped - anything Renovate moves outside deploy/ansible needs a proof of its
+        # own first
         refused.append(f"{path} (outside deploy/ansible: no proof on the copy)")
         continue
     if path == "deploy/ansible/playbooks/setup-kubeadm.yml":
@@ -365,7 +364,7 @@ fi
 
 # the smokes last, after every step that changes the copy: the copy's whole check runs once, after the last of those, and
 # a smoke may read what the check makes - the Pis' restore check restores the copy's base backup and etcd snapshot, and
-# run before them it found neither (wave-patches, 2026-12-25: "no base backup in postgres-backups")
+# run before them it finds neither
 ordered=()
 for s in "${steps[@]}"; do case $s in "test:copy:change "* | "test:copy:playbook "*) ordered+=("$s") ;; esac; done
 for s in "${steps[@]}"; do case $s in "test:copy:change "* | "test:copy:playbook "*) ;; *) ordered+=("$s") ;; esac; done
@@ -376,7 +375,7 @@ if [ "${#steps[@]}" -eq 0 ]; then
   exit 1
 fi
 # --production: production's twin of each proof step, in the proof's order, with the values the proof hands over (the
-# same vars files) - what scripts/upgrade-wave.sh runs after the proof, so the order is the proof's and nobody's memory:
+# same vars files) - what scripts/upgrade-wave.py runs after the proof, so the order is the proof's and nobody's memory:
 #   merge <repo> <branch>   the unit's pull request in infra or platform (Argo applies it)
 #   verify                  scripts/upgrade-verify.sh on the merges so far
 #   builds-ended            no build running or queued (the sidecars' restart takes the build pods with it)
@@ -442,7 +441,7 @@ for i in "${!steps[@]}"; do
   echo "=== UNIT $unit: task $s"
   if [ "$i" = "$judge" ]; then export COPY_UNIT_MOVES="$moves"; else unset COPY_UNIT_MOVES; fi
   # the copy's whole check once, after the last step that changes the copy: the steps before it run none (CHECK=no).
-  # Each step still waits for Argo and every pod itself; a smoke never ran a check
+  # Each step still waits for Argo and every pod itself; a smoke runs no check
   case $s in "test:copy:change "* | "test:copy:playbook "*) [ "$i" = "$judge" ] || s="$s CHECK=no" ;; esac
   eval "task $s"
 done

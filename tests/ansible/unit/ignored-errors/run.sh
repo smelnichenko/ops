@@ -1,10 +1,9 @@
 #!/bin/bash
 # No playbook ignores an error it never looks at: a task with failed_when: false (or ignore_errors) must register its
-# result and use it after (a probe: rc read by a later when/assert). 2026-11-18 found tasks that did not -
-# backup-vault-keys' lock-down (a failed chmod left the unseal keys readable), host hardening's module unloads. Then
-# those fixes, as Ansible evaluates them (tests/ansible/unit/templar.py): an unload refused for a builtin is no failure,
-# one in use is; the root token and the unseal keys locked down when the fetch brought them, both required (2026-11-27:
-# Vault 2.x needs the token for a rekey or a new root token).
+# result and use it after (a probe: rc read by a later when/assert). Then backup-vault-keys' lock-down and host
+# hardening's module unloads, as Ansible evaluates them (tests/ansible/unit/templar.py): an unload refused for a builtin
+# is no failure, one in use is; the root token and the unseal keys locked down when the fetch brought them, both
+# required (Vault 2.x needs the token for a rekey or a new root token).
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 PY=$(command -v python3)

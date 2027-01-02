@@ -1,9 +1,9 @@
 #!/bin/bash
 # Kafka's restore, its parts no live run can make fail:
 #   R01 the restore check's markers reach the producer - its tasks run `kubectl exec -i`, which reads stdin like any
-#       command: the first exec took the markers (copy run 5, 2026-11-18, rc 201). The task's shell as Ansible renders it
-#       (tests/ansible/unit/templar.py), run with the markers on stdin against a stub exec that swallows its stdin and a
-#       producer stub that records what it got: every marker, once, in order
+#       command. The task's shell as Ansible renders it (tests/ansible/unit/templar.py), run with the markers on stdin
+#       against a stub exec that swallows its stdin and a producer stub that records what it got: every marker, once, in
+#       order
 #   R02 tasks/kafka-restore.yml holds the nightly dump off for its span: the restoring ConfigMap (the name platform's
 #       kafka-backup CronJob mounts: <namespace>-kafka-backup-restoring) made first, by create; a dump already running
 #       refused; the restore Job inside; the ConfigMap removed always

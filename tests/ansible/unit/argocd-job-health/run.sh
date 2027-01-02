@@ -1,9 +1,7 @@
 #!/bin/bash
 # Argo CD's health for a Job (setup-argocd.yml's resource.customizations.health.batch_Job), run as Argo runs it -
 # Lua 5.1 (gopher-lua): a Job is Degraded only once Kubernetes failed it (backoff exhausted - its Failed condition), not
-# while it retries after a failed pod (2026-10-10: the k6 smoke's first pod missed its latency on a cold copy, its
-# retry passed, the hook was failed at the first pod and the sync with it); succeeded once - Healthy, a failed pod
-# before or not.
+# while it retries after a failed pod; succeeded once - Healthy, a failed pod before or not.
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 command -v lua5.1 > /dev/null || { echo "FAIL lua5.1 missing (the CI image has it)"; echo "argocd-job-health: 1 FAILED"; exit 1; }

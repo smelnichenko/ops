@@ -1,12 +1,11 @@
 ---
 # Each Cilium agent's Hubble server serving after the copy's VMs boot. The agent binds Hubble's port (4244) once, at its
-# start, and never tries again: the copy's build booted cold with the port still held (2026-11-20, its first run of the
-# day: "Hubble: Warning failed to initialize hubble server: ... listen tcp :4244: bind: address already in use") - the
-# agent Running and Ready all the same, hubble-relay refused by the hubble-peer service and never ready, and the settle
-# failed on it after 40 minutes. Asked until every agent reports Hubble Ok, within one deadline on the boot clock
-# (cilium_hubble_seconds, 600), each read bounded. An agent whose Hubble failed to start is restarted once - its pod
-# deleted, the DaemonSet makes it again, when the port is long free; a second failure fails the run, saying so. Any
-# other state is waited on (an agent still starting has no Hubble line yet).
+# start, and never tries again: booted cold with the port still held ("Hubble: Warning failed to initialize hubble
+# server: ... listen tcp :4244: bind: address already in use") the agent is Running and Ready all the same, hubble-relay
+# refused by the hubble-peer service and never ready. Asked until every agent reports Hubble Ok, within one deadline on
+# the boot clock (cilium_hubble_seconds, 600), each read bounded. An agent whose Hubble failed to start is restarted
+# once - its pod deleted, the DaemonSet makes it again, when the port is long free; a second failure fails the run,
+# saying so. Any other state is waited on (an agent still starting has no Hubble line yet).
 # Tested: tests/ansible/unit/cilium-hubble.
 - name: Each Cilium agent's Hubble serving (an agent whose Hubble failed to start restarted once)
   ansible.builtin.shell: |

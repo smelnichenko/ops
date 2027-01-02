@@ -2,7 +2,7 @@
 # tests/ansible/copy/data-check.yml's ScyllaDB and Kafka waits, their shell rendered from the play as Ansible renders it
 # and run against a fake kubectl serving fixtures: every ScyllaCluster of the cluster judged (Manager's own backend one
 # too), Degraded read, each pod holding each operator container at the operator's image; every KafkaTopic Ready at its
-# generation (the data-operators review, 2026-11-29). The verdict as each task's until reads it.
+# generation. The verdict as each task's until reads it.
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 # the python beside ansible-playbook (jinja2 and yaml with it), as the other harnesses find it

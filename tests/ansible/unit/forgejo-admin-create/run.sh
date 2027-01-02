@@ -7,8 +7,6 @@
 # ever on a command line. A retry after the create (the user there, its random password unknown): a write:admin token
 # from Forgejo's CLI (on its stdout) sets it, then every such token deleted with the real one - no password on any
 # argument, a throwaway's either. A create failing otherwise fails, nothing more done. All on the task's stdin, no_log.
-# Proven against Forgejo 15.0.9 itself (2026-10-08: the admin logged in with the password so set, a wrong one refused;
-# the retry's token made, used and deleted).
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 PY=python3
@@ -70,12 +68,12 @@ def check(name, got, want):
     global fails
     fails += got != want
     print(("PASS " if got == want else "FAIL ") + name + ("" if got == want else f": got {got}, want {want}"))
-# one with a quote (it broke out of the script's quoting), one without (root's shell ran its $( ) and ` at once)
+# one with a quote (it would break out of a script's quoting), one without (a shell would run its $( ) and ` at once)
 PWS = ("p$(touch " + W + "/ran)`touch " + W + "/ran2`'\"\\x", "p$(touch " + W + "/ran)`touch " + W + "/ran2`")
 # one script for both playbooks: a task file each imports - setup-patroni's once a batch (its database rebuilt, the
-# admin made again); neither holds a copy of its own (two copies drifted apart once each fix had to land twice)
+# admin made again); neither holds a copy of its own
 TASKS = "deploy/ansible/playbooks/tasks/forgejo-admin.yml"
-# setup-patroni's once a batch on that batch's own Pi (serial) - never pinned to pi1: down, its batch failed
+# setup-patroni's once a batch on that batch's own Pi (serial) - never pinned to pi1
 for book, keywords in (("setup-pi-services", {}), ("setup-patroni", {"run_once": True, "delegate_to": None})):
     doc = load(f"deploy/ansible/playbooks/{book}.yml")
     imports = [t for t in tasks(doc) if str(t.get("ansible.builtin.import_tasks", "")).endswith("tasks/forgejo-admin.yml")]

@@ -1,10 +1,9 @@
 #!/usr/bin/env bash
 # copy-follow.sh - the Vagrant copy FOLLOWS production instead of being built anew. A unit is proven on the copy, then
 # lands in production in the proof's own order: the copy that proved it is, with production's main on it, production
-# again - the same steps taken, in the same order. Until 2026-12-26 every unit began with a build all the same (57 min
-# measured that day, the base's snapshot saving 21 of them at best), the owner asking since the 25th that the copy be
-# created rarely. test:copy:ready asks here first; the follow itself is the Taskfile's test:copy:follow (main mirrored
-# onto the copy, Argo settled on it, then the judge every build ends on: the copy's inventory against production's).
+# again - the same steps taken, in the same order. test:copy:ready asks here first; the follow itself is the Taskfile's
+# test:copy:follow (main mirrored onto the copy, Argo settled on it, then the judge every build ends on: the copy's
+# inventory against production's).
 #   proven <unit>   copy-unit.sh, when the unit's whole proof passed: the unit and the commits the copy ran, kept
 #   unproven        the record dropped: a proof begun, a follow done or failed, a copy built
 #   check           exit 0: the copy can follow, said; exit 3: it cannot, each reason a line (the caller builds):

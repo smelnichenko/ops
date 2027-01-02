@@ -1,10 +1,9 @@
 #!/bin/bash
 # scripts/vagrant-smoke.sh's two inline programs as the file holds them - the render's pick (pick.py) and the remote
 # shell (the 'SH' heredoc), kubectl a stub: each run's Job and ConfigMap carry a name of its own, and the remote shell
-# deletes them when it ends, also when its connection is gone (its caller stopped by a step's check: a run left behind
-# held the fixed name the next run deleted and applied - its own end then deleted the next run's Job). The run's bound
-# and poll reach the remote shell as its arguments (ssh forwards no environment, sudo resets it: the caller's were
-# read on the VM as unset), numbers only; its deadline on the VM's /proc/uptime (bash's SECONDS follows the wall clock).
+# deletes them when it ends, also when its connection is gone (its caller stopped by a step's check). The run's bound
+# and poll reach the remote shell as its arguments (ssh forwards no environment, sudo resets it), numbers only; its
+# deadline on the VM's /proc/uptime (bash's SECONDS follows the wall clock).
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 S=scripts/vagrant-smoke.sh
@@ -94,8 +93,8 @@ objects=$(grep -oE '(job|job/|configmap) ?[a-z0-9-]*k6-smoke[a-z0-9-]*' "$W/call
 check "a passing run: passed, every Job and ConfigMap it names the run's own" \
   "$rc $(grep -c '^SMOKE PASSED$' <<< "$out") $objects" "0 1 vagrant-k6-smoke-ab12 "
 check "a passing run: its Job and ConfigMap deleted" "$(deleted)" 2
-# k6 exits 0 with its remote write failing (the observability review, 2026-11-25): a passing Job passes only when the run's
-# own metrics reached Mimir - k6_checks_rate, which production's K6Smoke rules read, under the run's testid
+# k6 exits 0 with its remote write failing: a passing Job passes only when the run's own metrics reached Mimir -
+# k6_checks_rate, which production's K6Smoke rules read, under the run's testid
 out=$(remote ENDED=Complete | tr -d '\r'; echo "exit ${PIPESTATUS[0]}"); rc=${out##*exit }
 check "a passing run, its metrics in Mimir under its testid: passed" "$rc $(grep -c '^SMOKE PASSED$' <<< "$out")" "0 1"
 out=$(POLL=0 remote ENDED=Complete K6_SERIES=none | tr -d '\r'; echo "exit ${PIPESTATUS[0]}"); rc=${out##*exit }
@@ -113,7 +112,7 @@ remote | head -c 0
 check "its connection gone: it ends at its next heartbeat, its Job and ConfigMap deleted" \
   "$((SECONDS - t0 < 10)) $(deleted)" "1 2"
 # an earlier run's leftovers (one whose connection and cleanup were both cut) removed before this run's apply, said so;
-# none, nothing said; every call bounded (a hung API server held the poll for good)
+# none, nothing said; every call bounded
 out=$(remote ENDED=Complete LEFTOVER=1 | tr -d '\r')
 first_delete=$(grep -n 'delete job/vagrant-k6-smoke-0ld' "$W/calls" | head -1 | cut -d: -f1)
 apply=$(grep -n ' apply ' "$W/calls" | head -1 | cut -d: -f1)
@@ -126,14 +125,14 @@ check "none left: nothing said" "$(grep -c 'leftovers' <<< "$out")" 0
 out=$(remote ENDED=Complete LEFTOVER=1 CONCURRENT=1 | tr -d '\r')
 check "a concurrent run's objects kept, an earlier run's removed" \
   "$(grep -c 'delete job/vagrant-k6-smoke-fr3sh' "$W/calls") $(grep -c 'delete job/vagrant-k6-smoke-0ld' "$W/calls")" "0 1"
-# the run's bound is the clock's: a slow poll does not stretch it (180 polls of up to 35 s each were not 15 minutes)
+# the run's bound is the clock's: a slow poll does not stretch it
 t0=$SECONDS
 out=$(SECS=3 POLL=0.1 remote SLOW_GET=1 | tr -d '\r'; echo "exit ${PIPESTATUS[0]}"); rc=${out##*exit }
 check "never ending: failed at its deadline, by the clock" "$rc $((SECONDS - t0 < 10)) $(grep -c '^SMOKE FAILED' <<< "$out")" \
   "1 1 1"
 check "every kubectl call bounded (--request-timeout)" "$(grep -vc -- '--request-timeout=' "$W/calls")" 0
 # the deadline on the VM's uptime: a clock 1000 s on at each poll ends a 1500 s bound at the second poll - bash's
-# SECONDS, following the wall clock, waited the 1500 s (here: cut at 40)
+# SECONDS, following the wall clock, would wait the 1500 s (here: cut at 40)
 sed "s|/proc/uptime|$W/uptime|g" "$W/remote.sh" > "$W/remote-clock.sh"
 check "the remote shell's clock read from /proc/uptime (the copy reads a file of the test's)" \
   "$(grep -c "$W/uptime" "$W/remote-clock.sh")" 2
@@ -143,11 +142,11 @@ out=$(SECS=1500 POLL=0.1 PROGRAM="$W/remote-clock.sh" remote FAKE_CLOCK=1 | tr -
 rc=${out##*exit }
 check "its deadline on the VM's uptime: past it after two polls of a clock 1000 s on each - failed at once" \
   "$rc $((SECONDS - t0 < 10)) $(grep -c 'jsonpath.*conditions' "$W/calls")" "1 1 2"
-# the heartbeat is the poll's own write: no process of its own (one left behind signalled a PID that may be another's)
+# the heartbeat is the poll's own write: no process of its own
 check "no background process in the remote shell (a lone &, not && or a redirection)" \
   "$(grep -cE '(^|[^&<>])&([[:space:]]|$)' "$W/remote.sh")" 0
 # the whole script, its smoke failing on the VM: it exits non-zero - its remote shell's output goes through `tr`, and
-# without pipefail the pipeline's exit was tr's (0): a failed smoke passed
+# without pipefail the pipeline's exit is tr's (0)
 E=$W/e2e; mkdir -p "$E/ops/scripts" "$E/ops/.copy" "$E/bin"
 cp "$S" "$E/ops/scripts/"
 for r in platform infra; do git init -q -b main "$E/$r"; done
@@ -252,7 +251,7 @@ check "the caller's SMOKE_SECONDS and SMOKE_POLL given to the remote shell" \
 out=$(cd "$E/ops" && PATH="$E/bin:$PATH" VAGRANT_SSH_CONFIG=/dev/null SMOKE_SECONDS='9; reboot' \
   bash scripts/vagrant-smoke.sh 2>&1); rc=$?
 check "a bound that is no number: refused, nothing sent to the VM" "$((rc != 0)) $(wc -l < "$E/ssh-cmds")" "1 0"
-# a poll of no time: refused (sleep 0 polled the API server without a pause); a fraction of a second taken
+# a poll of no time: refused (sleep 0 polls the API server without a pause); a fraction of a second taken
 for poll in 0 0.0 00; do
   : > "$E/ssh-cmds"
   out=$(cd "$E/ops" && PATH="$E/bin:$PATH" VAGRANT_SSH_CONFIG=/dev/null SMOKE_POLL=$poll bash scripts/vagrant-smoke.sh 2>&1)

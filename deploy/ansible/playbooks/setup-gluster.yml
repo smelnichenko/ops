@@ -59,7 +59,7 @@
 
     # Forgejo UID alignment only on the data nodes — ten doesn't run Forgejo
     # and doesn't need the local user. Its two Gluster volumes under it (repos,
-    # data) pruned, never walked: a hung client held the find for good, and a
+    # data) pruned, never walked: a hung client holds the find for good, and a
     # volume's ownership is its own plays' (data's: "Fix Forgejo data ownership")
     - name: Align Forgejo UID/GID across nodes
       ansible.builtin.shell: |
@@ -79,9 +79,7 @@
       when: inventory_hostname in ['pi1', 'pi2']
 
     # A brick is created when missing and never touched after: its root is the volume's root, owned by Gluster (the
-    # mount's owner, storage.owner-uid). These set root:root 0755 on every run, behind Gluster's back on all three
-    # bricks - the repos, Forgejo's data and Nexus's store then belonged to root until something chowned them through
-    # the mount (production's are their services', 2026-10-04).
+    # mount's owner, storage.owner-uid).
     - name: Create brick directory (data on pi1+pi2)
       ansible.builtin.command:
         cmd: mkdir -p -m 0755 {{ gluster_brick }}
@@ -148,9 +146,9 @@
       delay: 5
       changed_when: false
 
-    # A volume absent from glusterd's own list is new; any CLI error fails here. Read as "no volume" (`|| echo 0`), an
-    # error took the new-install path on a live cluster: Forgejo stopped, data copied into the live brick behind
-    # Gluster's back.
+    # A volume absent from glusterd's own list is new; any CLI error fails here. Read as "no volume", an error would
+    # take the new-install path on a live cluster: Forgejo stopped, data copied into the live brick behind Gluster's
+    # back.
     - name: Count existing forgejo-repos bricks
       check_mode: false
       ansible.builtin.shell: |
@@ -263,15 +261,15 @@
       changed_when: "'started' in vol_start.stdout and 'already' not in vol_start.stdout"
 
 # ─── Mounts at boot: after the volumes' bricks are up ──────────────────────
-# At a cold boot the three nodes start together. systemd mounted each volume before any of its bricks had started:
-# the client got the volfile, found every brick down ("first lookup on root failed"), exited - and nothing tried
-# again; Forgejo and versitygw failed on their missing mounts and stayed down (Vagrant,
-# 2026-10-04). gluster-volumes-ready returns once every volume in fstab mounts (a trial mount); the volumes' mount
-# units are ordered after it (x-systemd.after in their fstab options, the plays below), the services after their
-# mounts (RequiresMountsFor). Bounded: each trial mount 30 s, the whole wait 15 minutes - remote-fs.target waits on it,
-# and logins wait on remote-fs.target (pam_nologin until systemd-user-sessions starts), so a volume that never mounts
-# (glusterd down, a volume removed but still in fstab) must not lock everyone out of the Pi. After the wait gives up,
-# the mounts are tried anyway (they are only ordered after it), each failing on its own as before the wait existed.
+# At a cold boot the three nodes start together. A volume mounted before any of its bricks has started fails - the
+# client gets the volfile, finds every brick down ("first lookup on root failed") and exits - and nothing tries again;
+# Forgejo and versitygw then fail on their missing mounts and stay down. gluster-volumes-ready returns once every volume
+# in fstab mounts (a trial mount); the volumes' mount units are ordered after it (x-systemd.after in their fstab
+# options, the plays below), the services after their mounts (RequiresMountsFor). Bounded: each trial mount 30 s, the
+# whole wait 15 minutes - remote-fs.target waits on it, and logins wait on remote-fs.target (pam_nologin until
+# systemd-user-sessions starts), so a volume that never mounts (glusterd down, a volume removed but still in fstab) must
+# not lock everyone out of the Pi. After the wait gives up, the mounts are tried anyway (they are only ordered after
+# it), each failing on its own.
 - name: Mounts at boot wait for the volumes' bricks
   hosts: pi1,pi2
   become: true
@@ -320,7 +318,7 @@
       register: _boot_unit
 
     # not started: it is for the next boot - the volumes are mounted now. A preview writes no unit: a new one is not
-    # there to enable (production's Pis have none before step 00)
+    # there to enable
     - name: Enabled for the next boot
       ansible.builtin.systemd_service:
         name: gluster-volumes-ready
@@ -399,8 +397,8 @@
         state: present
       register: _fstab_repos
 
-    # Forgejo is stopped and the repos remounted only when they are not mounted from the volume already - this used to
-    # happen on every run, each re-run an outage of Forgejo.
+    # Forgejo is stopped and the repos remounted only when they are not mounted from the volume already: done on every
+    # run, each re-run would be an outage of Forgejo.
     - name: Current source of the repos mount
       check_mode: false
       ansible.builtin.command: findmnt -rn -o SOURCE --mountpoint {{ gluster_mount }}
@@ -447,9 +445,8 @@
 
 # ─── Verify ─────────────────────────────────────────────────────────────────
 - name: Verify GlusterFS
-  # each Pi checked (pinned to pi1, the check was skipped without a word while pi1 was down) - one at a time: status and
-  # heal take the volume's cluster-wide lock, and the two Pis' at once refused one ("Unable to acquire lock for
-  # forgejo-repos": pi2 left the playbook, its backup volumes never mounted - the full run of 2026-10-16)
+  # each Pi checked, one at a time: status and heal take the volume's cluster-wide lock, and with both Pis asking at
+  # once one is refused ("Unable to acquire lock for forgejo-repos")
   hosts: pis
   serial: 1
   become: true
@@ -612,7 +609,7 @@
     # A new volume is marked before its first write, as forgejo-repos above. The brick must be empty - no data, no
     # .glusterfs metadata - unless the mark says this playbook's own copy is in it (a run that failed half-way: copied
     # again, completing it). A brick with anything else in it is refused: a volume is never created over it. A copy
-    # error fails the run (it was `2>/dev/null || true`: a half copy went on to become the volume).
+    # error fails the run: a half copy must not go on to become the volume.
     - name: Migrate existing data to bricks (new volumes only)
       ansible.builtin.shell: |
         set -eu
@@ -669,11 +666,9 @@
     # makes Gluster itself enforce the ownership, so client-side chown stays
     # durable. nexus runs as uid/gid 901/901 (see setup-nexus.yml), forgejo
     # as 900/900 (set by 'Align Forgejo UID/GID' in the first play of this
-    # file). Both volumes exist here - created above on a new install (this
-    # said "the next play creates it", and swallowed every error).
-    # the git mirror's volume is its user's (the daily sync from ten writes there as it - root:root 0755 on production,
-    # read 2026-10-08: every repository refused): that user's ids on each Pi, the same on both (another user's uid on
-    # one Pi would own the mirror there)
+    # file). Both volumes exist here - created above on a new install.
+    # the git mirror's volume is its user's (the daily sync from ten writes there as it): that user's ids on each Pi,
+    # the same on both (another user's uid on one Pi would own the mirror there)
     - name: The git mirror user's ids on each Pi
       ansible.builtin.shell:
         cmd: "id -u {{ offsite_backup_user | default('sm') }} && id -g {{ offsite_backup_user | default('sm') }}"
@@ -708,7 +703,7 @@
       loop:
         - { name: nexus-data, uid: 901, gid: 901 }
         - { name: forgejo-data, uid: 900, gid: 900 }
-        # the repositories: their root reverted to root:root without it (a re-run after a full run found it changed)
+        # the repositories: their root reverts to root:root without it
         - { name: forgejo-repos, uid: 900, gid: 900 }
         - name: backup-git-mirror
           uid: "{{ (_mirror_user_ids.results | first).stdout_lines[0] }}"
@@ -762,18 +757,15 @@
     # Forgejo can run active-active (autostart: true) because
     # Postgres provides locking for shared filesystem access.
     backup_volumes:
-      # the store's gateway (versitygw since 2026-06-27; this said minio, which no longer exists - the gateway kept
-      # serving while its data dir was unmounted, and writes then would land on the local disk under the mount)
+      # the store's gateway, versitygw: left serving while its data dir is unmounted, its writes would land on the local
+      # disk under the mount
       - { name: backup-minio, mount: /var/lib/minio/data, stop_service: versitygw, autostart: true }
       - { name: backup-git-mirror, mount: /mnt/backups/git-mirror, stop_service: "", autostart: true }
       - { name: nexus-data, mount: /mnt/data/nexus, stop_service: nexus, autostart: false }
       - { name: forgejo-data, mount: /var/lib/forgejo/data, stop_service: forgejo, autostart: true }
 
   tasks:
-    # Only a volume not mounted from itself is (re)mounted, and only its service stopped around it. This play stopped
-    # every service and unmounted every volume on every run ("Unmount if already mounted with different source" had
-    # no condition): each re-run took Forgejo and Nexus down, and the backup store's gateway - listed as minio, gone
-    # since versitygw - kept serving the local disk under the unmounted store.
+    # Only a volume not mounted from itself is (re)mounted, and only its service stopped around it.
     - name: Current source of each mount
       check_mode: false
       ansible.builtin.command: findmnt -rn -o SOURCE --mountpoint {{ item.mount }}
@@ -847,8 +839,8 @@
       when: item.stdout | trim | length > 0 and item.stdout | trim != node_ip ~ ':/' ~ item.item.name
 
     # only for the volumes about to be mounted here, after what another source mounted there is gone: a mounted volume's
-    # root is its own plays' (every run set the git mirror's, setup-vault-pi's 0750, to 0755 - and setup-vault-pi set it
-    # back); the mount module makes a missing mount point itself
+    # root is its own plays' (the git mirror's 0750 is setup-vault-pi's); the mount module makes a missing mount point
+    # itself
     - name: Create mount points
       timeout: 60
       ansible.builtin.file:
@@ -892,12 +884,10 @@
     # storage.owner-uid=900 hasn't settled before Forgejo starts (pending
     # self-heal re-asserts brick ownership from arbiter metadata), so
     # jwt/private.pem reads as EACCES for uid 900 and Forgejo crash-loops.
-    # A chown through the mount normalizes it. This used to happen as a side
-    # effect of the uid-migration chown in the first play, which no longer
-    # runs now that Forgejo is created with a fixed uid 900 (setup-pi-services).
+    # A chown through the mount normalizes it.
     # Only where the volume was (re)mounted here or is new, and only what is
-    # not Forgejo's: a `chown -R` of all of it on every run wrote every file's
-    # metadata on three bricks, the packages included, and said "ok".
+    # not Forgejo's: a `chown -R` of all of it on every run would write every
+    # file's metadata on three bricks, the packages included.
     - name: Fix Forgejo data ownership (heal/ownership can lag on a new volume)
       timeout: 1800
       ansible.builtin.shell: |
@@ -919,13 +909,13 @@
     # creates the nexus user with a fixed UID first).
 
     # their services start after the new volumes are replicated (the play after 'New volumes - pi2's brick ...'):
-    # started here, the store's gateway met pi2's copy still unhealed and crash-looped until the heal landed
+    # started here, the store's gateway would meet pi2's copy still unhealed and crash-loop until the heal lands
 
-    # each volume mounted at its own mount point, from itself (one line matching any of them passed: two of three
-    # unmounted passed), and answering - a dead FUSE client stays listed in mountinfo. Each answer bounded without
-    # waiting on it: a stat a hung client holds waits in the kernel, deaf to every signal, and `timeout` waits for its
-    # child all the same - held, the play with it. Polled until its deadline, then left, said; the task's own timeout
-    # the outer bound. What the play did: skipped in a preview, which mounts nothing
+    # each volume mounted at its own mount point, from itself, and answering - a dead FUSE client stays listed in
+    # mountinfo. Each answer bounded without waiting on it: a stat a hung client holds waits in the kernel, deaf to
+    # every signal, and `timeout` waits for its child all the same - held, the play with it. Polled until its deadline,
+    # then left, said; the task's own timeout the outer bound. What the play did: skipped in a preview, which mounts
+    # nothing
     - name: Each backup volume mounted here from itself
       when: not ansible_check_mode
       timeout: 120
@@ -953,11 +943,9 @@
 
 # ─── New volumes: replicated in full before anything uses them ─────────────
 # A fresh install copies the existing data straight into pi1's brick before creating the volume; pi2's brick starts
-# empty. Gluster knows nothing of files written behind its back: neither index heal nor `heal full` copied them
-# (Vagrant, 2026-10-04: pi1's mount listed the store's 5 buckets, pi2's 2, still after 5 min of a full heal). A
-# lookup of every entry through pi1's mount does - it gives each file its GFID and heals it onto pi2 (29 of 29 at
-# once). Then pi2's brick must hold every entry pi1's does, by path. Volumes that existed before this run are left
-# alone (ten: none is created).
+# empty. Gluster knows nothing of files written behind its back: neither index heal nor `heal full` copies them. A
+# lookup of every entry through pi1's mount does - it gives each file its GFID and heals it onto pi2. Then pi2's brick
+# must hold every entry pi1's does, by path. Volumes that existed before this run are left alone (ten: none is created).
 - name: New volumes - every entry looked up through pi1's mount, pi1's entries listed
   hosts: pi1
   become: true
@@ -992,7 +980,7 @@
   become: true
   gather_facts: false
   tasks:
-    # a private directory: a list planted at a fixed /var/tmp name decided the comparison
+    # a private directory: a list planted at a fixed /var/tmp name would decide the comparison
     - name: A private directory for pi1's entry lists
       when: not ansible_check_mode  # as pi1's listing: a preview's new volumes do not exist yet
       ansible.builtin.tempfile:
@@ -1043,8 +1031,8 @@
     - name: The services on this Pi
       ansible.builtin.service_facts:
 
-    # a remount a run before did not finish (its task's timeout) left its service stopped: the re-run sees the source
-    # right, stops nothing and started nothing - the volumes' own services enabled here and not running, started too
+    # a remount a run before did not finish (its task's timeout) leaves its service stopped: the re-run sees the source
+    # right and stops nothing - the volumes' own services enabled here and not running are started too
     - name: The volumes' services left stopped here (enabled, not running)
       ansible.builtin.set_fact:
         _left_stopped: >-
@@ -1070,10 +1058,10 @@
 
   tasks:
     # A new volume's heals - the entries the lookups created on pi2, then their data and metadata - done before the run
-    # ends: until then pi2's copy can hold a directory as root (Vagrant, 2026-10-04: versitygw, running as minio, was
-    # refused its buckets dir there). Only the volumes this run created: an existing one lists every file with a write
-    # in flight as pending, which a busy Forgejo or a running backup always has.
-    # Every brick must answer with a count: one that does not lists "Number of entries: -", which read as 0 here.
+    # ends: until then pi2's copy can hold a directory as root (versitygw, running as minio, is refused its buckets dir
+    # there). Only the volumes this run created: an existing one lists every file with a write in flight as pending,
+    # which a busy Forgejo or a running backup always has.
+    # Every brick must answer with a count: one that does not lists "Number of entries: -", never taken for 0.
     - name: The new volumes are healed - every brick answering, nothing pending on any
       when: not ansible_check_mode
       ansible.builtin.shell: |
@@ -1106,8 +1094,8 @@
         state: absent
       loop: "{{ gluster_new_volumes | default([]) }}"
 
-    # printed, never failing (as before): a volume's status read whole (head closing the pipe early would end gluster
-    # on SIGPIPE), its first lines shown, a failed read said
+    # printed, never failing: a volume's status read whole (head closing the pipe early would end gluster on SIGPIPE),
+    # its first lines shown, a failed read said
     - name: Check all backup volume statuses
       check_mode: false
       ansible.builtin.shell: |

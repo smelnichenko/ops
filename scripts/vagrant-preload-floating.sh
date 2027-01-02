@@ -27,9 +27,8 @@ for line in sys.stdin:
     print(name + ":" + tag)')
 [ "${#images[@]}" -gt 0 ] || { echo "no floating images in the inventory"; exit 1; }
 mkdir -p .copy
-# each export through a file, never a pipe into vagrant ssh: ssh's output read late (vagrant ssh starting up) lost its
-# tail - busybox's archive arrived 2560 bytes short, its index cut ("ctr: unrecognized image format"), and the run ended
-# with nothing said (the full runs of 2026-10-16)
+# each export through a file, never a pipe into vagrant ssh: ssh's output read late (vagrant ssh starting up) loses its
+# tail - the archive arrives short, its index cut ("ctr: unrecognized image format")
 tar=$(mktemp "$ops/.copy/floating.XXXXXX.tar")
 trap 'rm -f "$tar"' EXIT
 missing=0

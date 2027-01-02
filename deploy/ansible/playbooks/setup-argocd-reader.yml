@@ -230,8 +230,8 @@
           - name: argocd-pulls
             description: "Argo CD: the pull requests its PR generator lists, read"
             permission: read
-            # code read too: Forgejo's pulls API wants it (pull requests reference git) - pull requests alone got 403 on
-            # every repository (production's first run, 2026-10-27)
+            # code read too: Forgejo's pulls API wants it (pull requests reference git) - pull requests alone get 403 on
+            # every repository
             units_map: {repo.code: read, repo.pulls: read}
             repos: "{{ (_rd_repos_said.stdout | from_json).pulls }}"
 

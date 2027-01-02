@@ -1,14 +1,13 @@
 #!/bin/bash
-# tasks/auto-upgrades.yml (setup-host-hardening.yml on ten, setup-auto-upgrades.yml on the Pis), with what ops #266 moved
-# out of it - the logind mask and check (tasks/node-config.yml), the metrics (tasks/apt-upgrades-metrics.yml) - its
-# conditions evaluated by Ansible itself (a condition that is no
-# boolean fails here as it does on the host): apt reads the package's files as they ship (its 20auto-upgrades enabled
-# or disabled) and ours after them - nftables blacklisted, the reboot on (off on the copy) at 07:30, a failed lists
-# update a failure (apt-get update itself exits non-zero on an unreachable mirror with ours, zero without); the play's
-# apt check passes on that and fails on each part missing; the package's logind drop-in masked before the package is
-# installed, and the play's logind check failing on the unmasked merge; the metrics script's file for each state of the
-# stamps and the reboot flag - the set-up's time before a first success, nothing left behind when it cannot write; the
-# units, the metrics check on node_exporter's own number format.
+# tasks/auto-upgrades.yml (setup-host-hardening.yml on ten, setup-auto-upgrades.yml on the Pis), with the logind mask
+# and check (tasks/node-config.yml) and the metrics (tasks/apt-upgrades-metrics.yml) - its conditions evaluated by
+# Ansible itself (a condition that is no boolean fails here as it does on the host): apt reads the package's files as
+# they ship (its 20auto-upgrades enabled or disabled) and ours after them - nftables blacklisted, the reboot on (off on
+# the copy) at 07:30, a failed lists update a failure (apt-get update itself exits non-zero on an unreachable mirror
+# with ours, zero without); the play's apt check passes on that and fails on each part missing; the package's logind
+# drop-in masked before the package is installed, and the play's logind check failing on the unmasked merge; the metrics
+# script's file for each state of the stamps and the reboot flag - the set-up's time before a first success, nothing
+# left behind when it cannot write; the units, the metrics check on node_exporter's own number format.
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 PY=python3
@@ -73,8 +72,8 @@ check("the package's logind drop-in replaced in /etc by a link to /dev/null (sys
       (mask["dest"], mask["src"], mask["state"], mask.get("force"),
        norder.index(MASK) < norder.index("Read logind's configuration as it is merged")),
       ("/etc/systemd/logind.conf.d/unattended-upgrades-logind-maxdelay.conf", "/dev/null", "link", True, True))
-# systemd-analyze cat-config systemd/logind.conf on trixie (read 2026-11-22): the package's /usr/lib drop-in sorts after
-# the kubelet's 99-kubelet.conf and its 30 s wins; masked, the file is listed with nothing under it
+# systemd-analyze cat-config systemd/logind.conf on trixie: the package's /usr/lib drop-in sorts after the kubelet's
+# 99-kubelet.conf and its 30 s wins; masked, the file is listed with nothing under it
 MERGED = ("# /etc/systemd/logind.conf\n[Login]\n#InhibitDelayMaxSec=5\n"
           "# /etc/systemd/logind.conf.d/99-kubelet.conf\n# Kubelet logind override\n[Login]\nInhibitDelayMaxSec=180\n")
 UNMASKED = MERGED + "# /usr/lib/systemd/logind.conf.d/unattended-upgrades-logind-maxdelay.conf\n[Login]\n# delay\nInhibitDelayMaxSec=30\n"

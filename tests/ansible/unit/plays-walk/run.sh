@@ -1,8 +1,8 @@
 #!/bin/bash
 # tests/ansible/unit/plays.py - the walk the class harnesses share - on a fixture: every task of every play section
 # (pre_tasks, tasks, post_tasks, handlers) and of a block (block, rescue, always) found, a task file's too, nothing of a
-# vars file; a task's keywords Ansible's own (listen, throttle, timeout - a hand-kept list lacked some), its action the
-# rest; a file Ansible cannot read fails, not skipped.
+# vars file; a task's keywords Ansible's own (listen, throttle, timeout), its action the rest; a file Ansible cannot
+# read fails, not skipped.
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 PY=python3

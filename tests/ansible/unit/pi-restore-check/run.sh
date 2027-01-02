@@ -4,7 +4,7 @@
 # the Pi's scratch Postgres. Green when every part restores; each part red on its own faults - the other parts still
 # run, last-report says which, last-success stays where it was. The store is written under restore-checks/<this Pi>/
 # only, never deleted from; the restored Postgres archives nothing and listens nowhere; etcd runs without a network.
-# Then the playbook's wiring: the images and databases it names against production's (prod-inventory, step 47).
+# Then the playbook's wiring: the images and databases it names against production's (prod-inventory).
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 SCRIPT=$PWD/deploy/ansible/playbooks/files/pi-restore-check.sh
@@ -223,7 +223,7 @@ store() {  # a store as production's, made relative to now
   mkdir -p "$pg/schnappy-production-postgres/wals/000000030000001C"
   touch "$pg/schnappy-production-postgres/wals/000000030000001C/000000030000001C000000FF.gz"
   touch "$pg/schnappy-production-postgres/wals/000000030000001D/000000030000001D00000027.00000060.backup.gz"
-  # STRAY: a segment of a higher timeline behind the real end (production's archive held one, 2026-10-15)
+  # STRAY: a segment of a higher timeline behind the real end
   if [ -n "${STRAY:-}" ]; then
     mkdir -p "$pg/schnappy-production-postgres/wals/000000090000001D"
     touch "$pg/schnappy-production-postgres/wals/000000090000001D/000000090000001D00000010.gz"
@@ -256,7 +256,7 @@ store() {  # a store as production's, made relative to now
   echo 20200101T000000Z > "$S/restore-checks/pi1/last-success"
 }
 # production's base backup age limit, as the playbook sets it (the cases below are judged against it)
-# the kernel's cgroup controllers as a Pi with its memory controller on lists them (MEMLESS: as pi2's did, 2026-10-16)
+# the kernel's cgroup controllers as a Pi with its memory controller on lists them
 echo "cpuset cpu io memory pids" > "$W/cgroup-controllers"
 BASE_MAX=$(sed -n 's/^    pi_restore_check_pg_base_max_age_h: *//p' deploy/ansible/playbooks/setup-pi-restore-check.yml)
 # no looser than CNPG's daily 01:30 backup allows at this 05:30 check: the day before's is ~28 h old - past 30 h, a
@@ -412,8 +412,7 @@ rm "$W/timesync-marker"
 store
 check "  chrony synchronized (timedatectl says no): the run goes on" "$(run PI_RESTORE_LOCKED= NTP=no CHRONY_NORMAL=1) $(report | grep -cE ' OK')" "rc=0 3"
 
-# no memory cgroup controller (pi2's command line, 2026-10-16): Postgres and etcd red, saying why - no container started -
-# tier0 (no container) restored
+# no memory cgroup controller: Postgres and etcd red, saying why - no container started - tier0 (no container) restored
 echo "cpuset cpu io pids" > "$W/cgroup-controllers"
 store
 check "no memory cgroup controller: every part red, saying so, no container run, no scratch Postgres" \
@@ -447,12 +446,9 @@ red "  promoted, the replay short of the promoted timeline's end: red" POSTGRES 
 red "postgres: still recovering after its polls: red" POSTGRES RECOVERING=1
 red "postgres: a database missing: red" POSTGRES DBS="postgres monitor admin chat masi"
 red "postgres: no table in any database: red" POSTGRES TABLES=0
-# one database restored empty, the rest with tables: red, naming it (masi's was let be empty until it ran in production)
+# one database restored empty, the rest with tables: red, naming it
 red "postgres: one database restored with no table (masi), the rest with tables: red" POSTGRES EMPTY_DB=masi
-# not there: the report's POSTGRES line shown instead (CI pipeline 1058, 2026-11-20, read it empty once - 40 parallel runs
-# in CI's image did not repeat it)
-# on a miss, the Postgres part's whole report - its header AND the line under it that says why (2026-11-25: under load it
-# read "POSTGRES FAILED:" alone, once, its cause not shown; three reruns and six side by side passed)
+# on a miss, the Postgres part's whole report shown instead: its header and the line under it that says why
 check "  the empty one named, every count said" "$(report | grep -oE 'no table in [a-z]+ \([^)]*\)' || report | grep -A1 -E '^POSTGRES')" \
   "no table in masi (monitor:7 admin:7 chat:7 chess:7 masi:0)"
 red "postgres: a database not read back whole: red" POSTGRES DUMP_FAIL=1
@@ -468,8 +464,8 @@ red "etcd: serves no namespace within its wait: red" ETCD ETCD_SILENT=1
 check "  said so, with etcd's own log" "$(grep -c 'served no namespace within 4 s' "$W/out") $(grep -c 'LOG: ' "$W/out")" "1 1"
 red "etcd: the newest snapshot named for a date no calendar has: red" ETCD ETCD_BAD_DATE=1
 # an expansion error in a part's own shell (arithmetic on a word not a number): bash abandons the command and reads on -
-# past the part's dispatch, into the whole check again, inside the part (seen 2026-10-17: a chain of runs, each inside
-# the last). A part ends at its dispatch whatever happens: a copy of the script with a part failing so, run as a part
+# past the part's dispatch, into the whole check again, inside the part. A part ends at its dispatch whatever happens: a
+# copy of the script with a part failing so, run as a part
 sed 's/^part_tier0() {/part_boom() { local n=1x; echo "$(( n * 3 ))"; }\npart_tier0() {/' "$SCRIPT" > "$W/boom.sh"
 store
 SCRIPT_ARGS=(--part boom "$W/boom-work") SCRIPT_RUN=$W/boom.sh
@@ -547,8 +543,7 @@ need = set(re.findall(r'"\$\{([A-Z][A-Z0-9_]*):\?\}"', open(sys.argv[1]).read())
 print(sorted(need - keys), len(need) > 5)
 PY_KEYS
 )" "[] True"
-# each setting the unit's file names from the playbook's own variable of its name (a copy-paste naming another's - the
-# age limit set to the polls - passed every case)
+# each setting the unit's file names from the playbook's own variable of its name
 check "the settings file: each PI_RESTORE_<X> from pi_restore_check_<x>" "$("$PY" - <<'PY_ENVVARS'
 import re, yaml
 p = yaml.safe_load(open("deploy/ansible/playbooks/setup-pi-restore-check.yml"))[0]
@@ -558,8 +553,8 @@ print([(k, v) for k, v in pairs if v != "pi_restore_check_" + k.lower()],
       len(pairs) > 5, all(v in p["vars"] for _, v in pairs))
 PY_ENVVARS
 )" "[] True True"
-# the start limit holds the first run and its two retries even when each hangs to its timeout - a 6 h window never held
-# three 3 h runs 20 min apart, and the unit restarted for ever; its files root's alone (UMask, as the script's umask)
+# the start limit holds the first run and its two retries even when each hangs to its timeout; its files root's alone
+# (UMask, as the script's umask)
 check "the unit: three starts, each to its timeout, within the start limit's window, the window ended before the timer's next day; its umask 0077; a killed run's containers swept when it stops" "$("$PY" - <<'PY_UNIT'
 import re, yaml
 p = yaml.safe_load(open("deploy/ansible/playbooks/setup-pi-restore-check.yml"))[0]
@@ -577,9 +572,9 @@ print(burst, burst * (secs(kv["TimeoutStartSec"]) + secs(kv["RestartSec"])) <= w
 PY_UNIT
 )" "3 True True 0077 -/usr/local/sbin/pi-restore-check.sh --sweep"
 # the playbook turns the memory cgroup on at boot: an explicit cgroup_disable=memory taken off, each flag appended where
-# missing - pi2's line (2026-10-16) gets both, pi1's (both twice already) none; leading blanks, a CRLF, look-alikes; the
-# line kept one line, the same on a second run; each edit validated (one line, root=) before it is written; the
-# controller wanted live, and the message saying the cause - no file, a preview, booted with the flags, or a reboot
+# missing - pi2's line gets both, pi1's (both twice already) none; leading blanks, a CRLF, look-alikes; the line kept
+# one line, the same on a second run; each edit validated (one line, root=) before it is written; the controller wanted
+# live, and the message saying the cause - no file, a preview, booted with the flags, or a reboot
 check "the command line's memory cgroup: each line shape, a second run, the validator, the assert and its four causes" "$(PYTHONDONTWRITEBYTECODE=1 "$PY" - "$W" <<'PY_CMDLINE'
 import os, re, subprocess, sys, yaml
 sys.path.insert(0, "tests/ansible/unit")
@@ -674,7 +669,7 @@ check "Ansible itself: pi2's line turned on, said to reboot; written as wanted, 
 check "  run again: nothing changed, the kept original untouched, nothing synced, still said to reboot" \
   "$(cl_run) $(cmp -s <(printf '%s\n' "$PI2_LINE") "$CL/cmdline.txt.before-memory-cgroup" && echo kept) $(ls "$CL" | grep -c '^cmdline.txt') $(syncs)" \
   "rc=2 turns it on: reboot it kept 2 1"
-# pi2's file as it is (169 bytes, no newline at its end, 2026-10-16): still one line, both flags at its end
+# pi2's file as it is (169 bytes, no newline at its end): still one line, both flags at its end
 rm "$CL/cmdline.txt.before-memory-cgroup" "$CL/syncs"; printf '%s' "$PI2_LINE" > "$CL/cmdline.txt"
 check "  pi2's line with no newline at its end: one line, both flags at its end, the original kept byte for byte" \
   "$(cl_run) $(grep -c '' "$CL/cmdline.txt") $(grep -c ' ds=nocloud cgroup_enable=memory cgroup_memory=1$' "$CL/cmdline.txt") $(cmp -s <(printf '%s' "$PI2_LINE") "$CL/cmdline.txt.before-memory-cgroup" && echo kept) $(syncs)" \
@@ -723,9 +718,9 @@ for l in "console=tty1 root=X rootwait cgroup_memory=1" "console=tty1 root=X roo
 done
 check "  each line shape: the original kept exactly when the line is changed" "${shapes# }" \
   "changed:kept changed:kept changed:kept changed:kept same:none"
-# the boot partition is FAT: no name with ':' (Ansible's backup names carry a time - pi2's edit refused, 2026-10-16) - no
-# edit of the command line keeps an Ansible backup, every name written beside it is FAT-safe, and its copy reads the Pi's
-# own file (remote_src: the controller's would be another's) - the same check fed tasks breaking each, as a control
+# the boot partition is FAT: no name with ':' (Ansible's backup names carry a time) - no edit of the command line keeps
+# an Ansible backup, every name written beside it is FAT-safe, and its copy reads the Pi's own file (remote_src: the
+# controller's would be another's) - the same check fed tasks breaking each, as a control
 check "the boot partition FAT: no Ansible backup on the command line's edits, every name written there FAT-safe" "$("$PY" - <<'PY_FAT'
 import re, yaml
 p = yaml.safe_load(open("deploy/ansible/playbooks/setup-pi-restore-check.yml"))[0]

@@ -5,13 +5,11 @@
 # exists) and from the converge play (on whichever Pi holds the VIP).
 # Expects: nexus_port, nexus_admin_password, nexus_model_files (../vars/nexus-models.yml).
 #
-# Model files the builds fetch, served from here first: masi's image and its
-# Gradle faceModels fetch InsightFace's buffalo_l (288 MB) from this repository,
-# then from GitHub's release download path, then from GitHub's asset API. Both
-# GitHub routes have failed a build: the download path answered 504
-# (2026-11-08), the API 403 once the shared address had spent its unauthenticated
-# rate. A hosted copy is uploaded once and served from the Pis, whatever GitHub
-# answers that day.
+# Model files the builds fetch, served from here first: masi's image and its Gradle faceModels fetch InsightFace's
+# buffalo_l (288 MB) from this repository, then from GitHub's release download path, then from GitHub's asset API.
+# Either GitHub route can fail a build: the download path answers 504 at times, the API 403 once the shared address has
+# spent its unauthenticated rate. A hosted copy is uploaded once and served from the Pis, whatever GitHub answers that
+# day.
 
 - name: List repositories (models)
   ansible.builtin.uri:
@@ -80,7 +78,7 @@
       loop: "{{ _missing_models }}"
       loop_control: { label: "{{ item.path }}" }
       register: _model_download
-      # GitHub's download path has answered 504 for a while: tried again, the file checked each time
+      # GitHub's download path can answer 504 for a while: tried again, the file checked each time
       until: _model_download is succeeded
       retries: 3
       delay: 30
@@ -88,8 +86,7 @@
     # a raw repository takes the file as it is, PUT at its path - streamed from disk (uri sends src as a file, its
     # length said), its answer shown when it fails; the password is the module's own no_log. Its type said: with none,
     # urllib calls the body a form (application/x-www-form-urlencoded) and Nexus's Jetty parses a PUT's form too -
-    # "Form is larger than max length 200000", a 400 before the body is read, the upload a "Broken pipe" (test:nexus,
-    # 2026-11-20)
+    # "Form is larger than max length 200000", a 400 before the body is read, the upload a "Broken pipe"
     - name: Upload the missing files to models
       ansible.builtin.uri:
         follow_redirects: none

@@ -43,8 +43,7 @@ elif helm and image:
     check("setup-argocd's default chart is production's", default, helm[1])
     check(f"the image setup-argocd puts on chart {default} is production's", pins.get(default) or helm[2], image[1])
 # its chart's own NetworkPolicies off (chart 10 creates them by default, argocd-server's ingress [{}] - every pod of
-# every namespace, the metrics ports too): ten's own policies for argocd stand alone, as before chart 10 (rendered:
-# 9.5.11 none, 10.2.2 and 10.9.x four)
+# every namespace, the metrics ports too): ten's own policies for argocd stand alone
 deploy = next(t for t in play["tasks"] if t.get("name") == "Deploy Argo CD")
 values = deploy["kubernetes.core.helm"]["values"]
 check("the chart's own NetworkPolicies off", ((values.get("global") or {}).get("networkPolicy") or {}).get("create"),

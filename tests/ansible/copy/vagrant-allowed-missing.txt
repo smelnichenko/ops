@@ -3,7 +3,7 @@
 # left-out components by name (` *`: any version - production upgrades them without the copy noticing); `? ` a line
 # production too has only for a while.
 #
-# left out of the Vagrant copy (operator 2026-10-02: the VM had 20 GB - 18 from 2026-11-13, 20 again since 2026-12-26; or production-only by nature)
+# left out of the Vagrant copy (the VM's memory; or production-only by nature)
 argo-chart woodpecker *
 image docker.io/woodpeckerci/woodpecker-agent *
 image docker.io/woodpeckerci/woodpecker-server *
@@ -13,8 +13,7 @@ image sonarqube *
 image git.pmon.dev/schnappy/hyperfoil latest
 # the k6 smoke's PostSync Job (curl waits for the app, then k6), kept 24 h after each sync (ttlSecondsAfterFinished):
 # production and the copy each have it or not by when they last synced - either way not judged; SonarQube's setup Job
-# runs the same curl (SonarQube is left out) - by name, any version: a unit moving curl (8.10.1 and 8.12.1 -> 8.23.0,
-# the wave-patches review of 2026-11-28) leaves no stale tag here
+# runs the same curl (SonarQube is left out) - by name, any version: a unit moving curl leaves no stale tag here
 ? image curlimages/curl *
 ? image grafana/k6 *
 # Nexus runs on the Pis in production only (the Vagrant copy builds no Nexus)

@@ -5,7 +5,6 @@
 # each keeps to its own toll and its own keys, and reaches nothing of the other. The plays run from this machine over
 # ssh. On success the VM is destroyed; on failure it is kept for inspection
 # (`vagrant destroy -f` in this directory removes it).
-# Moved from schnappy/agent-box with its role (2027-01-01).
 set -euo pipefail
 cd "$(dirname "$0")"
 ops=$(cd ../../.. && pwd)
@@ -397,8 +396,8 @@ for _ in $(seq 40); do [ -n "$(bridge_pid2)" ] && break; sleep 1; done
 [ -n "$(bridge_pid2)" ] || die "the second box's bridge does not run: $(in_work2 'tail -3 /work/.cache/paca/test-agent-2.log')"
 in_work2 'ps -eo args' | grep -F 'agent-id test-agent-1' >/dev/null && die "the first box's agent runs in the second box's container"
 
-# As on karabas, where the account's rootless Docker ran before toll came: its view of /etc is a copy taken at its start,
-# so the certificate files must be where a file written later is seen.
+# The account's rootless Docker may run before toll is set up (as on karabas): its view of /etc is a copy taken at its
+# start, so the certificate files must be where a file written later is seen.
 say "toll's certificate files written while the account's Docker runs: the container starts with them"
 as_agent systemctl --user restart docker || die "restarting the account's Docker"
 guest 'sudo rm -f /var/lib/agent-box/agent/toll.crt /var/lib/agent-box/agent/ca-bundle.crt'
@@ -488,7 +487,7 @@ verify || die "the verification after the account's rootless Docker was started 
 say "container deleted by hand: check mode as root passes and reports the plan; detected; recreated"
 as_agent docker rm -f agent-work >/dev/null 2>&1
 # The state of a host that has the account and its rootless Docker and never had the container: check mode as root
-# must not fail on it (it did, on karabas, 2026-12-24, when the host built the image from a Dockerfile it had not copied).
+# must not fail on it.
 apply --check --diff || die "check mode as root on a host without the container"
 [ "$(guest 'pgrep -u agent -x tini | wc -l')" = 0 ] || die "check mode started the container"
 verify_fails "no container" "init processes of the container agent-work of agent,"
@@ -550,8 +549,7 @@ verify || die "the verification after the rule was loaded again"
 
 say "firewall unit, rules file and table deleted by hand: check mode as root passes and reports the plan; detected; restored"
 # The state of a host that has the account, its rootless Docker and the container, and never had the firewall rules:
-# check mode as root must not fail on it (it did, on karabas, 2026-12-25: it tried to restart a unit that check mode
-# does not install).
+# check mode as root must not fail on it.
 guest 'sudo systemctl disable --now agent-box-firewall-agent.service >/dev/null 2>&1; sudo rm -rf /etc/agent-box/agent /etc/systemd/system/agent-box-firewall-agent.service; sudo systemctl daemon-reload'
 [ "$(from_account "http://127.0.0.1:18080/")" = 200 ] || die "removing the firewall rules did not lift the restriction: the next checks prove nothing"
 apply --check --diff || die "check mode as root on a host without the firewall rules"
@@ -630,8 +628,8 @@ apply || die "the run"
 grep -q "changed=[1-9]" "$out" && die "a run with nothing changed set the memory up again"
 
 say "agent_box_memory_max changed: applied to the cgroup of each box's active slice immediately"
-# Raised, not lowered: under 256M the kernel's OOM killer ended the second box's dockerd in the middle of this run
-# (2026-12-29), the run's own commands in the container counting against the limit.
+# Raised, not lowered: under 256M the kernel's OOM killer ends the second box's dockerd in the middle of this run,
+# the run's own commands in the container counting against the limit.
 apply -e agent_box_memory_max=768M || die "the run"
 [ "$(slice_cgroup memory.max)" = 805306368 ] || die "memory.max: $(slice_cgroup memory.max)"
 [ "$(slice_cgroup memory.max "$uid2")" = 805306368 ] || die "memory.max of the second box: $(slice_cgroup memory.max "$uid2")"

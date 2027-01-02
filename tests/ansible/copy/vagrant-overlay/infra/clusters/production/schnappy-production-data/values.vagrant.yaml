@@ -1,18 +1,15 @@
 # Vagrant only (the copy of production): memory REQUESTS shrunk so production fits the copy's node (ten's pods use
-# ~30 GB; operator 2026-10-02). Requests only decide scheduling - limits stay production's. Postgres keeps its 2
-# instances: the copy must see CNPG's switchover and the major-version upgrade as production will. Sized with the apps'
-# overlay (its header: the 18 GB node, ~14.8 GiB requested in all, the JVMs' heaps).
+# ~30 GB). Requests only decide scheduling - limits stay production's. Postgres keeps its 2 instances: the copy must
+# see CNPG's switchover and the major-version upgrade as production will. Sized with the apps' overlay (its header:
+# the 18 GB node, ~14.8 GiB requested in all, the JVMs' heaps).
 postgres:
-  # the copy's two instances keep 512MB of shared buffers (production: 1GB since 2026-12-24). With 1GB each held about
-  # 0.9 GB, and the copy's 18 GB node, at 16.2 GB used, ran out: the kernel killed masi there while it seeded its places
-  # (global_oom, 2026-12-25 03:11) - the smoke's masi request failed and the build with it. Production's 1GB was proven
-  # on the copy the night before (test:copy:change, 2026-12-24 22:42-23:08). The mirror refuses a change to this key
-  # from now on (it would pass untested): such a change is proven with this line taken out for its run
+  # the copy's two instances keep 512MB of shared buffers (production: 1GB): with 1GB each holds about 0.9 GB, more
+  # than the copy's node has room for. The mirror refuses a change to this key (it would pass untested): such a
+  # change is proven with this line taken out for its run
   sharedBuffers: 512MB
   resources:
     # not below shared_buffers: CNPG's webhook refuses the Cluster, the data app's sync fails before its init-users
-    # hook and every app's login with it (2026-11-13, 384Mi under 512MB). 512Mi again with the copy's 512MB (it asked
-    # 1Gi from 2026-12-24 to 12-25, for production's 1GB)
+    # hook and every app's login with it
     requests: { memory: 512Mi }      # ten: 1Gi (per instance, 2 instances)
 kafka:
   resources:
@@ -21,7 +18,7 @@ scylla:
   resources:
     requests: { memory: 1Gi }        # ten: 2Gi
 # OpenSearch's heap is fixed (-Xms = -Xmx): its 2 GB are held from the start whatever the copy's few documents need -
-# 512 MB here (its index is derived, built again from Postgres; at 1 GB it held 1.47 GB in the copy, 2026-11-14).
+# 512 MB here (its index is derived, built again from Postgres).
 # Kafka's heap is the chart's own (1 GB, strimzi-kafka.yaml), no value to set
 opensearch:
   heap: 512m                         # ten: 2g

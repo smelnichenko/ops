@@ -2,7 +2,7 @@
 # setup-kubeadm.yml's pre-pull: the images a cold build pulls before Argo starts their workloads - Cilium's agent and
 # operator, and each Istio image the node runs (istiod's pilot, the sidecars' and gateways' proxyv2, istio-cni's
 # install-cni: a cold pull of it leaves the node without a CNI agent, and a new meshed pod fails istio-validation
-# meanwhile - the istio-1.32 review, 2026-11-29), each at the version the play installs.
+# meanwhile), each at the version the play installs.
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 PY=python3

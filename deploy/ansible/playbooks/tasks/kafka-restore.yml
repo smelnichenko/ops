@@ -6,7 +6,7 @@
 # The dump fetched: kafka_dump, a dump's UTC timestamp, or newest - the newest complete one holding messages. A store read
 # that fails stops it. A dump older than a complete one holding messages is refused (kafka_allow_older=true restores it):
 # the newer one's messages after the source would be pruned away once the guard excuses the restored topics. The source
-# PINNED in the store, and every complete dump newer than it (the prune never removes them - the operator unpins each once
+# PINNED in the store, and every complete dump newer than it (the prune never removes them - each unpinned by hand once
 # Kafka is whole: task deploy:kafka-backup-unpin, each marker says so). A dump of 0 messages is refused
 # (kafka_allow_empty=true restores one). restore.sh checks the dump against itself, and refuses a topic missing, of other
 # partitions, or holding other messages (kafka_force=true produces anyway), and a consumer group live on a restored topic;

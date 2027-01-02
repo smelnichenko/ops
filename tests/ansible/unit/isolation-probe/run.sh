@@ -115,8 +115,8 @@ for what, curl, env, want_fail in (("blocked, its names on the Vagrant VIP, the 
     ok = failed == want_fail
     fails += not ok
     print(f"{'PASS' if ok else 'FAIL'} pi: {what}" + ("" if ok else f"\n  {reg}"))
-# the guards' boot units: in place before any interface is up (nftables.service's own ordering) - After= alone let the
-# network come up first, the copy reaching production until the rules loaded
+# the guards' boot units: in place before any interface is up (nftables.service's own ordering) - After= alone lets the
+# network come up first
 import configparser
 for book in ("tests/ansible/isolate-pis.yml", "tests/ansible/copy/isolate-cluster.yml"):
     unit = next(t["ansible.builtin.copy"]["content"] for pl in yaml.safe_load(open(book)) for t in pl.get("tasks") or []

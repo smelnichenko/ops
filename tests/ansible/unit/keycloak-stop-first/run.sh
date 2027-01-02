@@ -1,8 +1,7 @@
 #!/bin/bash
 # setup-patroni.yml's first install with a Keycloak dump waiting: Keycloak stopped on both Pis before its empty database
-# is created - one running reconnected to the new empty database, built its schema there, and the restore then
-# refused the database in use (the run stopped for a hand fix). The play's order as it holds it: the dump looked for,
-# Keycloak stopped when there is one (its condition as Ansible evaluates it), then the databases created.
+# is created. The play's order as it holds it: the dump looked for, Keycloak stopped when there is one (its condition as
+# Ansible evaluates it), then the databases created.
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 PY=python3

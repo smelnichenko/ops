@@ -1,6 +1,5 @@
 # A part of ci-bot's cases: run by drive.py (exec'd in its globals - its fakes, fixtures and helpers), one part a
-# harness (ci-bot, -2, -3, -4), so the suite runs the four side by side - in one, its ~45 playbook runs in a row were
-# the unit step's critical path (930 s of its 961 in CI, pipeline 1260). Each part resets the fakes it reads.
+# harness (ci-bot, -2, -3, -4), so the suite runs the four side by side. Each part resets the fakes it reads.
 # ── setup-ci-bot.yml: a run, from production's state ─────────────────────────────────────────────────────────────
 reset()
 first_ids = {t["name"]: t["id"] for t in fixture()["teams"].values()}
@@ -64,7 +63,7 @@ check("a third run within 3 h: the first run's tokens kept too - Vault no longer
 # hours later, the cluster on Vault's tokens: every earlier token over 3 h old and not in Vault - deleted; the third
 # run's over 3 h old but in Vault - kept;
 # one 2 h 30 min old, not in Vault - kept (30 min short of the limit: a slow run - CI on 4 busy CPUs - must not age it past
-# 3 h before the playbook reads its clock; 2 h 59 min failed ops main 2026-10-27, pipeline 887)
+# 3 h before the playbook reads its clock)
 st = copy.deepcopy(s3["state"])
 for t in st["tokens"].values():
     if t["user"] == BOT:

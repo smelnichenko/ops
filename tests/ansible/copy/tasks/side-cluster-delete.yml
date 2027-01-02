@@ -1,13 +1,13 @@
 ---
 # A CNPG side cluster deleted (foreground: its pods and volumes first) and proven gone - no pod, claim or volume of it
-# left - within one deadline on the boot clock: side_delete_seconds (600) for the delete's own wait and side_gone_seconds
-# (300) for the polls after it, each call's --request-timeout what is left of it (30 s at most). Read a single time, a
-# pod still terminating when the delete returned failed the run once. A read that fails is read again (one failed get -
-# the API server a moment away - ended the run); failing to the deadline fails, saying so; what a read logs on stderr is
-# no leftover; the delete's own call failing (it may never have reached the cluster) is asked again at each poll until
-# one does. Its volumes too: a released one is deleted by the storage provisioner after its claim is gone, with a helper
-# pod of its own (local-path's: an untagged busybox the next inventory counted, 10-12) - gone means its PV gone as well,
-# matched by its claim's namespace and name.
+# left - within one deadline on the boot clock: side_delete_seconds (600) for the delete's own wait and
+# side_gone_seconds (300) for the polls after it, each call's --request-timeout what is left of it (30 s at most). A pod
+# may still be terminating when the delete returns: polled, not read a single time. A read that fails is read again (the
+# API server may be a moment away); failing to the deadline fails, saying so; what a read logs on stderr is no leftover;
+# the delete's own call failing (it may never have reached the cluster) is asked again at each poll until one does. Its
+# volumes too: a released one is deleted by the storage provisioner after its claim is gone, with a helper pod of its
+# own (local-path's: an untagged busybox the next inventory would count) - gone means its PV gone as well, matched by
+# its claim's namespace and name.
 # Expects: side_kubectl (kubectl with the cluster's namespace), side_cluster.
 # Tested: tests/ansible/unit/side-cluster-delete.
 - name: "The side cluster deleted, nothing of it left: {{ side_cluster }}"

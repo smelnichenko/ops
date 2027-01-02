@@ -3,9 +3,8 @@
 # (pi1, pi2), every module a stub that logs what it would do, the pending answer given per Pi: a drop-in pending is
 # loaded by a daemon-reload - no restart: it sets ExecStopPost alone (the drop-in this playbook writes, pinned here: a
 # run-time refusal of its own constant could never clear), which systemd runs at keepalived's next stop from the unit
-# as it holds it (a restart moved the VIP for nothing) - and systemd is seen holding it, needing no reload, before the
-# record: read from what the stub's systemd last loaded (a reload logged), pending or not; each Pi records its drop-in
-# as systemd runs it - pending was read by the clock, wrong both ways on the Pis (no RTC).
+# as it holds it - and systemd is seen holding it, needing no reload, before the record: read from what the stub's
+# systemd last loaded (a reload logged), pending or not; each Pi records its drop-in as systemd runs it.
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 AP=$(command -v ansible-playbook || echo deploy/ansible/venv/bin/ansible-playbook)

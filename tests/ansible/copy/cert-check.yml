@@ -1,7 +1,7 @@
 ---
 # cert-manager still issues on the copy, and after a change (test:copy:check runs this every time): every Certificate is
 # renewed as `cmctl renew` does it - an Issuing condition (ManuallyTriggered) added through the status subresource - and
-# must come back Ready at a higher revision. Green pods prove only that the controller runs; nothing issued a
+# must come back Ready at a higher revision. Green pods prove only that the controller runs; nothing else issues a
 # certificate after a cert-manager upgrade.
 #
 # In the Vagrant copy this is cert-manager's self-signed and CA issuance (the porkbun webhook's chain, the Scylla

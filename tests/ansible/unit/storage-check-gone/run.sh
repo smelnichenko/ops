@@ -1,7 +1,7 @@
 #!/bin/bash
 # storage-check.yml's last check - the PersistentVolume and its directory gone - run as the playbook holds it (rendered
-# by Ansible's templar), kubectl a stub: the volume listed reads 1, gone reads 0, and kubectl failing fails the check -
-# it read 0, "gone", when the API server did not answer. Its delete step stops at the first delete that fails.
+# by Ansible's templar), kubectl a stub: the volume listed reads 1, gone reads 0, and kubectl failing fails the check.
+# Its delete step stops at the first delete that fails.
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 PY=python3

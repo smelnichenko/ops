@@ -58,7 +58,7 @@
         status_code: 200
 
 # ─── versitygw runs on BOTH Pis (stateless, no fence) ────────────────────────
-# Unlike the old MinIO xl-single, versitygw is a stateless S3 gateway
+# versitygw is a stateless S3 gateway
 # (object=file) over the shared Gluster volume — two gateways serving the same
 # volume are not a dual-writer hazard, so it runs on BOTH Pis with no consul
 # lock and no active-passive fence. keepalived's VIP simply routes :9000 to a

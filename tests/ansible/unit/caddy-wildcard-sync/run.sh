@@ -10,7 +10,7 @@ PY=python3
 W=$(mktemp -d)
 trap 'rm -rf "$W"' EXIT
 mkdir -p "$W/bin" "$W/etc/caddy/certs"
-# as production's is (read 2026-10-08: 950 bytes, no newline at its end - the API's token as written)
+# as production's is: no newline at its end - the API's token as written
 printf '%s' "THE-CLUSTER-TOKEN" > "$W/etc/caddy/cluster-token"
 echo "CA" > "$W/etc/caddy/cluster-ca.crt"
 # curl: its argv recorded, the config it reads from -K too; answers the Secret (CRT/KEY from the environment)

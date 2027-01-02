@@ -2,10 +2,9 @@
 # Production's playbooks (deploy/ansible/playbooks, their task files too) talk to Vault verified and keep secrets out of
 # the log: no `validate_certs: false` or VAULT_SKIP_VERIFY (the Pi Vault's certificate names 127.0.0.1 and its CA is on
 # the Pi: /etc/vault.d/tls/ca-cert.pem); a task that reads /etc/vault-unseal/* into a result (slurp), sends a token
-# (X-Vault-Token, an Authorization: Bearer header templated in) or registers one (a result named *token*) is no_log -
-# -v printed the root token, and a module logs its arguments on its host ("Invoked with", headers not hidden) unless
-# the task is no_log. Every task of every play section (tests/ansible/unit/plays.py's walk - pre_tasks and post_tasks
-# went unseen). The Vagrant-only test playbooks are outside it.
+# (X-Vault-Token, an Authorization: Bearer header templated in) or registers one (a result named *token*) is no_log - a
+# module logs its arguments on its host ("Invoked with", headers not hidden) unless the task is no_log. Every task of
+# every play section (tests/ansible/unit/plays.py's walk). The Vagrant-only test playbooks are outside it.
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 PY=python3

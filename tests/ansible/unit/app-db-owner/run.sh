@@ -54,7 +54,7 @@ check("the play maps neither password to the superuser's (the inventory gives th
 creds = by["Its credentials are all there"]["ansible.builtin.assert"]["that"]
 check("  both refused empty with the other credentials", [c for c in creds if "forgejo_db_password" in c or "keycloak_db_password" in c],
       ["forgejo_db_password | default('') | length > 0", "keycloak_db_password | default('') | length > 0"])
-# a login that does not work: refused before the config naming it is written (a restart on it took the service down)
+# a login that does not work: refused before the config naming it is written
 order = names(svc)
 def first(pred):
     return next((i for i, t in enumerate(ts) if pred(t)), None)

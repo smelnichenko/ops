@@ -4,17 +4,13 @@
 # the runner's UNIT_CHANGED - the harnesses the change touches, every one when the runner changed). A pass is remembered
 # for exactly this tree (~/.claude/state/ops-precheck/<the commit's git tree>): one-branch-push.py refuses a push to
 # schnappy/ops of a tree with no pass remembered. One branch a round is one BUILD only when the tree pushed was seen
-# green first: on 2026-12-25 two rounds each built twice - a line the lint refuses, a header a harness refuses - found
-# by the build a quarter of an hour after the push.
-# Judged in a clean clone of the commit, as the build's own checkout is - never in the working directory: on 2026-12-26
-# a directory git ignores (.copy, left by an earlier run) made a harness open one directory less than in the build, the
-# map of what each harness reads was renewed that way, the check here passed on the same directory, and the build was
-# red (READS: ... opened what the map does not hold).
+# green first.
+# Judged in a clean clone of the commit, as the build's own checkout is - never in the working directory, where a
+# directory git ignores (.copy) makes a harness open other directories than in the build.
 # --renew: the map renewed for the committed change (tests/ansible/unit/reads.json, the runner's UNIT_RECORD) in that
 # same clean clone and copied into the checkout, to be committed; nothing is remembered.
 # The build's Sonar gate too, as the build runs it for a branch (the scanner's image, the pull requests' project, the
-# gate waited for): two rounds were red on it alone, after a green check here - an unused variable and a duplicated
-# block on 2026-12-25, an empty block on 2026-12-26. Its token is read from the ops checkout's .env (SONARQUBE_TOKEN;
+# gate waited for). Its token is read from the ops checkout's .env (SONARQUBE_TOKEN;
 # OPS_ENV_FILE names another file - a scratch clone has none) into the container's environment, never onto a command
 # line; no token is no pass: a gate that skips itself green is a gate nobody enforces.
 # The container runs as the caller's own user (never root over the checkout).

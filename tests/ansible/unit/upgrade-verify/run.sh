@@ -300,8 +300,7 @@ check("hold 0 while waiting for Argo (settle > 0): two clean looks in a row (a l
 rc, out = run(OK_APPS, OK_PODS, hold="0", settle="15", bad_app_looks=(1,))
 check("  clean, then not, then clean twice: the count starts again - three clean looks of four, settled on the last two",
       (rc, out.strip().splitlines()[-1], int(open(os.path.join(W, "looks")).read())), (0, "SETTLED AND QUIET (2 looks in a row)", 4))
-# the console's progress (operator 2026-11-22: a silent hour read as a hang): each look not settled said as it came, on one
-# line, its time first (never a complaint)
+# the console's progress: each look not settled said as it came, on one line, its time first (never a complaint)
 check("  the look not settled said as it came: one line, its time first, what it found",
       [bool(re.fullmatch(r"\d\d:\d\d:\d\d not settled yet: app x Synced Progressing Succeeded", l)) for l in out.strip().splitlines()[:-1]], [True])
 rc, out = run(OK_APPS, OK_PODS, hold="0", settle="15", bad_app_looks=(0, 1), bad_apps=[app("x", health="Progressing"), app("y", sync="OutOfSync")])
@@ -369,8 +368,7 @@ rc, out = run([STALL], OK_PODS)
 check("an app stalled (an automated sync Argo will not start again): not settled, said as STALLED", (rc, "STALLED" in out), (1, True))
 rc, out = run(OK_APPS, OK_PODS, down=True)
 check("ten unreachable: not settled, said", (rc, "apps not read" in out), (1, True))
-# production's list: 300 pods with long names and labels - over the 128 KiB one environment variable may hold (the
-# script passed it so: "Argument list too long", never settled, 2026-11-14)
+# production's list: 300 pods with long names and labels - over the 128 KiB one environment variable may hold
 big = [dict(pod("schnappy-production", f"monitor-{i:04d}-" + "x" * 300), spec={"pad": "y" * 400}) for i in range(300)]
 assert len(json.dumps({"items": big})) > 200 * 1024
 rc, out = run(OK_APPS, big)

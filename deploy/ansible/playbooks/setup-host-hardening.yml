@@ -1,12 +1,10 @@
 ---
 # Host-level kernel hardening for crash recovery and forensics.
 #
-# Background: ten has hard-locked four times in 19 days (Apr 9/11/12/25),
-# each time leaving the journal cut off mid-line, the NIC echoing TCP
-# SYN+ACK from interrupt context, and userspace dead. Power button
-# (short press) goes through the ACPI → logind → systemd path which is
-# wedged with the rest of the kernel; only a long-press / hard reset
-# recovers, and no panic trace survives.
+# A hard-locked kernel leaves the journal cut off mid-line and userspace
+# dead. The power button (short press) goes through the ACPI → logind →
+# systemd path, which is wedged with the rest of the kernel; only a
+# long-press / hard reset recovers, and no panic trace survives.
 #
 # This playbook installs two passive backstops:
 # - efi_pstore: panic kmsg lands in EFI NVRAM, readable next boot via
@@ -17,29 +15,22 @@
 #   the chipset hard-resets the box after 60s. Self-recovery without a
 #   physical long-press.
 #
-# Plus, after empirical evidence the watchdog alone wasn't enough
-# (May 5-6 hang: systemd kept petting the chip while the rest of the
-# kernel was wedged for 32+ hours, pstore empty because no panic ever
-# fired):
+# Plus, because the watchdog alone is not enough (systemd can keep
+# petting the chip while the rest of the kernel is wedged, and pstore
+# stays empty when no panic fires):
 # - kernel.hung_task_panic=1 + hung_task_timeout_secs=300 — D-state
 #   tasks stuck >5min trigger panic. 5 min instead of default 2 min
 #   to avoid false-tripping on legit slow I/O (PG checkpoints, scylla
 #   compactions, layer extracts).
 # - kernel.softlockup_panic=1 — CPU stuck in kernel mode >20s panics.
 #
-# And tuned on its balanced profile, not powersave (the operator's request,
-# 2026-12-04; the section at the end of the tasks says what changes).
+# And tuned on its balanced profile, not powersave (the section at the
+# end of the tasks says what changes).
 #
-# Storage workaround (decommissioned 2026-05-08):
-# Both Samsung 980 PRO 1TB drives were on firmware 1B2QGXA7, whose
-# APST/D3 power-state machine deadlocked the controller (823 unsafe
-# shutdowns / 1,323 power-on hours on the data drive — one hang every
-# ~1.6h). Fix was nvme_core.default_ps_max_latency_us=0 on the kernel
-# cmdline. Drives have since been flashed to 5B2QGXA7 (fumagician,
-# in place); this playbook now ensures the workaround is REMOVED from
+# The NVMe APST workaround (nvme_core.default_ps_max_latency_us=0 on the
+# kernel cmdline, for Samsung 980 PRO firmware 1B2QGXA7) is removed from
 # any host that still has it, so APST returns to default behaviour on
-# the next reboot. Kept the removal task so converging an existing
-# tenʼs grub config is idempotent.
+# the next reboot: the drives run 5B2QGXA7.
 #
 # Plus Debian's own packages kept current (tasks/auto-upgrades.yml, the setup every Debian host has): unattended-upgrades
 # every morning from Debian's archives only, and a reboot at a fixed time when an update asks for one; its results
@@ -66,10 +57,10 @@
     smartctl_exporter_port: 9633
     # The ports the node's own services listen on, kept out of the local port range (1024-65535, 90-network.conf): an
     # outgoing connection takes any free port in that range, and a service that starts after one took its port cannot
-    # listen. Hubble binds once and never retries: on the copy (2026-11-20, 2026-12-11) kube-apiserver's connection to
-    # etcd held 4244, and restarting the agent did not help - that connection lives as long as the apiserver. Read from
-    # ten's listeners (2026-12-11); ports a service picks at random (gluster's bricks, containerd's stream server,
-    # Cilium's DNS proxy) cannot be reserved and are not here. A new host service on a fixed port: add it here.
+    # listen. Hubble binds once and never retries: with a long-lived connection on 4244 (kube-apiserver's to etcd lives
+    # as long as the apiserver), restarting the agent does not help. Read from ten's listeners; ports a service picks at
+    # random (gluster's bricks, containerd's stream server, Cilium's DNS proxy) cannot be reserved and are not here. A
+    # new host service on a fixed port: add it here.
     host_reserved_ports:
       - 2379-2381     # etcd
       - 4240          # Cilium's health
@@ -94,8 +85,8 @@
     smartctl_exporter_bind: "{{ node_ip_override | default('192.168.11.2') }}"
     smartctl_exporter_release_base: "https://github.com/prometheus-community/smartctl_exporter/releases/download"
     smartctl_exporter_archive_name: "smartctl_exporter-{{ smartctl_exporter_version }}.linux-amd64.tar.gz"
-    # node_exporter - the host's filesystems, memory, CPU and network to Prometheus: until it ran, nothing watched ten's
-    # disk (the kubelet evicts pods at 15 % free on /, where containerd's images are, and no alert said so before). Bound like smartctl's, scraped by the
+    # node_exporter - the host's filesystems, memory, CPU and network to Prometheus: it is what watches ten's disk (the
+    # kubelet evicts pods at 15 % free on /, where containerd's images are). Bound like smartctl's, scraped by the
     # schnappy-observability chart's ScrapeConfig. node_exporter_sha256: the release's sha256sums.txt line - TLS alone,
     # Prometheus signs no release (scripts/renovate-checksums.py - moved with the version, never by hand)
     # renovate: datasource=github-releases depName=prometheus/node_exporter versioning=semver
@@ -113,9 +104,8 @@
     node_exporter_mount_points_exclude: >-
       ^/(dev|proc|sys|run/credentials/.+|run/containerd/.+|run/netns/.+|var/lib/kubelet/.+|var/lib/containerd/.+)($|/)
     # unattended-upgrades (tasks/auto-upgrades.yml): it reboots ten when an update asks for it (the Vagrant copy's
-    # inventory turns that off - see there), at ten's local 07:30 (operator, 2026-11-22) - after Debian's upgrade timer
-    # (06:00-07:00) and the night's backups, load test and pitest (UTC jobs - in summer pitest ends about 07:15), before
-    # the 08:00 sweeper
+    # inventory turns that off - see there), at ten's local 07:30 - after Debian's upgrade timer (06:00-07:00) and the
+    # night's backups, load test and pitest (UTC jobs - in summer pitest ends about 07:15), before the 08:00 sweeper
     auto_upgrades_reboot: true
     auto_upgrades_reboot_time: "07:30"
 
@@ -235,17 +225,11 @@
         msg: "{{ _panic_verify.stdout_lines }}"
 
     # ================================================================
-    # Network + filesystem tunings.
-    # Re-codifies /etc/sysctl.d/90-network.conf — previously written
-    # by an older playbook (gone since the k3s→kubeadm migration) so the
-    # file became orphaned. Original buffers were sized for the 10 GbE
-    # x550-T2 NIC; ten now runs an i350-T2 (1 GbE) so the caps are
-    # rescaled. Also fixes a typo (`-net.netfilter.nf_conntrack_max`,
-    # leading dash made sysctl silently ignore it) and drops K3s-era
-    # comments. kubeadm essentials (bridge-nf-call, ip_forward, aio,
-    # max_map_count) live separately in /etc/sysctl.d/99-kubernetes.conf
-    # via setup-kubeadm.yml — these two files coexist (99 wins on any
-    # duplicate key but there are none).
+    # Network + filesystem tunings (/etc/sysctl.d/90-network.conf). Buffer
+    # caps are sized for ten's i350-T2 NIC (1 GbE). kubeadm essentials
+    # (bridge-nf-call, ip_forward, aio, max_map_count) live separately in
+    # /etc/sysctl.d/99-kubernetes.conf via setup-kubeadm.yml — these two
+    # files coexist (99 wins on any duplicate key but there are none).
     # ================================================================
 
     - name: Drop in network + fs tunings
@@ -307,12 +291,10 @@
       when: not ansible_check_mode
 
     # ================================================================
-    # Strip the legacy NVMe APST workaround
-    # (nvme_core.default_ps_max_latency_us=0). It was added to defeat
-    # the Samsung 980 PRO 1B2QGXA7 firmware bug; with the drives now on
-    # 5B2QGXA7 (fixed) the workaround is harmful in name only — costs
-    # a few watts of idle draw. Idempotent: no-op if the param isn't
-    # in /etc/default/grub.
+    # Strip the NVMe APST workaround
+    # (nvme_core.default_ps_max_latency_us=0): the drives run the fixed
+    # firmware 5B2QGXA7, and the workaround costs a few watts of idle draw.
+    # Idempotent: no-op if the param isn't in /etc/default/grub.
     # ================================================================
 
     - name: Strip nvme_core.default_ps_max_latency_us=0 from GRUB cmdline if present
@@ -340,11 +322,9 @@
       ansible.builtin.meta: flush_handlers
 
     # ================================================================
-    # Cleanup: zombie forgejo-runner left behind by the move to
-    # Woodpecker CI. Unit references a wrapper script that
-    # was deleted; systemd has been crash-looping it every 10s ever
-    # since (~10k restarts/day, ~56k+ counter). Pure noise that makes
-    # the journal hard to read post-crash.
+    # Cleanup: a leftover forgejo-runner unit (CI runs on Woodpecker). Its
+    # wrapper script is gone, so systemd crash-loops it every 10s — noise
+    # that makes the journal hard to read post-crash.
     # ================================================================
 
     - name: Stop and disable forgejo-runner.service
@@ -373,7 +353,7 @@
     # `iwlmvm`, surfaces as `wlo1` — currently link-down, never used)
     # and a full Bluetooth stack (`bluetooth` core + 5 vendor HCI
     # modules). ten runs no WiFi at all: the access point (the mt7921u
-    # USB dongle and its bridge `br0`) moved to karabas on 2026-12-13.
+    # USB dongle and its bridge `br0`) is on karabas.
     # Saves ~1 W idle, a bit more under load — these subsystems run
     # background timers + hold PCI/USB devices in higher D-states.
     # ================================================================
@@ -444,9 +424,7 @@
 
     # ================================================================
     # smartctl_exporter — surface NVMe SMART (Unsafe Shutdowns,
-    # Media Errors, wear, temps) to Prometheus. Without this we had no
-    # visibility into the firmware bug on the 980 PROs until the unsafe
-    # shutdown counter had ticked 823 times. Cluster scrape config +
+    # Media Errors, wear, temps) to Prometheus. Cluster scrape config +
     # alert + dashboard live in the schnappy-observability chart.
     # ================================================================
 
@@ -467,7 +445,7 @@
       failed_when: false
       check_mode: false  # a read: a preview skipped it, and every task below went on an undefined version
 
-    # a private directory: a binary planted at a fixed /tmp name was installed as root
+    # a private directory: a binary planted at a fixed /tmp name would be installed as root
     - name: A private directory for the smartctl_exporter download
       ansible.builtin.tempfile:
         state: directory
@@ -477,8 +455,7 @@
       when: _smartctl_version.stdout != smartctl_exporter_version
 
     # get_url checks the release's sha256 before anything is unpacked (unarchive from a URL checks nothing). Retried:
-    # one GitHub answer of 618 (its signed download link expired - a minute later it served) ended a copy build
-    # (2026-12-01)
+    # GitHub can answer 618 once (its signed download link expired) and serve a minute later
     - name: Download smartctl_exporter, its checksum checked
       ansible.builtin.get_url:
         url: "{{ smartctl_exporter_release_base }}/v{{ smartctl_exporter_version }}/{{ smartctl_exporter_archive_name }}"
@@ -538,8 +515,7 @@
     # Without this, kernel device names (nvme0/nvme1) swap between physical
     # drives across reboots, which makes PromQL increase() over counters
     # produce huge spurious values when the label re-binds to a different
-    # drive (the May 8 fumagician + reboots produced false
-    # SmartctlExcessivePowerCycles alerts of ~3800/24h vs the real ~10).
+    # drive (false SmartctlExcessivePowerCycles alerts).
     # Filter:
     #   - prefer model-serial paths (nvme-Samsung_SSD_*, ata-MODEL_*)
     #   - skip partition aliases (-part*)
@@ -750,7 +726,7 @@
         daemon_reload: true
 
     # and runs the pinned version: its own build_info names it (a binary left in place, or a restart that never came,
-    # served the old one - only "metrics served" was checked: the wave-patches review, 2026-11-27)
+    # serves the old one)
     - name: Verify node_exporter serves the root filesystem, on the pinned version
       ansible.builtin.uri:
         url: "http://{{ node_exporter_bind }}:{{ node_exporter_port }}/metrics"
@@ -774,20 +750,18 @@
       ansible.builtin.import_tasks: tasks/apt-upgrades-metrics.yml
 
     # ================================================================
-    # tuned: balanced, not powersave - the operator's request of 2026-12-04
-    # (powersave was set by hand on 2026-09-25, in no playbook). On ten
-    # the switch changes the CPU's energy preference (power ->
-    # balance_performance) and bias (powersave -> normal), and three
-    # sysctls tuned restores when it leaves powersave: vm.laptop_mode
-    # 5 -> 0 and vm.dirty_writeback_centisecs 1500 -> 500 (written data
-    # kept in memory ~45 s -> ~35 s: a crash loses that much less), and
-    # kernel.nmi_watchdog 0 -> 1 (a hard lockup detected and logged;
-    # kernel.hardlockup_panic, not set, would make it panic). Turbo is
-    # not touched and stays off: it is off in the BIOS (the 3.7 GHz cap
+    # tuned: balanced, not powersave. On ten the switch changes the CPU's
+    # energy preference (power -> balance_performance) and bias (powersave
+    # -> normal), and three sysctls tuned restores when it leaves powersave:
+    # vm.laptop_mode 5 -> 0 and vm.dirty_writeback_centisecs 1500 -> 500
+    # (written data kept in memory ~45 s -> ~35 s: a crash loses that much
+    # less), and kernel.nmi_watchdog 0 -> 1 (a hard lockup detected and
+    # logged; kernel.hardlockup_panic, not set, would make it panic). Turbo
+    # is not touched and stays off: it is off in the BIOS (the 3.7 GHz cap
     # holds across reboots) and tuned's boost option is a no-op under
-    # intel_pstate. Not a performance profile: they pin the CPU at its
-    # top frequency or forbid deep idle states (idle power on a home
-    # server). At the end of the play: a failed verify stops nothing else.
+    # intel_pstate. Not a performance profile: they pin the CPU at its top
+    # frequency or forbid deep idle states (idle power on a home server).
+    # At the end of the play: a failed verify stops nothing else.
     # ================================================================
 
     - name: Install tuned

@@ -1,7 +1,6 @@
 ---
-# A Kubernetes minor only on a container runtime it supports (containerd's RELEASES.md table, read 2026-10-09; 1.37's
-# row, "2.4.0+, 2.3.0+", 2026-12-25). 1.38 has NO row there yet (main, read 2026-12-26): listed here as 1.37's - the
-# owner's way since that day is Renovate's units as they come, the copy's proof the judge; put containerd's own row
+# A Kubernetes minor only on a container runtime it supports (containerd's RELEASES.md table; 1.37's row: "2.4.0+,
+# 2.3.0+"). 1.38 has NO row there yet: listed here as 1.37's, the copy's proof the judge; put containerd's own row
 # here when it is published.
 # Inputs: target_minor ("1.35"), running_minor (the node's, "1.34") and runtime_version (the node's
 # containerRuntimeVersion, "containerd://2.3.6"). A patch of the running minor crosses no floor (ten runs 1.34 on

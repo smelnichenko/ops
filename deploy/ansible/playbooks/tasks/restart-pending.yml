@@ -1,11 +1,11 @@
 ---
 # Whether a service's restart is pending - its config files now against the ones it last loaded, by content: a stamp
-# (/var/lib/config-loaded/<service>.sha256) that tasks/restart-recorded.yml writes once it runs them. By the clock it
-# was wrong both ways on the Pis, which have no RTC: a boot before the NTP sync, or a clock that was ahead when a file
-# was written, read "pending" on every run (a needless rolling restart, Patroni paused); a write and a restart in one
-# second read "current". A host with no stamp yet (before this check) is read by the clock once. A service this run
-# started from inactive (loaded_started_now) runs the files as they are now: current - its stale stamp restarted it
-# needlessly (Vault sealed, Patroni paused, the VIP moved).
+# (/var/lib/config-loaded/<service>.sha256) that tasks/restart-recorded.yml writes once it runs them. Not by the clock:
+# the Pis have no RTC - a boot before the NTP sync, or a clock ahead when a file is written, reads "pending" on every
+# run (a needless rolling restart, Patroni paused); a write and a restart in one second read "current". A host with no
+# stamp yet is read by the clock once. A service this run started from inactive (loaded_started_now) runs the files as
+# they are now: current, whatever its stale stamp says (a needless restart: Vault sealed, Patroni paused, the VIP
+# moved).
 # Expects: loaded_service, loaded_files; optional loaded_started_now (the start task's state before it was not running).
 # Registers _restart_pending: stdout_lines [current|pending, <sha256 now>].
 # Tested: tests/ansible/unit/restart-pending.

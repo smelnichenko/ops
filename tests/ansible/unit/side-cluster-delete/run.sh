@@ -1,10 +1,9 @@
 #!/bin/bash
 # tests/ansible/copy/tasks/side-cluster-delete.yml's shell as the task file holds it (rendered by Ansible's templar,
 # its poll cut to 0.1 s), kubectl a stub: a side cluster's pods and volumes gone after its delete pass - at once, or
-# after a while (a pod still terminating when the foreground delete returned failed the run once, read a single time);
-# its delete call failing (the API server a moment away) asked again until one reaches the cluster, never after;
-# still there at the bound fails, naming them; a read failing is read again (one failed get ended the run), failing
-# to the bound fails, saying why. The four places that remove a side cluster use it.
+# after a while; its delete call failing (the API server a moment away) asked again until one reaches the cluster, never
+# after; still there at the bound fails, naming them; a read failing is read again, failing to the bound fails, saying
+# why. The four places that remove a side cluster use it.
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 PY=python3
@@ -110,7 +109,7 @@ for name, env, want_rc, words in (("gone at once", {}, 0, ""),
     fails += not ok
     print(f"{'PASS' if ok else 'FAIL'} {name}" + ("" if ok else f" (rc {r.returncode}, {asked} deletes, {pv_reads} volume "
                                                       f"reads: {r.stdout}{r.stderr})"))
-# the delete asked again bounded - neither waiting for its end nor outliving its own timeout: a hung one held the task
+# the delete asked again bounded - neither waiting for its end nor outliving its own timeout: a hung one holds the task
 # past side_gone_seconds
 import time
 for f in ("n", "d", "deleted", "p"):
@@ -127,7 +126,7 @@ ok = got == (1, True)
 fails += not ok
 print(f"{'PASS' if ok else 'FAIL'} the delete asked again, hanging: each ask bounded - the task ends at its bound, failing"
       + ("" if ok else f" (got {got})"))
-# the first call too: its wait bounded (--timeout), its request as well - a hung call held the task past its bound
+# the first call too: its wait bounded (--timeout), its request as well - a hung call holds the task past its bound
 for f in ("n", "d", "deleted", "p"):
     os.path.exists(os.path.join(W, f)) and os.remove(os.path.join(W, f))
 t = time.monotonic()

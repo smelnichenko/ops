@@ -1,7 +1,6 @@
 #!/bin/bash
 # ansible-core renders an assert's fail_msg even when the assert passes: one naming a register its task may have skipped
-# (a `when`, or a block's) fails the play on that path - setup-vault-cleanup-policy.yml's did on a first install (full
-# run 14's build, 2026-10-10). Every such expression gives the value a default.
+# (a `when`, or a block's) fails the play on that path. Every such expression gives the value a default.
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 PY=python3

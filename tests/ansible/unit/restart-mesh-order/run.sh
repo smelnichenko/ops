@@ -10,7 +10,7 @@
 # for it; pods already in their mode are left alone. Each condition of "back" alone holds the apps (a StatefulSet's
 # pods updated and its revisions one, a CNPG cluster's phase and its every instance, a Strimzi pod set of pods); the
 # data loop's bound, its set -e (the pod list unreadable mid-loop), the 600 s rollout wait, the last wait, the cni wait
-# and a Pending pod each a case that fails without it (test-quality audit, 2026-11-19 - each reverted and run).
+# and a Pending pod each a case that fails without it.
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 AP=$(command -v ansible-playbook || echo deploy/ansible/venv/bin/ansible-playbook)
@@ -221,8 +221,8 @@ check "  sidecar_mode=native once istiod injects native: the run as without it" 
   "$(run SAME_VERSION=1 NATIVE_ENV=true NEW_MODE=native SIDECAR_MODE=native) $(restarted)" "rc=0 4"
 check "  sidecar_mode=classic for the way back, istiod classic: green" "$(run SAME_VERSION=1 NATIVE_ENV=false SIDECAR_MODE=classic) $(restarted)" "rc=0 0"
 check "  sidecar_mode neither native nor classic: refused" "$(run SAME_VERSION=1 NATIVE_ENV=false SIDECAR_MODE=Native | cut -c1-4) $(restarted)" "rc=2 0"
-# every running pod of a meshed namespace has a sidecar or opts out of one (the istio-1.32 review, 2026-11-29): the wait
-# for the target judges only the pods that have one, so an injection change leaving a pod with none fails here
+# every running pod of a meshed namespace has a sidecar or opts out of one: the wait for the target judges only the pods
+# that have one, so an injection change leaving a pod with none fails here
 check "a running pod in a meshed namespace with no sidecar and no opt-out: never green, named - never SIDECARS AT" \
   "$(run BARE=none | cut -c1-4) $(grep -c 'a/bare-x' "$W/out") $(grep -c 'SIDECARS AT' "$W/out")" "rc=2 1 0"
 check "  one opting out by an annotation, by a label (sidecar.istio.io/inject false): green" \

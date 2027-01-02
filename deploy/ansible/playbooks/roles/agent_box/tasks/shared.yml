@@ -39,7 +39,7 @@
 
 # /var/lib/agent-box holds what a container is given of the host (toll's certificate, its start script). Not under /etc:
 # an account's rootless Docker sees a copy of /etc taken when it started (rootlesskit's copy-up), so a file put there
-# later does not exist for it, and the container does not start (karabas, 2026-12-28).
+# later does not exist for it, and the container does not start.
 - name: Create the folders each box has a folder of its own in
   ansible.builtin.file:
     path: "{{ item.path }}"

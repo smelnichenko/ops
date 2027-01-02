@@ -1,14 +1,14 @@
 #!/bin/bash
 # upgrade-pi-packages.yml: what it reads on a Pi (playbooks/scripts/pi-packages.py) and how its plays and one Pi's turn
 # (tasks/pi-packages-node.yml) hold their tasks. The script against stubs answering as apt 3.0, dpkg, systemd 257,
-# GlusterFS 11, Patroni 4.1, rpi-eeprom-update and Consul 1.20 do (read on the Pis, 2026-11-14), Consul's autopilot,
-# Nexus's status and Forgejo's healthz from a local HTTP server: every verdict, its refusal and its "not read" - an
-# answer not read is never a yes. The plays and the turn as Ansible evaluates them (its templar): the order (the VIP
-# holder last, the second turn left for a later run on request), the refusals that change nothing first (a backup
-# window, a tier-0 backup running, a mirror away, no room), the other Pi ready before anything is handed over, Nexus
-# stopped before keepalived, a VIP not taken handed back, the reboot owed marked across a failure, every wait's until
-# and retries, every read's check mode, the includes unconditional, apt's command the one its plan simulated, and
-# keepalived and its timers started again whatever happens.
+# GlusterFS 11, Patroni 4.1, rpi-eeprom-update and Consul 1.20 do, Consul's autopilot, Nexus's status and Forgejo's
+# healthz from a local HTTP server: every verdict, its refusal and its "not read" - an answer not read is never a yes.
+# The plays and the turn as Ansible evaluates them (its templar): the order (the VIP holder last, the second turn left
+# for a later run on request), the refusals that change nothing first (a backup window, a tier-0 backup running, a
+# mirror away, no room), the other Pi ready before anything is handed over, Nexus stopped before keepalived, a VIP not
+# taken handed back, the reboot owed marked across a failure, every wait's until and retries, every read's check mode,
+# the includes unconditional, apt's command the one its plan simulated, and keepalived and its timers started again
+# whatever happens.
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 PY=python3
@@ -257,7 +257,7 @@ put("enabled", "getty@.service enabled enabled\nconsul.service enabled enabled\n
 check("services: an instance by its template's enablement (getty@tty1 by getty@.service) - one of a template not enabled "
       "aside", run("services")[1].splitlines(), ["consul.service", "getty@tty1.service", "SERVICES 2"])
 # netavark-firewalld-reload: enabled for firewalld (WantedBy=firewalld.service), firewalld not installed - running only
-# because someone started it; a reboot leaves it stopped (pi1's production run waited 30 min on it, 2026-11-14)
+# because someone started it; a reboot leaves it stopped
 put("active", "consul.service loaded active running Consul\n"
     "netavark-firewalld-reload.service loaded active exited Reload netavark firewall rules on firewalld reload\n")
 put("enabled", "consul.service enabled enabled\nnetavark-firewalld-reload.service enabled enabled\n")
@@ -304,7 +304,7 @@ put("cond/vault.service", "ConditionResult=no\nConditionTimestampMonotonic=0\n")
 check("back: one not tried yet (no condition checked) - not yet", run("back", "consul.service", "vault.service"),
       (1, "NOT YET vault.service inactive"))
 gone("cond/vault.service"); put("state/vault.service", "active")
-# a mark written before services asked the boot (pi1's of 2026-11-14 names netavark-firewalld-reload)
+# a mark written before services asked the boot
 check("back: one inactive that nothing in this boot pulls in - back, said",
       run("back", "consul.service", "netavark-firewalld-reload.service"),
       (0, "BACK 2 (netavark-firewalld-reload.service not pulled in by this boot)"))
@@ -772,8 +772,7 @@ check("the room asked for before the upgrade", render(script(every[I["boot1"]]),
       ["P", "boot", "--min-free", "100"])
 check("its Vault not the active one before the reboot (standby or sealed)",
       every[I["vaultnot"]]["ansible.builtin.uri"]["status_code"], [429, 503])
-# reads of what the handover and the reboot did are kept out of a preview, which did neither (the copy's preview
-# failed on "the VIP still on the other Pi" in the holder's turn, 2026-11-14)
+# reads of what the handover and the reboot did are kept out of a preview, which did neither
 check("the handover's results not read in a preview: the VIP on the other Pi, keepalived's services idle here",
       [condition(every[I[k]].get("when", "true"), ansible_check_mode=c) for k in ("there", "idle") for c in (False, True)],
       [True, False, True, False])

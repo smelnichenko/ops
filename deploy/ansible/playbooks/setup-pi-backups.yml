@@ -1,8 +1,7 @@
 ---
-# The Pis' tier-0 data backed up daily into the Pi backup store (bucket pi-backups, keys <UTC time>/<file>), once a
-# day from whichever Pi's timer gets there first: Consul's lock serializes the two, and a day with a success already is
-# done - the other Pi's run, or a failed first run's retry by it. (By the VIP's holder it was none at all when the VIP
-# moved between the two firings; two runs at once both purged, the loser's purge failing after its upload.)
+# The Pis' tier-0 data backed up daily into the Pi backup store (bucket pi-backups, keys <UTC time>/<file>), once a day
+# from whichever Pi's timer gets there first: Consul's lock serializes the two, and a day with a success already is
+# done - the other Pi's run, or a failed first run's retry by it.
 #   consul.snap        `consul snapshot save` - Vault's data lives in Consul, and Patroni's cluster state; checked
 #                      with `consul snapshot inspect`. Restoring all of it rolls Patroni's state back too, and a pause
 #                      does not survive it: Patroni stopped while paused, its leader and member keys deleted after,
@@ -15,7 +14,7 @@
 #                      versions, not a restore source: Keycloak masks client and identity-provider secrets in it
 #                      (**********) and leaves users out; Keycloak's restore is its database dump
 #   last-success       the run's time, written last - read by infra's pi-backup-check (a CronJob that alerts when
-#                      it is old; on infra's feat/pi-backup-check until the Pis' first backup: nothing alerts yet)
+#                      it is old)
 # Uploaded with rclone and compared (rclone check); copies older than pi_backup_retention_days deleted by their names,
 # the newest pi_backup_keep kept whatever the clock says - in this bucket only (the store's key is its root key: an
 # empty bucket name would reach every bucket, so it stops the run). A failed Keycloak export still uploads the rest,
@@ -23,11 +22,7 @@
 # Secrets stay off command lines (any local user reads those in /proc): the Keycloak password and token go to curl
 # on stdin and through a config read from a pipe. A run is bounded (its unit's start limit; curl's own).
 #
-# Until now nothing backed these up: replication was the only copy, and the Pis' nightly vault-backup tarred
-# /var/lib/vault, which holds no secrets (they are in Consul).
-#
-# The store is the Pis' own (versitygw on Gluster): this survives a lost Pi or a logical mistake, not both Pis lost -
-# an off-site copy is still an open decision.
+# The store is the Pis' own (versitygw on Gluster): this survives a lost Pi or a logical mistake, not both Pis lost.
 #
 # Usage: task deploy:pi-backups   (production)   /   the Vagrant rehearsal: task test:pi-backups
 - name: The Pis' tier-0 backups
@@ -40,8 +35,8 @@
     # the newest backups kept whatever their age - retention reads the Pi's clock
     pi_backup_keep: 7
     # after CNPG's (01:30) and Velero's (02:00), before the Scylla repair window - all three in UTC, as the day the
-    # script reads from last-success: on the Pis' zone (Europe/Tallinn) 02:40 was 23:40 UTC in summer (the other Pi's
-    # run after midnight backed up again, the next night was skipped) and the spring change's Monday was skipped
+    # script reads from last-success: in the Pis' zone (Europe/Tallinn) 02:40 is 23:40 UTC in summer - a night backed
+    # up twice, the next one skipped
     pi_backup_on_calendar: "*-*-* 02:40:00 UTC"
   tasks:
     - name: The S3 client - rclone, Debian's
@@ -56,7 +51,7 @@
         mode: '0700'
 
     # an empty one (a key missing from .env) would overwrite the working file, and the backups stop - with nothing to
-    # say so but the unit's failure (no check watches the backups' age yet)
+    # say so but the unit's failure
     - name: Its credentials are all there
       ansible.builtin.assert:
         that:

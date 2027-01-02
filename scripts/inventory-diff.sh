@@ -2,20 +2,19 @@
 # inventory-diff.sh <expected> <actual> [allowed-missing]: diff two version inventories (scripts/version-inventory.sh),
 # ignoring what is not infrastructure: the application images CD moves (git.pmon.dev/schnappy/<app>). Exits non-zero
 # when anything else differs - except a CRD more (crd-name lines): upgrades add CRDs; one missing fails like any line.
-# Infrastructure built in git.pmon.dev (apt-cacher-ng) is compared: every git.pmon.dev/schnappy/ image was filtered,
-# and the apt-cacher-ng step passed with it still on 1.0.
+# Infrastructure built in git.pmon.dev (apt-cacher-ng) is compared.
 set -euo pipefail
 filter() {
   local apps='^image(-digest)? git\.pmon\.dev/schnappy/(admin|chat|chess|game-scp|hyperfoil|masi|monitor|site) '
   { grep -v -E "$apps" "$1" || true; } \
     | LC_ALL=C sort -u
 }
-# optional third argument: lines of <expected> that may be missing from <actual> (comments allowed), never different.
-# A line ending in ` *` allows any version of it (all but its last field the same): a left-out component production
+# optional third argument: lines of <expected> that may be missing from <actual> (comments allowed), never different. A
+# line ending in ` *` allows any version of it (all but its last field the same): a left-out component production
 # upgrades stays left out. A line starting `? ` is a Job's image either side may have or not (kept a day after each
-# sync: production read a quiet day later lacks it, the copy just synced has it) - missing or extra, never judged. Only the ones <actual> lacks are skipped: one that is there is compared like any other
-# (2026-10-03: a job pod's image present in the Vagrant copy - its CronJob had run - counted as an extra line). An image's
-# digest line (image-digest <name> <tag> <digest>) goes with its image line: allowed (or '? ') when that one is.
+# sync: production read a quiet day later lacks it, the copy just synced has it) - missing or extra, never judged. Only
+# the ones <actual> lacks are skipped: one that is there is compared like any other. An image's digest line
+# (image-digest <name> <tag> <digest>) goes with its image line: allowed (or '? ') when that one is.
 allowed=${3:-/dev/null}
 actual=$(filter "$2")
 # the `? ` lines' matches the copy has and production does not: left out too (the other way round is the skip below)

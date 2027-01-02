@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""upgrade-apps-merge.py - the app repos' Renovate PRs driven to merged (the operator's decisions of 2026-11-20 and
-2026-11-23: no PR left open for the operator, nothing left behind): round after round until none is pending.
+"""upgrade-apps-merge.py - the app repos' Renovate PRs driven to merged, none left open, nothing left behind: round
+after round until none is pending.
 
 Each round, every app repo, each open PR of the bot's (from the repo's own branch):
   green (its ci/ contexts - never Forgejo's combined state) and mergeable  merged at the head read (head_commit_id)
@@ -9,8 +9,8 @@ Each round, every app repo, each open PR of the bot's (from the repo's own branc
   red                           reported RED - fixed on its branch by hand (this never merges one)
   pending or no CI yet          waited for
 Held, never merged:
-  - masi: while main's own build runs - each merge is a deploy that cuts its long runs, and a burst of them made
-    sources stale (2026-11-09). The next goes the moment the build before it has ended: no time is waited
+  - masi: while main's own build runs - each merge is a deploy that cuts its long runs, and a burst of them leaves
+    sources stale. The next goes the moment the build before it has ended: no time is waited
 The run ends when nothing is pending (red and conflicted ones listed: mine to fix) - or after one round with --once.
 
 Usage: scripts/upgrade-apps-merge.py [--once] [--every SECONDS]   (default 180)

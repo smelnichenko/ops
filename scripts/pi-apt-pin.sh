@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
 # pi-apt-pin.sh <package>=<version>... - on a Vagrant copy's Pi (root): each Debian package installed here moved to
 # production's version (tests/ansible/copy/pi-versions.yml's pi_apt_versions). Debian's archive serves only a
-# package's newest version, and production's Pis run the security level they last took (2026-11-14: haproxy deb13u3
-# and postgresql-17 17.11 there, the archive at deb13u4 and 17.12) - the copy built from the archive had newer
-# packages than production, and an upgrade proven on it would have started from versions production never ran.
+# package's newest version, and production's Pis run the security level they last took: a copy built from the archive
+# has newer packages than production, and an upgrade proven on it would start from versions production never ran.
 #   - at production's version already: nothing;
 #   - not installed here: nothing, said (the copy's inventory then shows it missing - never installed by this);
 #   - in the archive at that version: installed from it;
@@ -21,7 +20,7 @@
 # Env:   PI_APT_SOURCES_DIR (default /etc/apt/sources.list.d), PI_APT_PREFS_DIR (default /etc/apt/preferences.d),
 #        PI_APT_SNAPSHOT (default https://snapshot.debian.org) - tests
 set -euo pipefail
-# ranges as ASCII: under a UTF-8 locale bash's [A-Za-z] takes an accented letter too (usér passed the users check)
+# ranges as ASCII: under a UTF-8 locale bash's [A-Za-z] takes an accented letter too
 export LC_ALL=C
 sources=${PI_APT_SOURCES_DIR:-/etc/apt/sources.list.d}
 snapshot=${PI_APT_SNAPSHOT:-https://snapshot.debian.org}
@@ -35,7 +34,7 @@ for spec in "$@"; do
 done
 apt_get() { apt-get -o DPkg::Lock::Timeout=600 "$@"; }
 install() { apt_get install -y -qq --allow-downgrades --no-remove --no-install-recommends -o Dpkg::Options::=--force-confold "$@" > /dev/null; }
-# a run killed half-way (its trap never ran) left its snapshot source: gone first, or the archive check below would
+# a run killed half-way (its trap never run) leaves its snapshot source: gone first, or the archive check below would
 # read the snapshot's versions as the archive's
 if [ -e "$list" ] || [ -e "$prefs" ]; then
   rm -f "$list" "$prefs"

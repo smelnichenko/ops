@@ -1,8 +1,7 @@
 #!/bin/bash
 # scripts/vagrant-smoke.sh's second chance: a run failed on its latency threshold alone (every check passed, no request
-# failed) gets one more, whatever the step restarted - the first requests after Tempo's or ClickHouse's step crossed it
-# with no production container restarted (2026-10-10: p95 2.09 and 2.69 s, 0.15-0.75 s at once after); production's
-# own Job retries any failure three times. Any other failure gets none. Its own tail run with smoke() stubbed.
+# failed) gets one more, whatever the step restarted; production's own Job retries any failure three times. Any other
+# failure gets none. Its own tail run with smoke() stubbed.
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 W=$(mktemp -d)

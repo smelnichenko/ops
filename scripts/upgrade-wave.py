@@ -1,19 +1,16 @@
 #!/usr/bin/env python3
 """upgrade-wave.py - one wave from its branches to production, in ONE fixed order: `task upgrade:wave UNIT=<unit>`.
 
-The owner, 2026-12-25: the order of a wave was the session's, by hand - production before the test environment, a
-build per fix, waits nobody asked for. Here the order is the tool's and there is no place to put a pause:
+The order is the tool's and there is no place to put a pause:
 
   1. the test environment first: renovate/test-<unit> in infra and platform - approved on Renovate's dashboard where it
      still waits (then Renovate run once), its build green, merged at the head read, verified (upgrade-verify.sh);
   2. the local infra and platform mains brought to production's, the unit's branches holding it (wave-current.sh);
      one cut from an older main: its rebase ticked on the dashboard, Renovate run once, asked again - still behind stops;
      then the unit's own builds green, once - a build that errored before it ran because the forge did not answer
-     the CI (Renovate's burst of pushes: 12 builds on 2026-12-25, 4 on 2026-12-26, the wave waiting 29 minutes on
-     them) is restarted here through the CI's API; one that errored for another reason stops the wave, said - renovate/<unit> in infra, platform, ops (a repo it does not touch has none);
+     the CI (Renovate's burst of pushes) is restarted here through the CI's API; one that errored for another reason stops the wave, said - renovate/<unit> in infra, platform, ops (a repo it does not touch has none);
   3. production's plan read (copy-unit.sh --production): the proof's order, the proof's values - Kubernetes' own
-     upgrade (deploy:kubeadm:upgrade) a line like any other since 2026-12-26 (the owner: no unit is set aside to be
-     run by hand because it cannot be reverted);
+     upgrade (deploy:kubeadm:upgrade) a line like any other;
   4. the proof: the copy ready, the unit on it (task test:copy:ready, task test:copy:unit);
   5. the heads the proof ran are still the heads (a push since: refused, nothing merged);
   6. production, the plan line by line: merge, verify, builds-ended (no build running or queued), each task;
@@ -187,7 +184,7 @@ def green(repo, pr):
 def merge(repo, pr, sha, skip_ci=False):
     """merged at the head read (a push since is refused by the forge); its merge commit. skip_ci: the merge commit's
     title carries [CI SKIP] - the ops half of a unit, merged before production's inventory is recorded on main: its
-    build would hold the playbooks' defaults to the inventory of before (main red twice on 2026-12-25), and the record
+    build would hold the playbooks' defaults to the inventory of before, and the record
     that follows is the commit CI judges"""
     name, path = tag(repo, pr), f"/repos/{OWNER}/{repo}/pulls/{pr[NUMBER]}"
     body = {"Do": "merge", "head_commit_id": sha, "delete_branch_after_merge": True}

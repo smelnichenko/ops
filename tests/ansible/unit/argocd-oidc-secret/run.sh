@@ -21,7 +21,7 @@ def check(name, got, want):
 play = yaml.safe_load(open("deploy/ansible/playbooks/setup-argocd.yml"))[0]
 tasks = play["tasks"]
 # the client secret judged before anything is written - the namespace, Forgejo's token and Argo CD's repo credentials
-# among them (made, rotated, a token deleted, then single sign-on refused); only reads and checks before it
+# among them; only reads and checks before it
 names = [t.get("name") for t in tasks]
 judge = names.index("The client secret this run writes - set, and the one in use") \
     if "The client secret this run writes - set, and the one in use" in names else len(names)
@@ -76,8 +76,7 @@ if sso:
           [condition(sso[0].get("when", True), keycloak_enabled=k, ansible_check_mode=c)
            for k, c in ((True, False), (False, False), (True, True))], [True, False, False])
 # before the Secret is written and the install runs: the client secret this run writes is set, and is the one Argo CD
-# signs in with now where argocd-oidc-keycloak holds one - empty or another (a stale secret in ops/.env), single
-# sign-on broke, found only after the Helm upgrade had switched to it
+# signs in with now where argocd-oidc-keycloak holds one
 pre = [t for t in tasks if "ansible.builtin.assert" in t and "argocd_keycloak_client_secret" in str(t["ansible.builtin.assert"])]
 oidc_now = next((t for t in tasks[:tasks.index(helm)] if (t.get("kubernetes.core.k8s_info") or {}).get("name")
                  == "argocd-oidc-keycloak"), None)
@@ -99,7 +98,7 @@ if pre and oidc_now:
           [condition(pre[0].get("when", True), keycloak_enabled=k, ansible_check_mode=c)
            for k, c in ((True, False), (True, True), (False, False))], [True, True, False])
 # the Vagrant copy runs them, the checks production's run makes - its value as Ansible gives it to every host
-# setup-argocd runs on (a host var or a child group's turned it off unseen)
+# setup-argocd runs on
 from ansible.inventory.manager import InventoryManager  # noqa: E402
 from ansible.parsing.dataloader import DataLoader  # noqa: E402
 from ansible.vars.manager import VariableManager  # noqa: E402
@@ -115,7 +114,7 @@ check("the Vagrant copy checks single sign-on as production does (argocd_keycloa
 # same way: the two answers must differ, the right one about the user or the grant (invalid_grant; unauthorized_client
 # where direct grants are off - not "Invalid client"). Asked from the Pi holding the VIP, its name checked to be this
 # inventory's VIP there (the copy's kubeadm node resolves auth.pmon.dev to production's; production's Pis and ten
-# resolve it to their VIP - read 2026-10-08): never another Keycloak asked
+# resolve it to their VIP): never another Keycloak asked
 names = [t.get("name") for t in tasks]
 first_write = tasks.index(writes[0]) if writes else 0
 resolve = next((t for t in tasks if "getent ahostsv4" in str(t.get("ansible.builtin.command", ""))), None)

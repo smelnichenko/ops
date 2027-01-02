@@ -21,8 +21,7 @@
 # before the next; then the rest, each Deployment and DaemonSet rolled out: the apps come back to a database that is
 # up, not all at once (production has one Kafka broker, one ClickHouse, one ScyllaDB node). Then it waits until every
 # running pod's istio-proxy runs the target version, in its mode, and every running pod of a meshed namespace has one
-# or opts out of one. kagent's pods are restarted like any other:
-# the skew rule allows no older sidecar (operator, 2026-10-04).
+# or opts out of one. kagent's pods are restarted like any other: the skew rule allows no older sidecar.
 #
 # Usage: task deploy:mesh:restart -- -e istio_version=<X.Y.Z> [-e sidecar_mode=native|classic]   (production; the
 #        copy first: task test:copy:playbook PLAYBOOK=restart-mesh-workloads.yml ARGS='-e ...'). sidecar_mode after a
@@ -267,9 +266,8 @@
       until: _left.rc == 0 and _left.stdout | length == 0
 
     # a pod an injection change left with no sidecar at all: the wait above judges only the pods that have one, and a
-    # namespace's STRICT PeerAuthentication has no selector to notice (the istio-1.32 review, 2026-11-29). Each running
-    # pod of a meshed namespace has one or opts out - production's 15 without one all do (2026-11-29: 11 by annotation,
-    # 4 by label)
+    # namespace's STRICT PeerAuthentication has no selector to notice. Each running pod of a meshed namespace has one or
+    # opts out
     - name: Every running pod in a meshed namespace has a sidecar, or opts out of one
       when: not ansible_check_mode
       ansible.builtin.shell: |

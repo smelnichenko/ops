@@ -45,13 +45,12 @@
     force: true
 
 # The kubelet's image GC: past imageGCHighThresholdPercent of the image store it deletes unused images, down to the low
-# one. Its defaults (85 / 80) let containerd's old images fill ten's / past the 80% disk alert first (2026-10-27: 433 GB
-# of them, 165 of masi's builds, freed to 33% by hand) - at 70 / 60 the GC runs below the alert.
+# one. Its defaults (85 / 80) let containerd's old images fill ten's / past the 80% disk alert first - at 70 / 60 the GC
+# runs below the alert.
 #
-# maxPods: the kubelet's default is 110, and ten runs about 102. A rollout's surge reached it (2026-12-11: the mesh restart,
-# its old and new pods side by side) and the scheduler preempted the CI build running beside it. 200 leaves room inside the
-# node's 10.42.0.0/24 (254 addresses, Cilium's own few among them): past it the kubelet would take pods no address is
-# left for.
+# maxPods: the kubelet's default is 110, and ten runs about 102. A rollout's surge (its old and new pods side by side)
+# reaches it, and the scheduler then preempts what runs beside it. 200 leaves room inside the node's 10.42.0.0/24 (254
+# addresses, Cilium's own few among them): past it the kubelet would take pods no address is left for.
 - name: The kubelet's image GC thresholds and pod limit
   ansible.builtin.set_fact:
     _kubelet_limits:
@@ -94,9 +93,9 @@
     or _kubelet_seccomp_file is changed or (kubelet_restart | default(false) | bool)
 
 # kubeadm rewrites /var/lib/kubelet/config.yaml from the kube-system/kubelet-config ConfigMap on every `kubeadm
-# upgrade`: edited only in the file, both settings went back to 0s - the next reboot then gave Kafka, ClickHouse and
-# Postgres no time to flush (ten 2026-10-04: file 180s/30s, ConfigMap 0s/0s). So they go into the
-# ConfigMap too, and the image GC thresholds, the pod limit and the seccomp default with them.
+# upgrade`: edited only in the file, both settings go back to 0s - the next reboot then gives Kafka, ClickHouse and
+# Postgres no time to flush. So they go into the ConfigMap too, and the image GC thresholds, the pod limit and the
+# seccomp default with them.
 - name: The kubelet-config ConfigMap's shutdown grace, image GC, pod limit and seccomp default - the patch it needs, if any (read-only, so the preview shows it)
   check_mode: false
   ansible.builtin.shell: |

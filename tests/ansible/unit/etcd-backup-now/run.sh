@@ -45,8 +45,8 @@ check "a pod failed, the Job retrying (Failed not set): read on, then Complete -
   "$(run $'/\n/\n/\nTrue/')" "0 4"
 r=$(run $'/\n/True'); check "the Job Failed (its retries spent): FAILED (exit 1), its logs said" \
   "$r $(grep -c 'FAILED' "$W/out") $(grep -c 'connection refused' "$W/out")" "1 2 1 1"
-# the Vagrant copy's run (test:copy:check: the rclone in its upload run for real, the wave-patches review 2026-11-23):
-# its ssh config handed to every ssh, the host its VM; none given - production's, no -F at all
+# the Vagrant copy's run (test:copy:check: the rclone in its upload run for real): its ssh config handed to every ssh,
+# the host its VM; none given - production's, no -F at all
 run 'True/' > /dev/null
 check "  production's run: ten, no ssh config" "$(grep -c -- '-F ' "$W/calls") $(grep -c ' ten kubectl' "$W/calls")" "0 4"
 rm -f "$W/calls" "$W/n"; printf 'True/\n' > "$W/states"

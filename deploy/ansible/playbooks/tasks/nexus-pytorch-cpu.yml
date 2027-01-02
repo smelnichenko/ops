@@ -99,8 +99,8 @@
     _missing_wheels: "{{ _wheel_lookup.results | selectattr('status', 'eq', 404) | map(attribute='item') | list }}"
 
 # a private directory on root's disk, not /tmp (a RAM disk on the Pis: the wheels pinned in memory beside Nexus when an
-# upload fails) - removed whatever the upload did. Private: a wheel planted at a fixed /var/tmp name after its check was
-# uploaded
+# upload fails) - removed whatever the upload did. Private: a wheel planted at a fixed /var/tmp name after its check
+# would be uploaded
 - name: The missing wheels, downloaded and uploaded
   when: _missing_wheels | length > 0
   block:

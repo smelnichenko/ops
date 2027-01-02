@@ -1,10 +1,10 @@
 #!/bin/bash
 # scripts/lib/process-groups.sh on processes this test starts itself (each its own child, read so before it is
 # signalled): a job that leads no group yet - a stop between its fork and its setsid - stopped by its PID at once, not
-# KILLed after the grace with its traps unrun; a group read alive with no external command (the read builtin: a cat
-# per process made one scan 0.6 s); a job bash reaped already never listed as this shell's (`jobs -p` lists it, its PID
-# free for another process); the grace measured on the clock uptime_cs reads (/proc/uptime: no wall-clock step moves
-# it), not on bash's SECONDS - in hundredths: whole seconds made a 1 s grace anything from none to a second.
+# KILLed after the grace with its traps unrun; a group read alive with no external command (the read builtin); a job
+# bash reaped already never listed as this shell's (`jobs -p` lists it, its PID free for another process); the grace
+# measured on the clock uptime_cs reads (/proc/uptime: no wall-clock step moves it), not on bash's SECONDS, in
+# hundredths.
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 source scripts/lib/process-groups.sh
@@ -31,8 +31,7 @@ mine() {  # mine <pid>: the process is this shell's child
   set -- ${st##*) }
   [ "$2" = "$$" ]
 }
-# bounded waits on what a process of this test writes once its traps are set - never a sleep before a signal (a slow
-# start took the signal before the trap: the case passed or failed on the machine's load)
+# bounded waits on what a process of this test writes once its traps are set - never a sleep before a signal
 ready() {  # ready <file>...: each there, 5 s at most - non-zero when one is not (the stop then races the trap)
   local f
   for f; do for _ in $(seq 100); do [ -s "$f" ] && break; sleep 0.05; done; done
@@ -47,8 +46,7 @@ if mine "$j"; then stop_groups 5 "$j" > "$W/stop.out"; fi
 wait "$j"; rc=$?
 check "a job leading no group yet: TERMed by its PID, ended at once - nothing killed after the grace" \
   "$rc $((SECONDS - t0 < 3)) $(grep -c killed "$W/stop.out")" "143 1 0"
-# one leading no group yet that ignores the TERM: still counted alive by its PID - KILLed after the grace, said (read
-# as gone at once, it ran on)
+# one leading no group yet that ignores the TERM: still counted alive by its PID - KILLed after the grace, said
 bash -c 'trap "" TERM; echo ready > "$0"; sleep 30' "$W/r2" & j=$!
 ready "$W/r2"
 if mine "$j"; then stop_groups 1 "$j" > "$W/stop.out"; fi
@@ -78,7 +76,7 @@ check "own_jobs: a PID jobs names that is no child of this shell (another proces
 mine "$k" && kill "$k"
 wait "$k" 2> /dev/null
 # the grace on uptime_cs's clock: one that jumps 100 s at each read ends a 30 s grace at its second read - a TERM-
-# ignoring job then killed at once, said; on bash's SECONDS it waited the 30 s out
+# ignoring job then killed at once, said
 set -m
 bash -c 'trap "" TERM; echo ready > "$0"; sleep 30' "$W/r3" & h=$!
 set +m
@@ -96,8 +94,7 @@ real=${real/./}
 check "uptime_cs: hundredths of a second since boot" "$(( (10#$real - up) >= 0 && (10#$real - up) < 50 ))" 1
 uptime_cs a; sleep 0.3; uptime_cs b
 check "uptime_cs: 0.3 s read as about 30 hundredths (whole seconds read 0 or 100)" "$(( b - a >= 25 && b - a <= 60 ))" 1
-# a 1 s grace is a second: a job that ends 0.6 s after its TERM is not killed (whole seconds cut it at anything from
-# none to a second)
+# a 1 s grace is a second: a job that ends 0.6 s after its TERM is not killed
 set -m
 bash -c 'trap "sleep 0.6; exit 143" TERM; echo ready > "$0"; sleep 30 & wait' "$W/r4" & h=$!
 set +m
@@ -147,8 +144,7 @@ mine "$c" && kill "$c"
 wait "$c" 2> /dev/null
 check "child_alive: a child reaped" "$(child_alive "$c" && echo child || echo none)" none
 # a job leading a session (setsid, as the full run's step): every process group of its session stopped - a check its
-# script started in a group of its own (set -m) that ignores the TERM KILLed after the grace with the rest, said; the
-# job's own group stopped alone left it running (the step's checks outlived the full run's stop)
+# script started in a group of its own (set -m) that ignores the TERM KILLed after the grace with the rest, said
 cat > "$W/session-job" <<'JOB'
 #!/bin/bash
 set -m
@@ -201,10 +197,9 @@ mine "$o" && kill "$o"
 wait "$o" 2> /dev/null
 if mine "$s"; then stop_groups 1 "$s" > /dev/null; fi
 wait "$s" 2> /dev/null
-# a TERM the job never got (a job just forked loses one: its signals still the parent's handlers - the step's checks'
-# stop then waited out their bound, 3 of 24 under load): sent again while it runs with TERM neither caught
-# nor ignored - alive so, the TERM never reached it. Here a job deaf at the first TERM, at its default after: it ends of
-# that TERM at once - not KILLed after the grace
+# a TERM the job never got (a job just forked loses one: its signals still the parent's handlers): sent again while it
+# runs with TERM neither caught nor ignored - alive so, the TERM never reached it. Here a job deaf at the first TERM, at
+# its default after: it ends of that TERM at once - not KILLed after the grace
 set -m
 # (`sleep 30; :` - its last command not exec'd in bash's place: bash stays its parent, the sleep one the job started
 # after the TERM - sent again too, as a lost process's own)
@@ -217,7 +212,7 @@ wait "$h" 2> /dev/null; rc=$?
 check "a TERM lost: sent again once the job's TERM is at its default - ended by it (143) at once, nothing killed" \
   "$rc $((SECONDS - t0 < 3)) $(grep -c killed "$W/late.out")" "143 1 0"
 # never again to one that catches it, nor to what its handler starts: the handler runs once, and its cleanup's own
-# command (at its default) runs to its end - a TERM sent again to every process at its default cut the cleanup short
+# command (at its default) runs to its end
 cat > "$W/caught-job" <<'JOB'
 trap 'echo stop >> "$1.n"; bash -c "sleep 1; echo cleaned >> \"\$0.n\"" "$1"; exit 143' TERM
 echo ready > "$1"
@@ -264,13 +259,10 @@ check "a lost process's child started after the TERM, catching it: TERMed once -
   "$rc $((SECONDS - t0 < 3)) $(grep -c '^caught$' "$W/after.ready.n" 2> /dev/null) $(grep -c killed "$W/after.out")" \
   "143 1 1 0"
 # one there when the TERM went but ignoring it - forked by the deaf job, the ignore inherited - that catches TERM later:
-# it lost the TERM (counted sent, it ran to the grace with its handler never run, KILLed - a loaded host put the TERM in
-# that window: 11 of 24 runs). Sent once once it stops ignoring. Here the window held open: the forked subshell waits
-# 1.5 s before it drops the ignore, the TERM 0.8 s after ready (under load either way round the fixed stop passes: a TERM
-# before the fork, or after the handler, is the plain case). The subshell goes from ignoring to catching in ONE trap: it
-# once dropped the ignore (trap -) and then exec'd a bash that set the handler - TERM at its default in between, so a
-# look landing there ended it before its handler existed (correctly: at its default a TERM ends it), its pid file never
-# written, the job waiting on it KILLed at the grace (ops CI 2026-11-25, 'rc 137 0  1' - the exec slower under load)
+# sent once once it stops ignoring. Here the window held open: the forked subshell waits 1.5 s before it drops the
+# ignore, the TERM 0.8 s after ready (a TERM before the fork, or after the handler, is the plain case). The subshell
+# goes from ignoring to catching in ONE trap: with TERM at its default in between, a look landing there ends it before
+# its handler exists
 set -m
 bash -c 'trap "" TERM; echo ready > "$0"; sleep 0.5
   ( read -r -t 1.5 _ <> <(:) || true; trap "echo caught >> \"\$0.n\"; exit 143" TERM; echo $BASHPID > "$0.n.pid"
@@ -289,11 +281,9 @@ check "one there at the TERM ignoring it (inherited), catching it later: TERMed 
 # a command after the TERM: it swallows one and runs the step's next command) too, at the next look, not at the
 # grace's end - and what it started since the TERM TERMed once (its handler run, not KILLed)
 mkdir -p "$W/late"
-# (it is "task" only once its child has set its handler: the named KILL, at once, otherwise found the child at its
-# default - TERMed so, no handler run; 1 in 12 at one CPU. The child is new since the TERM, so stop_groups TERMs it once
-# at any look - before its handler too: it starts with TERM blocked, a TERM in that window pending until the
-# handler is set. Python, since bash sets no signal mask. A copy of sleep named task, the TERM
-# ignored and blocked before its exec)
+# (it is "task" only once its child has set its handler. The child is new since the TERM, so stop_groups TERMs it once
+# at any look - before its handler too: it starts with TERM blocked, a TERM in that window pending until the handler is
+# set. Python, since bash sets no signal mask. A copy of sleep named task, the TERM ignored and blocked before its exec)
 mkdir -p "$W/late/bin"
 cp "$(command -v sleep)" "$W/late/bin/task"
 cat > "$W/late/start-task" <<'TASK'
@@ -341,8 +331,8 @@ setsid bash "$W/late-job" "$W" < /dev/null > /dev/null 2>&1 & s=$!
 sessions+=("$s")
 ready "$W/late-job.ready" || check "-n task: the job's trap set before the stop" no yes
 t0=$SECONDS
-# a grace long enough for the job's chain (its TERM, a script, a fork, an exec) on a loaded machine - 5 s ran out under
-# a CPU hog beside the gate's one CPU, the job KILLed whole; "at once" is well under it
+# a grace long enough for the job's chain (its TERM, a script, a fork, an exec) on a loaded machine; "at once" is well
+# under it
 if mine "$s"; then stop_groups -n task 20 "$s" > "$W/late.out"; fi
 wait "$s" 2> /dev/null
 lt=$(cat "$W/late.pid" 2> /dev/null)
@@ -358,8 +348,7 @@ for f in "$W/late.pid" "$W/late.pid.n.pid"; do
 done
 # -n task: a task whose child was forked during a look's scan - the list read before the fork, the name read after its
 # exec - not KILLed on that list: the next look stops it first, its child TERMed (its handler run), nothing KILLed at
-# the grace's end (the reviews, 2026-10-11: forced here - start-task pauses before its fork, the look's own list read
-# held until the exec)
+# the grace's end (forced here: start-task pauses before its fork, the look's own list read held until the exec)
 mkdir -p "$W/forced/late/bin"
 cp "$W/late/bin/task" "$W/forced/late/bin/task"
 sed 's/^if os.fork() == 0:/time.sleep(0.5)\nif os.fork() == 0:/' "$W/late/start-task" > "$W/forced/late/start-task"
@@ -455,10 +444,9 @@ check "-n task, named from its start, forking during the look's scan: forced so;
 for f in "$W/named/late.pid" "$W/named/late.pid.n.pid"; do
   x=$(cat "$f" 2> /dev/null) && in_session "$x" "$s" && kill -KILL "$x"
 done
-# wait_stopped: a process counts stopped only once every thread is (go-task runs 20 and more; a fork another thread
-# was in completes first - a main thread read alone showed it stopped with the fork still running, 17 in 20 - the
-# reviews, 2026-10-11). A proc tree whose main thread is stopped and another thread running: still left at the
-# deadline, after the wait; all threads stopped: none left, at once; a process gone: none left
+# wait_stopped: a process counts stopped only once every thread is (go-task runs 20 and more; a fork another thread was
+# in completes first). A proc tree whose main thread is stopped and another thread running: still left at the deadline,
+# after the wait; all threads stopped: none left, at once; a process gone: none left
 mkdir -p "$W/fakeproc/4242/task/4242" "$W/fakeproc/4242/task/4243" "$W/fakeproc/4343/task/4343"
 printf '4242 (task) T 1 4242 4242\n' | tee "$W/fakeproc/4242/stat" > "$W/fakeproc/4242/task/4242/stat"
 printf '4243 (task) R 1 4242 4242\n' > "$W/fakeproc/4242/task/4243/stat"
@@ -557,9 +545,8 @@ check "wait_stopped: four never stopping, one deadline for all (under 0.9 s); T,
 
 # a process there when the TERM went that lost it is told by its start, not by a list read before the TERM: one forked
 # between that read and the TERM (here as -n's named kill runs: the job forks it then) that lost the TERM - deaf at it,
-# at its default half a second later - is sent it again, ends at once; read so, it was KILLed at the grace, said
-# (the job catches the TERM and waits for its child: the child's parent stays in the job - only its start says it was
-# there when the TERM went)
+# at its default half a second later - is sent it again, ends at once (the job catches the TERM and waits for its child:
+# the child's parent stays in the job - only its start says it was there when the TERM went)
 cat > "$W/gap-job" <<'JOB'
 trap 'bash -c "trap \"\" TERM; echo \$\$ > \"\$0\"; sleep 0.5; trap - TERM; sleep 30; :" "$1.child" & child=$!' USR1
 trap 'term=1' TERM
@@ -602,8 +589,8 @@ if mine "$h"; then
 fi
 check "a process the KILL did not end: named, not said killed" \
   "$(grep -c 'killed$' "$W/stuck.out") $(grep -c "still there: .*\b$h\b" "$W/stuck.out")" "0 1"
-# and left for its caller in stop_left: a wait for it never ends (in the kernel - every caller's wait after the stop
-# hung on it); each caller waits for its jobs but those
+# and left for its caller in stop_left: a wait for it never ends (in the kernel); each caller waits for its jobs but
+# those
 if mine "$h"; then
   left_=$( ( kill() { [ "$1" = -KILL ] || builtin kill "$@"; }; stop_groups 1 "$h" > /dev/null; echo "$stop_left" ) )
 fi
@@ -614,8 +601,7 @@ check "every caller's wait after a stop skips stop_left's" \
 mine "$h" && kill -KILL -- "-$h"
 wait "$h" 2> /dev/null
 # the TERM's time is later than every process started before it was sent: a process forked in the same hundredth
-# as the TERM (the clock's grain) read as started after it - never TERMed again, its lost TERM unsent until the
-# grace's KILL (the concurrency review, 2026-10-12). Five tries, each forking right after the clock ticks over
+# as the TERM (the clock's grain) counts as started before it. Five tries, each forking right after the clock ticks over
 # and signalling at once - the same hundredth on nearly every try for a read that does not wait for the next one
 # the fork made where the window is: after signal_job's scan of the session, right after the clock ticked over
 eval "pg_scan_orig() $(declare -f session_groups | tail -n +2)"

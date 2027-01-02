@@ -57,7 +57,7 @@
 
     # Paca's Gitea/Forgejo plugin links the repositories: installed from Paca's marketplace when the board lacks it,
     # enabled, and our git server among the hosts it may reach (its manifest's allowedOutboundDomains: a self-hosted
-    # server must be listed there - on production added by hand on 2026-12-28, kept here since)
+    # server must be listed there)
     - name: The board's plugins
       ansible.builtin.uri:
         follow_redirects: none

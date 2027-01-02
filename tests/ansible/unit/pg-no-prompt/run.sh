@@ -3,8 +3,8 @@
 # dropdb, vacuumdb, pg_basebackup with -h, a postgres:// URI, host=, a .pgpass or PGHOST; continuation lines joined;
 # an argument array P=(-h ...) the same) says -w:
 # Ansible runs a task on a terminal, and a client with no password - an empty one, a .pgpass that does not match - asks
-# for one there and waits for good (the Keycloak restore in the full run of 2026-10-07 15:11). With -w it fails at once.
-# A connection through the local socket as postgres (sudo -u postgres) asks nothing and is not named.
+# for one there and waits for good. With -w it fails at once. A connection through the local socket as postgres (sudo -u
+# postgres) asks nothing and is not named.
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 python3 - <<'PY'

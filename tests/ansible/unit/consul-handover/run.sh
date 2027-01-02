@@ -4,8 +4,8 @@
 # tier-0 backup holds its Consul lock (a restart ends its session, and the backup) - read right before the restart; the
 # active Vault on the Pi being restarted steps down first - only to a standby the other Pi has, unsealed - and the restart
 # waits until the other's is active: run on the Pi being restarted (up until then; setup-vault-pi keeps the root token
-# on both Pis - pinned to pi1, it failed while pi1 was down), against both Pis' addresses, for pi2 as for pi1; a Vault running there whose status is not read is refused,
-# never taken for a standby; each read bounded (no retries), each wait by the clock, not by its count of tries.
+# on both Pis), against both Pis' addresses, for pi2 as for pi1; a Vault running there whose status is not read is
+# refused, never taken for a standby; each read bounded (no retries), each wait by the clock, not by its count of tries.
 # Consul's raft leader on it hands leadership to another server first. Each refuses when the handover does not take.
 # Patroni is paused after Vault's handover (it takes nothing of Consul's), before Consul's. All before the restart.
 set -u
@@ -123,8 +123,8 @@ if None in (lock, vault, leader, pause):
 at = every.index
 check("in order: Vault's handover, Patroni paused, Consul's handover, the backup's lock read, the restart at once",
       [at(vault) < at(pause) < at(leader) < at(lock), at(lock) + 1 == at(restart)], [True, True])
-# the backup's timer stopped here before the lock is read - a backup it started between the read and the restart took the
-# lock through this server's agent, and the restart ended it - and started again, only where it ran, whatever happens
+# the backup's timer stopped here before the lock is read - a backup it starts between the read and the restart takes
+# the lock through this server's agent, and the restart ends it - and started again, only where it ran, whatever happens
 def timer(t, state):
     v = t.get("ansible.builtin.systemd_service") or {}
     return v.get("name") == "pi-tier0-backup.timer" and v.get("state") == state
@@ -141,7 +141,7 @@ check("the backup's timer stopped before the lock is read, started again in the 
        condition((stop or {}).get("when", "false"), _tier0_timer={"status": {"ActiveState": "active"}})),
       (True, True, True, False, False, True))
 # its condition as Ansible evaluates it: a Pi whose Vault is active - not the third server, not a Pi whose Vault is
-# stopped, failed or not installed (a restart on the active Pi without a step-down: its Vault lost its storage agent)
+# stopped, failed or not installed (a restart on the active Pi without a step-down: its Vault loses its storage agent)
 pis = {"pis": ["pi1", "pi2"]}
 check("Vault's only on the Pis (none on the third server), and only where it runs",
       [condition(vault.get("when"), inventory_hostname=h, groups=pis, _vault_unit=u) for h, u in (
@@ -241,15 +241,13 @@ rc, out, calls = run(leader, leader_is="pi1", seconds=20, FAKE_CLOCK="1")
 check("Consul's wait on the host's uptime: past its time at the first round - refused at once, not after 20 s",
       (rc, "REFUSED" in out, run.took < 5), (1, True, True))
 # its wait measured in hundredths: begun late in a second (1000.98, after the read that finds the leader here), 2 s
-# are to 1002.98 - the read at 1002.10 is in time (whole seconds ended it at 1002: the leadership moved unseen,
-# refused - the test failed 2 of 8 under load)
+# are to 1002.98 - the read at 1002.10 is in time
 rc, out, calls = run(leader, leader_is="pi1", seconds=2, TRANSFER_TAKES="1", LIST_FAILS_ONCE="1", FAKE_CLOCK_STEP="112",
                      FAKE_CLOCK_START="999.86")
 check("the wait in hundredths: begun at 1000.98, a read at 1002.10 within its 2 s - moved, passes",
       (rc, "LEADERSHIP MOVED" in out), (0, True))
 # Vault's wait the same: in hundredths - begun late in a second (the clock 0.55 s on at each status read, from
-# 997.85: the wait's own begins at 999.50), its third read within its 2 s finds the handover (whole seconds ended it a
-# read early: the step-down seen by none, refused - measured both ways)
+# 997.85: the wait's own begins at 999.50), its third read within its 2 s finds the handover
 rc, out, calls = run(vault, here=active, other=standby, seconds=2, STEP_AFTER="3", FAKE_CLOCK_STEP="55",
                      FAKE_CLOCK_START="997.85")
 check("Vault's wait in hundredths: begun late in a second, its third read within its 2 s - stepped down",

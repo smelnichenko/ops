@@ -5,10 +5,9 @@
 # refuses a backup or repair task whose last run failed and a registered production cluster without a backup task;
 # starts the operator's backup and repair tasks by their ids (the test environment's cluster has no backup task:
 # skipped); wants each backup DONE with a snapshot this run took - its tag no older than the node's clock at the start
-# (right after the start `sctool progress` may still show the last run, DONE) - and each repair DONE in a run of its own (its successes grown, its errors not)
-# (the data-operators review, 2026-11-29: the first task sctool listed was started, maybe one from before the change,
-# and no repair ran). A preview reads only. The playbook on localhost, kubectl and date stubs playing the cluster and
-# Scylla Manager; then its wiring.
+# (right after the start `sctool progress` may still show the last run, DONE) - and each repair DONE in a run of its own
+# (its successes grown, its errors not). A preview reads only. The playbook on localhost, kubectl and date stubs playing
+# the cluster and Scylla Manager; then its wiring.
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 AP=$(command -v ansible-playbook || echo deploy/ansible/venv/bin/ansible-playbook)

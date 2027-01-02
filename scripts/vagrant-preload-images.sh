@@ -58,7 +58,7 @@ for doc in values: walk(doc)' | sort -u)
 
 cd "$ops"
 # What the node holds already is not streamed again: the charts' tags are fixed commits (pullPolicy IfNotPresent), so an
-# image held under its tag is that image. Every step used to re-stream all of them - 2 min of each step (2026-10-06).
+# image held under its tag is that image.
 held=$(vagrant ssh kubeadm -c 'sudo ctr -n k8s.io images ls -q' 2>/dev/null | tr -d '\r')
 for img in "${images[@]}"; do
   # an image reference only (registry/path:tag), never anything a remote shell would read as more than a word: it goes
@@ -72,12 +72,10 @@ for img in "${images[@]}"; do
   fi
   echo "== $img"
   if ! docker pull -q "$img"; then
-    # The registry lacks it but ten runs it from its image cache (2026-10-02: apt-cacher-ng:1.0, built by hand once,
-    # gone from the registry - a rebuilt ten could not pull it either). Copy ten's exact image: a read-only export
+    # The registry lacks it but ten runs it from its image cache. Copy ten's exact image: a read-only export
     # streamed over ssh, nothing written on ten.
     echo "WARNING: $img is not in the registry - copying it from ten's image cache"
-    # through a file, never a pipe into vagrant ssh: ssh's output read late lost its tail (2026-10-16, a busybox archive
-    # 2560 bytes short); each step's failure said
+    # through a file, never a pipe into vagrant ssh: ssh's output read late loses its tail; each step's failure said
     mkdir -p "$ops/.copy"; tar=$(mktemp "$ops/.copy/preload.XXXXXX.tar")
     # shellcheck disable=SC2029  # $img is meant to expand here, into the remote command
     ssh "${TEN_SSH:-sm@192.168.11.2}" "sudo -n ctr -n k8s.io images export --platform linux/amd64 - '$img'" > "$tar" \

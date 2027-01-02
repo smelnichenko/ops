@@ -1,6 +1,6 @@
 ---
 # The software factory paused or resumed (factory_pause: true or false), so that the Vagrant copy can have the
-# machine's memory the boxes hold (aqua: about 10.5 GB for masi's four, 2027-01-02).
+# machine's memory the boxes hold (aqua: about 10.5 GB for masi's four).
 #
 # Pausing: the board first - Paca's git pause switch on for every project of vars/factory.yml, so that no event of the
 # git server (a new pull request, a review, a comment) starts an agent - then each box's rootless Docker stopped on the

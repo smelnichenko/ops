@@ -1,7 +1,6 @@
 #!/bin/bash
 # scripts/copy-checks.sh with every check stubbed, in a copy of its tree: each check's exit judged as its own;
-# a check reads nothing of the caller's stdin (job control gave the jobs the caller's pipe - one that read it would
-# take the caller's input, or stop on SIGTTIN from a terminal while wait -n waited for ever).
+# a check reads nothing of the caller's stdin.
 set -u
 ROOT=$(cd "$(dirname "$0")/../../../.." && pwd)
 T=$(mktemp -d)
@@ -145,9 +144,8 @@ check "a platform ref that is not there: refused before any check" \
   "$rc $(grep -c 'not read from platform nosuchref' <<< "$out") $(grep -c '^===== check' <<< "$out")" "1 1 0"
 # the bound: a whole number of seconds (no number: sleep fails at once - no bound at all), above every check's own -
 # each check playbook's until retries and delays summed, the play's vars rendered, and each try's own time: PER_TRY for
-# a command over ssh (kubectl, psql, curl - its seconds; the slowest whole check of 240 took 158 s) and what a try
-# waits by its own word on top (a Kafka consumer's --timeout-ms: 60 s a try, left out the bound was 350 s short); the
-# smoke's own 15 minutes
+# a command over ssh (kubectl, psql, curl - its seconds) and what a try waits by its own word on top (a Kafka consumer's
+# --timeout-ms: 60 s a try); the smoke's own 15 minutes
 out=$(COPY_CHECKS_SECONDS=30m PATH="$T/bin:$PATH" timeout -k 5 30 bash "$T/scripts/copy-checks.sh" i p \
   < /dev/null 2>&1); rc=$?
 check "a bound that is no whole number of seconds: refused before any check" \
@@ -188,7 +186,7 @@ check "  and not far above it (under 1.25 times the longest: a runaway default i
 
 # the script stopped (a TERM, as an interrupted full run sends): the checks still running stopped with it - the storage
 # check runs on here until then; the script is this test's own child, checked so before it is signalled. The other
-# checks held until the TERM (a GO file never made): one ending first raced the TERM on a busy CI host
+# checks held until the TERM (a GO file never made)
 LONG="$T/long.pid" GO="$T/never" PATH="$T/bin:$PATH" bash "$T/scripts/copy-checks.sh" i p \
   < /dev/null > "$T/term.out" 2>&1 &
 sp=$!
@@ -230,8 +228,7 @@ out=$(ALL_PASS=1 PATH="$T/bin:$PATH" timeout -k 5 60 bash "$T/scripts/late.sh" i
 check "the bound reached after every check was judged: the verdict stands (passed), nothing said not judged" \
   "$rc $(grep -c '^COPY CHECKS PASSED' <<< "$out") $(grep -c 'NOT JUDGED\|not ended within' <<< "$out")" "0 1 0"
 # the bound reached as a failed check is judged (its TERM right after its log is printed): that check named - failed or
-# not judged, never neither (judged, its failure not yet counted, it was in no line). The storage check runs on, so
-# the metrics one is not the last. Forced in a copy
+# not judged, never neither. The storage check runs on, so the metrics one is not the last. Forced in a copy
 sed 's|^      cat "\$logs/\${names\[\$i\]}"$|&\n      [ "${names[$i]}" != metrics ] \|\| { : > "$logs/timed-out"; kill -TERM $$; }|' \
   "$T/scripts/copy-checks.sh" > "$T/scripts/judging.sh"
 check "the copy with the bound's act as the metrics check is judged made" \
@@ -281,19 +278,18 @@ check "a check ignoring the TERM: killed after the grace, said; its process gone
   "$rc $(grep -c 'outlived the stop by 1 s - killed' <<< "$out") $(gone "$T/long.pid") $([ "$took" -lt 8 ] && echo prompt || echo "$took s")" \
   "130 1 gone prompt"
 
-# the stop's grace a whole number of seconds, refused before any check otherwise: a fraction aborted the cleanup's
-# arithmetic - nothing KILLed, the checks left running
+# the stop's grace a whole number of seconds, refused before any check otherwise
 out=$(STOP_GRACE=1.5 PATH="$T/bin:$PATH" timeout -k 5 30 bash "$T/scripts/copy-checks.sh" i p \
   < /dev/null 2>&1); rc=$?
 check "STOP_GRACE=1.5: refused before any check, said" \
   "$rc $(grep -c '^STOP_GRACE=1.5: not a whole number of seconds$' <<< "$out") $(grep -c '^===== check' <<< "$out")" "1 1 0"
 # the output's reader gone before the TERM (a tee a Ctrl-C ended): the check ignoring the TERM KILLed all the same, the
-# run's work directory removed - a write first ended the cleanup (SIGPIPE) with the check left running
+# run's work directory removed
 rm -f "$T/long.pid" "$T/long.pid.finished"; rm -rf "$T/.copy"/copy-checks.*
 mkfifo "$T/pipe"
 cat "$T/pipe" > /dev/null & reader=$!
-# the other checks held until the TERM (a GO file never made): one ending between the reader's end and the TERM wrote
-# to the dead reader - SIGPIPE, 141, the case below's (a busy CI host)
+# the other checks held until the TERM (a GO file never made): one ending between the reader's end and the TERM is the
+# case below's (SIGPIPE, 141)
 LONG="$T/long.pid" GO="$T/never" IGNORE_TERM=1 STOP_GRACE=1 PATH="$T/bin:$PATH" bash "$T/scripts/copy-checks.sh" i p \
   < /dev/null > "$T/pipe" 2>&1 &
 sp=$!
@@ -313,8 +309,7 @@ rm -f "$T/pipe"
 
 # the output's reader gone with no signal to the script (a tee killed alone), the other checks ending only then: the
 # first's end written - SIGPIPE ends the script, bash runs its cleanup all the same, which must go on to its end: the
-# deaf check KILLed (not run to its own end), the work directory removed (its message to the dead reader ended the
-# cleanup, the directory left)
+# deaf check KILLed (not run to its own end), the work directory removed
 rm -f "$T/long.pid" "$T/long.pid.finished" "$T/go2"; rm -rf "$T/.copy"/copy-checks.*
 mkfifo "$T/pipe2"
 cat "$T/pipe2" > /dev/null & reader=$!
@@ -332,8 +327,7 @@ pid=$(cat "$T/long.pid" 2> /dev/null)
 if [ -n "$pid" ] && [ "$(proc_info "$pid" | awk '{print $4}')" = ansible-playboo ]; then kill -KILL "$pid"; fi
 rm -f "$T/pipe2" "$T/go2"
 # ... and a TERM right after that SIGPIPE, landing in the cleanup before it turned deaf (forced: the cleanup's first line
-# sends it): the cleanup still runs to its end - the deaf check gone, the work directory removed (the TERM's trap ran
-# inside the cleanup and exited it, the checks left running: 20 in 60 by natural timing)
+# sends it): the cleanup still runs to its end - the deaf check gone, the work directory removed
 sed 's|^  local groups$|&\n  kill -TERM $$|' "$T/scripts/copy-checks.sh" > "$T/scripts/term-in-cleanup.sh"
 rm -f "$T/long.pid" "$T/long.pid.finished" "$T/go3"; rm -rf "$T/.copy"/copy-checks.*
 mkfifo "$T/pipe3"
@@ -486,9 +480,7 @@ check "a TERM twice, the second in the cleanup: it goes on - the check's own sto
   "$rc $([ -e "$T/long.pid.slow" ] && echo slow-done || echo cut) $(gone "$T/long.pid") \
 $(ls -d "$T/.copy"/copy-checks.* 2> /dev/null | wc -l)" "130 slow-done gone 0"
 # a TERM landing as a check is judged, while its line is expanded (forced in a copy: a command substitution in that line
-# sends it, just before the elapsed time): the run ends (130), the check still running stopped. Bash 5.2 lost it to the
-# elapsed time's own $(date +%s) - parsed with the TERM pending, the trap failed to parse - which failed with it and
-# ended the judging loop: PASSED, 0, no check judged (the case above, on a loaded CI host: 0, the check stopped)
+# sends it, just before the elapsed time): the run ends (130), the check still running stopped.
 sed 's|^\(      echo "===== check \${names\[\$i\]}\)\( (exit \$rc, after \)|\1$(kill -TERM $$)\2|' \
   "$T/scripts/copy-checks.sh" > "$T/scripts/term-judged.sh"
 check "the copy with a TERM sent as a check's line is expanded made" \

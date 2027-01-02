@@ -1,7 +1,7 @@
 #!/bin/bash
 # tests/ansible/public-addresses.py - production's public addresses for the Vagrant isolation, from a public resolver
 # (dig a stub): every A record, each a global address - a resolver that answers the LAN's
-# address (a router intercepting DNS) made the proof drop an address already dropped and probe it: "blocked", the
+# address (a router intercepting DNS) would make the proof drop an address already dropped and probe it: "blocked", the
 # public one still reachable. Nothing answered, a private or shared answer, the LAN's: refused.
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1

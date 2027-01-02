@@ -280,8 +280,8 @@ check("keys held by sessions: Patroni's (leader, members) and Vault's allowed, a
        render(bt("None but Patroni's and Vault's (a lock taken since")["vars"]["_held_now_others"], _held_now={"json": KVH("caddy-turn/.lock")}, patroni_scope="pg"),
        bi(bt("None but Patroni's and Vault's (a lock taken since")) < bi(bt("Consul stopped on every server"))),
       ([], ["pi-restart/.lock", "pi-tier0-backup/.lock"], [True, False], ["caddy-turn/.lock"], True))
-# a timer a host has not (the copy's Pis have neither locked job's - the first rehearsal failed stopping one, 2026-11-28):
-# left alone - neither stopped nor started; an enabled or disabled one stopped (and started again only where enabled)
+# a timer a host has not (the copy's Pis have neither locked job's): left alone - neither stopped nor started; an
+# enabled or disabled one stopped (and started again only where enabled)
 ts = bt("Their timers stopped")
 check("a locked job's timer the host has not (not-found, or no answer): not stopped; enabled or disabled: stopped - over the "
       "timers read", (render(ts["loop"], _lock_timers=jobs("enabled", "not-found")),

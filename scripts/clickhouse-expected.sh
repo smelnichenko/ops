@@ -11,7 +11,7 @@
 #        (no infra ref: the users file alone)
 # Env:   COPY_PLATFORM_DIR (default ../platform), COPY_INFRA_DIR (default ../infra)
 set -euo pipefail
-# ranges as ASCII: under a UTF-8 locale bash's [A-Za-z] takes an accented letter too (usér passed the users check)
+# ranges as ASCII: under a UTF-8 locale bash's [A-Za-z] takes an accented letter too (usér would pass the users check)
 export LC_ALL=C
 ops=$(cd "$(dirname "$0")/.." && pwd)
 platform_ref=${1:?usage: $0 <platform-ref> [<infra-ref>]}

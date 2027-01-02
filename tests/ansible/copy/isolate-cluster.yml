@@ -2,9 +2,9 @@
 # Isolate the Vagrant copy's cluster from production, then connect it to the VAGRANT Pi Vault the way
 # bootstrap.sh connects ten to production's. Runs after the node layer, before Argo CD syncs the mirrored repos.
 #
-# Why: the first Argo run (2026-10-02) synced production's own manifests, and ESO tried to log in to production
-# Vault. The mirror now rewrites every production address (scripts/vagrant-gitops-mirror.py); this playbook closes
-# the remaining paths and PROVES it:
+# Why: the copy syncs production's own manifests, and unisolated its ESO logs in to production's Vault. The mirror
+# rewrites every production address (scripts/vagrant-gitops-mirror.py); this playbook closes the remaining paths and
+# PROVES it:
 #   1. DNS     - CoreDNS answers every *.pmon.dev with Vagrant addresses (apps call auth.pmon.dev and friends);
 #   2. network - the node drops all traffic to the production LAN and to production's public address (pmon.dev from a
 #                public resolver: through NAT and the router it reaches production too) - nftables, for the node's
@@ -47,8 +47,8 @@
       ansible.builtin.import_tasks: ../vagrant-only.yml
 
     # read once, from a public resolver (the LAN's resolves pmon.dev to production's LAN address): every A record,
-    # each a public address - else refused (public-addresses.py): an empty lookup dropped nothing, a
-    # DNS-intercepting router's LAN answer made the proof probe an address dropped already
+    # each a public address - else refused (public-addresses.py): an empty lookup drops nothing, a
+    # DNS-intercepting router's LAN answer makes the proof probe an address dropped already
     - name: Production's public addresses
       tags: [proof]
       ansible.builtin.set_fact:
@@ -191,8 +191,8 @@
               - toCIDR: "{{ [production_lan] + production_public | map('regex_replace', '$', '/32') | list }}"
 
     # the guard drops production's IPv6 prefix too (ten's ULA), but no other IPv6 belongs here: none beyond link-local -
-    # failing closed the day a box or a libvirt network gives the VM some; an `ip` that fails is no answer (it read as
-    # "no IPv6"), a kernel with no IPv6 is
+    # failing closed the day a box or a libvirt network gives the VM some; an `ip` that fails is no answer, a kernel
+    # with no IPv6 is
     - name: No IPv6 beyond link-local
       tags: [proof]
       ansible.builtin.shell:
@@ -211,8 +211,8 @@
       check_mode: false  # a read
 
     # blocked means the TCP connect never completed - a dropped SYN: curl exit 28 with no connect made. Exit 28 alone
-    # is no proof: the connect timeout also covers the TLS handshake, and -m the rest, so a VIP that took the connect
-    # and then stalled timed out the same way. Any other result (an answer, a refusal, a reset) fails too. Production's
+    # is no proof: the connect timeout also covers the TLS handshake, and -m the rest, so a VIP that takes the connect
+    # and then stalls times out the same way. Any other result (an answer, a refusal, a reset) fails too. Production's
     # VIP, were it reachable, accepts the connect in milliseconds, so 1 s for the connect proves the drop
 
     - name: Prove it - the node cannot reach production's VIP nor its public addresses, and can reach the Vagrant VIP
@@ -242,8 +242,8 @@
 
     # the probe's image: one production runs with a real curl in it (num_connects and exit 28 tell a dropped SYN), the
     # stale PR sweeper's alpine/k8s - a CronJob, so production's inventory always lists it and the copy holds it (this
-    # runs before Argo has synced the sweeper here). A pinned curlimages/curl stayed behind production's (its only users
-    # are hook Jobs, no object to read it from; Renovate reads nothing under tests/)
+    # runs before Argo has synced the sweeper here). A pinned curlimages/curl would stay behind production's (its only
+    # users are hook Jobs, no object to read it from; Renovate reads nothing under tests/)
     - name: The probe's image - alpine/k8s as production's inventory has it
       tags: [proof]
       ansible.builtin.set_fact:

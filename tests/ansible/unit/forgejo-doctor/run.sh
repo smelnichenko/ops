@@ -2,7 +2,7 @@
 # forgejo-doctor.yml (task deploy:forgejo:orphans): Forgejo's orphaned package blobs counted from the doctor's own line
 # (output it cannot read fails, never taken for none), removed only at the count a preview showed and given back, under
 # a lock on the package blobs' table held over the doctor's runs (an upload in flight is a file no row refers to: its
-# row and its file written in one transaction - Forgejo 15's source, 2026-11-15), and read again: none left.
+# row and its file written in one transaction), and read again: none left.
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 PY=python3
@@ -30,8 +30,8 @@ ts = list(walk(play["tasks"]))
 by = {t.get("name"): t for t in ts}
 names = [t.get("name") for t in play["tasks"]]
 R = lambda t, **kw: render(t, **dict(pv, **kw))  # noqa: E731
-# the doctor's lines as it prints them (each check's step: " - [<level>] ..."): production's of 2026-11-14, a store
-# with none, an empty store, --fix's, and what it prints when it cannot reach its database (exit 0)
+# the doctor's lines as it prints them (each check's step: " - [<level>] ..."): production's, a store with none, an
+# empty store, --fix's, and what it prints when it cannot reach its database (exit 0)
 ORPHANS = " - [W] Found 21/7005 (494 MiB/654 GiB) orphaned package blob(s)"
 NONE = " - [I] Found 7005 (654 GiB) package blob(s)"
 EMPTY = " - [I] Found 0 (0 B) package blob(s)"

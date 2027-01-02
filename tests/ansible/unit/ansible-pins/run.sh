@@ -1,9 +1,9 @@
 #!/bin/bash
 # The Ansible a run uses is the one its proof records, and production's phases run on the same: ansible-core and the
 # ansible package pinned in requirements.txt. The collections are that package's own - nothing is installed from
-# Ansible Galaxy (thrown out 2026-12-26: an outside service every fresh install hung on), no pin file names any, and
-# ansible.cfg keeps a path of the project's own, empty, so the host's shared ~/.ansible/collections is never searched.
-# scripts/ansible-versions.py reads the two (--check: as pinned); deploy:install reinstalls on any difference.
+# Ansible Galaxy, no pin file names any, and ansible.cfg keeps a path of the project's own, empty, so the host's shared
+# ~/.ansible/collections is never searched. scripts/ansible-versions.py reads the two (--check: as pinned);
+# deploy:install reinstalls on any difference.
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 W=$(mktemp -d)

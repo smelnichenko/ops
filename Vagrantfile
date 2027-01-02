@@ -22,10 +22,10 @@
 
 VAGRANTFILE_API_VERSION = "2"
 
-# The workstation these VMs run on runs the radar station too, which they starved once (the host swapped, the radar
-# died - 2026-11-13). Every vagrant command's arguments go to the host guard: up, reload and resume start only with the
-# host's memory for the VMs they start and a reserve, and a watcher powers the biggest VM off if the host runs short
-# while they run (scripts/copy-host-guard.sh). Once per vagrant process - Vagrant may load this file more than once.
+# The workstation these VMs run on runs the radar station too. Every vagrant command's arguments go to the host guard:
+# up, reload and resume start only with the host's memory for the VMs they start and a reserve, and a watcher powers the
+# biggest VM off if the host runs short while they run (scripts/copy-host-guard.sh). Once per vagrant process - Vagrant
+# may load this file more than once.
 # One start at a time (.copy/vagrant-start.lock, held to the process's end): two sessions' starts sized against the same
 # free memory would both pass. A start the guard refuses, or that it cannot judge (missing, not runnable), is refused;
 # any other command goes on whatever the guard says - halt and destroy free the memory the station needs.
@@ -106,8 +106,7 @@ PISCRIPT
 OS_UPGRADE_SCRIPT = <<-'OSSCRIPT'
   export DEBIAN_FRONTEND=noninteractive
   # The VMs boot BIOS with grub-pc; production boots UEFI with grub-efi, so grub-pc is not under test. Its upgrade
-  # failed in grub-install on first boot (2026-10-02, 2 of 3 VMs, error hidden by its postinst) and aborted
-  # provisioning: keep it at the box's version. The kernel still upgrades and its hook still adds the boot entry.
+  # fails in grub-install on first boot and aborts provisioning: kept at the box's version. The kernel still upgrades and its hook still adds the boot entry.
   apt-mark hold grub-pc grub-pc-bin > /dev/null
   # the box's own unattended-upgrades gone: every host's comes from the playbooks with production's configuration
   # (tasks/auto-upgrades.yml - setup-host-hardening.yml on ten, setup-auto-upgrades.yml on the Pis; on the copy without
@@ -132,7 +131,7 @@ KUBEADM_SCRIPT = <<-'KUBESCRIPT'
   fi
 
   # No host firewall here: ten has no UFW (its firewall is the base-filter nftables table from
-  # setup-host-hardening.yml). A UFW here blocked Cilium's Hubble port 4244 (2026-10-02).
+  # setup-host-hardening.yml); a UFW here would block Cilium's Hubble port 4244.
 
   # rsync: the platform charts' synced folder below needs it in the guest
   apt-get -o DPkg::Lock::Timeout=600 install -y -qq rsync ca-certificates curl gnupg > /dev/null 2>&1 || true
@@ -144,9 +143,9 @@ Vagrant.configure(VAGRANTFILE_API_VERSION) do |config|
   # production runs Debian 13 (trixie) on ten and on both Pis
   config.vm.box = "debian/trixie64"
   config.vm.synced_folder ".", "/vagrant", disabled: true
-  # a halt waits for each VM's own shutdown up to 5 min (Vagrant's default 60 s then powered it off - the node's kubelet
-  # takes up to 180 s to drain, the Pis' Patroni and Gluster their own): the build's cold boot starts from a clean
-  # shutdown, and the base snapshot taken at it is one (scripts/copy-snapshot.sh refuses a forced power-off)
+  # a halt waits for each VM's own shutdown up to 5 min (after Vagrant's default 60 s it powers the VM off; the node's
+  # kubelet takes up to 180 s to drain, the Pis' Patroni and Gluster their own): the build's cold boot starts from a
+  # clean shutdown, and the base snapshot taken at it is one (scripts/copy-snapshot.sh refuses a forced power-off)
   config.vm.graceful_halt_timeout = 300
 
   # ── Pi 1 ─────────────────────────────────────────────────────────────
@@ -154,10 +153,8 @@ Vagrant.configure(VAGRANTFILE_API_VERSION) do |config|
     pi1.vm.hostname = "pi1"
     pi1.vm.network "private_network", ip: "192.168.56.20"
     pi1.vm.provider "libvirt" do |v|
-      # the Pi stack uses ~1.3 GB (measured 2026-10-06); 4 GB left qemu holding idle guest memory the host swapped -
-      # three VMs at 28 GB on the 30 GB workstation kept it in swap through every step. 2 GB since 2026-11-13: the
-      # workstation runs the radar station too, which the copy's 25 GB starved (it died 22:17) - the three VMs 22 GB,
-      # started only with the host's room for them and a reserve, watched while they run (scripts/copy-host-guard.sh).
+      # the Pi stack uses ~1.3 GB; with more, qemu holds idle guest memory the host swaps. The three VMs are started
+      # only with the host's room for them and a reserve, and watched while they run (scripts/copy-host-guard.sh).
       # VAGRANT_PI_MEMORY for a test that runs more on the Pis than the copy does (test:nexus: Nexus beside the stack);
       # the host guard reads the same variable
       v.memory = Integer(ENV.fetch("VAGRANT_PI_MEMORY", "2048"))
@@ -173,12 +170,7 @@ Vagrant.configure(VAGRANTFILE_API_VERSION) do |config|
     pi2.vm.hostname = "pi2"
     pi2.vm.network "private_network", ip: "192.168.56.21"
     pi2.vm.provider "libvirt" do |v|
-      # the Pi stack uses ~1.3 GB (measured 2026-10-06); 4 GB left qemu holding idle guest memory the host swapped -
-      # three VMs at 28 GB on the 30 GB workstation kept it in swap through every step. 2 GB since 2026-11-13: the
-      # workstation runs the radar station too, which the copy's 25 GB starved (it died 22:17) - the three VMs 22 GB,
-      # started only with the host's room for them and a reserve, watched while they run (scripts/copy-host-guard.sh).
-      # VAGRANT_PI_MEMORY for a test that runs more on the Pis than the copy does (test:nexus: Nexus beside the stack);
-      # the host guard reads the same variable
+      # as pi1's
       v.memory = Integer(ENV.fetch("VAGRANT_PI_MEMORY", "2048"))
       v.cpus = 2
     end
@@ -192,15 +184,12 @@ Vagrant.configure(VAGRANTFILE_API_VERSION) do |config|
     k.vm.hostname = "ten"
     k.vm.network "private_network", ip: "192.168.56.10"
     k.vm.provider "libvirt" do |v|
-      # 20 GB (the owner, 2026-12-26; 18 from 2026-11-13 for the workstation's radar station - pi1's comment): since
-      # Kubernetes 1.37 the copy at rest held 16.4 - 17.4 of the 18 GB (the API server alone 2 GB) and the kernel killed
-      # masi for the NODE's memory (global_oom) in three of that day's runs - twice in the readiness smoke, each after an
-      # hour's build. The copy's requests and the JVMs' heaps stay as sized for 18 (tests/ansible/copy/vagrant-overlay,
-      # ~14.8 GiB): the 2 GB are room, not load
+      # 20 GB: the copy at rest holds 16.4 - 17.4 GB (the API server alone 2 GB). The copy's requests and the JVMs'
+      # heaps are sized for 18 (tests/ansible/copy/vagrant-overlay, ~14.8 GiB): the other 2 GB are room, not load
       # VAGRANT_TEN_MEMORY for a test that runs no cluster on it (test:nexus: Gluster's arbiter alone); the guard reads it
       v.memory = Integer(ENV.fetch("VAGRANT_TEN_MEMORY", "20480"))
-      # production's pods request ~8 CPUs (ten: 20, 44% requested). With 8 the copy sat at 98% and a new pod - the
-      # k6 smoke, a rollout's surge pod - could not be scheduled (2026-10-03). vCPUs cost the host no memory.
+      # production's pods request ~8 CPUs (ten: 20, 44% requested): with 8 vCPUs the copy is full and a new pod - the
+      # k6 smoke, a rollout's surge pod - cannot be scheduled. vCPUs cost the host no memory.
       v.cpus = 14
       # the data disk, as ten's second NVMe (plan 132: setup-volumes.yml makes it the LVM thin pool the volumes live
       # on); thin-allocated, so it costs the host only what is written

@@ -2,8 +2,7 @@
 # setup-patroni.yml's restart play as the playbook holds it - its facts and conditions run by ansible-playbook on two
 # local hosts (pi1, pi2), every other module a stub, tasks/restart-pending.yml's answer given: a first install on both
 # Pis, on one (the other's Patroni kept), the unit current, the unit pending - the play ends, and Patroni's unit is
-# recorded on each node (a first install, current, or restarted). A first install has no pending answer read: the
-# record's condition read it first and the play failed on every new Pi pair.
+# recorded on each node (a first install, current, or restarted). A first install has no pending answer read.
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 AP=$(command -v ansible-playbook || echo deploy/ansible/venv/bin/ansible-playbook)

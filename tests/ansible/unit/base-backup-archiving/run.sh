@@ -1,10 +1,9 @@
 #!/bin/bash
 # postgres-base-backup.yml's gate before the backup, as the playbook holds it - run by ansible-playbook on localhost
-# (become dropped, retries cut to 2 with no delay, the backup itself a no-op), kubectl a stub: CNPG's ContinuousArchiving
-# condition alone was the gate, and right after a major upgrade it can still be the old major's True. Now a WAL file is
-# switched on the primary and must reach the store (pg_stat_archiver): archived passes; the archiver behind - the
-# condition True all the while - fails. First of all the cluster archives through the Barman Cloud plugin (the backup is
-# the plugin's): no plugin entry, or one that is not the WAL archiver - refused before any WAL is switched.
+# (become dropped, retries cut to 2 with no delay, the backup itself a no-op), kubectl a stub: a WAL file is switched on
+# the primary and must reach the store (pg_stat_archiver): archived passes; the archiver behind - the condition True all
+# the while - fails. First of all the cluster archives through the Barman Cloud plugin (the backup is the plugin's): no
+# plugin entry, or one that is not the WAL archiver - refused before any WAL is switched.
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 AP=$(command -v ansible-playbook || echo deploy/ansible/venv/bin/ansible-playbook)
@@ -59,8 +58,8 @@ case_() {  # case_ <name> <archived WAL> <want rc 0|1> <backup taken: 1|0> [<swi
   fails=$((fails + 1))
 }
 case_ "the switched WAL archived: the backup taken" 000000010000000000000005 0 1
-# an idle server's switch alone names the file still open (25-versitygw, 2026-10-14): a record written first, in the
-# same psql, and the file holding it named - the one waited for
+# an idle server's switch alone names the file still open: a record written first, in the same psql, and the file
+# holding it named - the one waited for
 rec=$(grep -c 'pg_walfile_name(pg_logical_emit_message' "$W/calls"); sw=$(grep -c 'pg_switch_wal()' "$W/calls")
 if [ "$rec $sw" = "1 1" ] && grep -q 'emit_message.*pg_switch_wal' "$W/calls"; then echo "PASS the record written, its file named, then the switch - one psql"
 else echo "FAIL the record written, its file named, then the switch - one psql: got '$rec $sw'"; fails=$((fails + 1)); fi

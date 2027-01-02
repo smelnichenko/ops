@@ -81,8 +81,8 @@ if persist:
 # controller
 dist = next((t for t in alltasks if t.get("name", "").startswith("The unseal keys on pi2")), None)
 check("pi2's shares given on stdin", dist is not None and "_unseal_keys" in str((dist.get("args") or {}).get("stdin", "")))
-# pi2's play reads them itself, from pi1 (a slurp delegated there): a run limited to pi2 skipped pi1's plays, and a
-# read of hostvars['pi1'] failed it
+# pi2's play reads them itself, from pi1 (a slurp delegated there): a run limited to pi2 skips pi1's plays, and a read
+# of hostvars['pi1'] would fail it
 pi2_play = next((p for p in book if dist in (p.get("tasks") or [])), {})
 own = next((t for t in pi2_play.get("tasks") or [] if "ansible.builtin.slurp" in t
             and t["ansible.builtin.slurp"].get("src") == "/etc/vault-unseal/unseal-keys"), None)
@@ -161,8 +161,7 @@ if dist:
               f"quotes, -F with no space among them (got {got})", got == ["True"] + ["False"] * 9)
         got = piped(ansible_ssh_extra_args="-f -N")
         check(f"ssh's -f (its background flag) no other config (got {got})", got == "True")
-        # the Vagrant copy's VMs, rebuilt each run with new keys, check none - said by its inventory alone (the
-        # assert failed its build: my defect, 2026-10-08)
+        # the Vagrant copy's VMs, rebuilt each run with new keys, check none - said by its inventory alone
         got = [piped(ansible_ssh_common_args="-o StrictHostKeyChecking=no", host_keys_unchecked_rebuilt_vms=True,
                      hostvars={"pi2": {"ansible_host": a}}) for a in ("192.168.56.21", "192.168.11.6")]
         check(f"the Vagrant copy's rebuilt VMs, said by its inventory: passes for a pi2 on the Vagrant network - not for "
@@ -228,8 +227,8 @@ check("one cut short in its writing: refused, kept for a look", r.returncode != 
       and os.path.exists(os.path.join(W, "vu", "init.json.ef34Gh")))
 os.remove(os.path.join(W, "vu", "init.json.ef34Gh"))
 # an empty file aside beside a whole keys file: a run cut short between its mktemp and an init that never initialised
-# Vault (an init that did would have made this run's fail) - removed, the run goes on (it stopped every good run after
-# for a look by hand); with no keys file it may be shares lost - refused, kept
+# Vault (an init that did would have made this run's fail) - removed, the run goes on; with no keys file it may be
+# shares lost - refused, kept
 open(path, "w").write('{"unseal_keys_b64": ["k1"], "root_token": "hvs.root"}')
 open(os.path.join(W, "vu", "init.json.Ij56Kl"), "w").close()
 r = subprocess.run(["bash", "-c", pscript], env=env, capture_output=True, text=True)
@@ -241,8 +240,7 @@ r = subprocess.run(["bash", "-c", pscript], env=env, capture_output=True, text=T
 check("an empty one, no keys file: refused, kept for a look", r.returncode != 0
       and os.path.exists(os.path.join(W, "vu", "init.json.Ij56Kl")))
 os.remove(os.path.join(W, "vu", "init.json.Ij56Kl"))
-# the bootstrap's engines: enabled when missing, left when there, a failure a failure (it read "already-enabled", the
-# keys file was removed and KV v2 never enabled)
+# the bootstrap's engines: enabled when missing, left when there, a failure a failure
 open(os.path.join(W, "vu", "root-token"), "w").write("hvs.root")
 calls = os.path.join(W, "calls")
 for name, path_, enable in (("Enable KV v2", "secret/", "secrets enable -path=secret kv-v2"),
@@ -267,9 +265,8 @@ names = [t["name"] for t in block]
 removal = names.index("The first init done - its keys file removed (the shares are in unseal-keys and root-token)")
 check("the shares synced to disk before the keys file goes", "ansible.builtin.command" in block[removal - 1]
       and block[removal - 1]["ansible.builtin.command"].startswith("sync "))
-# the root token on pi2 too (the Vault-admin plays run on the VIP's Pi and read it there - on pi1 alone they failed while
-# pi1 was down): read on pi1 in pi2's play, out of the log, on stdin, written root-only only when it differs; none read
-# (purged on pi1) - none sent
+# the root token on pi2 too (the Vault-admin plays run on the VIP's Pi and read it there): read on pi1 in pi2's play,
+# out of the log, on stdin, written root-only only when it differs; none read (purged on pi1) - none sent
 tok = next((t for t in pi2_play.get("tasks") or [] if t.get("name", "").startswith("The root token on pi2")), None)
 tread = next((t for t in pi2_play.get("tasks") or [] if "ansible.builtin.slurp" in t
               and t["ansible.builtin.slurp"].get("src") == "/etc/vault-unseal/root-token"), None)
@@ -302,7 +299,7 @@ if tok and tread and tsum:
            sent({"content": b64}, hashlib.sha256(b"hvs.root").hexdigest() + "  /etc/vault-unseal/root-token"),
            sent({"failed": True}, "")] == [True, True, False, False])
 if tok and tsum:
-    # the token's bytes as pi1 holds them (Ansible's stdin adds a newline unless told not to: pi2's then never hashed
+    # the token's bytes as pi1 holds them (Ansible's stdin adds a newline unless told not to: pi2's then never hashes
     # equal to pi1's), and pi2's file root's alone, read-only - when pi2 holds one or one was just written
     mode = next((t for t in pi2_play.get("tasks") or [] if (t.get("ansible.builtin.file") or {}).get("path")
                  == "/etc/vault-unseal/root-token" and (t.get("ansible.builtin.file") or {}).get("mode")), None)
@@ -314,7 +311,7 @@ if tok and tsum:
            mode and [held(0, {"skipped": True}), held(1, {"content": "eA=="}), held(1, {"skipped": True}),
                      held(1, {"content": "eA=="}, True)]) == (False, True, [True, True, False, False]))
 # the root token's read on pi1: any failure to look or read fails the play; none there is refused (never purged - the
-# root token is required on both Pis since 2026-11-27, Vault 2.x's break-glass): the step named - pi2's copied back, or
+# root token is required on both Pis, Vault 2.x's break-glass): the step named - pi2's copied back, or
 # backup-vault-keys.yml's copy / generate-root when neither holds one; nothing removes pi2's
 if tread:
     look = next((t for t in pi2_play.get("tasks") or [] if (t.get("ansible.builtin.stat") or {}).get("path")

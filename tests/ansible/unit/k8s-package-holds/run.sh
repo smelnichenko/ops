@@ -1,9 +1,9 @@
 #!/bin/bash
 # Every Kubernetes package a minor pins is held - kubeadm, kubelet, kubectl and the minor's kubernetes-cni and
-# cri-tools - after a build (setup-kubeadm.yml) and after a minor's upgrade (upgrade-kubeadm.yml): unheld, an apt upgrade
-# on the node moved the CNI plugins and crictl past the minor's pins (ten held the first three only, read 2026-10-09).
-# The upgrade installs the minor's pair over the held ones (allow_change_held_packages), as it does kubelet's. A build
-# installs what the upgrade left: its minor, its apt repository and its pair follow k8s_package_version alone.
+# cri-tools - after a build (setup-kubeadm.yml) and after a minor's upgrade (upgrade-kubeadm.yml): unheld, an apt
+# upgrade on the node moves the CNI plugins and crictl past the minor's pins. The upgrade installs the minor's pair over
+# the held ones (allow_change_held_packages), as it does kubelet's. A build installs what the upgrade left: its minor,
+# its apt repository and its pair follow k8s_package_version alone.
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 PY=python3
@@ -42,8 +42,7 @@ inst = next((v for t in tasks(load(up)) for m, v in actions(t)
              if m.endswith(".apt") and "minor_packages" in str((v or {}).get("name"))), {})
 check("  and installs the minor's pair over the held ones", inst.get("allow_change_held_packages"), True)
 # A rebuild installs what the upgrade left: setup-kubeadm.yml's minor, apt repository and pair all read off
-# k8s_package_version - the one line Renovate's unit moves (the minor written beside it stayed 1.36 under 1.37.4-1.1,
-# and cri-tools 1.36.0-1.1 is in the 1.37 repository too) - rendered as Ansible renders the play's own vars and tasks.
+# k8s_package_version - the one line Renovate's unit moves - rendered as Ansible renders the play's own vars and tasks.
 from templar import as_loaded, render  # noqa: E402
 su = "deploy/ansible/playbooks/setup-kubeadm.yml"
 play_vars = plays(load(su))[0]["vars"]

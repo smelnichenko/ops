@@ -103,9 +103,8 @@ wait_for() {  # wait_for <seconds> <command...>: until it succeeds; 1 when the t
   until "$@"; do [ $SECONDS -lt $end ] || return 1; sleep 0.05; done
 }
 # the readings the next polls take: the stub takes one a poll (reads the first line, then sed -i 1d) - a queue written
-# over one not yet drained loses its first line to that poll's sed (a trip short of its two low polls: the suite under
-# load, 2026-11-16 - made certain by a pause between the stub's read and its sed), so the last one drains first (the stub
-# writes the file only while it holds a line: empty, nothing races)
+# over one not yet drained loses its first line to that poll's sed, so the last one drains first (the stub writes the
+# file only while it holds a line: empty, nothing races)
 queue() {
   wait_for 10 test ! -s "$STUB/memq" || { echo "FAIL copy-host-guard: the readings queued before never drained"; fails=$((fails + 1)); }
   printf '%s\n' "$@" > "$STUB/memq"
@@ -283,8 +282,8 @@ bash scripts/copy-host-guard.sh watch > "$W/w2.out" 2>&1 & w2=$!
 wait "$w1"; r1=$?; waited=$((SECONDS - t0)); wait "$w2"
 loops=$(for e in /proc/[0-9]*/environ; do { tr '\0' '\n' < "$e"; } 2> /dev/null | grep -qxF "COPY_HOST_DIR=$COPY_HOST_DIR" && grep -q '_loop' "${e%environ}cmdline" 2> /dev/null && echo x; done | wc -l)
 got="$r1 $(grep -c REFUSED "$W/w1.out") $(grep -c 'watches already' "$W/w2.out") $loops"
-# it failed once in CI (2026-11-27, eight harnesses at once): what to read the next time - the first caller's wait (under
-# its 30 s bound: its watcher died; at it: the watcher slower than the bound), both callers' words, the guard's log
+# on a failure, what to read: the first caller's wait (under its 30 s bound: its watcher died; at it: the watcher slower
+# than the bound), both callers' words, the guard's log
 [ "$got" = "0 0 1 1" ] || printf '    diagnosis: the first caller waited %s s; it said: %s; the second said: %s; the guard log: %s\n' \
   "$waited" "$(tr '\n' ' ' < "$W/w1.out")" "$(tr '\n' ' ' < "$W/w2.out")" "$(tail -6 "$COPY_HOST_DIR/host-guard.log" 2> /dev/null | tr '\n' '|')"
 check "a watcher 6 s slow to start: its caller waited (rc 0, no REFUSED), the other found it, one watcher" "$got" "0 0 1 1"
@@ -295,9 +294,8 @@ check "  the watcher in a session of its own (its own leader)" "$([ "$loop_sid" 
 timeout 10 bash scripts/copy-host-guard.sh watch > /dev/null 2>&1; rc=$?
 check "  a caller while it lives returns at once (not held by a lock the watcher kept)" "$rc" 0
 stop_watcher
-# the caller's 30 s bound read on the guard's clock, the time since boot (bash's SECONDS follows the wall clock: a step
-# forward refused a watcher starting fine, a step back held every caller's lock longer - the concurrency review's S3,
-# 2026-11-28): that clock moved past the bound while a slow watcher starts - REFUSED then, its 6 s not waited for
+# the caller's 30 s bound read on the guard's clock, the time since boot (bash's SECONDS follows the wall clock): that
+# clock moved past the bound while a slow watcher starts - REFUSED then, its 6 s not waited for
 fresh 9000 ops_kubeadm
 COPY_HOST_LOOP_DELAY=6 bash scripts/copy-host-guard.sh watch > "$W/w1.out" 2>&1 & w1=$!
 wait_for 10 loop_seen; sleep 0.5
@@ -308,8 +306,7 @@ check "the caller's 30 s bound on the guard's clock (since boot): moved past it,
 wait_for 10 pid_file
 stop_watcher
 # a probe holding the lock the moment the watcher takes it (a caller's flock -n ... true holds it a moment): the watcher
-# waits for it and watches - a take refused ended it, nothing watching (the slow-start case's CI flake, 2026-11-27). Held
-# here from its slow start (5 s) to past its take, then let go
+# waits for it and watches. Held here from its slow start (5 s) to past its take, then let go
 fresh 9000 ops_kubeadm
 COPY_HOST_LOOP_DELAY=5 bash scripts/copy-host-guard.sh watch > "$W/w1.out" 2>&1 & w1=$!
 wait_for 10 loop_seen
@@ -321,7 +318,7 @@ check "  the lock held across the watcher's take: it waited and watches (its pid
 stop_watcher
 
 # a watcher killed mid-poll: its sleep and its virsh hold no lock (fd 7 closed in them) - the next caller starts a watcher,
-# never "watches already" with nothing watching (the concurrency review, 2026-11-28: a killed watcher's sleep kept it)
+# never "watches already" with nothing watching
 fresh 9000 ops_kubeadm
 COPY_HOST_POLL=3 guard watch; p=$(watcher)
 wait_for 10 polls_ge 1
@@ -343,10 +340,8 @@ check "  the lock held by no watcher alive: a watcher started, waited for it, wa
   "$rc $(grep -c 'watches already' <<< "$out") $(grep -cF "the host guard watches (pid $(watcher))" <<< "$out") $(pid_on "$(watcher)" && echo watching) $(loops_now)" "0 0 1 watching 1"
 stop_watcher
 # a watcher that loses (the lock held past its wait) says so in the guard's log. The lock held until the watcher has given
-# up (its loss in the log, a minute at most), never for a fixed time: a watcher started late on a loaded host (two CI
-# pipelines on ten) waited its 10 s past a 14 s hold, took the lock and watched - main red on pipeline 1252, 2026-11-28
-# The phantom takes the lock once the last watcher has let it go, waiting for that: a phantom that found it still held (a
-# loaded host) never held it at all, and the watcher started below took it and watched (pipeline 1439, 2026-12-11: 0 0 0)
+# up (its loss in the log, a minute at most), never for a fixed time. The phantom takes the lock once the last watcher
+# has let it go, waiting for that
 fresh 9000 ops_kubeadm
 wait_for 10 lock_free || echo "  (the last watcher's lock still held after 10 s)"
 flock -w 10 "$COPY_HOST_DIR/host-guard.alive" bash -c 'for _ in $(seq 600); do grep "not started: host-guard.alive held past" "$0" > /dev/null 2>&1 && exit 0; sleep 0.1; done' \
@@ -361,8 +356,7 @@ check "  the lock held past the watcher's wait: the caller refused, the watcher'
 fresh 9000 ops_kubeadm
 COPY_HOST_GRACE=10 guard watch; p=$(watcher)
 wait_for 10 polls_ge 2
-# the VMs gone seen by the watcher before its clock moves (each time below): a poll reading the active file before the
-# write and the clock after it took the moved clock as a VM's last sight - 2 s of a 10 s grace, no end (CI, 2026-11-27)
+# the VMs gone seen by the watcher before its clock moves (each time below)
 : > "$STUB/active"; c=$(polls); wait_for 10 polls_ge $((c + 2)); clock 109; c=$(polls); wait_for 10 polls_ge $((c + 4))
 check "its VMs stopped: still watching within the grace (a halt before an up, a destroy before a build)" "$(pid_on "$p" && echo on)" on
 clock 111
@@ -377,8 +371,7 @@ COPY_HOST_GRACE=10 guard watch; rc=$?
 clock 111; c=$(polls); wait_for 10 polls_ge $((c + 4))
 check "a watch while it is quiet (a vagrant up after a destroy): it says it watches, and the grace starts again" \
   "$rc $(grep -c 'watches already' <<< "$out") $(pid_on "$p" && echo on)" "0 1 on"
-# the VMs back seen by the watcher before the clock moves: a poll reading the empty active file, then the moved clock,
-# was a whole grace with no VM - it ended (CI, 2026-11-19: "got '  <pid>', want 'on <pid>'")
+# the VMs back seen by the watcher before the clock moves
 echo ops_kubeadm > "$STUB/active"; c=$(polls); wait_for 10 polls_ge $((c + 2)); clock 130; c=$(polls); wait_for 10 polls_ge $((c + 4))
 check "  the VMs back: still the same watcher, watching" "$(pid_on "$p" && echo on) $(watcher)" "on $p"
 : > "$STUB/active"; c=$(polls); wait_for 10 polls_ge $((c + 2)); clock 150; c=$(polls); wait_for 10 polls_ge $((c + 4)); clock 161

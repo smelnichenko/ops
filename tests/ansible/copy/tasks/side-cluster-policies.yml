@@ -1,8 +1,8 @@
 ---
 # A side CNPG cluster gets what the production cluster's pods have by its name: the NetworkPolicy (the store on :9000,
 # the API server, the operator) and the PeerAuthentication (the operator's plain-text port) of
-# <pg_cluster>, cloned with its own name and selector - without them the namespace's default-deny held the side
-# cluster's recovery at barman's listing of the store for 5 minutes, then it failed (Vagrant 2026-10-04).
+# <pg_cluster>, cloned with its own name and selector - without them the namespace's default-deny holds the side
+# cluster's recovery at barman's listing of the store for 5 minutes, then it fails.
 #
 # Expects: kubectl, pg_namespace, pg_cluster, side_cluster, side_state (present | absent).
 - name: "Side cluster policies - cloned from the production cluster's: {{ side_state }}"

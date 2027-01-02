@@ -1,9 +1,9 @@
 #!/bin/bash
 # The Cilium agents' Hubble check after the copy's VMs boot (tests/ansible/copy/tasks/cilium-hubble.yml): its shell as
-# Ansible renders it, against a stub kubectl - Hubble Ok at once; an agent still starting (no Hubble line yet); the
-# 2026-11-20 failure (Hubble's port still held at the agent's start) cured by one restart of its pod; the same failure
-# after the restart failing the run; a state that never turns Ok failing at its deadline (by time, not a count); an API
-# server refusing its first connections; and the readiness playbook running it after the node is Ready.
+# Ansible renders it, against a stub kubectl - Hubble Ok at once; an agent still starting (no Hubble line yet); Hubble's
+# port still held at the agent's start cured by one restart of its pod; the same failure after the restart failing the
+# run; a state that never turns Ok failing at its deadline (by time, not a count); an API server refusing its first
+# connections; and the readiness playbook running it after the node is Ready.
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 PY=python3
@@ -86,8 +86,7 @@ r, deleted, _ = run({"REFUSALS": "2"})
 check("the API server refusing its first two connections: asked again, Ok", r.returncode == 0 and not deleted,
       f"rc {r.returncode}: {r.stdout}{r.stderr}")
 # the budget is time, not a count of tries: the API server refuses for 3 s (each try fails at once, many more of them than
-# the budget has seconds), then answers, 11 s before the deadline. Fifteen refusals raced a 4 s deadline before - 3 to 4 s,
-# the clock read in whole seconds: 2.4 s on an idle node, past it on a loaded ten (main red, 2026-12-11)
+# the budget has seconds), then answers, 11 s before the deadline.
 r, deleted, _ = run({"REFUSE_FOR": "3"}, seconds=15, delay=0.02)
 check("refusals for 3 s of the deadline: a time budget, not a count", r.returncode == 0, f"rc {r.returncode}: {r.stdout}{r.stderr}")
 args = open(os.path.join(W, "args")).read() if os.path.exists(os.path.join(W, "args")) else ""

@@ -1,7 +1,6 @@
 ---
 # The offsite git mirror on the Vagrant copy (task test:copy:check runs it; test:copy:argo installs it with production's
-# own playbook, setup-velero.yml, as deploy:velero does on ten). Its daily job had failed unnoticed for months in
-# production - this proves, each run:
+# own playbook, setup-velero.yml, as deploy:velero does on ten). This proves, each run:
 #   1. the unit as systemd loaded it (systemd ignores a directive it does not know): no start limit, its retries
 #      backing off; the target's systemd as the unit relies on it (a transient unit); a sync now - production's own
 #      tasks/offsite-mirror-run.yml (a run going waited out, systemctl start) - ends clean; its result this run's
@@ -10,9 +9,9 @@
 #      default branch - and restores: a plain clone of each checks that branch's commit out, its objects whole
 #      (tasks/offsite-mirror-equal.yml; Forgejo read with the copy's admin credentials, never the mirror's own reading)
 #   3. it KEEPS what it held: Forgejo deletes the fixture's branch and force-pushes its main, the VIP moves to the other
-#      Pi (the mirror's key on both - it was on pi1 alone), a sync through it: the deleted branch still in the backup
-#      at its commit, main the new one, the replaced commit in its reflog; keepalived on every Pi again however the
-#      play ends, one Pi holding the VIP, Forgejo answering
+#      Pi (the mirror's key on both), a sync through it: the deleted branch still in the backup at its commit, main the
+#      new one, the replaced commit in its reflog; keepalived on every Pi again however the play ends, one Pi holding
+#      the VIP, Forgejo answering
 #   4. it is watched: last-success on the volume is this run's, node_exporter serves its time and count, and Prometheus
 #      evaluates the OffsiteGitMirrorMissing rule (healthy, after this sync) with its series and the alert not firing
 #

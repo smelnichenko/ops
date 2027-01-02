@@ -92,10 +92,9 @@
         quiet: true
 
     # single sign-on kept across the install, judged before anything is written (the namespace, Forgejo's token and the
-    # repo credentials among it - judged after them, they were made and rotated, then single sign-on refused): the
-    # client secret this run writes is set (an unset KEYCLOAK_ARGOCD_CLIENT_SECRET gives none), and is the one Argo CD
-    # signs in with now, where its Secret argocd-oidc-keycloak holds one (a first install: none) - empty or another (a
-    # stale one in ops/.env), the Helm upgrade had switched single sign-on to it before the check after it found out
+    # repo credentials among it): the client secret this run writes is set (an unset KEYCLOAK_ARGOCD_CLIENT_SECRET gives
+    # none), and is the one Argo CD signs in with now, where its Secret argocd-oidc-keycloak holds one (a first install:
+    # none). An empty or another one (a stale one in ops/.env) would have the Helm upgrade switch single sign-on to it
     - name: The client secret Argo CD's own Secret holds now
       kubernetes.core.k8s_info:
         kubeconfig: /etc/kubernetes/admin.conf
@@ -124,10 +123,9 @@
     # endpoint for Argo CD's client with a user that is none, and a secret it cannot take given the same way. Keycloak's
     # answer to a wrong client secret is measured, not assumed: the right one's must differ from it, and be about the
     # user or the grant (invalid_grant; unauthorized_client where direct grants are off, "not allowed") - never
-    # "Invalid client". Asked from the Pi holding the VIP, Keycloak's name there checked first to be this inventory's VIP: the
-    # copy's kubeadm node resolves auth.pmon.dev to production's (only the copy's Pis and pods map it to the copy);
-    # production's Pis and ten resolve it to their VIP (read 2026-10-08). Never another Keycloak asked
-    # asked from the Pi holding the VIP: pinned to the first Pi, the run failed while that Pi was down
+    # "Invalid client". Asked from the Pi holding the VIP, Keycloak's name there checked first to be this inventory's
+    # VIP: the copy's kubeadm node resolves auth.pmon.dev to production's (only the copy's Pis and pods map it to the
+    # copy); production's Pis and ten resolve it to their VIP. Never another Keycloak asked
     - name: The Pi that asks Keycloak
       ansible.builtin.include_tasks: tasks/pi-vip-holder.yml
       when: keycloak_enabled | bool
@@ -221,10 +219,6 @@
         quiet: true
       when: keycloak_enabled | bool
 
-    # ================================================================
-    # Phase 1: Namespace
-    # ================================================================
-
     - name: "PHASE 1: Create argocd namespace"
       ansible.builtin.debug:
         msg: "Setting up Argo CD in namespace {{ argocd_namespace }}"
@@ -242,18 +236,13 @@
               pod-security.kubernetes.io/audit: restricted
               pod-security.kubernetes.io/warn: restricted
 
-    # ================================================================
-    # Phase 2: Forgejo PAT for Git access
-    # ================================================================
-
     - name: "PHASE 2: Argo CD's repository credentials"
       ansible.builtin.debug:
         msg: "The repo-creds Secret for Forgejo - its credentials are argocd-reader's, from Vault (External Secrets)"
 
     # Its url and type here: the username and password are Forgejo's argocd-reader account's (setup-argocd-reader.yml
     # mints its read:repository token into Vault argocd/forgejo-readonly; the next task writes them where missing,
-    # infra's ExternalSecret merges them in after). This minted a token on the admin (read on every repository) and
-    # wrote it here. A merge: credentials there are kept.
+    # infra's ExternalSecret merges them in after). A merge: credentials there are kept.
     - name: The repo-creds Secret Argo CD reads Forgejo with (its url)
       kubernetes.core.k8s:
         kubeconfig: /etc/kubernetes/admin.conf
@@ -276,10 +265,6 @@
     - name: Its credentials where it has none
       ansible.builtin.include_tasks: tasks/argocd-repo-creds.yml
       when: not ansible_check_mode
-
-    # ================================================================
-    # Phase 3: Deploy Argo CD via Helm
-    # ================================================================
 
     - name: "PHASE 3: Deploy Argo CD controllers"
       ansible.builtin.debug:
@@ -331,9 +316,9 @@
             domain: "{{ argocd_host }}"
             image:
               tag: "{{ argocd_image_tag }}"
-            # the chart's own NetworkPolicies off: chart 10 creates them by default - argocd-server's ingress [{}], every
-            # pod of every namespace (the controller's and repo-server's metrics too) - where ten's own policies for
-            # argocd stand alone, as before chart 10
+            # the chart's own NetworkPolicies off: chart 10 creates them by default - argocd-server's ingress [{}],
+            # every pod of every namespace (the controller's and repo-server's metrics too) - where ten's own policies
+            # for argocd stand alone
             networkPolicy:
               create: false
 
@@ -356,17 +341,16 @@
                   - .spec.data[]?.remoteRef.metadataPolicy
                   - .spec.target.creationPolicy
                   - .spec.target.deletionPolicy
-              # An Application's health is its own status.health: without this, the root app-of-apps treats every
-              # child Application as healthy the moment it exists, so its sync waves wait for nothing - on a fresh
-              # cluster the app sets started pods before istiod's injection webhook existed and they ran without
-              # sidecars (Vagrant rebuild, 2026-10-02). Argo's documented check for app-of-apps - and its health is the
-              # NEW spec's: a child the root just moved (istio-base to 1.32) still reports the old version's Healthy, so
-              # the next wave (istiod) went on before base's CRDs (the istio-1.32 review, 2026-11-29). Progressing while
-              # its status was compared to another spec (each source's targetRevision; a multi-source app's comparedTo
-              # carries an empty source beside its sources), its sync runs, or it is OutOfSync with automated sync to
-              # come; then its own health. A child OutOfSync with no automated sync is not waited for (never synced
-              # by itself). The root app reads its own health alone: it is one of its own resources, and its sync would
-              # wait for itself. tests/ansible/unit/argocd-app-health runs it.
+              # An Application's health is its own status.health: without this, the root app-of-apps treats every child
+              # Application as healthy the moment it exists, so its sync waves wait for nothing - on a fresh cluster the
+              # app sets start pods before istiod's injection webhook exists and they run without sidecars. Argo's
+              # documented check for app-of-apps - and its health is the NEW spec's: a child the root just moved still
+              # reports the old version's Healthy, so the next wave would go on before it (istiod before istio-base's
+              # CRDs). Progressing while its status was compared to another spec (each source's targetRevision; a
+              # multi-source app's comparedTo carries an empty source beside its sources), its sync runs, or it is
+              # OutOfSync with automated sync to come; then its own health. A child OutOfSync with no automated sync is
+              # not waited for (never synced by itself). The root app reads its own health alone: it is one of its own
+              # resources, and its sync would wait for itself. tests/ansible/unit/argocd-app-health runs it.
               resource.customizations.health.argoproj.io_Application: |
                 hs = {}
                 hs.status = "Progressing"
@@ -438,9 +422,10 @@
                 hs.status = "Healthy"
                 return hs
               # Argo CD 3.6's built-in Velero Backup check: one Failed or PartiallyFailed backup - each inherits its
-              # Schedule's tracking id, so the velero app lists every one - held the app Degraded until it expired (7 or
-              # 30 days), and root's sync stopped at velero's wave. A failed backup alerts instead (VeleroBackupFailing,
-              # VeleroBackupPartiallyFailed, VeleroScheduledBackupFailed); the Schedule keeps its built-in check
+              # Schedule's tracking id, so the velero app lists every one - holds the app Degraded until it expires (7
+              # or 30 days), and root's sync stops at velero's wave. A failed backup alerts instead
+              # (VeleroBackupFailing, VeleroBackupPartiallyFailed, VeleroScheduledBackupFailed); the Schedule keeps its
+              # built-in check
               resource.customizations.health.velero.io_Backup: |
                 hs = {}
                 hs.status = "Healthy"
@@ -539,7 +524,7 @@
               requests:
                 cpu: 50m
                 memory: 1Gi
-              # 4Gi: at 2Gi a restart that resumed ~20 apps' syncs at once was OOMKilled in a loop (2026-10-01)
+              # 4Gi: at 2Gi a restart that resumes ~20 apps' syncs at once is OOMKilled in a loop
               limits:
                 cpu: 1000m
                 memory: 4Gi
@@ -559,8 +544,8 @@
           notifications:
             enabled: false
 
-          # no applicationSet key: the chart has no switch for its controller (an `enabled: false` here rendered the
-          # same, 9.5.4 and 9.5.11), and production's ApplicationSets (schnappy-apps-envs, schnappy-data-envs) need it
+          # no applicationSet key: the chart has no switch for its controller (an `enabled: false` here renders the
+          # same), and production's ApplicationSets (schnappy-apps-envs, schnappy-data-envs) need it
 
     - name: Wait for argocd-server to be ready
       kubernetes.core.k8s_info:
@@ -607,17 +592,9 @@
         - argocd_controller_rollout.resources[0].status.readyReplicas | default(0) == argocd_controller_rollout.resources[0].spec.replicas
         - argocd_controller_rollout.resources[0].status.updatedReplicas | default(0) == argocd_controller_rollout.resources[0].spec.replicas
 
-    # ================================================================
-    # Phase 4: Keycloak OIDC - its client secret in argocd-oidc-keycloak, referenced by the Helm values (Phase 3)
-    # ================================================================
-
     - name: "PHASE 4: Keycloak OIDC"
       ansible.builtin.debug:
         msg: "{{ 'OIDC config set via Helm values (Phase 3)' if keycloak_enabled else 'Keycloak SSO disabled' }}"
-
-    # ================================================================
-    # Phase 5: Ingress (production only)
-    # ================================================================
 
     - name: "PHASE 5: Create Ingress"
       ansible.builtin.debug:
@@ -652,10 +629,6 @@
                           port:
                             number: 80
       when: ingress_enabled | bool
-
-    # ================================================================
-    # Phase 6: Network Policies
-    # ================================================================
 
     - name: "PHASE 6: Apply network policies"
       ansible.builtin.debug:
@@ -702,9 +675,6 @@
               # To Pi (Forgejo on 3000, Keycloak/OIDC on 443).
               # Allow VIP + both Pi statics so Argo reaches Forgejo
               # regardless of which Pi currently owns the VIP.
-              # Earlier this was hostvars['pi1']['ansible_host'] which
-              # only opened pi1's static (.4) — git.pmon.dev resolves
-              # to .5 (the VIP), so all repo-server fetches timed out.
               - to: "{{ argocd_forgejo_cidrs | map('community.general.dict_kv', 'cidr') | map('community.general.dict_kv', 'ipBlock') | list }}"
                 ports:
                   - protocol: TCP
@@ -768,10 +738,6 @@
             egress:
               - toEntities:
                   - kube-apiserver
-
-    # ================================================================
-    # Phase 7: Verify
-    # ================================================================
 
     - name: "PHASE 7: Verify deployment"
       ansible.builtin.debug:
@@ -840,10 +806,9 @@
     # Phase 8: Create root application
     # ================================================================
 
-    # No wait for External Secrets' CRDs first (added 2026-04-05, when a root synced before them failed for good): the
-    # root retries with a capped back-off and the apps sync in waves, so the ones needing the CRDs wait for them - and
-    # where Argo installs External Secrets itself (from the eso-crds step on), waiting for its CRDs before the root
-    # exists never ends (a build at the targets, Vagrant 2026-10-05).
+    # No wait for External Secrets' CRDs first: the root retries with a capped back-off and the apps sync in waves, so
+    # the ones needing the CRDs wait for them - and where Argo installs External Secrets itself, waiting for its CRDs
+    # before the root exists never ends.
 
     - name: Does the root application exist?
       kubernetes.core.k8s_info:
@@ -856,10 +821,9 @@
 
     - name: Create root application (bootstrap only - after that infra's apps/root.yaml owns it)
       # Created once, as infra's clusters/production/argocd/apps/root.yaml says (the root manages itself from there).
-      # Never patched afterwards: a merge patch with a different spec - this task's syncOptions used to lack
-      # RespectIgnoreDifferences, and a merge patch replaces a list - put the root OutOfSync with git on every run of
-      # this playbook, the root re-applied itself mid-sync, lost its .operation and sat 'Running' forever with nothing
-      # syncing (Vagrant 2026-10-03, after the Argo CD upgrade step; ten's run on 10-01 happened to recover).
+      # Never patched afterwards: a merge patch with a different spec (a merge patch replaces a list) puts the root
+      # OutOfSync with git on every run of this playbook - the root re-applies itself mid-sync, loses its .operation and
+      # sits 'Running' with nothing syncing.
       kubernetes.core.k8s:
         kubeconfig: /etc/kubernetes/admin.conf
         definition:

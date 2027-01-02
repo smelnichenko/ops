@@ -1,7 +1,6 @@
 #!/bin/bash
 # A task that can refuse (its script or message says REFUSED) fails the play when it does: no ignore_errors, no
-# failed_when false on it - an ignore_errors on the Consul quorum read let a restart go on with no spare server, and
-# no harness noticed. Every playbook and task file of deploy/ansible and tests/ansible, blocks walked.
+# failed_when false on it. Every playbook and task file of deploy/ansible and tests/ansible, blocks walked.
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 PY=python3

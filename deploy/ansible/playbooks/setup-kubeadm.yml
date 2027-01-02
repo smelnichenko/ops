@@ -21,13 +21,13 @@
 
   vars:
     # the minor, read off the package version below - its apt repository (pkgs.k8s.io has one per minor). One line moves
-    # both: Renovate's unit moves k8s_package_version alone, and with the minor written here a rebuild after 1.36 -> 1.37
-    # looked for 1.37.4-1.1 in the 1.36 repository
+    # both: Renovate's unit moves k8s_package_version alone, and with the minor written here a rebuild after a move to
+    # the next minor would look for the new package in the old minor's repository
     k8s_version: "{{ k8s_package_version.split('.')[:2] | join('.') }}"
     # the exact package version: an unpinned install takes the repo's newest patch, not what ten runs
     # renovate: datasource=docker depName=registry.k8s.io/kube-apiserver versioning=semver
     k8s_package_version: "1.38.0-1.1"
-    # the minor's CNI plugins and crictl, as upgrade-kubeadm.yml's minor_packages pins them: unpinned, a rebuild took
+    # the minor's CNI plugins and crictl, as upgrade-kubeadm.yml's minor_packages pins them: unpinned, a rebuild takes
     # the repository's newest, which no run tested. By the minor, so that they follow k8s_package_version as well: the
     # 1.37 repository still carries cri-tools 1.36.0-1.1, and a rebuild would install it where the upgrade leaves 1.37.0-1.2
     k8s_minor_packages:
@@ -80,15 +80,15 @@
           enabled: true
       cni:
         exclusive: false
-      # Socket-level load balancing only in the host namespace: in a pod it rewrote a Service IP to a pod IP at
-      # connect(), before Istio's redirect, so the sidecar found no listener, passed the traffic through in plain
-      # text and STRICT mTLS reset it (Vagrant 2026-10-02: CNPG's replica join and every app -> Postgres). ten has
-      # had it since bootstrap.sh patched cilium-config by hand; a helm upgrade without it would drop it there.
+      # Socket-level load balancing only in the host namespace: in a pod it rewrites a Service IP to a pod IP at
+      # connect(), before Istio's redirect, so the sidecar finds no listener, passes the traffic through in plain text
+      # and STRICT mTLS resets it (CNPG's replica join and every app -> Postgres). A helm upgrade without it would drop
+      # it on ten.
       socketLB:
         hostNamespaceOnly: true
-      # the defaults of the minor first installed (1.19, 2026-04-05) kept across upgrades, as Cilium's upgrade guide
-      # asks: 1.20's own would switch envoy-xds-mode to ads - the one change it makes to ten's config besides keys of
-      # its new features (rendered 2026-10-04)
+      # the defaults of the minor first installed (1.19) kept across upgrades, as Cilium's upgrade guide asks: 1.20's
+      # own would switch envoy-xds-mode to ads - the one change it makes to ten's config besides keys of its new
+      # features
       upgradeCompatibility: "1.19"
     # renovate: datasource=helm depName=istiod registryUrl=https://blob.istio.io/istio-release/charts
     istio_version: "1.32.2"
@@ -126,7 +126,7 @@
       ansible.builtin.include_tasks: tasks/apt-key-pinned.yml
       vars:
         apt_key_url: https://download.docker.com/linux/debian/gpg
-        apt_key_fingerprint: 9DC858229FC7DD38854AE2D88D81803C0EBFCD88  # Docker's release key (read 2026-10-09)
+        apt_key_fingerprint: 9DC858229FC7DD38854AE2D88D81803C0EBFCD88  # Docker's release key
         apt_key_dest: /etc/apt/keyrings/docker.asc
 
     - name: Docker's apt repository (as on ten - its docker.list)
@@ -212,9 +212,8 @@
     # Pre-pull the heaviest CNI/mesh/storage images into containerd's k8s.io
     # namespace, with ansible-native retries, BEFORE their deadline-gated Helm
     # installs later in this play. A slow or transient cold pull then can't trip
-    # a Deployment progress deadline (the observed DR-drill flake mode). Best
-    # effort (failed_when:false): a miss just falls back to the lazy pull at
-    # pod-schedule time, i.e. today's behaviour.
+    # a Deployment progress deadline. Best effort (failed_when:false): a miss
+    # just falls back to the lazy pull at pod-schedule time.
     - name: Pre-pull heavy provisioning images (retried, decoupled from helm waits)
       ansible.builtin.command: "ctr -n k8s.io images pull {{ item }}"
       loop:
@@ -223,7 +222,7 @@
         - "docker.io/istio/pilot:{{ istio_version }}"
         - "docker.io/istio/proxyv2:{{ istio_version }}"
         # istio-cni's agent: a cold pull of it leaves the node without one, and a new meshed pod fails istio-validation
-        # meanwhile (the istio-1.32 review, 2026-11-29)
+        # meanwhile
         - "docker.io/istio/install-cni:{{ istio_version }}"
         - "docker.io/rancher/local-path-provisioner:{{ local_path_provisioner_version }}"
       loop_control: { label: "{{ item }}" }
@@ -243,7 +242,7 @@
       ansible.builtin.include_tasks: tasks/apt-key-pinned.yml
       vars:
         apt_key_url: https://pkgs.k8s.io/core:/stable:/v{{ k8s_version }}/deb/Release.key
-        # pkgs.k8s.io's signing key, every minor's repository (read 2026-10-09: 1.34, 1.35, 1.36)
+        # pkgs.k8s.io's signing key, every minor's repository
         apt_key_fingerprint: DE15B14486CD377B9E876E1A234654DA9A296436
         apt_key_dest: /etc/apt/keyrings/kubernetes-apt-keyring.gpg
         apt_key_dearmor: true
@@ -262,23 +261,23 @@
           - "kubelet={{ k8s_package_version }}"
           - "kubectl={{ k8s_package_version }}"
           - "kubernetes-cni={{ k8s_cni_version }}"
-          # crictl: kubeadm pulled it in up to 1.35, not from 1.36 (the minor's, as upgrade-kubeadm.yml leaves a node)
+          # crictl: kubeadm does not pull it in from 1.36 on (the minor's, as upgrade-kubeadm.yml leaves a node)
           - "cri-tools={{ k8s_cri_tools_version }}"
         state: present
         update_cache: true
         allow_change_held_packages: true
 
     - name: Kubelet node IP (the cluster address, as kubeadm init advertises it)
-      # Without --node-ip the kubelet takes the default-route interface: ten has only one, but a Vagrant VM's is
-      # libvirt NAT, so the node's InternalIP was 192.168.121.x and node-addressed traffic (hubble-peer -> the Cilium
-      # agent) timed out. Explicit, it is the same address on ten and the right one everywhere.
+      # Without --node-ip the kubelet takes the default-route interface: ten has only one, but a Vagrant VM's is libvirt
+      # NAT, so the node's InternalIP would be 192.168.121.x and node-addressed traffic (hubble-peer -> the Cilium
+      # agent) would time out. Explicit, it is the same address on ten and the right one everywhere.
       ansible.builtin.copy:
         dest: /etc/default/kubelet
         content: "KUBELET_EXTRA_ARGS=--node-ip={{ node_ip }}\n"
         mode: '0644'
       notify: Restart kubelet
 
-    # all five: an apt upgrade on the node moved the CNI plugins and crictl past the minor's pins otherwise
+    # all five: an apt upgrade on the node moves the CNI plugins and crictl past the minor's pins otherwise
     - name: Hold kubernetes packages
       ansible.builtin.dpkg_selections:
         name: "{{ item }}"
@@ -491,10 +490,10 @@
     # Phase 5b: Install Helm
     # ================================================================
 
-    # a pinned release, its sum checked before anything is installed: get-helm-3 from main piped to bash gave the copy's
-    # kubeadm VM, made at each full run, whatever Helm it installed, unchecked. helm_sha256: the tarball's line of the
-    # .sha256sum a key in Helm's KEYS signs (scripts/renovate-checksums.py: run it after moving helm_version - Renovate
-    # does not: behind creates: no host would take a new Helm, and the cycle's copy-unit proves none)
+    # a pinned release, its sum checked before anything is installed: get-helm-3 from main piped to bash installs
+    # whatever Helm it picks, unchecked. helm_sha256: the tarball's line of the .sha256sum a key in Helm's KEYS signs
+    # (scripts/renovate-checksums.py: run it after moving helm_version - Renovate does not: behind creates: no host
+    # would take a new Helm, and the cycle's copy-unit proves none)
     - name: Install Helm
       vars:
         helm_version: v3.20.0
@@ -516,8 +515,8 @@
     # Phase 6: Install Cilium CNI
     # ================================================================
 
-    # force_update refreshes the repo's index: an existing repo is otherwise never refreshed, and ten's index (April)
-    # lists neither 1.19.8 nor 1.20.2 (2026-10-04)
+    # force_update refreshes the repo's index: an existing repo is otherwise never refreshed, and a stale index lists no
+    # newer chart
     - name: Add Cilium Helm repo
       check_mode: false  # the node's chart index only: a preview then installs against a current one
       kubernetes.core.helm_repository:
@@ -533,9 +532,8 @@
       changed_when: false
       tags: [cilium]
 
-    # A setting made in cilium-config by hand is dropped by the next upgrade, silently (ten's socketLB one was, until
-    # these values carried it). Before an upgrade the values render the running chart's cilium-config on the node's
-    # Helm, and it must be the live one, key for key.
+    # A setting made in cilium-config by hand is dropped by the next upgrade, silently. Before an upgrade the values
+    # render the running chart's cilium-config on the node's Helm, and it must be the live one, key for key.
     - name: Cilium's live config is what these values render for the running chart (nothing set by hand)
       when: _cilium_release.stdout | from_json | length > 0
       vars:
@@ -634,9 +632,9 @@
     # ================================================================
 
     # The manifest replaces local-path-config: a node path set there by hand would be dropped, and new volumes would
-    # land elsewhere. So the live paths must be the ones this playbook knows (ten 2026-10-04: upstream's default), and
-    # the manifest's own too - read from the file before it is applied (once applied, the provisioner takes the new
-    # paths at once) - and the same file is what gets applied.
+    # land elsewhere. So the live paths must be the ones this playbook knows (ten: upstream's default), and the
+    # manifest's own too - read from the file before it is applied (once applied, the provisioner takes the new paths at
+    # once) - and the same file is what gets applied.
     - name: The live local-path node paths are the expected ones (the manifest replaces them)
       check_mode: false
       ansible.builtin.shell:
@@ -786,7 +784,7 @@
     # Phase 10: Install Gateway API CRDs
     # ================================================================
 
-    # the release's manifest checked against its pin before it is applied (kubectl -f <URL> checked nothing); fetched in
+    # the release's manifest checked against its pin before it is applied (kubectl -f <URL> checks nothing); fetched in
     # a preview too - the file alone, nothing applied
     - name: Download the Gateway API CRDs
       check_mode: false
@@ -799,8 +797,8 @@
 
     - name: Install Gateway API CRDs
       # Server-side, as Gateway API's own upgrade instructions say: a client-side apply keeps the whole CRD in an
-      # annotation, which the larger CRDs of later releases overflow. --force-conflicts takes over the fields an
-      # earlier client-side apply owns (ten's v1.2.1 was applied that way).
+      # annotation, which the larger CRDs of later releases overflow. --force-conflicts takes over the fields an earlier
+      # client-side apply owns.
       # A preview (--check) applies it as a server-side dry run: the API server admits or refuses the bundle (the
       # safe-upgrades policy, field conflicts) and writes nothing.
       check_mode: false

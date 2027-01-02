@@ -1,7 +1,7 @@
 ---
 # The image the copy's checks run a shell in (sh, echo, sync, cat): the etcd backup's upload, read from the cluster - an
-# image production runs, so the copy holds it. A pin in a check stayed behind production's when a unit moved it (Renovate
-# reads nothing under tests/: rclone in restore-check, busybox in storage-check, 2026-11-17). Needs: kubeconfig.
+# image production runs, so the copy holds it. A pin in a check stays behind production's when a unit moves it (Renovate
+# reads nothing under tests/). Needs: kubeconfig.
 # Sets: shell_image.
 - name: The shell image - the etcd backup's upload, as the cluster runs it
   ansible.builtin.command:

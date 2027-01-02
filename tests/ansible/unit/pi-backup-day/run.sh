@@ -4,8 +4,8 @@
 # PI_BACKUP_EVEN_TODAY=1, it goes on to the backup (here: the Consul snapshot, which the stub fails) - and the failure
 # reaches the unit through the lock (Consul's exit 2; by default it exits 0). A lock held elsewhere is waited for a
 # bounded time, then the run fails. Its retention, the section alone: an old copy another run purged first (the lock
-# lost to a dropped Consul session) is purged all the same - the loser's purge failed it after its upload, no
-# last-success; one still listed after a failed purge, or a failed listing, fails the run.
+# lost to a dropped Consul session) is purged all the same; one still listed after a failed purge, or a failed listing,
+# fails the run.
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 PY=python3
@@ -128,7 +128,7 @@ rc, out, calls = run(yesterday, SYNCED_FROM="3")
 check("the clock synchronized at the third look: then on to the backup", rc == 2 and looks(calls) == 3
       and any(c.startswith("consul snapshot save") for c in calls), (rc, out, calls))
 # synchronized once since this boot, not now (an internet outage: the kernel's error bound past 16 s after ~9 h) - the
-# clock close enough: on to the backup at once, said so; a day's backup stopped on every such outage
+# clock close enough: on to the backup at once, said so
 for daemon in ("timesyncd", "chrony"):
     rc, out, calls = run(yesterday, SYNCED_FROM="9999", SYNCED_ONCE=daemon)
     check(f"not synchronized now, but once since this boot ({daemon}): on to the backup at once, said so",
@@ -140,7 +140,7 @@ check("the clock never synchronized: failed after its bounded wait, said so, not
       and not any(c.startswith(("consul", "rclone")) for c in calls), (rc, out, calls[:3], looks(calls)))
 # the timer's firings through a year's turns (both DST changes, midsummer): each day's first run, the day before's
 # success in the store, backs up; the other Pi's, 25 minutes later (it waited on the lock), finds the day done. The
-# timer's spec as the playbook sets it; with no zone in it, the Pis' (Europe/Tallinn, read on both 2026-10-07)
+# timer's spec as the playbook sets it; with no zone in it, the Pis' (Europe/Tallinn)
 import re, zoneinfo
 spec = yaml.safe_load(open("deploy/ansible/playbooks/setup-pi-backups.yml"))[0]["vars"]["pi_backup_on_calendar"]
 m = re.fullmatch(r"\*-\*-\* (\d\d):(\d\d):(\d\d)(?: (\S+))?", spec)

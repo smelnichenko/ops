@@ -1,7 +1,7 @@
 #!/bin/bash
 # setup-patroni's guard before a first install clears a Pi's data directory (tasks/patroni-leader-guard.yml), on
 # localhost with a stub consul: no leader key ("No key exists") goes on; another node the leader goes on; this node
-# the leader refuses; Consul unreachable refuses (it went on: the incident a re-run comes in cleared the data).
+# the leader refuses; Consul unreachable refuses.
 set -u
 H=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$H/../../../.." && pwd)

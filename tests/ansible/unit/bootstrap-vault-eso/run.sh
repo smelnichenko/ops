@@ -1,16 +1,15 @@
 #!/bin/bash
 # bootstrap.sh vault-eso against stubs - kubectl (the cluster: its CA), ssh (the Pi: `sudo cat` of Vault's CA, and the
 # remote script run here with its root files moved) and vault (its arguments, its environment and the files it reads
-# recorded): the cluster trusts the CA read from the Pi now; no reviewer token - Vault reviews External Secrets'
-# short-lived token with that token itself (its account bound to system:auth-delegator), so no non-expiring token of
-# that account is made, read or kept in Vault's config; Vault verified against its CA, not skipped; a failure on the
-# Pi fails the step. Only on the cluster that Vault serves: a kube
-# context on another refuses before any write. Then External Secrets' login on that config proven - one ExternalSecret,
-# Ready before the switch (picked before any write), refreshed after it, Ready. Not proven: the step fails, Vault's
-# config left as written, the one read before the write said with how to put it back by hand. None Ready before (a
-# rebuilt cluster, DR step 5: Vault's config names the old cluster's CA, every ExternalSecret fails): nothing logs in
-# to lose - switched all the same, proven by any ExternalSecret. Every read checked: a failed one is never "nothing
-# there".
+# recorded): the cluster trusts the CA read from the Pi; no reviewer token - Vault reviews External Secrets' short-lived
+# token with that token itself (its account bound to system:auth-delegator), so no non-expiring token of that account is
+# made, read or kept in Vault's config; Vault verified against its CA, not skipped; a failure on the Pi fails the step.
+# Only on the cluster that Vault serves: a kube context on another refuses before any write. Then External Secrets'
+# login on that config proven - one ExternalSecret, Ready before the switch (picked before any write), refreshed after
+# it, Ready. Not proven: the step fails, Vault's config left as written, the one read before the write said with how to
+# put it back by hand. None Ready before (a rebuilt cluster, DR step 5: Vault's config names the old cluster's CA, every
+# ExternalSecret fails): nothing logs in to lose - switched all the same, proven by any ExternalSecret. Every read
+# checked: a failed one is never "nothing there".
 # tests/ansible/copy/isolate-cluster.yml writes the same configuration to the Vagrant Vault.
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
@@ -186,7 +185,7 @@ check "a sync already running at the write refreshing (the version before the an
 run ES_NONE=1
 check "no ExternalSecret yet (a fresh cluster): passes, said - Vault's config written" \
   "$rc $(grep -c 'no ExternalSecret' <<< "$out") $(grep -c '^vault write auth/kubernetes/config' "$W/vault-argv")" "0 1 1"
-# only on the cluster Vault serves: a kube context left on another wrote that one into production's Vault
+# only on the cluster Vault serves: a kube context left on another is refused
 run SERVER=https://10.9.9.9:6443
 check "a kube context on another cluster: refused before any write - nothing applied, nothing sent to the Pi" \
   "$rc $(cat "$W/applies" 2> /dev/null || echo 0) $(cat "$W/ssh-argv" 2> /dev/null | grep -c 'bash -s') $(grep -c 'REFUSED' <<< "$out")" \
@@ -211,13 +210,12 @@ check "the namespace not made: the step fails, said so, goes no further (no appl
 run APPLY_FAILS_AT=3
 check "only the ClusterRoleBinding's apply failing: the step fails, said so, nothing sent to the Pi" \
   "$rc $(grep -c "ClusterRoleBinding" <<< "$out") $(cat "$W/ssh-argv" 2> /dev/null | grep -c 'bash -s')" "1 1 0"
-# what goes into the script run as root on the Pi, checked first: the cluster CA as base64 alone (a line of its own
-# ended the script's heredoc, the rest ran as root), the server a plain https URL
+# what goes into the script run as root on the Pi, checked first: the cluster CA as base64 alone, the server a plain
+# https URL
 run CA_RAW=$'QUJD\nB64\n'"touch $W/pwned-by-ca"$'\n'
 check "a cluster CA that is not base64: the step fails, nothing sent to the Pi, nothing run" \
   "$rc $(cat "$W/ssh-argv" 2> /dev/null | grep -c 'bash -s') $(ls "$W"/pwned-* 2> /dev/null | wc -l)" "1 0 0"
-# a step that fails says so and goes no further: bootstrap.sh runs without set -e, and a failed apply went by
-# unnoticed - the step went on
+# a step that fails says so and goes no further (bootstrap.sh runs without set -e)
 run APPLY_FAILS=1
 check "the cluster's apply failing: the step fails, said so, nothing sent to the Pi" \
   "$rc $(grep -c "vault-pi-ca\|vault-eso failed" <<< "$out") $(cat "$W/ssh-argv" 2> /dev/null | grep -c 'bash -s')" "1 2 0"
@@ -255,10 +253,7 @@ import yaml
 t = yaml.safe_load(open("Taskfile.yml"))["tasks"]["deploy:vault-eso"]
 print(str(t.get("desc", "")).startswith("PRODUCTION"), "PRODUCTION" in str(t.get("prompt", "")),
       [str(c) for c in t.get("cmds", [])] == ["./bootstrap.sh vault-eso"])')" "True True True"
-# vault-eso is all bootstrap.sh does: its other components (cert-manager 1.20.0, External Secrets 2.2.0 by Helm with
-# its CRDs, Istio 1.25.2, Velero 12.0.0, Gateway API v1.2.1 applied with its errors dropped, a cilium-config patch the
-# Cilium playbook's guard refuses) are setup-kubeadm.yml's or Argo CD's - `bootstrap.sh all` after the upgrade steps
-# took each back, and installed External Secrets' Helm release again (one helm uninstall deletes every ExternalSecret)
+# vault-eso is all bootstrap.sh does: the other components are setup-kubeadm.yml's or Argo CD's
 check "bootstrap.sh: vault-eso its only component, nothing else installed" \
   "$(sed -n '/^main()/,/^}/p' bootstrap.sh | grep -oE '^    [a-z-]+\)' | tr -d ' )' | paste -sd' ') \
 $(grep -cE 'helm (upgrade|install)|kubectl apply -f https|kubectl patch configmap cilium' bootstrap.sh)" "vault-eso 0"
@@ -292,8 +287,7 @@ cmds = [str(c) for c in yaml.safe_load(open("Taskfile.yml"))["tasks"]["test:copy
 iso = next(i for i, c in enumerate(cmds) if "isolate-cluster.yml" in c)
 argo = next(i for i, c in enumerate(cmds) if "setup-argocd.yml" in c)
 print(ns is not None and ca is not None and ns < ca, iso < argo)')" "True True"
-# no Pi named: the first whose Vault serves - pi1 down, pi2 (pinned to pi1, the step failed while pi2 served); pi1 up
-# with its Vault sealed, pi2 too; none: refused
+# no Pi named: the first whose Vault serves - pi1 down, pi2; pi1 up with its Vault sealed, pi2 too; none: refused
 RUN_VAULT_PI= run VAULT_PIS="up.pi1 up.pi2"
 check "no Pi named, both serving: the first used, the second never asked" \
   "$rc $(grep -c 'sm@up.pi1 sudo bash -s' "$W/ssh-argv") $(grep -c 'sm@up.pi2' "$W/ssh-argv")" "0 1 0"
@@ -306,7 +300,7 @@ check "  the first answering, its Vault sealed: passed over, the next used" \
 RUN_VAULT_PI= run VAULT_PIS="down.pi1 sealed.pi2"
 check "  none serving: refused, nothing sent" \
   "$rc $(grep -c 'sudo bash\|sudo cat' "$W/ssh-argv") $(grep -c "No Pi's Vault serves" <<< "$out")" "1 0 1"
-# no list given: production's two Pis, pi1 then pi2 (cut to one, pi2 down took the step with it)
+# no list given: production's two Pis, pi1 then pi2
 unset VAULT_PIS
 RUN_VAULT_PI= run
 check "  no list given: production's Pis, pi1 first, its Vault configured" \

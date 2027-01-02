@@ -1,8 +1,8 @@
 ---
-# The audience "centrifugo" in the login tokens of the browser's client (`app`): Centrifugo refuses a connection whose token
-# does not name it ("invalid token"), and from its first day (2026-04) to 2026-12 no token did. One mapper on that client,
-# created when absent, set as listed when one of its listed fields differs, proven at the end by Keycloak's own example
-# token. No service of ours reads a token's audience, so the claim changes nothing else (checked 2026-12-11).
+# The audience "centrifugo" in the login tokens of the browser's client (`app`): Centrifugo refuses a connection whose
+# token does not name it ("invalid token"). One mapper on that client, created when absent, set as listed when one of
+# its listed fields differs, proven at the end by Keycloak's own example token. No service of ours reads a token's
+# audience, so the claim changes nothing else.
 # Expects: realtime_audience, _kc_pw, keycloak_url, realm
 
 # A token of its own: Keycloak's admin tokens live a minute

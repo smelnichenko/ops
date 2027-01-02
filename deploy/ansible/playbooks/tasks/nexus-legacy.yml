@@ -1,9 +1,9 @@
 ---
-# Repositories nothing uses, taken out of a running Nexus on localhost (the owner, 2026-12-26: legacy out). Included by
-# setup-nexus.yml twice, as nexus-models.yml is: from the bootstrap play and from the converge play.
+# Repositories nothing uses, taken out of a running Nexus on localhost. Included by setup-nexus.yml twice, as
+# nexus-models.yml is: from the bootstrap play and from the converge play.
 # Expects: nexus_port, nexus_admin_password.
 #
-# - docker-elastic: a proxy of docker.elastic.co from the ELK time - no Elastic image is built or deployed any more.
+# - docker-elastic: a proxy of docker.elastic.co - no Elastic image is built or deployed.
 #   Out of docker-group first (a group member cannot be deleted), then deleted.
 # - nuget-group, nuget.org-proxy, nuget-hosted: Nexus's own defaults on a fresh install; nothing here is .NET.
 # Idempotent: each step only where the repository, or the membership, is still there.

@@ -1,7 +1,6 @@
 #!/bin/bash
 # metrics-check.yml's scrape-pool record is the build's (-e record_scrape_pools=true), never a step's: each step is
-# compared with that baseline - rewritten after every step, a transient extra target (the k6 smoke runs beside the
-# check) became a minimum, and the next step failed "smaller". The record task's condition, evaluated as Ansible does.
+# compared with that baseline. The record task's condition, evaluated as Ansible does.
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 PY=python3

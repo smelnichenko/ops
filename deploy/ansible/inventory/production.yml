@@ -16,14 +16,13 @@ all:
     forgejo_admin_user: "{{ lookup('env', 'FORGEJO_ADMIN_USER') | default('forgejo_admin', true) }}"
     forgejo_admin_password: "{{ lookup('env', 'FORGEJO_ADMIN_PASSWORD') }}"
     forgejo_admin_email: "{{ lookup('env', 'FORGEJO_ADMIN_EMAIL') | default('admin@pmon.dev', true) }}"
-    # Pinned so the active-active Pis share one INTERNAL_TOKEN/JWT_SECRET and the
-    # app.ini stops rotating them every deploy (Forgejo regenerates any it finds
-    # missing, which differed per Pi and broke OAuth/sessions on failover).
+    # Pinned so the active-active Pis share one INTERNAL_TOKEN/JWT_SECRET: Forgejo
+    # generates any it finds missing, each Pi its own, and OAuth and sessions
+    # break on failover.
     forgejo_internal_token: "{{ lookup('env', 'FORGEJO_INTERNAL_TOKEN') }}"
     forgejo_jwt_secret: "{{ lookup('env', 'FORGEJO_JWT_SECRET') }}"
     # SECRET_KEY encrypts 2FA secrets / SSH mirror keys / Actions secrets.
-    # Forgejo fell back to its public built-in default; pinned here (verified
-    # nothing was encrypted with the default, so this is a safe one-time set).
+    # Unset, Forgejo falls back to its public built-in default.
     forgejo_secret_key: "{{ lookup('env', 'FORGEJO_SECRET_KEY') }}"
     keycloak_admin_password: "{{ lookup('env', 'KEYCLOAK_ADMIN_PASSWORD') }}"
     postgres_admin_password: "{{ lookup('env', 'KEYCLOAK_DB_PASSWORD') }}"  # the superuser's - its key's name aside
@@ -45,7 +44,7 @@ all:
   hosts:
     target:
       ansible_host: "{{ lookup('env', 'TARGET_HOST') | default('192.168.11.2', true) }}"
-      # the volumes' disk (plan 132, setup-volumes.yml): ten's second NVMe, once /mnt/storage
+      # the volumes' disk (plan 132, setup-volumes.yml): ten's second NVMe
       volumes_disk: /dev/nvme0n1
       ansible_user: "{{ lookup('env', 'TARGET_USER') | default('sm', true) }}"
       ansible_ssh_private_key_file: "{{ lookup('env', 'TARGET_SSH_KEY') | default('~/.ssh/id_ed25519', true) }}"
@@ -74,9 +73,9 @@ all:
     aqua:
       ansible_connection: local
       ansible_python_interpreter: /usr/bin/python3
-      # agent-box (setup-agent-box.yml): the memory limit for everything one box's account runs (cgroup MemoryMax) -
-      # measured 2027-01-01: 30 GB RAM, 27 GB available with the operator's work running; every box gets it, together
-      # they can go above it. Where every box's toll listens: aqua's own address.
+      # agent-box (setup-agent-box.yml): the memory limit for everything one box's account runs (cgroup MemoryMax), of
+      # aqua's 30 GB; every box gets it, together they can go above it. Where every box's toll listens: aqua's own
+      # address.
       agent_box_memory_max: 12G
       agent_box_toll_address: 192.168.11.3
       agent_box_readonly_mounts: []

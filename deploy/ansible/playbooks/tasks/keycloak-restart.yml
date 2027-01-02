@@ -1,10 +1,10 @@
 ---
 # Keycloak restarted where its unit or secrets file differ from what it last loaded (a stamp, by content: a restart that
-# failed or was refused stays pending and the next run makes it - a handler fired once, and a re-run left the old
-# process running), one Pi at a time: a Pi where it does not serve first, then the Pi without the VIP, the VIP's
-# last. setup-pi-services (its unit and secrets written) and setup-patroni (its database port moved) import these - in
-# a play of both Pis: the order needs both in it (a play one Pi at a time restarted the VIP's first). Not in a preview:
-# it wrote neither file. Needs keepalived_vip; _keycloak_start (the start task's result) where the play has one.
+# failed or was refused stays pending and the next run makes it), one Pi at a time: a Pi where it does not serve first,
+# then the Pi without the VIP, the VIP's last. setup-pi-services (its unit and secrets written) and setup-patroni (its
+# database port moved) import these - in a play of both Pis: the order needs both in it (a play one Pi at a time
+# restarts the VIP's first). Not in a preview: it wrote neither file. Needs keepalived_vip; _keycloak_start (the start
+# task's result) where the play has one.
 - name: Keycloak's restart pending here - its unit and secrets against the ones it last loaded
   ansible.builtin.include_tasks:
     file: restart-pending.yml
@@ -63,9 +63,7 @@
   check_mode: false  # a read
 
 # a Pi where Keycloak does not serve restarts first, the VIP's or not: its restart takes nothing down, and the other
-# Pi's guard then finds it serving. Restarted after one that serves, it was read as down and that one refused - the VIP
-# on neither, pi2's Keycloak on its own Postgres, a replica, until its restart loaded the primary's port (a full run's
-# build, 2026-10-08)
+# Pi's guard then finds it serving. Restarted after one that serves, it is read as down and that one refused
 - name: Whether Keycloak serves here
   ansible.builtin.uri:
     url: http://127.0.0.1:8080/realms/master
@@ -82,8 +80,8 @@
   throttle: 1
   ansible.builtin.shell:
     executable: /bin/bash
-    # every file the unit loads its environment from there (one missing failed its start: "Failed to load
-    # environment files" - production's Keycloak down); the other Pi serving while this one does
+    # every file the unit loads its environment from there (one missing fails its start: "Failed to load environment
+    # files"); the other Pi serving while this one does
     cmd: &keycloak_restart |
       /usr/local/bin/pi-restart-locked keycloak <<'RESTART'
       set -euo pipefail
@@ -110,7 +108,7 @@
 - name: Keycloak restarted where pending - the Pi without the VIP
   vars:
     peer_ip: "{{ hostvars[groups['pis'] | difference([inventory_hostname]) | first]['ansible_host'] }}"
-  # one Pi at a time: the VIP on neither (keepalived down) or on both (split) ran this task on both at once
+  # one Pi at a time: the VIP on neither (keepalived down) or on both (split) would run this task on both at once
   throttle: 1
   ansible.builtin.shell:
     executable: /bin/bash
@@ -123,7 +121,7 @@
     - _keycloak_vip.stdout | length == 0
 
 # the VIP's only with both Pis still in this play: one dropped by an earlier failure (a guard refusing, a write
-# failing) left the VIP's first and alone - its peer guard passing on the old Keycloak still serving there
+# failing) leaves the VIP's first and alone - its peer guard passing on the old Keycloak still serving there
 - name: Both Pis still in this run before the VIP's Keycloak restarts
   ansible.builtin.assert:
     that:

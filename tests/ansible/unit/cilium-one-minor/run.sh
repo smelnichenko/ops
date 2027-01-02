@@ -3,10 +3,10 @@
 # one minor at a time, from the latest patch of the minor before) - the task as the file holds it, its vars and its
 # assert rendered by Ansible's templar against the Helm release list's answer: a patch and the next minor pass, two
 # minors and a major are refused, no release yet (a first install) and the same version pass; it applies only where
-# Cilium's tasks run (all, or --tags cilium) and a cluster exists. A pre-release (the owner's single exception,
-# 2026-12-25: 1.21.0-pre.5) through both of the file's Cilium tasks, the no-downgrade one rendered for its loop's
-# release: the chart's version read whole (cilium-1.21.0-pre.5, never "pre.5"), ordered as semver orders it (a
-# pre-release below its release) and counted as its minor.
+# Cilium's tasks run (all, or --tags cilium) and a cluster exists. A pre-release (1.21.0-pre.5) through both of the
+# file's Cilium tasks, the no-downgrade one rendered for its loop's release: the chart's version read whole
+# (cilium-1.21.0-pre.5, never "pre.5"), ordered as semver orders it (a pre-release below its release) and counted as its
+# minor.
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 PY=python3

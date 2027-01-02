@@ -13,8 +13,7 @@
 #
 # Idempotent: re-runs reconcile the policy + skip token re-issue if
 # the path already has a token Vault still knows. A stored token Vault
-# calls dead (expired, revoked - production's, never renewed until
-# 2026-10, died after 30 days) is replaced.
+# calls dead (expired, revoked) is replaced.
 #
 # Usage:
 #   task deploy:setup-vault-cleanup-policy
@@ -29,8 +28,7 @@
     policy_name: "argocd-pr-env-cleanup"
 
   tasks:
-    # on the Pi holding the VIP, whichever serves now (pinned to pi1, the play failed while pi1 was down; the root
-    # token is on both Pis - setup-vault-pi)
+    # on the Pi holding the VIP, whichever serves now (the root token is on both Pis - setup-vault-pi)
     - name: Only the Pi holding the VIP goes on
       ansible.builtin.import_tasks: tasks/vip-holder-only.yml
 

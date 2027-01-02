@@ -1,8 +1,7 @@
 #!/bin/bash
 # setup-consul.yml as the playbook holds it (its config rendered, its conditions evaluated by Ansible's templar): the
-# WAN ports it closes are the WAN serf it turns off (one datacenter - nothing joins over WAN; left on behind a closed
-# port, every server logged its WAN peers failed); its firewall rules run on every Pi and nowhere else (ten has no
-# UFW), and a Pi without UFW is refused - it skipped them, RPC and Serf left open to the LAN.
+# WAN ports it closes are the WAN serf it turns off (one datacenter - nothing joins over WAN); its firewall rules run on
+# every Pi and nowhere else (ten has no UFW), and a Pi without UFW is refused.
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 PY=python3
@@ -40,7 +39,7 @@ check("every firewall rule on a Pi whatever it finds (never skipped for want of 
 need = [t for t in every if "ansible.builtin.assert" in t and "_ufw" in str(t["ansible.builtin.assert"].get("that"))]
 # UFW there, and active where Consul runs already: an inactive one enforces none of the rules below - Consul open to
 # the LAN now. A first install's (Consul not running yet) is enabled later in the same deploy (setup-vault-pi: the
-# build, a rebuild) - refused, it failed every fresh install
+# build, a rebuild): not refused
 ACTIVE, INACTIVE, NONE = {"stdout": "Status: active\n\nTo  Action  From"}, {"stdout": "Status: inactive"}, {"skipped": True}
 RUNS, FIRST = {"status": {"ActiveState": "active"}}, {"status": {"ActiveState": "inactive"}}
 check("a Pi without UFW refused; one with it inactive refused where Consul runs, not on a first install; ten passes",

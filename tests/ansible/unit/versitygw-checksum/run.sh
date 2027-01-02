@@ -1,9 +1,9 @@
 #!/bin/bash
 # The Pis' versitygw package (deploy/ansible/playbooks/tasks/versitygw.yml), installed as root on both: downloaded
-# from GitHub with its sha256 checked (vgw_checksums, per version and arch; the release's checksums.txt, its assets'
-# digests and the files' own sums agreed 2026-10-09), then installed from that file - apt took the URL with no check.
-# A version with no checksum is refused before anything is fetched; the default and the version production's Pis run
-# (tests/ansible/copy/prod-inventory.txt) have both arches'. The task file read as Ansible reads it, its conditions and the checksum rendered by Ansible's templar.
+# from GitHub with its sha256 checked (vgw_checksums, per version and arch), then installed from that file. A version
+# with no checksum is refused before anything is fetched; the default and the version production's Pis run
+# (tests/ansible/copy/prod-inventory.txt) have both arches'. The task file read as Ansible reads it, its conditions and
+# the checksum rendered by Ansible's templar.
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 PY=python3

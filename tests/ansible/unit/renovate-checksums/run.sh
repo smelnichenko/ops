@@ -61,8 +61,8 @@ sub_pinned = keys_dir("keys-sub", [VENDOR], [VENDOR_SUB])           # the subkey
 old_keys = keys_dir("keys-old", [VENDOR, OLD], [VENDOR, OLD])       # a key expired since it signed, pinned
 
 # ── the mirror: each vendor's files where the script reads them ─────────────
-# a version no vendor publishes (its last part in the 900s): a real one is the next update's - Forgejo's 15.0.12 here was
-# the wave's own (2026-11-23), the harness's bump of the file a no-op, its assert a crash and the unit's CI red
+# a version no vendor publishes (its last part in the 900s): a real one is the next update's, the harness's bump of the
+# file then a no-op
 V = {"vault": "1.22.900", "forgejo": "15.0.900", "helm": "v3.21.900", "node_exporter": "1.13.900", "nexus": "3.91.900-02",
      "smartctl_exporter": "0.14.900",
      "versitygw": "1.9.900", "consul": "1.21.900", "keycloak": "26.6.900", "gateway_api": "v1.6.900",

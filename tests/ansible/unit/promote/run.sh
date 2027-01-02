@@ -1,10 +1,10 @@
 #!/bin/bash
-# scripts/promote.sh and its two tasks (operator 2026-11-20: no mode variable - promote:check prints the plan, promote:run
-# writes it). Against a throwaway infra (a bare origin, a checkout, a second checkout that pushes as CD does): the plan
-# read from the remote's newest test tags, nothing committed by a check; a run rewrites only the services named (none:
-# every one), the quotes kept, committed and pushed; a name it does not know, a dirty checkout - refused with nothing
-# written; a production line it cannot rewrite (a bare tag) - nothing committed. The tasks: their commands as go-task
-# renders them (a {{.NAME}} to its value or empty), against a recording script.
+# scripts/promote.sh and its two tasks (promote:check prints the plan, promote:run writes it). Against a throwaway infra
+# (a bare origin, a checkout, a second checkout that pushes as CD does): the plan read from the remote's newest test
+# tags, nothing committed by a check; a run rewrites only the services named (none: every one), the quotes kept,
+# committed and pushed; a name it does not know, a dirty checkout - refused with nothing written; a production line it
+# cannot rewrite (a bare tag) - nothing committed. The tasks: their commands as go-task renders them (a {{.NAME}} to its
+# value or empty), against a recording script.
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 W=$(mktemp -d)
@@ -52,7 +52,7 @@ h1=$(head_of)
 check "nothing moved for the services named: nothing committed" "$(promote --run masi) $(grep -c 'Nothing to promote' "$W/out") $([ "$(head_of)" = "$h1" ] && echo same)" "0 1 same"
 echo "x" >> "$W/infra/README"
 check "a dirty checkout: refused, nothing pulled or written" "$(promote --run site) $(grep -c 'uncommitted changes' "$W/out") $([ "$(head_of)" = "$h1" ] && echo same)" "1 1 same"
-# production's line bare (CD's promote step once wrote it so, 2026-10-28): the rewrite cannot match it - nothing committed
+# production's line bare: the rewrite cannot match it - nothing committed
 fresh 'p-site'
 h2=$(head_of)
 check "a production tag it cannot rewrite (bare, no quotes): refused, nothing committed, the checkout clean" \

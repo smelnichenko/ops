@@ -13,8 +13,7 @@
 #   - setup-argocd's repo-creds Secret given the reader's credentials from Vault where it lacks them (a rebuild).
 # Needs hvac (the hashi_vault modules): the CI image has it; where it is missing this says SKIPPED.
 set -u
-# its cases in four parts, a harness each (argocd-reader-2, -3 and -4 run this with ARGOCD_READER_PART): ~70 playbook
-# runs in a row were the unit step's critical path; side by side, the longest part is about a third of them
+# its cases in four parts, a harness each (argocd-reader-2, -3 and -4 run this with ARGOCD_READER_PART)
 PART=${ARGOCD_READER_PART:-1}
 NAME=argocd-reader; [ "$PART" = 1 ] || NAME=argocd-reader-$PART
 H=$(cd "$(dirname "$0")/../argocd-reader" && pwd)
@@ -31,9 +30,7 @@ unset ANSIBLE_CONFIG
 W=$(mktemp -d)
 trap 'rm -rf "$W"' EXIT
 cd "$ROOT" || exit 1
-# The bound is for a hang, never for the work: ~70 playbook runs take 400 s alone on 4 CPUs (the CI image, 2026-11-24),
-# ~15 min beside three other harnesses in CI's suite, and past 20 when ten runs two builds at once (each ~30% slower) -
-# 1200 s killed it on two Renovate pull requests that evening, silently, after its last PASS line.
+# The bound is for a hang, never for the work.
 LIMIT=2700
 PYTHONDONTWRITEBYTECODE=1 timeout "$LIMIT" "$PY" -B "$H/drive.py" "$AP" "$W" "$PART" "$NAME"
 rc=$?

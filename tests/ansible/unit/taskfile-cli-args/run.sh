@@ -1,8 +1,7 @@
 #!/bin/bash
-# Every deploy task that runs a playbook against production passes the arguments after `--` on to it: one that did not
-# ran `task --yes deploy:caddy -- --check` as a real run - production's Caddy changed and restarted by what was meant
-# as a preview (2026-11-16). Each ansible-playbook command against inventory/production.yml in a deploy:* task ends in
-# {{.CLI_ARGS}}.
+# Every deploy task that runs a playbook against production passes the arguments after `--` on to it: one that does not
+# runs a `-- --check` as a real run. Each ansible-playbook command against inventory/production.yml in a deploy:* task
+# ends in {{.CLI_ARGS}}.
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 PY=python3

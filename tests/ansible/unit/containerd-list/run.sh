@@ -5,7 +5,7 @@
 # The list lives only while the kubelet has stayed stopped since it was written: every path that starts the kubelet
 # (the swap done, a failure the rescue recovered, the kept config, a take-up) removes it; a run that keeps the kubelet
 # stopped (a container lost) keeps it. A recovered failure, a CI pod deleted meanwhile, then the run again: it judges
-# the containers running now - with the hours-old list it read the deleted pod as lost and left the kubelet stopped.
+# the containers running now.
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 AP=$(command -v ansible-playbook || echo deploy/ansible/venv/bin/ansible-playbook)
@@ -104,14 +104,13 @@ expect() {  # expect <name> <rc 0|1> <state> <output must contain>
 fresh() { rm -f "$W/list" "$W/kubelet" "$W/events"; }
 fresh; run swap RUNNING="aaa bbb" EXITED=""
 expect "the swap done: the kubelet started, the list gone" 0 "kubelet=started list=gone" "PLAY RECAP"
-# the package fetched while the kubelet still runs, installed only once it is stopped (a download on the network with
-# the kubelet down left the node NotReady, its Services without endpoints)
+# the package fetched while the kubelet still runs, installed only once it is stopped
 got=$(paste -sd';' "$W/events")
 if [ "$got" = "apt download;kubelet stopped;apt install;kubelet started" ]; then
   echo "PASS the package downloaded with the kubelet running, installed with it stopped"
 else echo "FAIL the order of the swap: $got"; fails=$((fails + 1)); fi
 # a pod deleted while the kubelet was stopped: once it runs again the kubelet removes that pod's container - neither
-# running nor exited then, it was read as lost after a good swap ("the kubelet stays stopped": it ran)
+# running nor exited then
 fresh; run swap RUNNING="aaa bbb" RUNNING_AFTER="aaa" EXITED=""
 expect "a pod deleted during the swap, its container removed by the kubelet after: replaced, not lost" 0 \
   "kubelet=started list=gone" "CONTAINERD REPLACED"
@@ -136,7 +135,7 @@ expect "the install failed and a container lost: the kubelet stays stopped, the 
 fresh; run takeup RUNNING="aaa" EXITED=""
 expect "the kubelet down after it ran on the swap (no list): said so, not started" 1 "kubelet=untouched list=gone" \
   "ran on it since"
-# the download waits for dpkg's lock (unattended-upgrades holds it at times): one at once failed the step
+# the download waits for dpkg's lock (unattended-upgrades holds it at times)
 lock=$(python3 - <<'PYLOCK'
 import yaml
 for p in yaml.safe_load(open("deploy/ansible/playbooks/upgrade-containerd.yml")):

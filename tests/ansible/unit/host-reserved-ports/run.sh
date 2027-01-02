@@ -1,8 +1,8 @@
 #!/bin/bash
 # setup-host-hardening.yml's reserved ports: the sysctl line rendered from host_reserved_ports, the ports ten's services
-# are known to listen on among them (Hubble's 4244 first: its bind race, the copy 2026-11-20 and 2026-12-11), each inside
-# the local port range the same file widens (a port outside it needs no reserving), and the play's check red on a live
-# list that lacks one - also on the kernel's merged form and Cilium's NodePorts added, green.
+# are known to listen on among them (Hubble's 4244 first), each inside the local port range the same file widens (a port
+# outside it needs no reserving), and the play's check red on a live list that lacks one - also on the kernel's merged
+# form and Cilium's NodePorts added, green.
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 PY=python3
@@ -32,7 +32,7 @@ def ports(text):
     return out
 reserved = ports(line.group(1)) if line else set()
 lo, hi = map(int, re.search(r"^net\.ipv4\.ip_local_port_range\s*=\s*(\d+)\s+(\d+)$", conf, re.M).groups())
-# ten's fixed listeners (ss -ltn, 2026-12-11), by their service
+# ten's fixed listeners, by their service
 TEN = {"etcd": [2379, 2380, 2381], "cilium health": [4240], "hubble": [4244], "apiserver": [6443],
        "consul": [8300, 8301, 8302, 8500, 8503, 8600], "node_exporter": [9100], "operator": [9234, 9891, 9963],
        "smartctl_exporter": [play["vars"]["smartctl_exporter_port"]], "envoy": [9878, 9964], "agent": [9879, 9890],

@@ -1,18 +1,17 @@
 ---
 # A Debian host's packages upgraded every morning by Debian's own unattended-upgrades, and the host rebooted when an
 # update asks for it: the one setup for every Debian host - ten (setup-host-hardening.yml), the Pis
-# (setup-auto-upgrades.yml), radar's receiver box (radar's playbooks/receiver.yml). The caller gives auto_upgrades_reboot
-# and auto_upgrades_reboot_time. Until 2026-11-22 nothing upgraded ten: it ran Debian 13.7 after 13.8 shipped, and the
-# copy - built at the current point release - no longer matched production.
+# (setup-auto-upgrades.yml), radar's receiver box (radar's playbooks/receiver.yml). The caller gives
+# auto_upgrades_reboot and auto_upgrades_reboot_time.
 #
-# Debian's defaults, three changes (operator 2026-11-22: the reboots automatic too, nothing left to do by hand):
+# Debian's defaults, three changes:
 # - its own timers: the package lists twice a day, the upgrade between 06:00 and 07:00; its own origins (the release
 #   and its security archive). Docker's and Kubernetes' packages come from neither and stay held on ten
 #   (setup-kubeadm.yml): containerd and the kubelet move with the upgrade cycle, never here
 # - the reboot: when an update leaves /run/reboot-required (the package's kernel hook writes it for every kernel, a
 #   manual apt upgrade's too), unattended-upgrades runs `shutdown -r auto_upgrades_reboot_time` after its run
 # - nftables never upgraded unattended: its upgrade restarts nftables.service, whose stop is `nft flush ruleset` -
-#   on ten Cilium's, the kubelet's and Docker's iptables-nft rules gone with its own (2026-11-22)
+#   on ten Cilium's, the kubelet's and Docker's iptables-nft rules gone with its own
 # A lists update that fails counts as a failure (APT::Update::Error-Mode), not a success on old lists.
 # Beside it, each with what it guards: the package's logind drop-in masked where the kubelet's shutdown delay must hold
 # (tasks/node-config.yml), and apt's daily units reported to node_exporter where it runs (tasks/apt-upgrades-metrics.yml).

@@ -3,8 +3,8 @@
 # cluster-config/restore-check-age.yaml, kube-system - the Pis' last restore checks no older than the limit), waited for
 # until it completes, its verdict said. After a change to the image it runs in (rclone: a unit moving it), its first run
 # on the new image is the change's, judged at once - the CronJob runs every third hour, so the upgrade cycle's hour of
-# holding saw a run a third of the time. The Job removed once it completed (a failed
-# one stays for its logs - KubeJobFailed then says so). A preview changes nothing.
+# holding sees a run a third of the time. The Job is removed once it completed (a failed one stays for its logs -
+# KubeJobFailed then says so). A preview changes nothing.
 #
 # Usage: task check:production:restore-check-age   (production; the copy leaves the Pis' restore checks out)
 - name: The restore check's age check run now

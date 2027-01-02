@@ -10,11 +10,11 @@
   register: _vault_unit
   when: inventory_hostname in groups['pis']
 
-# Vault's storage is this Pi's Consul agent: its active node, here, would lose its lock with the restart and
-# Vault be without one until the other Pi's took over - handed over first, to a standby there, unsealed. Run
-# on this Pi (up until its restart; setup-vault-pi keeps the root token on both - pinned to pi1, it failed while
-# pi1 was down), against both Pis' addresses. A Vault running here whose status is not read is refused, never taken for a standby; each read
-# bounded - the CLI's own are a 60 s timeout, retried twice - and the wait by the clock
+# Vault's storage is this Pi's Consul agent: its active node, here, would lose its lock with the restart and Vault be
+# without one until the other Pi's took over - handed over first, to a standby there, unsealed. Run on this Pi (up until
+# its restart; setup-vault-pi keeps the root token on both), against both Pis' addresses. A Vault running here whose
+# status is not read is refused, never taken for a standby; each read bounded - the CLI's own are a 60 s timeout,
+# retried twice - and the wait by the clock
 - name: Vault stepped down here first - the other Pi's active
   ansible.builtin.shell:
     executable: /bin/bash

@@ -126,10 +126,10 @@ tasks:
       - npx playwright test --ui
 
   # ============== HYPERFOIL (production load/stress tests) ==============
-  # k6 is no longer used for load testing — only the smoke test (the Argo
-  # PostSync hook in platform helm/schnappy; the schnappy-test chart carries
-  # the CronJob variant the DR drill runs). All load/stress/spike/soak
-  # work runs through Hyperfoil, which reports to s3gw + reports.pmon.dev.
+  # k6 runs the smoke test alone (the Argo PostSync hook in platform
+  # helm/schnappy; the schnappy-test chart carries the CronJob variant the
+  # DR drill runs). All load/stress/spike/soak work runs through Hyperfoil,
+  # which reports to s3gw + reports.pmon.dev.
   test:hyperfoil:load:
     desc: Run Hyperfoil load test in production (5min, reports to s3gw)
     cmds:
@@ -390,8 +390,7 @@ tasks:
       - task: _vagrant:pi-stack
         vars:
           PI_ARGS: -e @../../tests/ansible/copy/pi-versions.yml
-      # the Pis' shared Gluster volumes, as in production - the backup store's data dir among them: without it each
-      # Pi kept its own store, and a VIP on pi2 found no velero bucket (2026-10-04)
+      # the Pis' shared Gluster volumes, as in production - the backup store's data dir among them
       - cmd: cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml playbooks/setup-gluster.yml
       # the store answers on the Gluster volume, on both Pis, with every bucket (its tasks again, idempotent)
       - cmd: cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml playbooks/setup-pi-services.yml --tags versitygw -e @../../tests/ansible/copy/pi-versions.yml
@@ -560,7 +559,7 @@ tasks:
       - cmd: cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/copy/data-check.yml -e mode=seed
       # the observability data a change must keep (ClickHouse rows, Grafana dashboards, a Tempo trace, Mimir's past);
       # ClickHouse's compatibility setting and users as platform main sets them - its seed judges them as the verify
-      # does (scripts/clickhouse-expected.sh both; without them the seed expected none and production's 25.8 failed it)
+      # does (scripts/clickhouse-expected.sh both)
       - cmd: |
           set -euo pipefail
           ch=$(scripts/clickhouse-expected.sh main main)  # its own assignment: inside the here-string a failure went unseen
@@ -602,7 +601,7 @@ tasks:
       # each ref holds production's main (origin/main), and the local main the mirror clones is it
       - cmd: scripts/copy-main-current.sh ../infra:{{.INFRA_REF}} ../platform:{{.PLATFORM_REF}}
       - cmd: cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/copy/vms-ready.yml
-      # the change's images on the node before Argo sees it - a pull after the push raced Argo's own poll
+      # the change's images on the node before Argo sees it - a pull after the push would race Argo's own poll
       - cmd: scripts/vagrant-preload-images.sh ../infra ../platform {{.INFRA_REF}} {{.PLATFORM_REF}}
       # the refs the copy is to run, recorded first (their commits now): one that fails half-way is still a change's copy
       - cmd: scripts/copy-refs.sh set '{{.INFRA_REF}}' '{{.PLATFORM_REF}}'
@@ -616,7 +615,7 @@ tasks:
       # the copy as the change left it, before any check: the change's own differences from it, a check's leftovers after
       - cmd: scripts/vagrant-inventory.sh && cp .copy/vagrant-inventory.txt .copy/vagrant-inventory-after-change.txt
       # every check - or, CHECK=no, none here: a unit of several steps (scripts/copy-unit.sh) runs them ONCE, after its
-      # last step. Eleven steps each followed by the whole check were eleven times its 23 minutes (the owner, 2026-12-25)
+      # last step
       - task: '{{if eq .CHECK "no"}}_copy:checks-at-the-end{{else}}test:copy:check{{end}}'
         vars:
           INFRA_REF: '{{.INFRA_REF}}'
@@ -707,20 +706,18 @@ tasks:
     cmds:
       - cmd: scripts/upgrade-apps-merge.py
 
-  # upgrades by hand (operator 2026-11-29: the runner removed - a unit is reviewed, proven, merged and deployed by hand):
-  # upgrade:check reads what Renovate would update; upgrade:renovate opens and updates its unit pull requests (each held on
-  # the dashboard for approval); a unit is proven with test:copy:unit UNIT=<unit>, merged, its deploy tasks run, and
-  # production checked with scripts/upgrade-verify.sh
+  # upgrades by hand - a unit is reviewed, proven, merged and deployed by hand: upgrade:check reads what Renovate would
+  # update; upgrade:renovate opens and updates its unit pull requests (each held on the dashboard for approval); a unit
+  # is proven with test:copy:unit UNIT=<unit>, merged, its deploy tasks run, and production checked with
+  # scripts/upgrade-verify.sh
   upgrade:check:
     desc: "Show what Renovate would update in infra, platform and ops. Read-only: no branches, PRs or deploys."
     cmds:
       - cmd: scripts/upgrade-renovate.sh --lookup
 
-  # one wave from its branches to production in ONE fixed order (scripts/upgrade-wave.py - the owner, 2026-12-25: the
-  # order was the session's by hand, production before the test environment and waits nobody asked for): the test
-  # environment's twin first, the unit's builds green once, production's plan read and judged whole, the proof on the
-  # copy, then production line by line in the proof's order with the proof's values; every step timed, the table at
-  # the end. A one-way unit (Kubernetes' own upgrade) is refused: by hand, said to the owner first.
+  # one wave from its branches to production in ONE fixed order (scripts/upgrade-wave.py): the test environment's twin
+  # first, the unit's builds green once, production's plan read and judged whole, the proof on the copy, then production
+  # line by line in the proof's order with the proof's values; every step timed, the table at the end.
   upgrade:wave:
     desc: "PRODUCTION: a whole wave in one fixed order - UNIT=<unit> (renovate/<unit>): its test twin merged and verified first, its builds green, the proof on the copy, production in the proof's order, the ops unit, the inventory; merges as the bot; stops at the first step that fails"
     requires:
@@ -745,7 +742,7 @@ tasks:
 
   # the copy proof's step for a new Renovate image (scripts/upgrade-renovate.sh's pin - the copy runs no Renovate): it
   # starts, its config validator reads both presets, and a lookup with it reads infra, platform and ops as Forgejo serves
-  # them, logging no error (the wave-patches review, 2026-11-23: it rode a wave unproven).
+  # them, logging no error.
   # The presets read-only; the container as the operator's user (a bind mount)
   test:copy:renovate-image:
     desc: "The copy proof's step for a new Renovate image: renovate --version, its config validator on renovate/upgrade-cycle.json and renovate/apps.json, and a lookup with it against infra, platform and ops (their configs as Forgejo serves them; read-only, the bot's token from the runner's environment) that must log no error"
@@ -797,13 +794,13 @@ tasks:
       - cmd: scripts/copy-lock.sh
       # an etcd snapshot by production's etcd-backup CronJob, run now and read to its upload's OK line (scripts/etcd-backup-now.sh
       # on the copy's kubeadm VM): its images - rclone's chmod and upload among them - run for real, never left to the
-      # hourly schedule a check may miss (the wave-patches review, 2026-11-23: rclone 1.76.0 there unproven)
+      # hourly schedule a check may miss
       - cmd: vagrant ssh-config > .copy/etcd-backup-ssh-config && ETCD_BACKUP_HOST=kubeadm ETCD_BACKUP_SSH_CONFIG=.copy/etcd-backup-ssh-config scripts/etcd-backup-now.sh
       # every mesh policy selects a pod with an Istio proxy in its own namespace (scripts/mesh-policy-audit.py): the
       # namespace placement platform's render check cannot see
       - cmd: cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/copy/mesh-policy-audit.yml
       # the mesh refusing what its policies forbid, from the refused side - plain text, an account chat does not name,
-      # /api/internal/* (the istio-1.32 review, 2026-11-29: every other check passes as well when it enforces nothing)
+      # /api/internal/* (every other check passes as well when it enforces nothing)
       - cmd: cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/copy/mesh-enforced.yml
       # the stale PR env sweeper against the copy's Vault: a dead token fails it, the replaced one is renewed and purges
       # a preview prefix, a wrong CA fails it
@@ -864,8 +861,7 @@ tasks:
       - cmd: env -i HOME="$HOME" PATH="$PATH" bash -c 'cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/vagrant-only-play.yml playbooks/forgejo-doctor.yml --check'
       - cmd: env -i HOME="$HOME" PATH="$PATH" bash -c 'cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/vagrant-only-play.yml playbooks/forgejo-doctor.yml -e forgejo_orphans_expected=1'
       - cmd: env -i HOME="$HOME" PATH="$PATH" bash -c 'cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/vagrant-only-play.yml playbooks/setup-velero.yml'
-      # then side by side, the slowest lane and not the sum (in a row the checks were 23.6 minutes, measured
-      # 2026-12-25; the proof's time is the checks'): the data's backups and restores on the cluster, the
+      # then side by side, the slowest lane and not the sum: the data's backups and restores on the cluster, the
       # light checks, the Pis' own - each lane in its order
       - task: _copy:check:lanes
       # the inventory last, after every check (a check's leftovers show): production's, minus the documented left-outs;
@@ -896,7 +892,7 @@ tasks:
           [ -z "$left" ] || { echo "VMs not destroyed: $left"; exit 1; }
       # the Pis run Nexus beside their stack here (~1.3 GB, the copy's measure, and Nexus's 1 GB heap and 512 MB direct
       # memory - the Vagrant inventory's): 4 GB each; ten is Gluster's arbiter alone, no cluster: 2 GB. The copy's 2 GB
-      # Pis left Nexus no room (its tarball filled a 1 GB /tmp, 2026-11-20); the host guard reads the same variables
+      # Pis leave Nexus no room; the host guard reads the same variables
       - cmd: VAGRANT_PI_MEMORY=4096 VAGRANT_TEN_MEMORY=2048 vagrant up
       - defer: vagrant halt
       # Full Pi data-plane stack (consul → pi-services → patroni → vault-pi)
@@ -1085,8 +1081,8 @@ tasks:
 
   # a store unit in production (playbooks/store-unit.yml: the unit's pull requests ready, a running store backup waited
   # for, the store's row counts, the unit, the store checked, the apps that write to it all available); then the verify
-  # (settled and quiet, no hold after it). No write freeze and no volume snapshot (the owner, 2026-12-26): the apps run
-  # through the unit. A step that fails stops the run there.
+  # (settled and quiet, no hold after it). No write freeze and no volume snapshot: the apps run through the unit. A
+  # step that fails stops the run there.
   deploy:store-unit:
     desc: "PRODUCTION: a store unit (ScyllaDB) - UNIT=<name> UNIT_PRS=<repo>#N[,<repo>#N]; merges as the bot; the apps run through it; each wait prints when it ends"
     dir: deploy/ansible
@@ -1165,7 +1161,7 @@ tasks:
         sh: echo "{{.ROOT_DIR}}/.copy/agent-box-$(date +%Y%m%d-%H%M%S).log"
     env:
       # Ansible writes every task and its result there as it runs, with the time: the run can be read after the terminal
-      # is gone (a run that hung on 2027-01-01 left nothing to read)
+      # is gone
       ANSIBLE_LOG_PATH: "{{.LOG}}"
     cmds:
       - mkdir -p "{{.ROOT_DIR}}/.copy" && echo "the log of this run - {{.LOG}}"
@@ -1339,8 +1335,7 @@ tasks:
     cmds:
       - venv/bin/ansible-playbook -i inventory/production.yml playbooks/postgres-base-backup.yml {{.CLI_ARGS}}
 
-  # the hourly report's facts, read-only (was a session-scratch helper - operator 2026-11-23: tools live
-  # in the repo, never the scratchpad): alerts (active, pending), readiness (pods, Argo), the open pull requests
+  # the hourly report's facts, read-only: alerts (active, pending), readiness (pods, Argo), the open pull requests
   check:production:report:
     desc: "Production's alerts, its readiness (pods, Argo applications) and the org's open pull requests - read-only; a part not read: NOT READ, exit 1"
     cmds:
@@ -1636,7 +1631,7 @@ tasks:
     dir: deploy/ansible
     dotenv: ['../../.env']
     cmds:
-      # its password the inventory's, from the environment (.env) - an extra variable put it on the command line
+      # its password the inventory's, from the environment (.env) - an extra variable would put it on the command line
       - venv/bin/ansible-playbook -i inventory/production.yml playbooks/setup-pgbouncer.yml {{.CLI_ARGS}}
 
   deploy:argocd:
@@ -1692,19 +1687,17 @@ tasks:
       # the copy's VMs used: one run at a time (scripts/copy-lock.sh - a nested task shares its caller's lock)
       - cmd: scripts/copy-lock.sh
       - cmd: vagrant up
-      # deploy
       - cmd: cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml playbooks/setup-consul.yml
       - cmd: cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml playbooks/setup-pi-services.yml
       - cmd: cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml playbooks/setup-patroni.yml
       - cmd: cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml playbooks/setup-vault-pi.yml -e @vars/vault.yml -e @vars/vault-vagrant.yml
       - cmd: cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml playbooks/setup-gluster.yml
       - cmd: cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml playbooks/setup-keepalived.yml
-      # assert
       - cmd: cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/test-dual-pi.yml
       - cmd: cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/test-vault-unseal.yml
 
   test:vault-unseal:
-    desc: Test Vault auto-unseal after cold start (regressions from 2026-04-20)
+    desc: Test Vault auto-unseal after cold start
     deps: [deploy:install]
     cmds:
       # the copy's VMs used: one run at a time (scripts/copy-lock.sh - a nested task shares its caller's lock)
@@ -1724,14 +1717,12 @@ tasks:
           left=$(vagrant status --machine-readable | awk -F, '$3 == "state" && $4 != "not_created" {print $2 "=" $4}')
           [ -z "$left" ] || { echo "VMs not destroyed: $left"; exit 1; }
       - cmd: vagrant up
-      # deploy (each idempotent, final-state)
       - cmd: cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml playbooks/setup-consul.yml
       - cmd: cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml playbooks/setup-pi-services.yml
       - cmd: cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml playbooks/setup-patroni.yml
       - cmd: cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml playbooks/setup-vault-pi.yml -e @vars/vault.yml -e @vars/vault-vagrant.yml
       - cmd: cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml playbooks/setup-gluster.yml
       - cmd: cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml playbooks/setup-keepalived.yml
-      # assert
       - cmd: cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/test-dual-pi.yml
       - cmd: cd deploy/ansible && venv/bin/ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/test-vault-unseal.yml
 

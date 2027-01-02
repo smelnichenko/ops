@@ -46,8 +46,7 @@
 - name: Set the image and the socket of the account's rootless Docker
   ansible.builtin.set_fact:
     # by repository and digest alone: an image pulled by digest has no tag, and named with its tag as well the modules
-    # do not find it - the container's own comparison then took the image's variables for unwanted ones and recreated it
-    # on every run (the VM test, 2026-12-28)
+    # do not find it
     agent_box_container_image: "{{ agent_box_image_repository }}@{{ agent_box_image.split('@')[1] }}"
     agent_box_docker_host: "unix:///run/user/{{ agent_box_account.uid }}/docker.sock"
 
@@ -154,8 +153,7 @@
               agent_box_files ~ '/paca:/var/lib/agent-box/paca:ro']
              + (agent_box_readonly_mounts | map('regex_replace', '^(.*)$', '\1:\1:ro') | list) }}
         # A variable dropped from the settings above leaves the container too, which is then recreated: the module's
-        # default keeps every variable a container already has (karabas, 2026-12-28: the proxy settings outlived their
-        # removal until the container was recreated by hand). The image's own variables count as wanted.
+        # default keeps every variable a container already has. The image's own variables count as wanted.
         comparisons:
           env: strict
         docker_host: "{{ agent_box_docker_host }}"
@@ -172,8 +170,8 @@
         - not agent_box_container_started.changed
 
     # A new image leaves the previous one behind. After the container runs from the current one, every other image of
-    # the box's container is removed: the ones pulled earlier from the repository, and the agent-work tags the host
-    # built itself before. Other images (the projects' test databases) are not touched.
+    # the box's container is removed: the repository's other images, and the agent-work tags built on the host.
+    # Other images (the projects' test databases) are not touched.
     - name: List the images
       community.docker.docker_host_info:
         images: true

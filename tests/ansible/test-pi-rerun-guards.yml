@@ -4,10 +4,10 @@
 #   size and time as after the stop); Patroni started again (whatever happened) and back to streaming, the same run
 #   passes on pi2 and leaves its database port (PgBouncer's) as it was; with PgBouncer stopped it is refused, the
 #   port kept.
-#   setup-consul with every config's key drifted from the one Consul runs (the old playbook's leftover): the live key
-#   written back, each server restarted one at a time and Patroni paused around each - sampled every 0.2 s on each
-#   server: no two agents down together, Patroni paused whenever one is down - no failover, resumed; then on the
-#   converged cluster: the same key, no server restarted.
+#   setup-consul with every config's key drifted from the one Consul runs: the live key written back, each server
+#   restarted one at a time and Patroni paused around each - sampled every 0.2 s on each server: no two agents down
+#   together, Patroni paused whenever one is down - no failover, resumed; then on the converged cluster: the same key,
+#   no server restarted.
 #   setup-patroni with its config, then its unit, hand-edited on both Pis: the config reloaded (Patroni's PID kept),
 #   the unit restarted one node at a time paused (PIDs new) - Postgres never restarted, roles and timelines unchanged,
 #   not paused after.
@@ -155,11 +155,10 @@
           data untouched ({{ _after.stdout }}); running -> passed, the database port kept
           ({{ _db_after.stdout_lines | join(', ') }}); PgBouncer stopped -> refused, the port kept
 
-# setup-consul with every config's key drifted from the one Consul runs (as the old playbook left them: a new key
-# written each run, which Consul ignores after its first start) and no record of the config Consul loaded (the old
-# playbook kept none - production's first run reads its restart by the clock): the live key written back, each server
-# restarted alone (no two down together), Patroni paused around each (no failover) and resumed. Then a re-run on the
-# converged cluster: nothing restarted (its record says current), the key kept.
+# setup-consul with every config's key drifted from the one Consul runs (Consul ignores a key written after its first
+# start) and no record of the config Consul loaded (the run then reads its restart by the clock): the live key written
+# back, each server restarted alone (no two down together), Patroni paused around each (no failover) and resumed. Then
+# a re-run on the converged cluster: nothing restarted (its record says current), the key kept.
 - name: Consul - every config's key drifted; the live key and Patroni's state before
   hosts: pi1,pi2,target
   become: true
@@ -198,10 +197,9 @@
         regexp: '^encrypt = '
         line: 'encrypt = "{{ _drift_key.stdout }}"'
 
-    # production's Consul as the old playbook left it (pi1, read 2026-10-08): its HTTP API on every address, no ports
-    # block (Serf WAN on 8302), and UFW opening RPC, Serf LAN and WAN and HTTP to Anywhere, IPv4 and IPv6, each with
-    # its comment - the narrow rules today's playbook writes absent. Whether its deletes remove those commented rules,
-    # both families, is what this proves
+    # the open state: Consul's HTTP API on every address, no ports block (Serf WAN on 8302), and UFW opening RPC, Serf
+    # LAN and WAN and HTTP to Anywhere, IPv4 and IPv6, each with its comment - the narrow rules the playbook writes
+    # absent. Whether its deletes remove those commented rules, both families, is what this proves
     - name: Production's listeners - HTTP on every address
       ansible.builtin.lineinfile:
         path: /etc/consul.d/consul.hcl
@@ -251,8 +249,8 @@
       failed_when: _prod_ufw.stdout | int != 12
       when: inventory_hostname in groups['pis']
 
-    # with the record a build by today's playbook leaves, the key written back is the config Consul loaded: nothing to
-    # restart - production has no record yet
+    # with the record a build by the playbook leaves, the key written back is the config Consul loaded: nothing to
+    # restart
     - name: No record of the config Consul loaded (as production, from the old playbook)
       ansible.builtin.file:
         path: /var/lib/config-loaded/consul.sha256
@@ -343,8 +341,7 @@
       register: _live_after
       changed_when: false
 
-    # production's transition: the open rules gone in both families, the narrow ones there, HTTP and DNS on the node
-    # itself, nothing on Serf WAN
+    # the open rules gone in both families, the narrow ones there, HTTP and DNS on the node itself, nothing on Serf WAN
     - name: The firewall and the listeners after
       ansible.builtin.shell:
         executable: /bin/bash
@@ -407,8 +404,8 @@
       changed_when: false
 
     # each server down from its agent's stop until its own samples see it up again: no two overlap, and the other
-    # servers saw Patroni paused just before and just after (the old handler restarted all three at once; without
-    # the pause, nothing held Patroni's leader while its agent was away)
+    # servers saw Patroni paused just before and just after (without the pause, nothing holds Patroni's leader while its
+    # agent is away)
     - name: One at a time, Patroni paused around each - judged from the samples
       ansible.builtin.command:
         cmd: python3 -c "{{ judge }}"
@@ -614,9 +611,9 @@
       changed_when: false
       failed_when: _rpc_peer.stdout != 'open'
 
-# a run limited to one server (pi2) keeps the key the others run - it found none among the run's hosts and wrote an
-# empty one - and a restart left pending there (the agent's record of its loaded config stale, as after a run cut
-# short between writing and restarting) is done; the servers outside the run are not touched
+# a run limited to one server (pi2) keeps the key the others run, and a restart left pending there (the agent's record
+# of its loaded config stale, as after a run cut short between writing and restarting) is done; the servers outside the
+# run are not touched
 - name: Consul before the limited run - a restart pending on pi2
   hosts: pi1,pi2,target
   become: true
@@ -675,7 +672,7 @@
           {{ 'restarted (its pending config)' if inventory_hostname == 'pi2' else 'not restarted (outside the run)' }}
 
 # a server rebuilt alone (its agent stopped, its config without a key) gets the key the others run - read from them,
-# not generated (it wrote "" before); Patroni paused meanwhile (pi2's own agent away)
+# not generated; Patroni paused meanwhile (pi2's own agent away)
 - name: Consul on pi2 rebuilt - Patroni paused first
   hosts: pi1
   become: true
@@ -751,7 +748,7 @@
       changed_when: true
 
 # Patroni paused by someone else (an operator's maintenance) and a Consul restart pending on pi2: refused - the run's
-# resume would have ended that pause - and left paused
+# resume would end that pause - and left paused
 - name: Someone else's pause - Patroni paused
   hosts: pi1
   become: true
@@ -823,7 +820,7 @@
 # router_id (its config changed and reloaded by hand), the re-run writes the config back and the running one follows
 # setup-patroni on a cluster whose config, then whose unit, differs from what the playbook writes: the config change
 # reloaded (Patroni's PID kept), the unit change restarted one node at a time paused - either way Postgres never
-# restarted, no failover, the cluster resumed (it restarted both Patronis at once, unpaused: both Postgres down)
+# restarted, no failover, the cluster resumed
 - name: Patroni's config hand-edited on both Pis; Patroni and Postgres before
   hosts: pi1,pi2
   become: true
@@ -1135,8 +1132,7 @@
           {{ _ka_router.stdout }}{{ ' (was drift-pi1)' if inventory_hostname == 'pi1' else '' }}
 
 # setup-vault-pi with a change to apply on both Pis (Vault's record of its loaded config stale): each Vault restarted one at a time,
-# unsealed before the next (both at once sealed both), one active after; and no unseal shares left on the controller
-# (a fetch left every share in its /tmp)
+# unsealed before the next (both at once seals both), one active after; and no unseal shares left on the controller
 - name: Vault before - a restart pending on both Pis
   hosts: pi1,pi2
   become: true

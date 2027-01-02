@@ -2,14 +2,12 @@
 # setup-velero.yml's offsite git mirror on ten: every repository of the Forgejo organisation production's GitOps
 # repository lives in, pushed daily to a repository of its own on the Pis' backup volume - a backup that KEEPS what it
 # held. Forgejo read with a token of read:repository, read:organization and read:user alone, minted BY the mirror's own
-# non-admin reader (git-mirror, made anew at each new token - never adopted: Forgejo's sign-up was open until
-# 2026-11-15; a team of the organisation's gives it code read on every repository; never the admin's token - operator
-# 2026-10-20: no admin account in any automation - nor its password, which sat in the old origin URL); the token
-# proven from a file of its own before the sync's is replaced; every run reads back that it reaches every repository
-# the organisation has (the admin's count) and pushes to none. The push key is the mirror's own, authorized on both
-# Pis for the gate alone, from ten alone
-# - the gate (the key's forced command) the only thing it runs there: check, init, refs, git-receive-pack, last-success,
-# each checked and bounded.
+# non-admin reader (git-mirror, made anew at each new token - never adopted; a team of the organisation's gives it code
+# read on every repository; never the admin's token nor its password); the token proven from a file of its own before
+# the sync's is replaced; every run reads back that it reaches every repository the organisation has (the admin's count)
+# and pushes to none. The push key is the mirror's own, authorized on both Pis for the gate alone, from ten alone - the
+# gate (the key's forced command) the only thing it runs there: check, init, refs, git-receive-pack, last-success, each
+# checked and bounded.
 #
 # The daily sync runs here for real: real git against a local stand-in for Forgejo (bare repositories under $W/forgejo,
 # its API from a curl stub reading them), an ssh stub that runs the rendered gate as sshd would (the asked command in
@@ -343,8 +341,8 @@ check("the script root's 0755 (its user cannot rewrite it); the timer enabled an
       (script_t["ansible.builtin.copy"]["owner"], script_t["ansible.builtin.copy"]["group"], script_t["ansible.builtin.copy"]["mode"],
        timer_t["ansible.builtin.systemd"]["enabled"], timer_t["ansible.builtin.systemd"]["state"]), ("root", "root", "0755", True, "started"))
 # the run now - tasks/offsite-mirror-run.yml, the deploy's once, the copy check's twice: a run going waited out (it
-# began before - the replaced script, the pushes before a VIP move: joined, its clean end passed for this run's), this
-# run's start, systemctl start
+# began before - the replaced script, the pushes before a VIP move: joined, its clean end would pass for this run's),
+# this run's start, systemctl start
 RUN = "deploy/ansible/playbooks/tasks/offsite-mirror-run.yml"
 run_tasks = {t["name"]: t for t in ytasks(yload(RUN))}
 wait_t = run_tasks["A run already going waited out - it began before, its result none of this run's - then this run's start"]

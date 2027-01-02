@@ -95,8 +95,7 @@ set_var(KUBEADM, "gateway_api_version", back_gw)
 rc, out = run("defaults-follow-production", PUSH("renovate/x"))
 check(f"defaults-follow-production, the Gateway API moved BACK ({prod_gw} -> {back_gw}) on a branch's push: fails, said",
       (rc == 0, "moves it BACK, below production" in out), (False, True))
-# a pre-release (Cilium 1.21's, the owner's single exception of 2026-12-25): by their numbers alone 1.21.0 was below
-# 1.21.0-pre.5 and 1.21.0-rc.0 below both, so the unit that takes production on from its pre-release was "moved BACK"
+# a pre-release (Cilium 1.21's) is below its release, as semver orders it
 INVENTORY = os.path.join(W, "tests/ansible/copy/prod-inventory.txt")
 def production_runs(pattern, *lines):
     """Production's inventory with the lines matching `pattern` replaced by these."""

@@ -65,8 +65,7 @@ r, reads, el = run({"NOT_READY": "1"}, seconds=2, delay=0.2)
 check("never Ready: fails at its deadline, saying why", r.returncode == 1 and el < 30 and "Ready=False" in r.stdout,
       f"rc {r.returncode}, {el:.1f} s: {r.stdout}{r.stderr}")
 # the budget is time, not a count of tries: the API server refuses for 3 s (each try fails at once, many more of them than
-# the budget has seconds), then answers, 11 s before the deadline. Fifteen refusals raced a 4 s deadline before - 3 to 4 s,
-# the clock read in whole seconds: 2.4 s on an idle node, past it on a loaded ten (main red, 2026-12-11)
+# the budget has seconds), then answers, 11 s before the deadline.
 r, reads, _ = run({"REFUSE_FOR": "3"}, seconds=15, delay=0.02)
 check("refusals for 3 s of the deadline: a time budget, not a count", r.returncode == 0 and reads > 2,
       f"rc {r.returncode}, {reads} reads: {r.stdout}{r.stderr}")

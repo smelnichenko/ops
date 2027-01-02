@@ -554,7 +554,7 @@
       block:
         # judged by whether they are enabled (setup-pi-backups and setup-pi-restore-check enable them; this play never
         # disables them): a run again after one that stopped them still starts them at its end. A timer a host has not
-        # (not-found: the copy's Pis have neither - the first rehearsal failed on it, 2026-11-28) is left alone
+        # (not-found: the copy's Pis have neither) is left alone
         - name: The Consul-locked jobs' timers - enabled here or not
           ansible.builtin.command:
             argv: [systemctl, is-enabled, "{{ item }}.timer"]

@@ -34,7 +34,7 @@ for name, ok in (("an ERROR quoting a value: said", "invalid input syntax for ty
                  ("the value it quotes not", "A-CLIENT-SECRET" not in msg)):
     fails += not ok
     print(f"{'PASS' if ok else 'FAIL'} {name}" + ("" if ok else f": {msg}"))
-# a value with a quote inside: masked to the end of the line (a mask to the next quote let its tail through)
+# a value with a quote inside: masked to the end of the line (a mask to the next quote would let its tail through)
 stderr = ["psql:/var/backups/patroni-first-install/keycloak.sql:812: ERROR:  invalid input syntax for type json: "
           "\"{\"secret\":\"A-SECRET-TAIL\"}\""]
 msg = render(task["ansible.builtin.assert"]["fail_msg"],

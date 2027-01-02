@@ -1,8 +1,7 @@
 #!/bin/bash
-# setup-kubeadm's Helm: a pinned release - ten's own (v3.20.0: its binary's sha256 read on ten 2026-10-08, equal to that
-# release's) - downloaded bounded, its sha256 checked before anything is installed, on amd64 alone; never a script from
-# a branch piped to bash (get-helm-3 on main: the copy's kubeadm VM, made at each full run, got whatever it installed).
-# Its script run with curl, uname and install stubbed: a tarball whose sum differs installs nothing and fails.
+# setup-kubeadm's Helm: a pinned release - ten's own - downloaded bounded, its sha256 checked before anything is
+# installed, on amd64 alone; never a script from a branch piped to bash. Its script run with curl, uname and install
+# stubbed: a tarball whose sum differs installs nothing and fails.
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 PY=python3

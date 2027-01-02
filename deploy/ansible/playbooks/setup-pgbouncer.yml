@@ -28,7 +28,7 @@
     # Path to the auth_user secret (for auth_query against Patroni)
     auth_secret_dir: /etc/pgbouncer
     # Databases to expose. Each gets a [databases] entry pointing at
-    # HAProxy. App-side DSN switches from :5000 → :6432.
+    # HAProxy. The apps' DSN names :6432, not :5000.
     databases:
       - {name: forgejo, user: forgejo}
       - {name: keycloak, user: keycloak}
@@ -56,7 +56,7 @@
     #
     # Both Pis must share the same password — they all log into the
     # same Patroni role. Generate once on the first Pi of the play that is up
-    # (run_once - not pi1: down, it failed the converge on both), distribute to the rest.
+    # (run_once), distribute to the rest.
     - name: Generate pgbouncer auth_user password once (idempotent)
       ansible.builtin.shell: |
         set -eo pipefail
@@ -90,9 +90,9 @@
       no_log: true
 
     # the superuser's password on stdin; the role's sent as a SCRAM-SHA-256 verifier made here from its file (the
-    # postgres user's, 0600) - Postgres logs a failed statement's text (log_min_error_statement), and the password
-    # would be in it - read by psql from its environment and quoted by the server (format %L): neither on a command
-    # line (any local user reads those) nor templated into this root shell, where a quote in either broke out of the SQL
+    # postgres user's, 0600) - Postgres logs a failed statement's text (log_min_error_statement), and the password would
+    # be in it - read by psql from its environment and quoted by the server (format %L): neither on a command line (any
+    # local user reads those) nor templated into this root shell, where a quote in either breaks out of the SQL
     - name: Provision auth_user role + lookup function in Patroni (run_once)
       ansible.builtin.shell:
         executable: /bin/bash
@@ -215,9 +215,6 @@
         port: "{{ pgbouncer_listen_port }}"
         timeout: 30
 
-    # Smoke-test: read the actual postgres superuser password from
-    # Pi Vault (where the seed playbook stored it) and verify a
-    # round-trip through PgBouncer→HAProxy→Patroni.
     # No smoke-test of the auth path here — any synthetic query would
     # need credentials we'd rather not surface in the playbook. The
     # `wait_for: port=6432` above proves the listener is up; full

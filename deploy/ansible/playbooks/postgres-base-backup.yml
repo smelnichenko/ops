@@ -66,7 +66,7 @@
         or (pg_major | default('') | length > 0 and (_server_version.stdout | int) // 10000 != (pg_major | int))
 
     # a record written first and its WAL file named, then the switch: on an idle server pg_switch_wal() closes nothing and
-    # names the file still open - never archived, waited on in vain (25-versitygw, 2026-10-14); and an archive_timeout
+    # names the file still open - never archived, waited on in vain; and an archive_timeout
     # switch between a record and the switch leaves an empty file open. The file holding the record is closed either
     # way - by this switch or the timeout's - and is the one waited for
     - name: A WAL record written on it, its file switched - the one waited for

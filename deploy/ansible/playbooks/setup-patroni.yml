@@ -2,7 +2,6 @@
 # Install Patroni for automatic Postgres failover
 #
 # Uses Consul as DCS. Manages Postgres on pi1 and pi2.
-# Replaces the manual streaming replication setup.
 #
 # Prerequisites:
 #   - Consul cluster running (setup-consul.yml)
@@ -28,8 +27,8 @@
     pg_repl_password: "{{ postgres_replication_password }}"
 
   tasks:
-    # an empty one (a key missing from .env - POSTGRES_REPLICATION_PASSWORD was) would be written into patroni.yml and
-    # reloaded: replication, or every login, broken
+    # an empty one (a key missing from .env) would be written into patroni.yml and reloaded: replication, or every
+    # login, broken
     - name: The credentials are all there
       ansible.builtin.assert:
         that:
@@ -52,7 +51,7 @@
         state: present
 
     # vars/patroni.yml's version, only where Patroni is missing: a running cluster is moved by upgrade-patroni.yml,
-    # paused meanwhile (unpinned, a fresh install took pip's newest - the Vagrant copy ran 4.1.5 beside ten's 4.1.0)
+    # paused meanwhile
     - name: Is Patroni installed
       ansible.builtin.command: /usr/local/bin/patroni --version
       register: _patroni_installed
@@ -176,9 +175,8 @@
       register: patroni_unit_state
 
     # A first install is only a node Patroni never had: no unit file yet, and no patroni.dynamic.json (Patroni's own
-    # file) in the data directory. Only then is the data cleared for Patroni's bootstrap (or a replica's clone). The
-    # gate was "the unit is not active": a re-run while Patroni was stopped - during an incident, exactly when it is
-    # run - cleared that Pi's databases (Forgejo's, Keycloak's).
+    # file) in the data directory. Only then is the data cleared for Patroni's bootstrap (or a replica's clone). A
+    # Patroni that is only stopped is none: its data is that Pi's databases (Forgejo's, Keycloak's).
     - name: Patroni's unit installed here before
       ansible.builtin.stat:
         path: /etc/systemd/system/patroni.service
@@ -208,7 +206,7 @@
         - not _patroni_first_install | bool
         - patroni_unit_state.status.ActiveState | default('') != 'active'
 
-    # on disk, not in /tmp (tmpfs: a reboot before the restore lost it); written aside and kept only when complete;
+    # on disk, not in /tmp (tmpfs: a reboot before the restore loses it); written aside and kept only when complete;
     # root's alone (the realm's keys and secrets, every credential hash). Data there without a Postgres answering is
     # never cleared undumped: the run refuses
     - name: Dump Keycloak DB before Patroni takes over (pi1)
@@ -299,10 +297,10 @@
 
 
 # A re-run that changed Patroni's config or unit (a password from .env, a hand edit) applies it without both Postgres
-# going down: it restarted Patroni on both Pis at once, unpaused - Patroni stops Postgres when it stops, both went down
-# together and raced for leader. A config change is reloaded (HUP: Patroni re-reads it); a unit change restarts one node
-# at a time, the cluster paused (Postgres untouched), the replicas first, each gated on the primary answering through
-# HAProxy. A first install starts Patroni on what it wrote: nothing to apply.
+# going down: Patroni stops Postgres when it stops, so both restarted at once, unpaused, go down together and race for
+# leader. A config change is reloaded (HUP: Patroni re-reads it); a unit change restarts one node at a time, the cluster
+# paused (Postgres untouched), the replicas first, each gated on the primary answering through HAProxy. A first install
+# starts Patroni on what it wrote: nothing to apply.
 - name: A changed config reloaded, a changed unit restarted one node at a time - the cluster paused
   hosts: pi1,pi2
   become: true
@@ -566,7 +564,7 @@
 
     # Forgejo's and Keycloak's own roles owning their databases - before their configs name them (setup-pi-services.yml
     # refuses a login that cannot use its database) and before a waiting dump's restore: a first install made the roles,
-    # its dump's tables are theirs - a cluster without them failed the restore whole
+    # its dump's tables are theirs - a cluster without them fails the restore whole
     - name: Forgejo's and Keycloak's own roles
       ansible.builtin.include_tasks: tasks/app-db-owner.yml
 
@@ -590,8 +588,7 @@
 
   tasks:
     # 5-min budget — pg_basebackup on a fresh Pi can take 2-3 min to
-    # copy the whole cluster; earlier 150s budget timed out right before
-    # the replica reached streaming.
+    # copy the whole cluster.
     - name: Poll cluster until all members are running
       ansible.builtin.shell: |
         set -eo pipefail
@@ -626,9 +623,9 @@
   gather_facts: false
 
   tasks:
-    # the port setup-pi-services.yml picks too - PgBouncer (:6432) where it runs, else HAProxy (:5000): this play set
-    # :5000 always, so each re-run moved Forgejo and Keycloak off PgBouncer and the next setup-pi-services moved them
-    # back, a restart each time (production runs PgBouncer - read 2026-10-05)
+    # the port setup-pi-services.yml picks too - PgBouncer (:6432) where it runs, else HAProxy (:5000): :5000 always
+    # would move Forgejo and Keycloak off PgBouncer at each re-run, and the next setup-pi-services would move them back,
+    # a restart each time (production runs PgBouncer)
     - name: Is PgBouncer running here
       ansible.builtin.systemd:
         name: pgbouncer
@@ -663,7 +660,7 @@
       diff: false  # a unit still holding its passwords inline (production's) has KC_DB_PASSWORD two lines below
       register: _keycloak_cfg
       # its restart in the play after this one, both Pis in it (tasks/keycloak-restart.yml): the Pi without the VIP
-      # first, guarded, recorded - restarted here one Pi at a time, the VIP's went first, unguarded, unrecorded
+      # first, guarded, recorded
       notify: [Database port changed]
 
     # the restarts now, on this Pi, before its waits below (and before the next Pi: serial)
@@ -687,8 +684,7 @@
     # are wiped. Forgejo migrates the schema on first connect, but no admin
     # user is recreated automatically. Re-create it here on the primary if
     # missing so downstream tests / GUI access works.
-    # on this batch's own Pi (serial: each Pi in turn; idempotent - made only where missing): pinned to pi1, the
-    # second batch failed while pi1 was down
+    # on this batch's own Pi (serial: each Pi in turn; idempotent - made only where missing)
     - name: Forgejo's admin, where it is missing (post-Patroni)
       ansible.builtin.import_tasks: tasks/forgejo-admin.yml
       run_once: true
@@ -740,7 +736,7 @@
       changed_when: true
 
     # recorded once restarted (tasks/forgejo-recorded.yml): setup-pi-services' next run compares with it - unrecorded,
-    # it read this restart's new HOST as a restart still pending
+    # it would read this restart's new HOST as a restart still pending
     - name: Forgejo's unit and config recorded as it runs them
       listen: Restart Forgejo
       ansible.builtin.include_tasks:
@@ -762,7 +758,6 @@
 
 # ─── Verify cluster ──────────────────────────────────────────────────────────
 - name: Verify Patroni cluster
-  # each Pi checked (pinned to pi1, the check was skipped without a word while pi1 was down)
   hosts: pis
   become: true
   gather_facts: false

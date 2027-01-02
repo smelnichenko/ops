@@ -1,6 +1,5 @@
 # A part of ci-bot's cases: run by drive.py (exec'd in its globals - its fakes, fixtures and helpers), one part a
-# harness (ci-bot, -2, -3, -4), so the suite runs the four side by side - in one, its ~45 playbook runs in a row were
-# the unit step's critical path (930 s of its 961 in CI, pipeline 1260). Each part resets the fakes it reads.
+# harness (ci-bot, -2, -3, -4), so the suite runs the four side by side. Each part resets the fakes it reads.
 # ── a failure after a mint, each from production's state: the new tokens deleted again, Vault unchanged ───────────
 for label, fault in (
         ("the second token's mint fails", {"method": "POST", "path": "/users/woodpecker-ci/tokens$", "status": 500,

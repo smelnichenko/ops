@@ -1,10 +1,9 @@
 #!/bin/bash
 # A regex in a template ({{ }} in a value - set_fact, vars, a module argument) is written with single backslashes: in a
 # template Ansible keeps a string literal's backslash escapes as written, so '^\\s*0\\s*$' (as a folded or plain YAML
-# scalar holds it) is a backslash and an s to the regex and matches nothing - setup-gluster's list of the services to
-# stop before a fresh-install migration was always empty. (A conditional - when, until, failed_when, that - reads the
-# escapes as Jinja does; both forms work there.) Named: a string literal holding \\ before a regex character in a
-# template; and setup-gluster's list rendered as Ansible renders it.
+# scalar holds it) is a backslash and an s to the regex and matches nothing. (A conditional - when, until, failed_when,
+# that - reads the escapes as Jinja does; both forms work there.) Named: a string literal holding \\ before a regex
+# character in a template; and setup-gluster's list rendered as Ansible renders it.
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 PY=python3

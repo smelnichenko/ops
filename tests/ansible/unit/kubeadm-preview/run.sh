@@ -2,10 +2,9 @@
 # upgrade-kubeadm.yml's preview (--check) as the playbook holds it, run by ansible-playbook --check on localhost: the
 # tasks that run in a preview (check_mode: false) answered as the node would - the cluster at the version before
 # (the upgrade to come) or at the target already (a run cut short after the kubelet's restart) - every other module
-# a no-op that check mode skips as it skips the real one. Both previews end cleanly: the cut-short one went on to the
-# proofs, which check mode skips, and failed on their skipped results - production's preview (the ledger wants one
-# before the playbooks) could never pass after such a run. Before a minor with an etcd floor the preview has read
-# etcd's version: it names the move that would come first, and ends refused on an answer that is no version.
+# a no-op that check mode skips as it skips the real one. Both previews end cleanly (check mode skips the proofs).
+# Before a minor with an etcd floor the preview has read etcd's version: it names the move that would come first, and
+# ends refused on an answer that is no version.
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 AP=$(command -v ansible-playbook || echo deploy/ansible/venv/bin/ansible-playbook)

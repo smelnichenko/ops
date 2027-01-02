@@ -28,8 +28,8 @@ for h in tolerates rebuilds destroys clean; do
          "$rc $(grep -c "FENCED: $h reached" <<< "$out")" "1 1" ;;
   esac
 done
-# each harness started with its signals at their defaults: a runner started with INT ignored (a background job, a
-# nohup) passed it on, and bash cannot trap a signal ignored on entry - a harness's stop cases passed on nothing
+# each harness started with its signals at their defaults, also by a runner started with INT ignored (a background job,
+# a nohup): bash cannot trap a signal ignored on entry
 mkdir -p "$W/suite-int/traps"
 printf '#!/bin/bash
 trap "exit 0" INT
@@ -38,16 +38,14 @@ exit 1
 ' > "$W/suite-int/traps/run.sh"
 out=$( (trap '' INT; env -u FENCE bash tests/ansible/unit/run.sh "$W/suite-int") 2>&1); rc=$?
 check "a runner started with INT ignored: each harness gets it at its default (its trap runs)" "$rc" 0
-# what a harness leaves in its temp directory goes with it: each runs with a TMPDIR of its own, removed after it (eleven
-# left Python temp directories in /tmp - RAM here - on every run)
+# what a harness leaves in its temp directory goes with it: each runs with a TMPDIR of its own, removed after it
 mkdir -p "$W/suite-tmp/leaks" "$W/tmproot"
 printf '#!/bin/bash\nmktemp -d > /dev/null; mktemp > /dev/null\nexit 0\n' > "$W/suite-tmp/leaks/run.sh"
 out=$(TMPDIR="$W/tmproot" env -u FENCE bash tests/ansible/unit/run.sh "$W/suite-tmp" 2>&1); rc=$?
 check "a harness leaving temp files: gone with it, nothing left in the caller's temp directory" \
   "$rc $(ls -A "$W/tmproot" | wc -l)" "0 0"
-# harnesses run side by side, UNIT_JOBS at a time (CI's container has 4 CPUs; one by one the suite outgrew Woodpecker's
-# 60 min limit, 2026-10-20): four that each wait until all four have started pass only when run at once - one by one,
-# each gives up after 5 s
+# harnesses run side by side, UNIT_JOBS at a time: four that each wait until all four have started pass only when run at
+# once - one by one, each gives up after 5 s
 mkdir -p "$W/suite-par" "$W/meet"
 for h in a b c d; do
   mkdir -p "$W/suite-par/$h"
@@ -82,14 +80,13 @@ line=$(grep -E '^-- burns: ' <<< "$out")
 wall=$(sed -E 's/^-- burns: ([0-9]+) s, .*/\1/' <<< "$line"); cpu=$(sed -E 's/.*, ([0-9]+) s CPU$/\1/' <<< "$line")
 check "a harness burning 1.2 s of CPU and sleeping 1 s: its time line says at least 2 s, at least 1 s CPU, less CPU than clock" \
   "$rc $([ "${wall:-0}" -ge 2 ] && [ "${cpu:-0}" -ge 1 ] && [ "${cpu:-0}" -lt "${wall:-0}" ] && echo ok || echo "bad: $line")" "0 ok"
-# UNIT_JOBS=1: one by one, as before - the four that wait for each other fail
+# UNIT_JOBS=1: one by one - the four that wait for each other fail
 rm -f "$W/meet"/*
 out=$(UNIT_JOBS=1 env -u FENCE bash tests/ansible/unit/run.sh "$W/suite-par" 2>&1); rc=$?
 check "UNIT_JOBS=1: one at a time (the waiting four do not meet)" "$rc $(grep -c ' alone$' <<< "$out")" "1 4"
 out=$(UNIT_JOBS=0 env -u FENCE bash tests/ansible/unit/run.sh "$W/suite-tmp" 2>&1); rc=$?
 check "UNIT_JOBS not a positive number: refused" "$rc $(grep -c 'UNIT_JOBS' <<< "$out")" "1 1"
-# a harness whose runner is killed before it records a verdict (OOM, a stray kill): the suite fails, naming it - the
-# runner printed the harnesses up to it and passed on the rest unread
+# a harness whose runner is killed before it records a verdict (OOM, a stray kill): the suite fails, naming it
 mkdir -p "$W/suite-lost/a-killed" "$W/suite-lost/b-clean"
 printf '#!/bin/bash\nkill -9 $PPID\nsleep 1\nexit 0\n' > "$W/suite-lost/a-killed/run.sh"
 printf '#!/bin/bash\necho fine\nexit 0\n' > "$W/suite-lost/b-clean/run.sh"

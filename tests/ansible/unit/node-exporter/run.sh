@@ -68,7 +68,7 @@ check("the binary replaced only on another version",
 check("the unpack reads the checked file, not the URL",
       tasks["Unpack node_exporter"]["ansible.builtin.unarchive"]["src"], "{{ _node_exporter_tmp.path }}/{{ node_exporter_archive_name }}")
 # smartctl_exporter's download as node_exporter's: get_url against its pinned sha256 (unarchive from a URL checks
-# nothing), the unpack reading the checked file; both downloads retried (one GitHub 618 ended a copy build, 2026-12-01)
+# nothing), the unpack reading the checked file; both downloads retried
 sget = tasks["Download smartctl_exporter, its checksum checked"]["ansible.builtin.get_url"]
 check("smartctl_exporter's download checked against its pinned sha256", env.from_string(sget["checksum"]).render(**v),
       "sha256:" + v["smartctl_exporter_sha256"])

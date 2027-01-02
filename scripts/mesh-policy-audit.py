@@ -5,8 +5,7 @@ platform's CI (.woodpecker/mesh-selectors.py) sees every chart's pods but not wh
 workload that runs elsewhere (ClickHouse's, rendered in production and test while ClickHouse runs in schnappy-infra)
 passes there. This reads the cluster: for every AuthorizationPolicy and PeerAuthentication with a selector, the pods it
 selects in its own namespace and how many of them carry istio-proxy (a container, or a native sidecar: an init
-container that restarts always). One selecting none is enforced by nothing (2026-11-18: eight were, PostgreSQL's among
-them); one selecting a pod without a proxy leaves that pod open (a CNPG instance started without injection: its 5432
+container that restarts always). One selecting none is enforced by nothing; one selecting a pod without a proxy leaves that pod open (a CNPG instance started without injection: its 5432
 unguarded while its peer's policy holds). Read three times, READ_GAP seconds apart: only a policy failing every read
 fails - a pod between its deletion and its new one (a StatefulSet's roll) is no finding. A policy attached by targetRef
 (none today) is named, not judged. Read-only.

@@ -27,14 +27,14 @@
 #            exit 1 with no such list (copy-follow.sh reads it: whose commits moved them).
 #   drop     the copy destroyed (vagrant-libvirt deletes a domain's snapshots first), the record gone: the next run builds.
 #   disk     the host's free space on libvirt's pool against COPY_DISK_NEED_GB (exit 1 short).
-# Stale: no proven record (its age is no reason: nothing in a halted copy ages - the owner, 2026-12-25; what moved is
-# read below); production's inventory lines the base holds
-# (os, k8s, pkg, containerd-unit, pi, kube-system's helm releases) or the Pis' versions as the run read them differ from
-# the build's; the files that build the base differ (the Vagrantfile, deploy/ansible - untracked files too - the Pis' apt
-# pins and their script, the Taskfile's _copy:base, _vagrant:pi-* and test:copy:build); a domain or its snapshot gone, or
-# another domain under a machine's name; the host's disk short; COPY_SNAPSHOT=off (never saved, every run builds). The
-# machines are the Vagrantfile's; the domains by the UUIDs vagrant holds (.vagrant/machines/<m>/libvirt/id) - never by a
-# name another checkout's VMs could carry. A hash that cannot be computed fails closed (stale, NOT SAVED).
+# Stale: no proven record (its age is no reason: nothing in a halted copy ages; what moved is read below); production's
+# inventory lines the base holds (os, k8s, pkg, containerd-unit, pi, kube-system's helm releases) or the Pis' versions
+# as the run read them differ from the build's; the files that build the base differ (the Vagrantfile, deploy/ansible -
+# untracked files too - the Pis' apt pins and their script, the Taskfile's _copy:base, _vagrant:pi-* and
+# test:copy:build); a domain or its snapshot gone, or another domain under a machine's name; the host's disk short;
+# COPY_SNAPSHOT=off (never saved, every run builds). The machines are the Vagrantfile's; the domains by the UUIDs
+# vagrant holds (.vagrant/machines/<m>/libvirt/id) - never by a name another checkout's VMs could carry. A hash that
+# cannot be computed fails closed (stale, NOT SAVED).
 #
 # Usage: scripts/copy-snapshot.sh begin | based | save | proven | revert | forget <why> | used | layered | unused |
 #                                 status | changed | drop | disk

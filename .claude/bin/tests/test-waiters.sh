@@ -91,7 +91,7 @@ status failure "2026-01-01T00:00:00Z"
 out=$(ci_wait o/r "$sha" 10 2>&1); rc=$?
 [[ $rc == 1 ]] && pass "a standing verdict is reported at once" || fail "a standing verdict is reported at once" "rc=$rc: $out"
 
-# Renovate's stability-days alone (its pipeline never created - 2026-11-19): Forgejo's combined state "success", but no
+# Renovate's stability-days alone (its pipeline never created): Forgejo's combined state "success", but no
 # CI ran - never a success; no Woodpecker error either here: it keeps waiting
 printf '{"state":"success","statuses":[{"context":"renovate/stability-days","status":"success","target_url":"http://renovate/","updated_at":"%s"}]}' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$scratch/api/status.json"
 cat > "$scratch/wp-none" <<'EOF'
@@ -131,7 +131,7 @@ chmod +x "$scratch/wp-errors"
 out=$(CI_WAIT_NONE_GRACE=2 CI_WAIT_PIPELINE_ROWS="$scratch/wp-errors" ci_wait o/r "$sha" 60 2>&1); rc=$?
 [[ $rc == 1 && $out == *"pipeline 344 error: go-yaml load error"* ]] && pass "a pipeline error as Postgres answers it ends the wait" \
     || fail "a pipeline error as Postgres answers it ends the wait" "rc=$rc: $out"
-# the database the rows come from: Woodpecker's Postgres (the SQLite file stopped 2026-11-01 - no error was ever found)
+# the database the rows come from: Woodpecker's Postgres
 grep -q 'kubectl -n woodpecker exec woodpecker-postgres-1' "$here/forgejo-ci-wait" && ! grep -q 'sqlite3' "$here/forgejo-ci-wait" \
     && pass "the rows read from Woodpecker's Postgres, never the stale SQLite file" \
     || fail "the rows read from Woodpecker's Postgres, never the stale SQLite file" "sqlite3 still read"

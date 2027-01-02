@@ -1,8 +1,8 @@
 ---
 # The board admin signed in (setup-factory.yml, factory-pause.yml): its password from the cluster's secret - or the
 # test's factory_paca_admin_password -, its session in factory_paca_cookie.
-# read by the operator's kubectl on this machine (its own kubeconfig): the controller's venv has no kubernetes
-# library for k8s_info
+# read by kubectl on this machine (its own kubeconfig): the controller's venv has no kubernetes library for
+# k8s_info
 - name: The board admin's password, from the cluster
   ansible.builtin.command:
     argv: [kubectl, -n, paca, get, secret, paca-secrets, -o, "jsonpath={.data.ADMIN_PASSWORD}"]

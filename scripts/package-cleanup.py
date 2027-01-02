@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Forgejo's container packages pruned by hand (task forgejo:package-cleanup): every CI build pushes an image and its
-build cache, nothing ever removed them - 653 GB on the Pis' shared storage by 2026-11-16, 740 GB of it masi's two
-months, in no backup (the operator: rely on rebuilding from git). Kept, per package: the newest 10 versions of an image,
+build cache, and nothing else removes them; they are in no backup (they are rebuilt from git). Kept, per package: the newest 10 versions of an image,
 the newest 5 of a build cache (a name ending in /cache), `latest`, and every tag in use - each `git.pmon.dev/schnappy/
 <name>:<tag>` infra, platform and ops name (an image's repository and tag lines in values files too) and every image a
 pod of the cluster runs now (production, test, preview environments). Everything else deleted through Forgejo's API -

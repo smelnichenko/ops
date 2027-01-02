@@ -4,7 +4,7 @@
 # the names the tasks read.
 
 # The password is locked, so there is no password login. `groups: []` with `append: false` is enforced on every run: a
-# supplementary group added by hand since (sudo, docker, libvirt and kvm are root-equivalent) is removed again.
+# supplementary group added by hand (sudo, docker, libvirt and kvm are root-equivalent) is removed again.
 - name: Create the account with no supplementary groups
   ansible.builtin.user:
     name: "{{ agent_box_user }}"
@@ -59,9 +59,9 @@
   ansible.builtin.meta: flush_handlers
 
 # A drop-in plus daemon-reload does not change the cgroup of a slice that is ALREADY active: `systemctl show` then
-# reports the new limit while the cgroup keeps the old one (test VM, systemd 257: still the old value six seconds
-# after the reload). `systemctl set-property` applies to the cgroup immediately. `--runtime` keeps that out of the
-# persistent configuration: the drop-in above is the persistent setting, read when the slice next starts.
+# reports the new limit while the cgroup keeps the old one. `systemctl set-property` applies to the cgroup
+# immediately. `--runtime` keeps that out of the persistent configuration: the drop-in above is the persistent
+# setting, read when the slice next starts.
 - name: Read the limits in the cgroup of the account's slice
   ansible.builtin.slurp:
     src: "/sys/fs/cgroup/user.slice/user-{{ agent_box_account.uid }}.slice/{{ item }}"

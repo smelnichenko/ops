@@ -3,7 +3,7 @@
 # lost containers and was then fixed): on the Vagrant copy, which runs containerd.io as ten does - the kubelet stopped
 # by hand and the containers running then listed as the swap lists them (a swap's own list is removed once the kubelet
 # runs again), the playbook run as a swap runs it. It must check the listed containers against the runtime, start the
-# kubelet (it ended "already there" with the kubelet down, the node NotReady) and remove the list.
+# kubelet and remove the list.
 # Vagrant only. Usage: task test:containerd-takeup
 - name: Vagrant VMs only
   ansible.builtin.import_playbook: vagrant-only-play.yml

@@ -12,16 +12,15 @@ to the Vagrant Forgejo (through the Pis' VIP) under the `schnappy` org:
   infra overlay
     - repo URLs https://git.pmon.dev/schnappy/<repo>.git -> the Vagrant Forgejo (application images still come from
       git.pmon.dev's registry);
-    - left out (operator 2026-10-02: the VM had 20 GB - 18 from 2026-11-13, 20 again since 2026-12-26 -, ten's pods use ~30 GB): the schnappy-test environment,
+    - left out (ten's pods use ~30 GB, the copy's node has 20): the schnappy-test environment,
       SonarQube; and what cannot run outside production: Woodpecker (OAuth against git.pmon.dev) and the
       PR-environment generator (git.pmon.dev's API);
     - after every `$values/<dir>/<name>.yaml` value file, `$values/<dir>/<name>.vagrant.yaml` with
       ignoreMissingValueFiles: true; those files come from tests/ansible/copy/vagrant-overlay/infra/.
   platform overlay
     - left out: the *.pmon.dev wildcard's Certificate (schnappy-mesh). The Vagrant copy serves production's own
-      certificate (tests/ansible/copy/production-state.yml, operator 2026-10-03), and a Certificate for that Secret
-      makes cert-manager replace it at once ("Secret contains a private key that does not match the current
-      CertificateRequest", 2026-10-03);
+      certificate (tests/ansible/copy/production-state.yml), and a Certificate for that Secret makes cert-manager
+      replace it at once ("Secret contains a private key that does not match the current CertificateRequest");
     - files from tests/ansible/copy/vagrant-overlay/platform/, if any.
 
 A change is a branch of infra and/or platform (task test:copy:change); mirrored with --infra-ref/--platform-ref,
@@ -73,7 +72,7 @@ PLATFORM_DROP = [
 
 # Production LAN -> Vagrant network. Every production address in BOTH repos (Vault, the Pi backup store, the gateway,
 # NetworkPolicy ipBlocks, probes) is rewritten, so nothing the Vagrant cluster runs can reach production; push() then
-# refuses a repo where any 192.168.11.x is left. (2026-10-02: the first Argo run's ESO tried production Vault.)
+# refuses a repo where any 192.168.11.x is left.
 ADDRESS_MAP = [
     ("192.168.11.0/24", "192.168.56.0/24"),
     ("192.168.11.2", "192.168.56.10"),   # ten -> the kubeadm VM
@@ -367,7 +366,7 @@ def main():
     user = os.environ.get("VAGRANT_FORGEJO_ADMIN_USER", copy["forgejo_admin_user"])
     password = os.environ.get("VAGRANT_FORGEJO_ADMIN_PASSWORD", copy["forgejo_admin_password"])
 
-    # both refs judged before anything is pushed: a refused platform change left infra's already mirrored
+    # both refs judged before anything is pushed: a refused platform change would leave infra's already mirrored
     refuse_masked("infra", os.path.abspath(a.infra), a.infra_ref, INFRA_DROP)
     refuse_masked("platform", os.path.abspath(a.platform), a.platform_ref, PLATFORM_DROP)
     # what the change does where only the left-out apps render: mirrored, run on no copy - said, and written for the
@@ -404,7 +403,7 @@ def main():
             run("git", "-C", repo, "add", "-A")
             run("git", "-C", repo, "-c", "user.name=vagrant-mirror", "-c", "user.email=mirror@vagrant.test",
                 "commit", "-q", "--allow-empty", "-m", f"vagrant overlay on {name} {ref} {head}")
-            # the credentials from git's credential helper, read from its environment - in the URL they were on
+            # the credentials from git's credential helper, read from its environment - in the URL they would be on
             # git's and git-remote-http's command lines (any local user reads those)
             subprocess.run(["git", "-C", repo] + push_config(a.forgejo) + [
                             "push", "-q", "--force", f"http://{a.forgejo}/schnappy/{name}.git", "HEAD:main"],

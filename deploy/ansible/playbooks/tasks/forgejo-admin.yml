@@ -1,7 +1,7 @@
 ---
 # Forgejo's admin made where it is missing - setup-pi-services (a new install) and setup-patroni (Postgres rebuilt from
-# scratch: Forgejo migrates its schema on the first connection, no admin made) import these; one copy (two drifted
-# apart once each fix had to land twice). Needs forgejo_admin_user, forgejo_admin_email, forgejo_admin_password.
+# scratch: Forgejo migrates its schema on the first connection, no admin made) import these, one copy for both. Needs
+# forgejo_admin_user, forgejo_admin_email, forgejo_admin_password.
 - name: Check if Forgejo admin user exists
   ansible.builtin.shell: |
     set -eo pipefail
@@ -14,12 +14,11 @@
 
 - name: Create Forgejo admin user (with retries — Forgejo can be slow to settle after first start)
   # Forgejo's CLI takes a password only as an argument (any local user reads those in /proc): the admin made with a
-  # random one Forgejo makes itself (forgejo's own shell given the user and the e-mail on stdin), then its password
-  # set through Forgejo's API - the random one on curl's config descriptor, the real one in the request's body on
-  # stdin. A retry after the create (the user there, its random one unknown): a write:admin token from Forgejo's
-  # CLI (on its stdout - no password on any argument, a throwaway's either) sets it, then every such token deleted
-  # with the real password. All three on the task's stdin: templated into the script, root's shell ran $( ) and `
-  # in them. Proven against Forgejo 15.0.9 (2026-10-08), the retry's token made, used and deleted
+  # random one Forgejo makes itself (forgejo's own shell given the user and the e-mail on stdin), then its password set
+  # through Forgejo's API - the random one on curl's config descriptor, the real one in the request's body on stdin. A
+  # retry after the create (the user there, its random one unknown): a write:admin token from Forgejo's CLI (on its
+  # stdout - no password on any argument, a throwaway's either) sets it, then every such token deleted with the real
+  # password. All three on the task's stdin: templated into the script, root's shell would run $( ) and ` in them
   ansible.builtin.shell:
     executable: /bin/bash
     cmd: |

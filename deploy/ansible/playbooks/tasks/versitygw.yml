@@ -1,18 +1,10 @@
 ---
 # versitygw — stateless S3 gateway over the shared Gluster backup volume.
 #
-# Replaces the MinIO xl-single + consul-lock arrangement. Each object is a plain
-# file on the POSIX (Gluster) backend, so there is NO cluster-state DB and TWO
-# gateways can serve the same volume concurrently without the dual-writer hazard
-# that forced MinIO's consul lock. Therefore: no consul lock, and versitygw runs
-# on BOTH Pis at once — keepalived only routes the VIP to a healthy gateway.
-# Object metadata uses a --sidecar directory of regular files on Gluster,
+# Each object is a plain file on the POSIX (Gluster) backend, so there is NO cluster-state DB and TWO gateways can
+# serve the same volume concurrently. Therefore: no consul lock, and versitygw runs on BOTH Pis at once — keepalived
+# only routes the VIP to a healthy gateway. Object metadata uses a --sidecar directory of regular files on Gluster,
 # avoiding the user.* xattr path that GlusterFS-over-FUSE handles poorly.
-#
-# Migration history: MinIO's xl-single on-disk format is NOT readable by
-# versitygw, so the 2026-06-27 cutover was an S3-level `mc mirror` (object
-# keys/bytes preserved, so kopia/barman/scylla repositories kept working), not a
-# format swap. MinIO is fully retired; versitygw owns :9000 on both Pis.
 #
 # Expects: the minio user (uid 9000, owns the Gluster mount), backup_root_user /
 # backup_root_password, forgejo_arch, rclone on PATH, and the Gluster backup volume
@@ -22,8 +14,8 @@
   ansible.builtin.set_fact:
     vgw_version: "{{ vgw_version | default('1.8.0') }}"
     vgw_port: "{{ vgw_port | default('9000') }}"
-    # self-sufficient so a targeted `--tags versitygw` run (which skips the MinIO
-    # phase that normally sets forgejo_arch) still resolves the package arch.
+    # self-sufficient so a targeted `--tags versitygw` run (which skips the phase that normally sets forgejo_arch)
+    # still resolves the package arch.
     forgejo_arch: "{{ forgejo_arch | default('arm64' if ansible_architecture == 'aarch64' else 'amd64') }}"
     vgw_gluster_mount: "{{ vgw_gluster_mount | default('/var/lib/minio/data') }}"
     vgw_backend_dir: "{{ vgw_backend_dir | default('/var/lib/minio/data/buckets') }}"
@@ -41,7 +33,7 @@
   changed_when: false
   when: _vgw_binary.stat.exists
 
-# the version itself, compared whole (a substring test took 1.8.0 for installed in 11.8.0, or in a build number)
+# the version itself, compared whole (a substring test takes 1.8.0 for installed in 11.8.0, or in a build number)
 - name: The installed versitygw's version (empty when none)
   ansible.builtin.set_fact:
     _installed_version: "{{ _vgw_installed.stdout | default('') | regex_search('[0-9]+[.][0-9]+[.][0-9]+') | default('', true) }}"
@@ -168,7 +160,7 @@
     daemon_reload: true
 
 # A new package replaces the binary under the running gateway, which keeps serving the old one ("(deleted)"): the
-# upgrade restarted nothing, and a run that failed between install and restart left no trace for the next. So the
+# install restarts nothing, and a run that fails between install and restart leaves no trace for the next. So the
 # running process is compared with the installed binary, whatever this run changed.
 - name: The binary the running versitygw executes
   check_mode: false
@@ -276,6 +268,5 @@
   delay: 5
   changed_when: false
   no_log: true
-  # once, on the first Pi of the play that is up - the buckets are on the shared volume: pinned to the first Pi, the
-  # store's converge failed on both while that Pi was down
+  # once, on the first Pi of the play that is up - the buckets are on the shared volume
   run_once: true

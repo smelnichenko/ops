@@ -10,8 +10,8 @@
 # stay up. So the scrape pools and their target counts are kept in .copy/scrape-pools.json - recorded on a green
 # copy (-e record_scrape_pools=true, the build's Argo stage), then at every check no pool may be gone or smaller than
 # that baseline (a new pool is fine; one a change removes on purpose: -e scrape_pools_gone). A check's counts do not
-# become the record: with the k6 smoke running beside this check, a transient extra target became a minimum and the
-# next check failed "smaller".
+# become the record: with the k6 smoke running beside this check, a transient extra target would become a minimum and
+# the next check fail "smaller".
 #
 # Usage: ansible-playbook -i inventory/vagrant.yml ../../tests/ansible/copy/metrics-check.yml
 #        [-e record_scrape_pools=true]
@@ -25,10 +25,10 @@
     record_scrape_pools: false
     scrape_pools_file: "{{ playbook_dir }}/../../../.copy/scrape-pools.json"
     # how long each target must have been up after a change: from its last sample down, or its first - four 15 s scrapes
-    # (120 s waited out after most changes' restarts was the checks' slowest part; a flap later still fails the check)
+    # (a flap later still fails the check)
     up_for_seconds: 60
     # how long after t0 a target not yet up that long is waited for: a target first seen late (a pod the settle
-    # replaced, a Job's) gets its own 2 minutes - a count of tries from the first poll cut one seen 40 s in; past it,
+    # replaced, a Job's) gets its own 2 minutes - a count of tries from the first poll would cut it short; past it,
     # one that never stays up is given up on
     up_wait_seconds: 360
     # each active target's last sample down, and its first, over RANGE - sample times: timestamp() of an expression
@@ -46,9 +46,8 @@
     - name: Vagrant VMs only (fails closed on any other host)
       ansible.builtin.import_tasks: ../vagrant-only.yml
 
-    # at the object's generation: a condition the old operator left (its observedGeneration behind) said True for a spec
-    # the new one had not reconciled yet (the observability review, 2026-11-25) - generation/Reconciled/its
-    # generation/Available/its generation
+    # at the object's generation: a condition the old operator left (its observedGeneration behind) says True for a spec
+    # the new one has not reconciled yet - generation/Reconciled/its generation/Available/its generation
     - name: Prometheus is reconciled by the operator and available
       # shell, quoted: the command module's word splitting strips the quotes inside the jsonpath filter
       ansible.builtin.shell: >-
@@ -66,7 +65,7 @@
 
     # every active target up now - waited for: a target a change replaced (a new pod's sidecar, a not-ready address)
     # comes up after the settle; the moment they all are is where the next check's window starts (one fixed before it
-    # judged that recovery a flap, and its retries could never pass)
+    # would judge that recovery a flap, and its retries could never pass)
     - name: Every scrape target is up now (a target a change replaced coming up)
       ansible.builtin.shell: |
         set -euo pipefail
@@ -96,12 +95,12 @@
 
     # and each up for 2 minutes, read from the last sample it was down and its first - over 2 minutes before that
     # moment (t0) to now, among the targets active now (a replaced pod's last failed scrape is no flap): none - each up 2
-    # minutes already - passes at once (a fixed 2-minute wait after t0 cost 2 hours over a full run); one before t0 (the
-    # change's own recovery) waits until 2 minutes after it; one after t0, of a target there at t0, is a flap - one lucky
-    # poll does not pass a target that flaps without restarting (scrape timeouts, an intermittent 503 through the mesh)
-    # - and fails at once, never waited out (a window sliding with each retry let a flap age out); a target first seen
-    # after t0 (a pod the settle replaced) waits 2 minutes from its first sample, its first scrapes' downs no flap - up
-    # to up_wait_seconds after t0: then given up on, said
+    # minutes already - passes at once; one before t0 (the change's own recovery) waits until 2 minutes after it; one
+    # after t0, of a target there at t0, is a flap - one lucky poll does not pass a target that flaps without restarting
+    # (scrape timeouts, an intermittent 503 through the mesh) - and fails at once, never waited out (a window sliding
+    # with each retry would let a flap age out); a target first seen after t0 (a pod the settle replaced) waits
+    # 2 minutes from its first sample, its first scrapes' downs no flap - up to up_wait_seconds after t0: then given
+    # up on, said
     - name: Every scrape target up for 2 minutes, none down since they all were
       ansible.builtin.shell: |
         set -euo pipefail
@@ -208,11 +207,10 @@
       become: false
       when: record_scrape_pools | bool
 
-    # every rule group the PrometheusRule objects define loaded, as many rules, each healthy: only the targets were read,
-    # and with the operator's admission webhooks off (infra's prometheus values) a group a new operator or chart drops or
-    # breaks went unseen (the observability review, 2026-11-25). The objects are the record - no baseline: the
-    # Prometheus selects every one (its rule selectors empty, checked; any other refused). A rule not evaluated yet
-    # after a reload reads unknown - waited for
+    # every rule group the PrometheusRule objects define loaded, as many rules, each healthy: with the operator's
+    # admission webhooks off (infra's prometheus values) a group a new operator or chart drops or breaks is seen nowhere
+    # else. The objects are the record - no baseline: the Prometheus selects every one (its rule selectors empty,
+    # checked; any other refused). A rule not evaluated yet after a reload reads unknown - waited for
     - name: Every rule group the PrometheusRules define loaded, each rule healthy
       ansible.builtin.shell:
         executable: /bin/bash

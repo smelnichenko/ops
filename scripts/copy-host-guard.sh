@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # copy-host-guard.sh - the workstation the Vagrant VMs run on runs the radar station too: the VMs never starve it.
-# The copy's VMs held 20 of the host's 30 GB, another session's build ran beside them, the host swapped 14 GB, the
-# radar's SDR reader got no samples and the radar died (2026-11-13 22:17). Two guards, for every Vagrant VM here:
+# Two guards, for every Vagrant VM here:
 #   vagrant <args>  the Vagrantfile passes every vagrant command's arguments here (and holds one start at a time);
 #                   `up`, `reload` and `resume` start only when the host has, available, the memory of the VMs they
 #                   start (the Vagrantfile's v.memory, a VAGRANT_*_MEMORY it reads as the guard does) plus the part of
@@ -31,9 +30,7 @@ meminfo=${COPY_HOST_MEMINFO:-/proc/meminfo}
 psi=${COPY_HOST_PSI:-/proc/pressure/memory}
 uptime=${COPY_HOST_UPTIME:-/proc/uptime}
 dir=${COPY_HOST_DIR:-$ops/.copy}
-# the start's reserve: with every VM resident the host keeps ~this much, above the watcher's trip (2048): the green
-# builds of 2026-11-14 ran at ~4 GB available fully resident; 3 GB of reserve refused every start once the desktop and
-# the radar held ~4.5 GB (25.4-25.6 of 25.6 GB needed, 08:27-09:00)
+# the start's reserve: with every VM resident the host keeps ~this much, above the watcher's trip (2048)
 reserve_mb=${COPY_HOST_RESERVE_MB:-2048}
 trip_mb=${COPY_HOST_TRIP_MB:-2048}
 psi_full=${COPY_HOST_PSI_FULL:-25}
@@ -78,7 +75,7 @@ psi_full_avg10() {  # % of the last 10 s every non-idle task stalled on memory; 
   else echo 0; fi
 }
 now_s() { local u _; read -r u _ < "$uptime"; echo "${u%.*}"; }  # seconds since boot: steps with no clock change
-# a watcher alive: the pid file names a running _loop - never the lock alone (a killed watcher's child kept it once)
+# a watcher alive: the pid file names a running _loop - never the lock alone (a killed watcher's child may keep it)
 live_watcher() {
   local p
   p=$(cat "$dir/host-guard.pid" 2> /dev/null) && [[ $p =~ ^[0-9]+$ ]] || return 1
@@ -155,9 +152,9 @@ case "${1:-}" in
       COPY_HOST_LOOP_DELAY="${COPY_HOST_LOOP_DELAY:-0}" setsid "$0" _loop 8>&- > /dev/null 2>> "$dir/host-guard.log" < /dev/null &
     child=$!
     # the lock held until the watcher holds its own: no second caller starts another meanwhile. Bounded by the clock (30
-    # s), not by tries: a host under load (a copy's build) started it after 5 s of tries - "did not start", and the next
-    # caller started a second one that found it running. The clock since boot (now_s): bash's SECONDS follows the wall
-    # clock, whose step forward refused a watcher starting fine, and a step back held lock 8 - every caller's - longer
+    # s), not by tries: a host under load (a copy's build) starts it late. The clock since boot (now_s): bash's SECONDS
+    # follows the wall clock, whose step forward would refuse a watcher starting fine, and a step back hold lock 8 -
+    # every caller's - longer
     end=$(($(now_s) + 30))
     while [ "$(now_s)" -lt "$end" ]; do
       { live_watcher && ! flock -n "$dir/host-guard.alive" true; } && { echo "the host guard watches (pid $(cat "$dir/host-guard.pid")): the biggest running VM powered off under ${trip_mb} MB available or over ${psi_full}% memory stall, two polls ${poll} s apart"; exit 0; }
@@ -172,8 +169,7 @@ case "${1:-}" in
     sleep "${COPY_HOST_LOOP_DELAY:-0}"  # the harness's slow start (a loaded host); 0 otherwise
     exec 7> "$dir/host-guard.alive"
     # waited for, never taken at once: a caller's probe (flock -n ... true, below and in watch) holds it a moment, and
-    # a take meeting one ended this watcher - its caller said it did not start, the next caller started another (8 in
-    # 300 takes, measured 2026-11-27; the CI flake of the slow-start case). Another watcher's: held past the wait
+    # a take meeting one would end this watcher. Another watcher's: held past the wait
     flock -w 10 7 || { log "watcher $$ not started: host-guard.alive held past 10 s (the pid file: $(cat "$dir/host-guard.pid" 2> /dev/null || echo none))"; exit 0; }
     echo $$ > "$dir/host-guard.pid"
     log "watcher $$ started: trip under ${trip_mb} MB available or over ${psi_full}% memory stall, two polls ${poll} s apart"

@@ -1,15 +1,13 @@
 ---
 # The schnappy realm in the Vagrant Pi Keycloak, built from git the way production's would be rebuilt.
 #
-# Production's realm lives only in its Keycloak database on the Pis: the schnappy-auth chart's realm import created it
-# while Keycloak still ran in the cluster, and it moved to the Pis with the database. The Vagrant Keycloak starts
-# empty, so the smoke test's token (client k6-smoke) and the issuer every app trusts would not exist. This creates the
-# realm from that chart's import (platform helm/schnappy-auth, keycloak-realm-configmap.yaml) with every client
-# production has, the client secrets from the Vagrant Vault (where the apps read theirs) and SMTP pointed at a dead end
-# (127.0.0.1:1), so the copy can never send mail. Production's own setup-keycloak-clients.yml then finishes it, as on
-# the Pis. An existing realm is left alone. Runs before Argo CD installs the mesh: istiod fetches the realm's signing
-# keys when it starts, and a fetch that finds no realm leaves it with a key set that refuses every token for up to
-# 20 min (Vagrant, 2026-10-02).
+# Production's realm lives only in its Keycloak database on the Pis. The Vagrant Keycloak starts empty, so the smoke
+# test's token (client k6-smoke) and the issuer every app trusts would not exist. This creates the realm from that
+# chart's import (platform helm/schnappy-auth, keycloak-realm-configmap.yaml) with every client production has, the
+# client secrets from the Vagrant Vault (where the apps read theirs) and SMTP pointed at a dead end (127.0.0.1:1), so
+# the copy can never send mail. Production's own setup-keycloak-clients.yml then finishes it, as on the Pis. An existing
+# realm is left alone. Runs before Argo CD installs the mesh: istiod fetches the realm's signing keys when it starts,
+# and a fetch that finds no realm leaves it with a key set that refuses every token for up to 20 min.
 #
 # Redirect URIs stay the chart's defaults (empty): production's live values are in its database only, and no test
 # here logs in through a browser.

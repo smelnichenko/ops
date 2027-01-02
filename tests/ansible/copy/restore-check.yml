@@ -185,8 +185,7 @@
           register: _replayed
           changed_when: false
           failed_when: _replayed.rc != 0 or _replayed.stdout | trim != '1'
-      # what the side cluster was doing, before the always removes it: a recovery that hung once (Vagrant 2026-10-05,
-      # "Setting up primary" for 10 minutes, not reproduced) left nothing to read
+      # what the side cluster was doing, before the always removes it: a recovery that hangs leaves nothing else to read
       rescue:
         - name: The side cluster's state, its recovery job's log and events (it failed)
           ansible.builtin.shell:
@@ -211,7 +210,7 @@
           ansible.builtin.fail:
             msg: "the side cluster did not recover - its state above"
       # each removal whatever the one before did - each in the always: of the one before: a failed task in always:
-      # ends it there (the side cluster outliving its bound left the Backup and the policies behind)
+      # ends it there (a side cluster outliving its bound would leave the Backup and the policies behind)
       always:
         - name: Remove the backup object, then the side cluster, then its policies
           block:

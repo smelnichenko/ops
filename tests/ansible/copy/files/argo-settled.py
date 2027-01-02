@@ -24,7 +24,7 @@ Job they made, <name>-<scheduled minute>) is no pod to wait for - the copy's Cro
 with its reason in tests/ansible/copy/copy-failing-cronjobs.txt; a run still going is waited for like any pod.
 A container the kernel killed for memory (its last or present termination OOMKilled) at or after the wait began - or
 --oom-since <ISO time> - fails the settled end, named: on a node near full one OOM kill passes the restart quiet and
-the two-step history, and reads as a failure of whatever change runs (the copy's 18 GB node, 2026-11-14).
+the two-step history, and reads as a failure of whatever change runs.
 
 --restart-history <file> --step <label>: once settled, a pod (by uid) whose containers restarted during this step and
 during the step before it fails the wait - a crash loop slower than --restart-quiet settles between two restarts, and
@@ -42,7 +42,7 @@ app with a ComparisonError two polls running is hard-refreshed, once - the gener
 
 An app Argo will never auto-sync again is said STALLED: automated, OutOfSync, its last operation one Argo started
 itself, over and without results (Argo 3.3 counts it attempted for good - "Already attempted sync: sync does not have
-any results"; the copy, 2026-10-11, its node loaded: a status update from an older copy of the app nulled a finished
+any results"; on a loaded node a status update from an older copy of the app can null a finished
 operation's results). --sync-stalled (the copy's settle only - production's stays red, for the operator): such an app,
 two polls running, is synced once by its .operation as the CLI does - never pruning, its retry policy, the polled
 resourceVersion a precondition - never root, an app allowed out of sync or extra, one with a ComparisonError or an
@@ -258,9 +258,8 @@ def remedies(a, apps, allowed, state):
 
 
 def node_shutdown_leftover(status):
-    """A pod the kubelet's graceful node shutdown terminated: Failed for good. They stay until the pod GC threshold
-    (ten 2026-10-04: 13 of them, 2 to 8 days old, every one replaced) - one counts as settled only when its owner runs
-    a ready pod again (owner_key)."""
+    """A pod the kubelet's graceful node shutdown terminated: Failed for good. They stay until the pod GC threshold -
+    one counts as settled only when its owner runs a ready pod again (owner_key)."""
     return (status.get("phase") == "Failed" and status.get("reason") in ("Terminated", "NodeShutdown")
             and "node shutdown" in status.get("message", ""))
 
@@ -536,7 +535,7 @@ def main():
     while True:
         apps = None  # this poll's apps (a poll whose apps read failed has none: nothing counted from it)
         # each of the poll's reads within what is left of the wait (at least 10 s: a read must have a chance) - one
-        # time-out for both let the second run its whole length past the deadline
+        # time-out for both would let the second run its whole length past the deadline
         def read_timeout():
             return max(10.0, min(60.0, deadline - time.monotonic()))
         try:

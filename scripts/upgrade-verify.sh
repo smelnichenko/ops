@@ -5,7 +5,7 @@
 #   settle  within UPGRADE_VERIFY_SETTLE minutes: every Argo app Synced and Healthy, its last operation Succeeded (or none),
 #           every running pod ready - and, given the merge's commits (UPGRADE_VERIFY_REVISIONS), every app tracking
 #           infra's or platform's main synced to them or later (Argo polls the repos: before it has, the state it shows
-#           is the one before the merge - "settled" on that was no check of the apply); every app compared against its
+#           is the one before the merge - "settled" on that is no check of the apply); every app compared against its
 #           spec as it stands (a child app's chart moved by the merge shows its old "Synced" until it compares again)
 #           and none stalled (an automated sync Argo will not start again: said, never synced from here); with hold
 #           0, no critical alert firing either - one look before an apply (settle 0), two in a row when it waits for
@@ -15,7 +15,8 @@
 #           the hour is not the apply failing); at its end no Job made during it failed for good (a CronJob's run on a
 #           moved image: a failed Job is no running pod, and KubeJobFailed is a warning - no look sees it)
 # Usage: scripts/upgrade-verify.sh            exit 0 settled and quiet, 1 what is not (said)
-# Env:   UPGRADE_VERIFY_SETTLE (30), UPGRADE_VERIFY_HOLD (0 - no hold unless asked: the owner, 2026-12-25), UPGRADE_VERIFY_POLL (60), UPGRADE_VERIFY_STREAK (10),
+# Env:   UPGRADE_VERIFY_SETTLE (30), UPGRADE_VERIFY_HOLD (0 - no hold unless asked), UPGRADE_VERIFY_POLL (60),
+#        UPGRADE_VERIFY_STREAK (10),
 #        UPGRADE_VERIFY_HOST (ten), UPGRADE_VERIFY_REVISIONS ("infra=<sha> platform=<sha>": the merge's commits on main),
 #        UPGRADE_VERIFY_REPOS (the directory holding the infra and platform checkouts - default ops' parent),
 #        UPGRADE_VERIFY_JOBS_FROM (a UTC time, "YYYY-MM-DDTHH:MM:SSZ": the Jobs judged at the hold's end are those made
@@ -33,8 +34,8 @@ for v in settle hold poll streak; do [[ ${!v} =~ ^[0-9]+$ ]] || { echo "REFUSED:
 repos=${UPGRADE_VERIFY_REPOS:-$(cd "$(dirname "$0")/../.." && pwd)}
 
 # one look: what is not settled, one line each; nothing printed and exit 0 when all is. Python makes the reads itself:
-# production's pod list is megabytes - through the environment it was "Argument list too long" (one variable's cap is
-# 128 KiB), every look failed, and the check could never pass (2026-11-14)
+# production's pod list is megabytes - through the environment it is "Argument list too long" (one variable's cap is
+# 128 KiB)
 look() {
   HOST="$host" CRIT="${1:-}" REVS="${UPGRADE_VERIFY_REVISIONS:-}" REPOS="$repos" python3 -I - <<'PY'
 import json, os, subprocess, sys
@@ -164,8 +165,8 @@ while :; do
   else
     clean=0
     if [ "$(up)" -ge "$end" ]; then echo "NOT SETTLED after $settle min:"; echo "$out"; exit 1; fi
-    # still waiting: what this look found, on one line - the console's progress (the operator 2026-11-22: an hour with
-    # no line read as a hang); its time first, so never read as a complaint
+    # still waiting: what this look found, on one line - the console's progress; its time first, so never read as a
+    # complaint
     echo "$(date '+%T') not settled yet: ${out//$'\n'/; }"
   fi
   sleep "$poll"
@@ -264,8 +265,7 @@ PY_JOBS
 ) || { echo "NOT QUIET: the Jobs made during the hold not read - none judged"; exit 1; }
 if [ -n "$failed_jobs" ]; then echo "NOT QUIET: a Job made during the hold failed:"; echo "$failed_jobs"; exit 1; fi
 # what the copy leaves out (scripts/vagrant-gitops-mirror.py's INFRA_DROP) is proven here alone: each such app named, its
-# state as read at the hold's end - Synced to its revision, Healthy, its last sync's phase (the wave-patches review,
-# 2026-11-27: "unproven" when the proof is this verify)
+# state as read at the hold's end - Synced to its revision, Healthy, its last sync's phase
 HOST="$host" MIRROR="$(dirname "$0")/vagrant-gitops-mirror.py" python3 -I - <<'PY_DROPPED'
 import json, os, re, subprocess
 # INFRA_DROP itself (vagrant-gitops-mirror.py): its app files' stems and its directories - an Application is left out of

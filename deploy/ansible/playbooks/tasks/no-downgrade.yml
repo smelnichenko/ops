@@ -49,9 +49,9 @@
   when: _no_downgrade_cluster.stat.exists
 
 # The running version is what follows the chart's name (each release's chart is named as the release), not what follows
-# the last hyphen: a pre-release has a hyphen of its own - cilium-1.21.0-pre.5 read as "pre.5" failed every run after
-# it. Compared as semver, which a chart version is: a pre-release below its release (1.21.0-pre.5 < 1.21.0-rc.0 <
-# 1.21.0) - compared loosely, 1.21.0 was a downgrade from its own pre-release and the pre-release none from 1.21.0
+# the last hyphen: a pre-release has a hyphen of its own (cilium-1.21.0-pre.5 would read as "pre.5"). Compared as
+# semver, which a chart version is: a pre-release below its release (1.21.0-pre.5 < 1.21.0-rc.0 < 1.21.0) - compared
+# loosely, 1.21.0 is a downgrade from its own pre-release and the pre-release none from 1.21.0
 - name: No downgrade - Cilium
   vars:
     _chart: >-

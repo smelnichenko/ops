@@ -9,9 +9,8 @@
 # It reads the client secret the chart's ExternalSecret already made. TLS is verified as in production: the Vagrant
 # copy serves production's own *.pmon.dev certificate (tests/ansible/copy/production-state.yml). Prints k6's checks;
 # exit 0 only if k6 passed (set -e + pipefail carry the remote shell's exit 1 out). One failure alone runs it once more:
-# its latency threshold crossed with every check passed and no request failed - the first requests after a step
-# (Istio's sidecar steps restarting every pod: p95 2.9 and 3.1 s over 12 requests; Tempo's and ClickHouse's restarting
-# no app: 2.09 and 2.69 s); that run decides.
+# its latency threshold crossed with every check passed and no request failed - the first requests after a step; that
+# run decides.
 # Any other failure stands (production's own Job retries every failure three times; this one, none but that).
 #
 # Leaves nothing behind: the remote shell deletes the run's Job and ConfigMap when it ends - also when its connection
@@ -28,8 +27,8 @@ work=$(mktemp -d "$ops/.copy/smoke.XXXX")
 trap 'rm -rf "$work"' EXIT
 name=vagrant-k6-smoke-$(od -An -N4 -tx1 /dev/urandom | tr -d ' \n')
 # the run's bound (15 minutes) and its poll, given to the remote shell as its arguments - ssh forwards no environment and
-# sudo resets it (the caller's were read on the VM as unset); numbers only: they go on that shell's command line. A
-# poll of some time (0 polled the API server without a pause)
+# sudo resets it; numbers only: they go on that shell's command line. A poll of some time (0 would poll the API server
+# without a pause)
 SMOKE_SECONDS=${SMOKE_SECONDS:-900} SMOKE_POLL=${SMOKE_POLL:-5}
 [[ $SMOKE_SECONDS =~ ^[1-9][0-9]*$ && $SMOKE_POLL =~ ^([1-9][0-9]*(\.[0-9]+)?|0?\.[0-9]*[1-9][0-9]*)$ ]] \
   || { echo "SMOKE_SECONDS=$SMOKE_SECONDS SMOKE_POLL=$SMOKE_POLL: not numbers of seconds"; exit 1; }
@@ -132,7 +131,7 @@ $K logs "job/$NAME" -c k6 --tail=80 | grep -E '[✓✗]|http_req_failed|level=(e
 passed=$($K get job "$NAME" -o jsonpath='{.status.succeeded}')
 # its checks are printed above; a failed pod left behind would hold the next settle wait (argo-settled.yml) - the
 # EXIT trap deletes the Job and its ConfigMap
-# k6 exits 0 with its remote write failing (the observability review, 2026-11-25): passed only once the run's own metrics
+# k6 exits 0 with its remote write failing: passed only once the run's own metrics
 # are in Mimir - k6_checks_rate, which production's K6Smoke rules read, under the run's testid (pick.py tags them)
 if [ "$passed" = 1 ]; then
   seen=0
@@ -163,8 +162,8 @@ latency_only() {
 
 if smoke "$name"; then exit 0; fi
 latency_only "$work/out" || exit 1
-# a second chance whatever the step restarted: the first requests after Tempo's or ClickHouse's step crossed it with no
-# production container restarted (2026-10-10); production's own Job retries any failure three times
+# a second chance whatever the step restarted: the first requests after a step cross it with no production container
+# restarted too; production's own Job retries any failure three times
 echo "SMOKE: its latency threshold alone crossed (the first requests after a change) - once more, that run decides"
 name=vagrant-k6-smoke-$(od -An -N4 -tx1 /dev/urandom | tr -d ' \n')
 smoke "$name"

@@ -1,6 +1,6 @@
 # Vagrant only (the copy of production): Alertmanager must not mail anyone. Production's receiver and routes stay as they are;
 # only delivery is a dead end - the operator's address and Resend's SMTP are replaced, so a test alert cannot leave the
-# cluster even if the mail password were real (2026-10-02: the first Vagrant Alertmanager tried smtp.resend.com).
+# cluster even if the mail password were real.
 alertmanager:
   alertEmailTo: nobody@vagrant.invalid
   smtp:
@@ -12,8 +12,7 @@ alertmanager:
 # answered from the stored blocks 4 h after the seed - what a Mimir major must still read. The store-gateway then
 # loads young blocks too: by default it skips those with samples from the last 10 h (ignore-blocks-within, paired
 # with production's 12 h), and once the querier expects a block (some 45 minutes after its upload) every query over
-# it failed the consistency check (2026-10-06, 4.5 h into a full run). Takes effect with platform's
-# mimir.extraArgs (main has them).
+# it fails the consistency check. Takes effect with platform's mimir.extraArgs.
 mimir:
   resources:
     requests: { memory: 256Mi }      # ten: 512Mi

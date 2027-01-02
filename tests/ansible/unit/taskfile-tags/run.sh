@@ -1,7 +1,7 @@
 #!/bin/bash
 # Every `--tags T` a Taskfile command passes to a playbook names a tag that playbook holds - in its plays, its tasks or a
-# task file it includes. A tag misspelt, or one removed from the playbook, runs nothing and reports success (the
-# operator answered the prompt; deploy:cilium:upgrade upgraded nothing). Walked: Taskfile.yml's commands.
+# task file it includes. A tag misspelt, or one removed from the playbook, runs nothing and reports success. Walked:
+# Taskfile.yml's commands.
 set -u
 cd "$(dirname "$0")/../../../.." || exit 1
 PY=python3

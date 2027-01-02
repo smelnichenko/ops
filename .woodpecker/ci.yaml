@@ -1,18 +1,15 @@
 # CI: Lint and analyze on push
 
-# Every PUSH runs it, a branch's and main's; no pull request does (2026-11-24). A change is built on its
-# branch (a change of ours on its way, a Renovate unit) and its pull request opened to merge a head already
-# green - one run per push, never two on the same sha (pull_request beside push ran both). A red branch
-# shows on its commit and pages nobody: WoodpeckerBuildFailed counts failed pipelines on main alone, and a
-# branch push's pipeline carries its own branch (a pull request's carried main, so every red PR paged).
-# The merge commit on main runs it again: two branches each green apart can still break main together.
-# A change of docs alone runs nothing: the suite reads no doc (the upgrade steps' table, the one it read, went with its
-# harness). Nine plan-doc pushes in an hour (2026-11-11) held masi's deploy 35 min behind ~15 min runs each
-# in the one slot.
+# Every PUSH runs it, a branch's and main's; no pull request does. A change is built on its branch (a change of ours on
+# its way, a Renovate unit) and its pull request opened to merge a head already green - one run per push, never two on
+# the same sha. A red branch shows on its commit and pages nobody: WoodpeckerBuildFailed counts failed pipelines on main
+# alone, and a branch push's pipeline carries its own branch. The merge commit on main runs it again: two branches each
+# green apart can still break main together.
+# A change of docs alone runs nothing: the suite reads no doc.
 when:
   - event: push
-    # only the branches a round builds (the owner, 2026-12-25 - 28 builds on 14 branches in a day): main, Renovate's
-    # unit branches and the round's ONE branch of ours (batch/<name>). Any other branch builds nothing, whoever pushes it
+    # only the branches a round builds: main, Renovate's unit branches and the round's ONE branch of ours
+    # (batch/<name>). Any other branch builds nothing, whoever pushes it
     branch: [main, 'renovate/**', 'batch/**']
     # documents alone run nothing - but an upgrade's record (docs/upgrades/, with production's inventory or alone) does:
     # it is the commit ops' CI judges after a unit (its merge commit skips; a record of docs alone skipped too would leave
@@ -38,8 +35,7 @@ clone:
         securityContext: &nonroot { runAsNonRoot: true, runAsUser: 1000, runAsGroup: 1000 }
 
 steps:
-  # 1Gi: at 512Mi the 103rd playbook (restore-consul.yml) had the step killed (exit 137, 2026-11-27); the whole set
-  # peaked at 794 MiB in this image (memory.peak, read 2026-11-27)
+  # 1Gi: the whole set of playbooks peaks at 794 MiB in this image (memory.peak)
   - name: ansible-lint
     image: git.pmon.dev/schnappy/ansible-lint:latest
     commands:
@@ -53,9 +49,8 @@ steps:
           requests: { memory: 256Mi }
           limits: { memory: 1Gi }
 
-  # 8 CPUs and 8 harnesses at once (operator 2026-11-25): at the namespace's default 4 it was CPU-bound (3982m and 4000m
-  # of 4000m on two builds), ~23 min a run - infra's woodpecker LimitRange admits 8 for this step alone. Memory doubled
-  # with the harnesses (4 at once read 296-417Mi live)
+  # 8 CPUs and 8 harnesses at once: at the namespace's default 4 the step is CPU-bound - infra's woodpecker LimitRange
+  # admits 8 for this step alone. Memory for 8 harnesses (4 at once hold 296-417Mi)
   - name: ansible-unit
     image: git.pmon.dev/schnappy/ansible-lint:latest
     environment:
@@ -63,21 +58,19 @@ steps:
     commands:
       # the harnesses this change touches, by the files each really opens (tests/ansible/unit/reads.py and its map,
       # reads.json; the change's files: scripts/ci-changed.sh) - every one when the runner or reads.py changed or the
-      # change's files are not known. The whole suite on every push was 16 minutes alone and 30 beside another build,
-      # whatever the push changed (the owner, 2026-12-25: it should be one minute)
+      # change's files are not known
       - bash scripts/ci-changed.sh > /tmp/changed && UNIT_CHANGED=/tmp/changed bash tests/ansible/unit/run.sh
     backend_options:
       kubernetes:
         securityContext: *nonroot
         resources:
           # cpu requested as every CI pod's (the namespace's 100m): a limit with no request becomes the request, and this
-          # step reserved 8 CPUs - a production rollout then preempted it (exit 137, 2026-12-01). The limit still lets it
-          # use 8 idle CPUs
+          # step would reserve 8 CPUs. The limit still lets it use 8 idle CPUs
           requests: { memory: 256Mi, cpu: 100m }
           limits: { memory: 2Gi, cpu: "8" }
 
   # the tests' PromQL as Prometheus evaluates it (the unit harnesses' stubs answer whatever is asked) - on the version
-  # production runs, pinned by its digest (the tag's manifest list, read 2026-10-08): a tag moves
+  # production runs, pinned by its digest (the tag's manifest list): a tag moves
   - name: promql
     image: quay.io/prometheus/prometheus:v3.10.0@sha256:7571a304e67fbd794be02422b13627dc7de822152f74e99e2bef95d29eceecde
     commands:
@@ -117,9 +110,8 @@ steps:
     image: git.pmon.dev/schnappy/sonar-scanner:latest
     commands:
       # A branch analyses into its OWN project (schnappy-ops-pr): SonarQube CE has no branch analysis, and one
-      # project for both judged a change by main's new code (one issue on main failed every PR - Renovate's units
-      # too) and showed whoever pushed last (2026-11-16, as masi since 2026-09-20). Main waits for its gate too (it
-      # never did: a new issue on main went unseen) - a push stays pushed, its pipeline turns red.
+      # project for both would judge a change by main's new code and show whoever pushed last. Main waits for its
+      # gate too - a push stays pushed, its pipeline turns red.
       # A missing token fails the gate: one that skips itself green is a gate nobody enforces.
       - '[ -n "$SONAR_TOKEN" ] && [ -n "$SONAR_HOST_URL" ] || { echo "SONAR_TOKEN or SONAR_HOST_URL is missing: the quality gate cannot be checked"; exit 1; }'
       - |
@@ -128,8 +120,7 @@ steps:
         else
           sonar-scanner -Dsonar.qualitygate.wait=true
         fi
-    # beside the lint and the unit suite, not after them: it judges the code, not their verdicts, and waiting for the
-    # longest step put its half minute at the build's end
+    # beside the lint and the unit suite, not after them: it judges the code, not their verdicts
     depends_on: [promql, skills]
     backend_options:
       kubernetes:

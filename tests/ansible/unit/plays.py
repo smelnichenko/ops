@@ -25,8 +25,8 @@ def files(*roots):
     ls = subprocess.run(["git", "-c", "safe.directory=*", "ls-files", "-z", "--cached", "--others", "--exclude-standard",
                          "--", *roots], capture_output=True, check=True)
     found = sorted(f for f in ls.stdout.decode().split("\0") if f.endswith(".yml") and "/venv/" not in f)
-    # an empty or near-empty walk passes every harness that judges what it finds: refused (150 under the default roots
-    # on 2026-10-12; a root asked for by name has at least one)
+    # an empty or near-empty walk passes every harness that judges what it finds: refused (a root asked for by name has
+    # at least one)
     floor = 100 if roots == ("deploy/ansible", "tests/ansible") else 1
     if len(found) < floor:
         raise SystemExit(f"plays.files: {len(found)} .yml files under {', '.join(roots)} - fewer than {floor}: not the repo")

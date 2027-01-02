@@ -2,8 +2,8 @@
 # store-unit.yml (a store unit in one run), each production-merging mechanism evaluated, not pinned as text:
 # - the order: every pull request read before any merges; a running store backup waited for, the row counts before, the
 #   unit, the store's check, the counts compared, the apps that write; the Taskfile's verify after
-# - no write freeze and no volume snapshot (the owner, 2026-12-26): one play, no playbook imported, nothing merged but the
-#   unit's pull requests, the Taskfile running no snapshot playbook
+# - no write freeze and no volume snapshot: one play, no playbook imported, nothing merged but the unit's pull requests,
+#   the Taskfile running no snapshot playbook
 # - which steps merge: the read pass none, the unit each; a pull request merged only open, mergeable and green on each
 #   ci/ context's latest status, at the head it read; the merge commit recorded, and the revisions the verify waits for
 #   built from it
@@ -59,8 +59,7 @@ check("no write freeze and no volume snapshot: one play, no playbook imported, n
 first = T("The run's arguments")["ansible.builtin.assert"]["that"]
 args = dict(unit="scylladb-2026.3", unit_prs="infra#49,platform#69",
             ansible_inventory_sources=["/src/deploy/ansible/inventory/production.yml"],
-            # as production's inventory has it: target is a HOST among all, there is no group of that name (a stub that
-            # gave the play a group "target" hid that the real inventory has none - the first real run stopped on it)
+            # as production's inventory has it: target is a HOST among all, there is no group of that name
             groups={"all": ["target", "vault_pi", "pi1", "pi2", "karabas"], "ungrouped": ["target", "vault_pi", "karabas"],
                     "pis": ["pi1", "pi2"]})
 plain = first
@@ -221,7 +220,7 @@ check("the apps read at the unit's end are the five that write to a store", vars
 check("every app that writes at its count and all available - passed; one at 0, one not all available - waited for",
       [sh(back)[0], sh(back, STUB_R_chat="0")[0], sh(back, STUB_R_masi="2", STUB_A_masi="1")[0],
        sh(back, STUB_R_masi="2", STUB_A_masi="")[0]], [0, 1, 1, 1])
-# no store backup running: a backup's end waited for, never the clock (five hours were refused for jobs of minutes)
+# no store backup running: a backup's end waited for, never the clock
 bk = render(T("No store backup running")["ansible.builtin.shell"], **V)
 ROW = lambda task, status: f"| {task:<40} | a=b | 0 3 * * * |  | UTC | 12 | 0 | 25 Dec 26 03:00:25 UTC |  | {status:<7} | 26 Dec 26 03:00:00 UTC |\n"
 TASKS = lambda **st: ("+---+\n| Task | Labels | Schedule | Window | Timezone | Success | Error | Last Success | Last Error | Status | Next |\n+---+\n"
