@@ -35,10 +35,8 @@ admin:
 hyperfoil:
   enabled: false
 
-# masi's Send mails REAL recruiters from production. This copy restores production's database, so a package
-# production has already sent can still be REVIEWED here - one press would mail the same recruiter twice (review of
-# masi #123, 2026-10-19). The copy never sends: Send off, and any masi mail (the digest on request) to a sink that
-# cannot be delivered.
+# masi's Send mails real recruiters. The copy never sends: Send off, and any masi mail (the digest on request) to a sink
+# that cannot be delivered.
 # Nor does it hold the operator's credentials (the Gmail app password, LinkedIn's li_at, the GitHub and MeetFrank
 # tokens): production's Vault has <prefix>/masi-credentials from its .env, the copy's Vault none (its secrets file names
 # none - a placeholder would log in to the real Gmail with a wrong password), and the ExternalSecret extracting a path
