@@ -116,9 +116,23 @@ This task finishes it, with the split's copy runs:
 - The kernel's OOM reports are saved from the node's journal into `.copy/` before the VMs go, with every process's
   memory in them.
 - Prometheus scrapes kube-apiserver, in production and in the copy, so its memory has a history.
-- Each lever is measured on the copy, one at a time:
-  - kube-apiserver's watch cache;
-  - the JVMs' memory outside the heap (metaspace, code cache, thread stacks, direct buffers).
+- The copy runs at the smallest settings that are enough, not production's: every value found by measurement on the
+  copy, the production copy first, then the development layer.
+  - A JVM's heap: the live set measured from its GC log (`-Xlog:gc`) at rest, at start (masi's places) and through a
+    full `test:copy:check`; `-Xmx` the largest live set with headroom for allocation during a collection, `-Xms` the
+    same. It is enough when the same run logs no ZGC "Allocation Stall" and no OutOfMemoryError (Oracle's ZGC guide:
+    too little headroom stalls the application threads, and that is to be avoided).
+  - A JVM's memory outside the heap: Native Memory Tracking (`-XX:NativeMemoryTracking=summary`, read with `jcmd`
+    from a JDK container beside the pod), by category. Then one flag at a time, each kept only when it measurably
+    lowers the committed memory: the malloc arenas (`MALLOC_ARENA_MAX`), the optimizing compiler
+    (`-XX:TieredStopAtLevel=1`), the code cache.
+  - The stores and the rest (Postgres' shared buffers, Kafka's and OpenSearch's heaps, Scylla, ClickHouse,
+    Prometheus, Mimir, SonarQube's three JVMs, the Istio sidecars): what each uses at rest and through the checks,
+    against what it is given.
+  - kube-apiserver's watch cache: measured without it.
+  - Disks: every volume's used bytes after the data seed and a full check run, and each VM's disk on aqua; a volume's
+    size and a VM's disk from them.
+  - Each value written in the overlay with what it was measured at.
 
 - An OOM watch runs beside every copy run (build, ready, change, check, unit, the development layer). It follows the
   node's and the Pis' kernel logs and every pod's `OOMKilled`, from the VMs' first boot to the run's end. A kill
